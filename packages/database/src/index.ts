@@ -1,0 +1,36 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client.js';
+
+export interface CreatePrismaClientOptions {
+  /**
+   * Postgres connection string. Falls back to the DATABASE_URL environment
+   * variable when omitted.
+   */
+  connectionString?: string | undefined;
+}
+
+/**
+ * Creates a PrismaClient wired to the `pg` driver adapter.
+ *
+ * Prisma 7 is Rust-engine-free and REQUIRES a driver adapter; this helper is
+ * the single place where the adapter is constructed so every consumer gets a
+ * consistently configured client.
+ */
+export function createPrismaClient(
+  options: CreatePrismaClientOptions = {},
+): PrismaClient {
+  const connectionString =
+    options.connectionString ?? process.env['DATABASE_URL'];
+
+  if (connectionString === undefined || connectionString === '') {
+    throw new Error(
+      '@repo/database: DATABASE_URL is not set and no connectionString was provided',
+    );
+  }
+
+  const adapter = new PrismaPg({ connectionString });
+  return new PrismaClient({ adapter });
+}
+
+export { Prisma, PrismaClient } from './generated/prisma/client.js';
+export type { ServiceHealth } from './generated/prisma/client.js';

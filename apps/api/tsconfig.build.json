@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": true,
+    // For the emitting build, resolve workspace deps to their built
+    // declarations (built first by `pnpm -r build` topological ordering)
+    // instead of the source-mapping paths from tsconfig.base.json — .ts
+    // sources outside rootDir cannot participate in an emitting program.
+    "paths": {
+      "@repo/shared": ["../../packages/shared/dist/index.d.ts"],
+      "@repo/database": ["../../packages/database/dist/index.d.ts"]
+    }
+  },
+  "include": ["src"]
+}
