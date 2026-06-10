@@ -1,0 +1,17 @@
+-- =============================================================================
+-- migrations-extra/append_only.sql
+--
+-- This file holds raw SQL constraints that Prisma's schema language cannot
+-- express. It is APPEND-ONLY: never edit or remove statements that have
+-- already shipped; add new statements at the end.
+--
+-- Planned contents (added by feature 009 — tamper-evident audit log):
+--   * Hash-chain integrity columns/checks for the audit log table.
+--   * BEFORE UPDATE / BEFORE DELETE triggers that RAISE EXCEPTION to make
+--     audit tables append-only at the database level.
+--
+-- Apply these statements through a dedicated Prisma migration (e.g. an empty
+-- `prisma migrate dev --create-only` migration whose migration.sql includes
+-- the relevant block from this file), so that `prisma migrate deploy` keeps
+-- working in CI/production.
+-- =============================================================================

@@ -1,0 +1,24 @@
+// VideoMeet database schema.
+//
+// Domain models are added by feature branches. This file intentionally only
+// contains the ServiceHealth bootstrap model so the initial migration is
+// valid and the generated client compiles.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+// NOTE: Prisma 7 no longer supports `url = env(...)` inside schema files.
+// The connection URL lives in prisma.config.ts (CLI/migrations) and in
+// createPrismaClient() (runtime, via the pg driver adapter).
+datasource db {
+  provider = "postgresql"
+}
+
+model ServiceHealth {
+  id        String   @id @default(uuid())
+  checkedAt DateTime @default(now())
+}
