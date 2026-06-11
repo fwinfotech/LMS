@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 import { apiBaseUrl } from './use-auth';
 import { sessionQueryKeys } from './use-session-room';
 import { shareQueryKeys } from './use-screen-share';
+import { chatQueryKeys } from './use-chat';
 
 /**
  * T077/T053 — session real-time push hook (R8/R12, US1–US4). A thin
@@ -42,6 +43,21 @@ const SHARE_DELTA_EVENTS = [
   'session:share_request',
 ] as const;
 
+/**
+ * The five chat push events (feature 006, push-only — not in the OpenAPI contract).
+ * Each invalidates the chat history/state query so the room views refetch the
+ * authoritative `GET /session/:meetingId/chat` (reconcile by message id, SC-002).
+ * `chat:private` rides the sender's + recipient's identity rooms only (a non-party
+ * never receives it — the server-side private scope, SC-005).
+ */
+const CHAT_DELTA_EVENTS = [
+  'chat:message',
+  'chat:announcement',
+  'chat:private',
+  'chat:state',
+  'chat:deleted',
+] as const;
+
 export interface SessionSocketOptions {
   meetingId: string | null;
   /** The session/access token for the handshake. */
@@ -75,6 +91,10 @@ export function useSessionSocket({
     const invalidateShare = (): void => {
       void queryClient.invalidateQueries({ queryKey: [shareQueryKeys.share] });
     };
+    // A chat delta reconciles the chat history query (the room chat panel).
+    const invalidateChat = (): void => {
+      void queryClient.invalidateQueries({ queryKey: [chatQueryKeys.chat] });
+    };
 
     socket.on('connect', () => {
       socket.emit('session:subscribe', { meetingId });
@@ -84,6 +104,9 @@ export function useSessionSocket({
     }
     for (const event of SHARE_DELTA_EVENTS) {
       socket.on(event, invalidateShare);
+    }
+    for (const event of CHAT_DELTA_EVENTS) {
+      socket.on(event, invalidateChat);
     }
 
     const heartbeat = setInterval(() => {

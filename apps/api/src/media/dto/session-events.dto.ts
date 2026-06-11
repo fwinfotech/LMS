@@ -60,3 +60,48 @@ export interface ShareRequestPayload {
   readonly requesterDisplayName: string;
   readonly requestedAt: string;
 }
+
+/**
+ * Feature 006 — chat realtime delta payloads shared by the
+ * {@link SessionRealtimePort} and the socket.io gateway
+ * (contracts/chat-realtime.md). PII-minimal: author display name + scope only; a
+ * private body is delivered ONLY to the parties' identity rooms (server-side
+ * scope), never to the room. The committed REST write is authoritative — these are
+ * cache-invalidation/append signals reconciled by message id (FR-002/SC-002).
+ */
+
+/** One chat message pushed to the room (ROOM/ANNOUNCEMENT) or identity rooms (PRIVATE). */
+export interface ChatMessagePayload {
+  readonly id: string;
+  readonly scope: 'ROOM' | 'ANNOUNCEMENT' | 'PRIVATE';
+  readonly author: {
+    readonly resolvedIdentityKey: string;
+    readonly displayName: string;
+    readonly role: string;
+  };
+  readonly body: string | null;
+  readonly fileRef: string | null;
+  readonly recipients:
+    | readonly { readonly resolvedIdentityKey: string; readonly role: string }[]
+    | null;
+  readonly createdAt: string;
+  readonly correlationId: string;
+}
+
+/** The committed chat-control state delta (announce/private policy + pinned message). */
+export interface ChatStateDelta {
+  readonly meetingId: string;
+  readonly announceMode: 'HOST_ONLY' | 'HOST_AND_ASSISTANT';
+  readonly allowHostParticipantPrivate: boolean;
+  readonly allowAssistantParticipantPrivate: boolean;
+  readonly pinnedMessageId: string | null;
+}
+
+/** A message was tombstoned (moderation OR retention) — the content vanished. */
+export interface ChatDeletedPayload {
+  readonly messageId: string;
+  readonly state: 'TOMBSTONED';
+  readonly scope: 'ROOM' | 'ANNOUNCEMENT' | 'PRIVATE';
+  readonly deletedByActor: string;
+  readonly deletedAt: string;
+}

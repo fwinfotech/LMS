@@ -71,6 +71,13 @@ export const ERROR_CODES = [
   'SHARE_REQUEST_NOT_PENDING', // 409 — grant/deny/cancel on an already-decided/cancelled request
   'INVALID_SHARE_STATE', // 409 — action incompatible with the current share state
   'MEDIA_SESSION_NOT_ACTIVE', // 409 — share start/stop/spotlight on a room whose MediaSession is not live
+  // Feature 006 — chat & message history (contracts/errors.md).
+  'ANNOUNCE_NOT_PERMITTED', // 403 — not permitted to announce (default-deny); recorded chat.announce_denied
+  'PRIVATE_NOT_PERMITTED', // 403 — private send violates the role-pair matrix; recorded chat.private_denied
+  'CHAT_PERMISSION_DENIED', // 403 — host-only chat-control (set policy) by a non-host; recorded
+  'PIN_NOT_PERMITTED', // 403 — non-permitted role attempted to pin/unpin; recorded
+  'DELETE_NOT_PERMITTED', // 403 — non-permitted participant attempted to delete another's message; recorded chat.delete_denied
+  'INVALID_CHAT_STATE', // 409 — action incompatible with the current chat state (e.g. pin a tombstone)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

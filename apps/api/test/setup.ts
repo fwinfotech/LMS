@@ -28,3 +28,11 @@ process.env['SESSION_REALTIME_ENABLED'] = 'false';
 process.env['LIVEKIT_URL'] ??= '';
 process.env['LIVEKIT_API_KEY'] ??= '';
 process.env['LIVEKIT_API_SECRET'] ??= '';
+
+// Feature 006 — the chat retention sweeper is exercised by DIRECT invocation
+// (us6-chat-retention-tombstone calls sweepDueMessages()), never by its @Cron
+// tick. Disabling the cron keeps the multi-minute suite deterministic: otherwise
+// EVERY_MINUTE ticks fire against the shared dev DB and an in-flight sweep
+// transaction can reject as an unhandled rejection when a suite's afterAll closes
+// the app/pg pool mid-tick (Article X — server-authoritative, not timing-dependent).
+process.env['CHAT_RETENTION_SWEEP_ENABLED'] = 'false';

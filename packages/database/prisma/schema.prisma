@@ -190,6 +190,12 @@ model Organization {
   screenShareStates ScreenShareState[]
   screenShareGrants ScreenShareGrant[]
   screenShareEvents ScreenShareEvent[]
+  // Feature 006 back-relations (additive).
+  chatChannels          ChatChannel[]
+  chatPolicies          ChatPolicy[]
+  chatMessages          ChatMessage[]
+  chatMessageRecipients ChatMessageRecipient[]
+  chatModerationEvents  ChatModerationEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -718,6 +724,7 @@ model MediaSession {
   organization Organization            @relation(fields: [organizationId], references: [id])
   participants ParticipantMediaState[]
   screenShareState ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
+  chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
 
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
@@ -939,4 +946,207 @@ model ScreenShareEvent {
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([screenShareStateId, eventType, endedAt]) // active-share + pending-request scans
   @@index([screenShareStateId, requestState]) // host pending-request view (FR-010)
+}
+
+// ============================================================================
+// Feature 006 — chat & message history (data-model.md). Additive only; no
+// existing model is rewritten. Chat attaches to a 004 MediaSession 1:1.
+// ChatMessage/ChatModerationEvent are append-friendly by service convention (a
+// tombstone CLEARS the body via UPDATE but NEVER deletes the row) — hardened by
+// feature 009's append-only trigger work later, exactly as 005's ScreenShareEvent.
+// AuditActorType (001) is reused for the actor columns.
+// ============================================================================
+
+/// Who may post an announcement to the whole room (FR-005/FR-007). The room's
+/// initial mode is the per-vertical default from the template seam (011);
+/// HOST_ONLY is the safe default-deny baseline. A host change overrides it (recorded).
+enum ChatAnnounceMode {
+  HOST_ONLY // default-deny baseline: only the host may announce
+  HOST_AND_ASSISTANT // host + assistants may announce (template/host opt-in)
+}
+
+/// The scope of a single message (FR-001/FR-005/FR-008). Drives delivery +
+/// visibility + the export scope column.
+enum ChatMessageScope {
+  ROOM // ordinary room chat — all connected participants
+  ANNOUNCEMENT // host-only broadcast, visually distinct, in history
+  PRIVATE // visible only to the parties (ChatMessageRecipient rows)
+}
+
+/// A message's lifecycle (FR-018). active → tombstoned; never physically deleted.
+enum ChatMessageState {
+  ACTIVE // body present, visible per scope
+  TOMBSTONED // body + fileRef cleared; row + metadata retained (proves it existed)
+}
+
+/// Why a message was tombstoned (FR-018/FR-020). Distinguishes retention from
+/// moderation in the record; a future automated actor is just a new reason (FR-031).
+enum ChatDeletionReason {
+  RETENTION_EXPIRY // scheduled server-side retention deletion (actor SYSTEM)
+  MODERATION // a permitted role deleted it (host/assistant/admin)
+  SELF // the author deleted their own message (if policy permits)
+  ADMIN_HARD // an admin "hard" moderation — STILL tombstones (never erases)
+}
+
+/// The append-only chat control/record event type (FR-026, US7). Open set: an
+/// assisted-moderation event type (V2) attaches additively WITHOUT reshaping the
+/// model (FR-031). Mirrors ScreenShareEventType's role.
+enum ChatModerationEventType {
+  MESSAGE_DELETED // a permitted role tombstoned a message (moderation, FR-020)
+  RETENTION_DELETED // the scheduled job tombstoned a message (FR-017)
+  MESSAGE_PINNED // host pinned a message (FR-014)
+  MESSAGE_UNPINNED // host unpinned/replaced (FR-014)
+  POLICY_CHANGED // host changed announce/private policy (FR-011)
+  ANNOUNCE_DENIED // a non-permitted announce attempt (default-deny, FR-006)
+  PRIVATE_DENIED // a forbidden private send (default-deny matrix, FR-009)
+  DELETE_DENIED // a non-permitted delete attempt (default-deny, FR-020)
+}
+
+/// ChatChannel — the per-room chat context (1:1 with MediaSession). Created
+/// lazily on the first chat action in a room (idempotent on mediaSessionId @unique).
+model ChatChannel {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  mediaSessionId String @unique // 1:1 with the 004 MediaSession (the room)
+  meetingId      String // denormalized for per-meeting history/export queries
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization     Organization          @relation(fields: [organizationId], references: [id])
+  mediaSession     MediaSession          @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  policy           ChatPolicy?
+  messages         ChatMessage[]
+  moderationEvents ChatModerationEvent[]
+
+  @@index([organizationId, meetingId])
+}
+
+/// ChatPolicy — the room's authoritative chat-control state (1:1 with ChatChannel).
+/// LWW host-authoritative. host↔assistant private is ALWAYS permitted (not a
+/// toggle); participant↔participant is ALWAYS denied (not a toggle) — only the two
+/// host-governed pairs are stored as booleans (R2).
+model ChatPolicy {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary
+  chatChannelId  String @unique // 1:1 with ChatChannel
+
+  announceMode                     ChatAnnounceMode @default(HOST_ONLY) // who may announce; seeded from the template seam (011), safe default host-only (FR-007)
+  allowHostParticipantPrivate      Boolean          @default(false) // host↔participant private on/off (host policy, FR-011)
+  allowAssistantParticipantPrivate Boolean          @default(false) // assistant↔participant private on/off (host policy, FR-011)
+
+  pinnedMessageId String?   @unique // the room-level pinned message (LWW, FR-014); null = none; cleared when target tombstoned
+  pinnedByAccountId String? // last host who pinned (LWW marker)
+  pinnedAt          DateTime? // last pin change (LWW marker)
+
+  policyChangedByAccountId String? // last host who changed announce/private policy
+  policyChangedAt          DateTime? // LWW marker for policy
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  chatChannel   ChatChannel  @relation(fields: [chatChannelId], references: [id], onDelete: Cascade)
+  pinnedMessage ChatMessage? @relation("ChatPinnedMessage", fields: [pinnedMessageId], references: [id])
+
+  @@index([organizationId, chatChannelId])
+}
+
+/// ChatMessage — one message (the retention/moderation/pin/export unit). A
+/// tombstone CLEARS body+fileRef via UPDATE but NEVER deletes the row (FR-018).
+model ChatMessage {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  chatChannelId  String // the owning channel
+  mediaSessionId String // denormalized for timeline/retention queries (013/sweeper) without a join
+  meetingId      String // denormalized for per-meeting export/timeline
+
+  scope ChatMessageScope // ROOM | ANNOUNCEMENT | PRIVATE (FR-001/5/8)
+
+  authorType                AuditActorType // ACCOUNT | GUEST (never SYSTEM — only deletions are SYSTEM)
+  authorAccountId           String? // member author
+  authorGuestId             String? // guest author (001 GuestIdentity)
+  authorResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — mirrors the roster key (FR-024)
+  authorDisplayName         String // claimed name captured at send (attribution survives the participant leaving)
+  authorRole                String // resolved chat role at send: HOST|ASSISTANT|PARTICIPANT (for export + matrix audit)
+
+  body    String? // the message text; CLEARED (null) on tombstone (FR-018). Max length enforced at the boundary (R11)
+  fileRef String? // opaque reference to a file owned by 010 (R6); CLEARED on tombstone. Chat stores only the reference
+
+  state          ChatMessageState    @default(ACTIVE) // ACTIVE → TOMBSTONED (FR-018)
+  deletedAt      DateTime? // tombstone time; null = active. The sweeper claim reads this
+  deletionReason ChatDeletionReason? // RETENTION_EXPIRY | MODERATION | SELF | ADMIN_HARD (FR-018/20)
+  deletedByType  AuditActorType? // actor that deleted (SYSTEM for retention)
+  deletedByAccountId String? // moderator account (FR-020)
+  deletedByGuestId   String? // (rare) self-delete by a guest author
+
+  legalHold       Boolean   @default(false) // when true, retention deletion is suppressed (FR-019); set via the 014/009 seam
+  retentionDueAt  DateTime? // computed due-time = meeting endedAt + org window; null until meeting ends. The sweeper buckets by this (R3)
+
+  createdAt     DateTime @default(now()) // the authoritative send timestamp (FR-001)
+  correlationId String // flows to logs + any emitted audit event (Article XIII)
+
+  organization   Organization           @relation(fields: [organizationId], references: [id])
+  chatChannel    ChatChannel            @relation(fields: [chatChannelId], references: [id], onDelete: Cascade)
+  recipients     ChatMessageRecipient[]
+  pinnedOnPolicy ChatPolicy?            @relation("ChatPinnedMessage")
+
+  @@index([organizationId, chatChannelId, createdAt]) // room history paging (FR-002) + export order
+  @@index([organizationId, meetingId, createdAt]) // per-meeting export/timeline (013)
+  @@index([scope, state, retentionDueAt]) // the retention sweeper due-row scan (R3, Article X)
+  @@index([chatChannelId, scope, createdAt]) // channel-scoped reads (room vs announcement tab)
+}
+
+/// ChatMessageRecipient — private-message party scope. Rows are written for the
+/// SENDER and each intended recipient so server-side visibility is a membership
+/// check, never client filtering (FR-008/SC-005). Only present for PRIVATE.
+model ChatMessageRecipient {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary
+  chatMessageId  String // the private message
+
+  recipientResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — a party to the private exchange (FR-008)
+  recipientRole                 String // resolved chat role of the recipient (for export + matrix audit)
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  chatMessage  ChatMessage  @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+
+  @@unique([chatMessageId, recipientResolvedIdentityKey]) // one row per party per message
+  @@index([organizationId, recipientResolvedIdentityKey]) // "my private conversations" retrieval (FR-012)
+}
+
+/// ChatModerationEvent — append-only control/record + retention trail. Written in
+/// the SAME handler as the AuditRecorder event (same correlationId); the moderation
+/// row feeds the 013 timeline, the audit event is the tamper-evident record (R8).
+model ChatModerationEvent {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  chatChannelId  String // the owning channel
+  mediaSessionId String // denormalized for the timeline (013)
+  meetingId      String // denormalized for the per-meeting timeline (013)
+
+  eventType ChatModerationEventType // the trust-relevant action (FR-026)
+
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM (SYSTEM for retention)
+  actorAccountId String?
+  actorGuestId   String?
+
+  targetMessageId      String? // the message acted on (delete/retention/pin/unpin); null for policy
+  targetParticipantKey String? // a party, where relevant (e.g. private-denied recipient)
+  reason               String? // deletion reason / denial reason ('not_permitted', 'participant_pair_denied', …)
+
+  previousValue Json? // before, for POLICY_CHANGED / pin change — PII-free
+  newValue      Json? // after / denial detail — PII-free, NEVER a message body
+
+  correlationId String // flows to logs + the AuditRecorder event (same id)
+  createdAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  chatChannel  ChatChannel  @relation(fields: [chatChannelId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, mediaSessionId, createdAt]) // the session chat timeline (013)
+  @@index([organizationId, meetingId, createdAt]) // per-meeting timeline
+  @@index([chatChannelId, eventType, createdAt]) // moderation history view
 }

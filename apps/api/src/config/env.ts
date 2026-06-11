@@ -122,6 +122,16 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Chat & message history (feature 006, FR-004/FR-016/Article X) ----------
+  /** Maximum chat message length in characters (FR-004). */
+  CHAT_MESSAGE_MAX_CHARS: z.coerce.number().int().min(1).default(4000),
+  /** Safe-default retention window: meeting-end + N days when 014 supplies none (FR-016). */
+  CHAT_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(30),
+  /** Mount the retention @Cron sweeper? false ⇒ tests invoke it directly (Article X). */
+  CHAT_RETENTION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -151,6 +161,9 @@ export interface ApiEnv {
   readonly sessionRealtimeEnabled: boolean;
   readonly screenShareMaxConcurrent: number;
   readonly screenShareAutoSpotlight: boolean;
+  readonly chatMessageMaxChars: number;
+  readonly chatRetentionDefaultDays: number;
+  readonly chatRetentionSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -210,6 +223,9 @@ export function loadApiEnv(): ApiEnv {
     sessionRealtimeEnabled: env.SESSION_REALTIME_ENABLED,
     screenShareMaxConcurrent: env.SCREEN_SHARE_MAX_CONCURRENT,
     screenShareAutoSpotlight: env.SCREEN_SHARE_AUTO_SPOTLIGHT,
+    chatMessageMaxChars: env.CHAT_MESSAGE_MAX_CHARS,
+    chatRetentionDefaultDays: env.CHAT_RETENTION_DEFAULT_DAYS,
+    chatRetentionSweepEnabled: env.CHAT_RETENTION_SWEEP_ENABLED,
   };
   return cached;
 }

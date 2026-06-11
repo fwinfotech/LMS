@@ -1753,6 +1753,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a room message — history, NOT audit (FR-001/FR-004/FR-027) */
+        post: operations["ChatController_postRoomMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post an announcement — default-deny on who may announce (FR-005/FR-006) */
+        post: operations["ChatController_postAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/private": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a private message — default-deny role-pair matrix (FR-008/FR-009) */
+        post: operations["ChatController_postPrivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the authoritative chat history (FR-002) */
+        get: operations["ChatController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the announce/private policy — host-only, recorded (FR-007/FR-011) */
+        put: operations["ChatController_setPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin a message — host-only, LWW, ACTIVE target only (FR-014) */
+        post: operations["ChatControlController_pin"];
+        /** Unpin — host-only, idempotent (FR-014) */
+        delete: operations["ChatControlController_unpin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read canned messages + compliance prompts — staff only (FR-015) */
+        get: operations["ChatControlController_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/chat/messages/{messageId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moderation delete — default-deny; tombstones (never erases) (FR-018/FR-020) */
+        post: operations["ChatControlController_deleteMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/session/{meetingId}/chat/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export a session chat as a compliance artifact — chat:export only (FR-022/FR-023) */
+        get: operations["ChatExportController_exportSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2983,6 +3137,181 @@ export interface components {
             sessionToken: string;
             /** Format: uuid */
             participantId: string;
+        };
+        PostRoomMessageDto: {
+            /** @description the 002 session token (host/guest) */
+            sessionToken: string;
+            /** @description required if no fileRef; trimmed-non-empty; ≤ CHAT_MESSAGE_MAX_CHARS */
+            body?: string;
+            /** @description opaque reference to a file owned by 010 */
+            fileRef?: string;
+        };
+        ChatAuthorDto: {
+            resolvedIdentityKey: string;
+            displayName: string;
+            /** @description HOST | ASSISTANT | PARTICIPANT */
+            role: string;
+        };
+        ChatFileLinkDto: {
+            /** @description opaque 010 reference */
+            ref: string;
+            /** @description renders as a chat link */
+            renderable: boolean;
+            /** @description whether THIS viewer may open it (010 decides) */
+            accessible: boolean;
+        };
+        ChatRecipientDto: {
+            resolvedIdentityKey: string;
+            role: string;
+        };
+        ChatDeletionDto: {
+            /** @enum {string} */
+            reason: "RETENTION_EXPIRY" | "MODERATION" | "SELF" | "ADMIN_HARD";
+            /** @description acct:<id> | guest:<id> | system */
+            deletedByActor: string;
+            /** Format: date-time */
+            deletedAt: string;
+        };
+        ChatMessageDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "ROOM" | "ANNOUNCEMENT" | "PRIVATE";
+            author: components["schemas"]["ChatAuthorDto"];
+            /** @description null when TOMBSTONED */
+            body: string | null;
+            /** @description raw 010 reference; null when TOMBSTONED */
+            fileRef: string | null;
+            /** @description per-viewer file-link access; null when no fileRef */
+            fileLink: components["schemas"]["ChatFileLinkDto"] | null;
+            /** @enum {string} */
+            state: "ACTIVE" | "TOMBSTONED";
+            /** Format: date-time */
+            createdAt: string;
+            correlationId: string;
+            /** @description present for PRIVATE */
+            recipients: components["schemas"]["ChatRecipientDto"][] | null;
+            /** @description present when TOMBSTONED */
+            deletion: components["schemas"]["ChatDeletionDto"] | null;
+        };
+        PostAnnouncementDto: {
+            sessionToken: string;
+            /** @description trimmed-non-empty; ≤ CHAT_MESSAGE_MAX_CHARS (no fileRef at MVP) */
+            body: string;
+        };
+        PostPrivateMessageDto: {
+            sessionToken: string;
+            /** @description ≥1 ParticipantMediaState.id in this room */
+            recipientParticipantIds: string[];
+            /** @description required if no fileRef; rules as US1 */
+            body?: string;
+            fileRef?: string;
+        };
+        ChatHistoryPolicyDto: {
+            /** @enum {string} */
+            announceMode: "HOST_ONLY" | "HOST_AND_ASSISTANT";
+            allowHostParticipantPrivate: boolean;
+            allowAssistantParticipantPrivate: boolean;
+        };
+        ChatHistoryDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            pinnedMessageId: string | null;
+            policy: components["schemas"]["ChatHistoryPolicyDto"];
+            /** @description whether the CALLER may announce */
+            canAnnounce: boolean;
+            /** @description oldest→newest within the page */
+            messages: components["schemas"]["ChatMessageDto"][];
+            /** @description cursor for the next page */
+            nextBefore: string | null;
+        };
+        SetChatPolicyDto: {
+            sessionToken: string;
+            /**
+             * @description omitted = unchanged
+             * @enum {string}
+             */
+            announceMode?: "HOST_ONLY" | "HOST_AND_ASSISTANT";
+            allowHostParticipantPrivate?: boolean;
+            allowAssistantParticipantPrivate?: boolean;
+        };
+        ChatPolicyDto: {
+            /** @enum {string} */
+            announceMode: "HOST_ONLY" | "HOST_AND_ASSISTANT";
+            allowHostParticipantPrivate: boolean;
+            allowAssistantParticipantPrivate: boolean;
+            /** Format: uuid */
+            pinnedMessageId: string | null;
+            /** @description acct:<id> | null */
+            changedByActor: string | null;
+            /** Format: date-time */
+            changedAt: string | null;
+            correlationId: string;
+        };
+        PinMessageDto: {
+            sessionToken: string;
+            /** Format: uuid */
+            messageId: string;
+        };
+        UnpinMessageDto: {
+            sessionToken: string;
+        };
+        CannedMessageDto: {
+            id: string;
+            label: string;
+            body: string;
+            /** @description ROOM | ANNOUNCEMENT */
+            scope: string;
+        };
+        CompliancePromptDto: {
+            id: string;
+            label: string;
+            body: string;
+            /** @description ROOM | ANNOUNCEMENT */
+            scope: string;
+        };
+        ChatStaffConfigDto: {
+            cannedMessages: components["schemas"]["CannedMessageDto"][];
+            compliancePrompts: components["schemas"]["CompliancePromptDto"][];
+        };
+        DeleteMessageDto: {
+            sessionToken: string;
+            /** @description optional moderation reason (recorded, PII-free) */
+            reason?: string;
+            /** @description admin-only; true ⇒ ADMIN_HARD — STILL tombstones */
+            hard?: boolean;
+        };
+        ChatExportMessageDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "ROOM" | "ANNOUNCEMENT" | "PRIVATE";
+            author: components["schemas"]["ChatAuthorDto"];
+            /** @description present for PRIVATE */
+            recipients: components["schemas"]["ChatRecipientDto"][] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            state: "ACTIVE" | "TOMBSTONED";
+            /** @description null when TOMBSTONED; private bodies included for the compliance role */
+            body: string | null;
+            /** @description null when TOMBSTONED */
+            fileRef: string | null;
+            /** @description present when TOMBSTONED */
+            deletion: components["schemas"]["ChatDeletionDto"] | null;
+        };
+        ChatExportDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @description acct:<id> */
+            exportedByActor: string;
+            /** Format: date-time */
+            exportedAt: string;
+            correlationId: string;
+            messageCount: number;
+            /** @description every message ordered by createdAt incl. tombstoned */
+            messages: components["schemas"]["ChatExportMessageDto"][];
         };
         HealthResponseDto: {
             /**
@@ -5710,6 +6039,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharePermissionGrantDto"];
+                };
+            };
+        };
+    };
+    ChatController_postRoomMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostRoomMessageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+        };
+    };
+    ChatController_postAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostAnnouncementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+        };
+    };
+    ChatController_postPrivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostPrivateMessageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+        };
+    };
+    ChatController_getHistory: {
+        parameters: {
+            query?: {
+                scope?: "room" | "announcement" | "private";
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHistoryDto"];
+                };
+            };
+        };
+    };
+    ChatController_setPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChatPolicyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPolicyDto"];
+                };
+            };
+        };
+    };
+    ChatControlController_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPolicyDto"];
+                };
+            };
+        };
+    };
+    ChatControlController_unpin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnpinMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPolicyDto"];
+                };
+            };
+        };
+    };
+    ChatControlController_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStaffConfigDto"];
+                };
+            };
+        };
+    };
+    ChatControlController_deleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                messageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+        };
+    };
+    ChatExportController_exportSession: {
+        parameters: {
+            query?: {
+                format?: "json";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatExportDto"];
                 };
             };
         };

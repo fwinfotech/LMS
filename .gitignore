@@ -22,6 +22,10 @@ apps/api/openapi.json
 packages/database/src/generated/
 # NOTE: packages/api-client/src/schema.ts is generated but COMMITTED on purpose.
 
+# Disposable local dev Postgres cluster — a throwaway data dir stood up from the
+# installed PG binaries on port 5434 when the Docker dev DB is down. Never committed.
+.tmp-pg/
+
 # OS / editor
 .DS_Store
 Thumbs.db

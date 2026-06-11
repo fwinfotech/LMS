@@ -202,7 +202,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -229,6 +229,12 @@ describe('createTenantClient', () => {
       'ScreenShareState',
       'ScreenShareGrant',
       'ScreenShareEvent',
+      // Feature 006.
+      'ChatChannel',
+      'ChatPolicy',
+      'ChatMessage',
+      'ChatMessageRecipient',
+      'ChatModerationEvent',
     ].sort());
   });
 
@@ -937,6 +943,175 @@ describe('createTenantClient — feature 005 screen-share models (T007)', () => 
     const updated = await tenantA.screenShareGrant.updateMany({
       where: { id: grantBId },
       data: { revokedAt: new Date() },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+describe('createTenantClient — feature 006 chat models (T007)', () => {
+  const run6 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let channelAId: string;
+  let channelBId: string;
+  let messageBId: string;
+  let recipientBId: string;
+  let modEventBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `c6-a-${run6}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `c6-b-${run6}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `C6 Org A ${run6}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `C6 Org B ${run6}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `C6 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const session = await prisma.mediaSession.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          roomName: `c6_org_${orgId}__mtg_${meeting.id}`,
+        },
+      });
+      const channel = await prisma.chatChannel.create({
+        data: {
+          organizationId: orgId,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+        },
+      });
+      await prisma.chatPolicy.create({
+        data: { organizationId: orgId, chatChannelId: channel.id },
+      });
+      const message = await prisma.chatMessage.create({
+        data: {
+          organizationId: orgId,
+          chatChannelId: channel.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          scope: 'ROOM',
+          authorType: 'ACCOUNT',
+          authorAccountId: acctId,
+          authorResolvedIdentityKey: `acct:${acctId}`,
+          authorDisplayName: `Person ${ref}`,
+          authorRole: 'HOST',
+          body: `hello ${ref}`,
+          correlationId: `c6-seed-${ref}`,
+        },
+      });
+      const recipient = await prisma.chatMessageRecipient.create({
+        data: {
+          organizationId: orgId,
+          chatMessageId: message.id,
+          recipientResolvedIdentityKey: `acct:${acctId}`,
+          recipientRole: 'HOST',
+        },
+      });
+      const modEvent = await prisma.chatModerationEvent.create({
+        data: {
+          organizationId: orgId,
+          chatChannelId: channel.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          eventType: 'POLICY_CHANGED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          correlationId: `c6-mod-${ref}`,
+        },
+      });
+      if (ref === 'A') {
+        channelAId = channel.id;
+      } else {
+        channelBId = channel.id;
+        messageBId = message.id;
+        recipientBId = recipient.id;
+        modEventBId = modEvent.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.chatModerationEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.chatMessageRecipient.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.chatMessage.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.chatPolicy.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.chatChannel.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each chat model', async () => {
+    expect((await tenantA.chatChannel.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.chatPolicy.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.chatMessage.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.chatMessageRecipient.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.chatModerationEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.chatChannel.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign chat rows invisible (404-shaped)', async () => {
+    expect(await tenantA.chatChannel.findUnique({ where: { id: channelBId } })).toBeNull();
+    expect(await tenantA.chatMessage.findUnique({ where: { id: messageBId } })).toBeNull();
+    expect(await tenantA.chatMessageRecipient.findUnique({ where: { id: recipientBId } })).toBeNull();
+    expect(await tenantA.chatModerationEvent.findUnique({ where: { id: modEventBId } })).toBeNull();
+    expect(channelAId).not.toBe(channelBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a chat model', async () => {
+    await expect(
+      tenantA.chatMessage.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.chatMessageRecipient.create({
+        data: {
+          organizationId: orgBId,
+          chatMessageId: messageBId,
+          recipientResolvedIdentityKey: `acct:sneaky-${run6}`,
+          recipientRole: 'PARTICIPANT',
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign chat rows', async () => {
+    const updated = await tenantA.chatMessage.updateMany({
+      where: { id: messageBId },
+      data: { body: null, state: 'TOMBSTONED' },
     });
     expect(updated.count).toBe(0);
   });

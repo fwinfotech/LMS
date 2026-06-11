@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  ChatDeletedPayload,
+  ChatMessagePayload,
+  ChatStateDelta,
   ParticipantStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -62,6 +65,36 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   }
   shareRequest(meetingId: string, payload: ShareRequestPayload): void {
     void meetingId;
+    void payload;
+  }
+  chatMessage(meetingId: string, payload: ChatMessagePayload): void {
+    void meetingId;
+    void payload;
+  }
+  chatAnnouncement(meetingId: string, payload: ChatMessagePayload): void {
+    void meetingId;
+    void payload;
+  }
+  chatPrivate(
+    meetingId: string,
+    recipientKeys: readonly string[],
+    payload: ChatMessagePayload,
+  ): void {
+    void meetingId;
+    void recipientKeys;
+    void payload;
+  }
+  chatState(meetingId: string, delta: ChatStateDelta): void {
+    void meetingId;
+    void delta;
+  }
+  chatDeleted(
+    meetingId: string,
+    recipientKeys: readonly string[] | null,
+    payload: ChatDeletedPayload,
+  ): void {
+    void meetingId;
+    void recipientKeys;
     void payload;
   }
 }

@@ -14,6 +14,9 @@ import { TokenService } from '../auth/token.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
 import type {
+  ChatDeletedPayload,
+  ChatMessagePayload,
+  ChatStateDelta,
   ParticipantStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -33,6 +36,10 @@ function sessionRoom(meetingId: string): string {
 function staffRoom(meetingId: string): string {
   return `session:${meetingId}:staff`;
 }
+/** Feature 006 — a socket's own identity room, for PRIVATE chat delivery (server-side scope). */
+function identityRoom(meetingId: string, resolvedIdentityKey: string): string {
+  return `session:${meetingId}:id:${resolvedIdentityKey}`;
+}
 
 /** The principal a handshake resolves to (DB-/token-authoritative, like the guards). */
 export interface SessionSocketPrincipal {
@@ -42,6 +49,8 @@ export interface SessionSocketPrincipal {
   staff: boolean;
   /** The resolved ParticipantMediaState id, for the heartbeat refresh. */
   participantId?: string;
+  /** Feature 006 — the resolved identity key ('acct:<id>'|'guest:<id>') for the private chat room. */
+  resolvedIdentityKey?: string;
 }
 
 /**
@@ -161,6 +170,42 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
     this.emit(staffRoom(meetingId), 'session:share_request', payload);
   }
 
+  // --- Feature 006 — chat push events (chat-realtime.md) ----------------------
+
+  chatMessage(meetingId: string, payload: ChatMessagePayload): void {
+    this.emit(sessionRoom(meetingId), 'chat:message', payload);
+  }
+  chatAnnouncement(meetingId: string, payload: ChatMessagePayload): void {
+    this.emit(sessionRoom(meetingId), 'chat:announcement', payload);
+  }
+  /** A private message → the sender's + recipients' identity rooms ONLY (server-side scope). */
+  chatPrivate(
+    meetingId: string,
+    recipientKeys: readonly string[],
+    payload: ChatMessagePayload,
+  ): void {
+    for (const key of recipientKeys) {
+      this.emit(identityRoom(meetingId, key), 'chat:private', payload);
+    }
+  }
+  chatState(meetingId: string, delta: ChatStateDelta): void {
+    this.emit(sessionRoom(meetingId), 'chat:state', delta);
+  }
+  /** A tombstone → the room for ROOM/ANNOUNCEMENT, the identity rooms for a PRIVATE. */
+  chatDeleted(
+    meetingId: string,
+    recipientKeys: readonly string[] | null,
+    payload: ChatDeletedPayload,
+  ): void {
+    if (recipientKeys === null) {
+      this.emit(sessionRoom(meetingId), 'chat:deleted', payload);
+      return;
+    }
+    for (const key of recipientKeys) {
+      this.emit(identityRoom(meetingId, key), 'chat:deleted', payload);
+    }
+  }
+
   // --- internals ------------------------------------------------------------
 
   private emit(room: string, event: string, payload: unknown): void {
@@ -193,10 +238,22 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
       if (principal.meetingId !== '') {
         await socket.join(sessionRoom(principal.meetingId));
         if (principal.staff) await socket.join(staffRoom(principal.meetingId));
+        // Feature 006: join the own identity room for PRIVATE chat delivery.
+        if (principal.resolvedIdentityKey !== undefined) {
+          await socket.join(
+            identityRoom(principal.meetingId, principal.resolvedIdentityKey),
+          );
+        }
       }
       return;
     }
     await socket.join(sessionRoom(principal.meetingId));
+    // Feature 006: a host/guest joins its own identity room for PRIVATE chat.
+    if (principal.resolvedIdentityKey !== undefined) {
+      await socket.join(
+        identityRoom(principal.meetingId, principal.resolvedIdentityKey),
+      );
+    }
   }
 
   /** Resolve a token to a principal, DB-/token-authoritative (mirrors the guards). */
@@ -224,11 +281,13 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
         select: { id: true },
       });
       if (meeting === null) return null;
-      const participantId = await this.participantIdFor(meeting.id, `acct:${await this.hostAccountId(meeting.id)}`);
+      const hostKey = `acct:${await this.hostAccountId(meeting.id)}`;
+      const participantId = await this.participantIdFor(meeting.id, hostKey);
       return {
         kind: 'host',
         meetingId: meeting.id,
         staff: true,
+        resolvedIdentityKey: hostKey,
         ...(participantId !== null ? { participantId } : {}),
       };
     }
@@ -243,11 +302,13 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
       if (identity === null) return null;
       const meetingId = await this.meetingIdFromRef(guest.org, guest.meetingRef);
       if (meetingId === null) return null;
-      const participantId = await this.participantIdFor(meetingId, `guest:${identity.id}`);
+      const guestKey = `guest:${identity.id}`;
+      const participantId = await this.participantIdFor(meetingId, guestKey);
       return {
         kind: 'guest',
         meetingId,
         staff: false,
+        resolvedIdentityKey: guestKey,
         ...(participantId !== null ? { participantId } : {}),
       };
     }
@@ -278,7 +339,12 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
     });
     if (meeting === null) return null;
     if (role === 'HOST' && meeting.hostAccountId !== session.accountId) return null;
-    return { kind: 'member', meetingId, staff: true };
+    return {
+      kind: 'member',
+      meetingId,
+      staff: true,
+      resolvedIdentityKey: `acct:${session.accountId}`,
+    };
   }
 
   private async hostAccountId(meetingId: string): Promise<string> {

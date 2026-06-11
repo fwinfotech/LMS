@@ -68,7 +68,7 @@ export async function createHarness(
 
 export async function api(
   harness: Harness,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   options: {
     token?: string;

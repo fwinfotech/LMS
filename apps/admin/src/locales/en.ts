@@ -343,5 +343,18 @@ export const en = {
       POOR: 'Poor',
       UNKNOWN: 'Unknown',
     },
+    chatExport: {
+      heading: 'Chat compliance export',
+      action: 'Export chat',
+      notPermitted: 'You are not permitted to export this chat.',
+      count: '{{n}} messages',
+      deleted: 'Message deleted',
+      recipients: '{{n}} recipients',
+      scope: {
+        ROOM: 'Room',
+        ANNOUNCEMENT: 'Announcement',
+        PRIVATE: 'Private',
+      },
+    },
   },
 } as const;

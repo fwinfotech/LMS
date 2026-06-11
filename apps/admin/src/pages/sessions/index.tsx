@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { roleHasPermission } from '@repo/shared';
 import { ApiErrorAlert } from '../../components/api-error-alert';
 import { AdminNav, SignInGate, useOrgContext } from '../../components/admin-shell';
 import { apiErrorStatus } from '../../lib/api-error';
 import { useSessionRoster } from '../../hooks/use-session-roster';
+import { useChatExport } from '../../hooks/use-chat-export';
 
 /**
  * T068 — staff observation surface (US4/US3). A read-only live roster +
@@ -17,6 +20,11 @@ export function AdminSessionsPage() {
   const org = useOrgContext();
   const { meetingId } = useParams<{ meetingId: string }>();
   const roster = useSessionRoster(org?.orgId ?? null, meetingId ?? null);
+  const [exportRequested, setExportRequested] = useState(false);
+  const canExport = org !== null && roleHasPermission(org.role, 'chat:export');
+  const chatExport = useChatExport(org?.orgId ?? null, meetingId ?? null, {
+    enabled: exportRequested && canExport,
+  });
 
   if (org === null) return <SignInGate />;
 
@@ -72,6 +80,43 @@ export function AdminSessionsPage() {
             </ul>
           )}
         </>
+      )}
+
+      {/* Compliance chat export (US8) — gated to chat:export (Owner/Admin/Auditor). */}
+      {canExport && (
+        <section aria-label={t('sessions.chatExport.heading')}>
+          <h2>{t('sessions.chatExport.heading')}</h2>
+          <button type="button" onClick={() => setExportRequested(true)}>
+            {t('sessions.chatExport.action')}
+          </button>
+          {chatExport.isError && apiErrorStatus(chatExport.error) === 403 && (
+            <p role="alert">{t('sessions.chatExport.notPermitted')}</p>
+          )}
+          {chatExport.data !== undefined && (
+            <div>
+              <p>{t('sessions.chatExport.count', { n: chatExport.data.messageCount })}</p>
+              <ul>
+                {chatExport.data.messages.map((m) => (
+                  <li key={m.id}>
+                    <span>{t(`sessions.chatExport.scope.${m.scope}`)}</span>
+                    <span>{m.author.displayName}</span>
+                    <time dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleString()}</time>
+                    <span>
+                      {m.state === 'TOMBSTONED'
+                        ? t('sessions.chatExport.deleted')
+                        : m.body}
+                    </span>
+                    {m.recipients !== null && (
+                      <span>
+                        {t('sessions.chatExport.recipients', { n: m.recipients.length })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
       )}
     </main>
   );

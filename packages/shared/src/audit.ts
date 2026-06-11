@@ -166,6 +166,35 @@ export const SCREEN_SHARE_ACTIONS = [
 
 export type ScreenShareAction = (typeof SCREEN_SHARE_ACTIONS)[number];
 
+/**
+ * Feature 006 — chat & message history (data-model.md ChatModerationEventType,
+ * contracts/errors.md "Audit linkage"). Every TRUST-RELEVANT chat action is
+ * audited: announcement (+ denied), private send (+ denied — scope + parties,
+ * NEVER the body), policy change, pin/unpin, moderation deletion (+ denied),
+ * scheduled retention deletion (SYSTEM), and the export SUCCESS. NOTE: an ordinary
+ * ROOM message being posted is NOT an audit action — it is *history* (FR-027), so
+ * there is no `chat.message` entry. NOTE: there is no `chat.export_denied` — a
+ * refused export is recorded by the RBAC guard's standard `access.denied` event
+ * (already in IDENTITY_ACCESS_ACTIONS), the feature-001/002 convention. Emitted
+ * through the same {@link AuditPort}; the API recorder's runtime allowlist must
+ * include these (see audit-recorder.service.ts).
+ */
+export const CHAT_ACTIONS = [
+  'chat.announcement',
+  'chat.announce_denied',
+  'chat.private_message',
+  'chat.private_denied',
+  'chat.policy_changed',
+  'chat.pinned',
+  'chat.unpinned',
+  'chat.message_deleted',
+  'chat.delete_denied',
+  'chat.retention_deleted',
+  'chat.exported',
+] as const;
+
+export type ChatAction = (typeof CHAT_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -187,7 +216,8 @@ export interface AuditEventInput {
     | MeetingAction
     | LobbyAction
     | MediaAction
-    | ScreenShareAction;
+    | ScreenShareAction
+    | ChatAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;
