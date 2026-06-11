@@ -1,4 +1,9 @@
-import type { ParticipantStateDelta } from './dto/session-events.dto.js';
+import type {
+  ParticipantStateDelta,
+  ShareRequestPayload,
+  ShareStartedPayload,
+  ShareStateDelta,
+} from './dto/session-events.dto.js';
 import type {
   RoomModeDto,
   RosterEntryDto,
@@ -26,6 +31,18 @@ export interface SessionRealtimePort {
   roomState(meetingId: string, room: SessionRoomDto): void;
   /** The sweeper removed phantom participants (FR-027/SC-012). */
   rosterReconciled(meetingId: string, removed: string[]): void;
+  // --- Feature 005 — screen-share push events (screen-share-realtime.md) ------
+  /** The committed share-state delta (mode/spotlight/active-share) → whole room. */
+  shareState(meetingId: string, delta: ShareStateDelta): void;
+  /** A share started → whole room (the presenter + content type). */
+  shareStarted(meetingId: string, payload: ShareStartedPayload): void;
+  /** A share stopped → whole room. */
+  shareStopped(
+    meetingId: string,
+    payload: { shareEventId: string; endReason: string },
+  ): void;
+  /** A pending request → the STAFF room ONLY (default-deny on the wire, FR-010). */
+  shareRequest(meetingId: string, payload: ShareRequestPayload): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

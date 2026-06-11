@@ -3,14 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { io, type Socket } from 'socket.io-client';
 import { apiBaseUrl } from './use-auth';
 import { sessionQueryKeys } from './use-session-room';
+import { shareQueryKeys } from './use-screen-share';
 
 /**
- * T077 — session real-time push hook (R8/R12). A thin `socket.io-client`
- * connection to the push-only `/session` namespace: it subscribes to the meeting
- * room, sends periodic heartbeats (so the reconcile sweeper does not drop a live
- * participant), and on each committed delta INVALIDATES the TanStack Query cache
- * so the room/roster refetch the authoritative REST state (the socket is a hint;
- * REST is the reconciliation). The socket carries NO mutations.
+ * T077/T053 — session real-time push hook (R8/R12, US1–US4). A thin
+ * `socket.io-client` connection to the push-only `/session` namespace: it
+ * subscribes to the meeting room, sends periodic heartbeats (so the reconcile
+ * sweeper does not drop a live participant), and on each committed delta
+ * INVALIDATES the TanStack Query cache so the room/roster/share-state refetch the
+ * authoritative REST state (the socket is a hint; REST is the reconciliation). The
+ * socket carries NO mutations.
  *
  * Optional: when no token is available or realtime is disabled, this hook is a
  * no-op and the REST poll remains the fallback (FR-030). Tests exercise the views
@@ -24,6 +26,20 @@ const DELTA_EVENTS = [
   'session:mode_changed',
   'session:room_state',
   'session:roster_reconciled',
+] as const;
+
+/**
+ * The four screen-share push events (feature 005, push-only — not in the OpenAPI
+ * contract). Each invalidates the share-state query so the room/host views refetch
+ * `GET /session/:meetingId/share`. `share_request` rides the staff room only (the
+ * host receives another participant's request; participants never do — default-deny
+ * on the wire). Spotlight changes ride `share_state` (no separate event).
+ */
+const SHARE_DELTA_EVENTS = [
+  'session:share_state',
+  'session:share_started',
+  'session:share_stopped',
+  'session:share_request',
 ] as const;
 
 export interface SessionSocketOptions {
@@ -55,12 +71,19 @@ export function useSessionSocket({
     const invalidate = (): void => {
       void queryClient.invalidateQueries({ queryKey: [sessionQueryKeys.room] });
     };
+    // A share delta reconciles the share-state query (the room/host share views).
+    const invalidateShare = (): void => {
+      void queryClient.invalidateQueries({ queryKey: [shareQueryKeys.share] });
+    };
 
     socket.on('connect', () => {
       socket.emit('session:subscribe', { meetingId });
     });
     for (const event of DELTA_EVENTS) {
       socket.on(event, invalidate);
+    }
+    for (const event of SHARE_DELTA_EVENTS) {
+      socket.on(event, invalidateShare);
     }
 
     const heartbeat = setInterval(() => {

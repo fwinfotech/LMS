@@ -202,7 +202,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -225,6 +225,10 @@ describe('createTenantClient', () => {
       // Feature 004.
       'MediaSession',
       'ParticipantMediaState',
+      // Feature 005.
+      'ScreenShareState',
+      'ScreenShareGrant',
+      'ScreenShareEvent',
     ].sort());
   });
 
@@ -793,6 +797,146 @@ describe('createTenantClient — feature 004 media models', () => {
     const updated = await tenantA.participantMediaState.updateMany({
       where: { id: stateBId },
       data: { connectionState: 'DISCONNECTED' },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+describe('createTenantClient — feature 005 screen-share models (T007)', () => {
+  const run5 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let stateAId: string;
+  let stateBId: string;
+  let grantBId: string;
+  let eventBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `s5-a-${run5}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `s5-b-${run5}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `S5 Org A ${run5}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `S5 Org B ${run5}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `S5 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const session = await prisma.mediaSession.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          roomName: `s5_org_${orgId}__mtg_${meeting.id}`,
+        },
+      });
+      const state = await prisma.screenShareState.create({
+        data: { organizationId: orgId, mediaSessionId: session.id },
+      });
+      const grant = await prisma.screenShareGrant.create({
+        data: {
+          organizationId: orgId,
+          screenShareStateId: state.id,
+          resolvedIdentityKey: `acct:${acctId}`,
+          grantedByAccountId: acctId,
+        },
+      });
+      const event = await prisma.screenShareEvent.create({
+        data: {
+          organizationId: orgId,
+          screenShareStateId: state.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          eventType: 'STARTED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          contentType: 'SCREEN',
+          correlationId: `seed-${ref}`,
+        },
+      });
+      if (ref === 'A') {
+        stateAId = state.id;
+      } else {
+        stateBId = state.id;
+        grantBId = grant.id;
+        eventBId = event.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.screenShareEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.screenShareGrant.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.screenShareState.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each share model', async () => {
+    expect((await tenantA.screenShareState.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.screenShareGrant.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.screenShareEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.screenShareState.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign share rows invisible (404-shaped)', async () => {
+    expect(await tenantA.screenShareState.findUnique({ where: { id: stateBId } })).toBeNull();
+    expect(await tenantA.screenShareGrant.findUnique({ where: { id: grantBId } })).toBeNull();
+    expect(await tenantA.screenShareEvent.findUnique({ where: { id: eventBId } })).toBeNull();
+    expect(stateAId).not.toBe(stateBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a share model', async () => {
+    await expect(
+      tenantA.screenShareEvent.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.screenShareGrant.create({
+        data: {
+          organizationId: orgBId,
+          screenShareStateId: stateBId,
+          resolvedIdentityKey: `acct:sneaky-${run5}`,
+          grantedByAccountId: acctBId,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign share rows', async () => {
+    const updated = await tenantA.screenShareGrant.updateMany({
+      where: { id: grantBId },
+      data: { revokedAt: new Date() },
     });
     expect(updated.count).toBe(0);
   });

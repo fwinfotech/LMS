@@ -1583,6 +1583,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the authoritative share state (FR-024) */
+        get: operations["ScreenShareController_getShareState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a screen/window/tab share — default-deny, one-active-share (FR-001/FR-005/FR-014) */
+        post: operations["ScreenShareController_startShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a share — presenter (own) or host (any), idempotent (FR-003/FR-008) */
+        post: operations["ScreenShareController_stopShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/spotlight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the presenter spotlight — host-only, LWW, recorded (FR-017/FR-019) */
+        post: operations["ScreenShareController_setSpotlight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request to share — notifies the host (FR-010/FR-013) */
+        post: operations["ScreenShareController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/request/{shareEventId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Host grants or denies a pending request (FR-011) */
+        post: operations["ScreenShareController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/request/{shareEventId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Requester cancels a pending request (FR-012) */
+        post: operations["ScreenShareController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/permission/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the general share policy — host-only, recorded (FR-007) */
+        post: operations["ScreenShareAdminController_setPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/permission/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grant a participant standing share permission — host-only (FR-007) */
+        post: operations["ScreenShareAdminController_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/share/permission/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a participant share permission + stop their in-progress share — host-only (FR-007) */
+        post: operations["ScreenShareAdminController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2647,6 +2817,172 @@ export interface components {
             mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
             roster: components["schemas"]["RosterEntryDto"][];
             connectedCount: number;
+        };
+        ActiveShareDto: {
+            /** Format: uuid */
+            shareEventId: string;
+            /** Format: uuid */
+            presenterParticipantId: string;
+            presenterDisplayName: string;
+            /** @enum {string} */
+            contentType: "SCREEN" | "WINDOW" | "TAB";
+            /** Format: date-time */
+            startedAt: string;
+        };
+        PendingShareRequestDto: {
+            /** Format: uuid */
+            shareEventId: string;
+            /** Format: uuid */
+            requesterParticipantId: string;
+            requesterDisplayName: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        ShareStateDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            mediaSessionId: string | null;
+            /** @enum {string} */
+            permissionMode: "HOST_ONLY" | "EXPLICIT_GRANT" | "ALL_PARTICIPANTS";
+            maxConcurrentShares: number;
+            /** @description Does the CALLER have permission to start now? */
+            canShare: boolean;
+            activeShare: components["schemas"]["ActiveShareDto"] | null;
+            /** Format: uuid */
+            spotlightParticipantId: string | null;
+            /** @description 008 seam; false here */
+            recordingActive: boolean;
+            /** @description HOST-only; empty for non-host */
+            pendingRequests: components["schemas"]["PendingShareRequestDto"][];
+        };
+        StartShareDto: {
+            /** @description guest_session or meeting_host JWT */
+            sessionToken: string;
+            /**
+             * @description chosen source kind (from getDisplayMedia)
+             * @enum {string}
+             */
+            contentType: "SCREEN" | "WINDOW" | "TAB";
+        };
+        StartShareResponseDto: {
+            /** Format: uuid */
+            shareEventId: string;
+            /** Format: uuid */
+            presenterParticipantId: string;
+            /** @enum {string} */
+            contentType: "SCREEN" | "WINDOW" | "TAB";
+            /** Format: date-time */
+            startedAt: string;
+            /** @description augmented credential WITH screen-share publish (redacted in logs) */
+            mediaToken: string;
+            /** @description in-region SFU URL; null in dev/test */
+            serverUrl: string | null;
+            /**
+             * Format: uuid
+             * @description set when this start took over a prior share
+             */
+            replacedShareEventId: string | null;
+        };
+        StopShareDto: {
+            /** @description presenter (own) OR host (any) */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description host targets a specific active share; omitted = caller own / single active
+             */
+            shareEventId?: string;
+        };
+        SetSpotlightDto: {
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description participant to spotlight; null = clear
+             */
+            spotlightParticipantId: string | null;
+        };
+        SpotlightDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            spotlightParticipantId: string | null;
+            /** Format: uuid */
+            previousParticipantId: string | null;
+            /** @description host:<accountId> */
+            changedByActor: string;
+            /** Format: date-time */
+            changedAt: string;
+            correlationId: string;
+        };
+        RequestShareDto: {
+            sessionToken: string;
+        };
+        ShareRequestDto: {
+            /** Format: uuid */
+            shareEventId: string;
+            /** Format: uuid */
+            requesterParticipantId: string;
+            /** @enum {string} */
+            requestState: "PENDING" | "GRANTED" | "DENIED" | "CANCELLED";
+            /** Format: date-time */
+            requestedAt: string;
+            /** @description host:<accountId> who decided */
+            decidedByActor?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        DecideShareRequestDto: {
+            sessionToken: string;
+            /** @enum {string} */
+            decision: "GRANT" | "DENY";
+        };
+        CancelShareRequestDto: {
+            sessionToken: string;
+        };
+        SetSharePolicyDto: {
+            sessionToken: string;
+            /** @enum {string} */
+            permissionMode: "HOST_ONLY" | "EXPLICIT_GRANT" | "ALL_PARTICIPANTS";
+        };
+        SharePolicyDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            permissionMode: "HOST_ONLY" | "EXPLICIT_GRANT" | "ALL_PARTICIPANTS";
+            /** @enum {string} */
+            previousPermissionMode: "HOST_ONLY" | "EXPLICIT_GRANT" | "ALL_PARTICIPANTS";
+            /** @description host:<accountId> */
+            changedByActor: string;
+            /** Format: date-time */
+            changedAt: string;
+            correlationId: string;
+        };
+        GrantSharePermissionDto: {
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description the participant to authorize
+             */
+            participantId: string;
+        };
+        SharePermissionGrantDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            participantId: string;
+            resolvedIdentityKey: string;
+            /** @description host:<accountId> */
+            grantedByActor: string;
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            correlationId: string;
+        };
+        RevokeSharePermissionDto: {
+            sessionToken: string;
+            /** Format: uuid */
+            participantId: string;
         };
         HealthResponseDto: {
             /**
@@ -5128,6 +5464,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionRosterDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_getShareState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareStateDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_startShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartShareDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartShareResponseDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_stopShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopShareDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ScreenShareController_setSpotlight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSpotlightDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpotlightDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestShareDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareRequestDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                shareEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideShareRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareRequestDto"];
+                };
+            };
+        };
+    };
+    ScreenShareController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                shareEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelShareRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareRequestDto"];
+                };
+            };
+        };
+    };
+    ScreenShareAdminController_setPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSharePolicyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePolicyDto"];
+                };
+            };
+        };
+    };
+    ScreenShareAdminController_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantSharePermissionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePermissionGrantDto"];
+                };
+            };
+        };
+    };
+    ScreenShareAdminController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeSharePermissionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePermissionGrantDto"];
                 };
             };
         };

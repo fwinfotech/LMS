@@ -136,6 +136,36 @@ export const MEDIA_ACTIONS = [
 
 export type MediaAction = (typeof MEDIA_ACTIONS)[number];
 
+/**
+ * Feature 005 — screen sharing & visual collaboration (data-model.md
+ * ScreenShareEventType, contracts/errors.md "Audit linkage"). Every TRUST-RELEVANT
+ * share action is audited: start (with content type) / stop / takeover, the
+ * request flow (request/grant/deny/cancel), host permission control
+ * (grant/revoke/policy), the room spotlight change, and the three default-deny
+ * denials (start / spotlight / permission). Routine per-viewer pin/unpin is
+ * telemetry, NOT audit (FR-030, the 004 audit-vs-telemetry split). Emitted through
+ * the same {@link AuditPort}; the API recorder's runtime allowlist must include
+ * these (see audit-recorder.service.ts).
+ */
+export const SCREEN_SHARE_ACTIONS = [
+  'screen_share.started',
+  'screen_share.stopped',
+  'screen_share.taken_over',
+  'screen_share.requested',
+  'screen_share.request_granted',
+  'screen_share.request_denied',
+  'screen_share.request_cancelled',
+  'screen_share.permission_granted',
+  'screen_share.permission_revoked',
+  'screen_share.policy_changed',
+  'screen_share.spotlight_changed',
+  'screen_share.start_denied',
+  'screen_share.spotlight_denied',
+  'screen_share.permission_denied',
+] as const;
+
+export type ScreenShareAction = (typeof SCREEN_SHARE_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -152,7 +182,12 @@ export interface AuditEventInput {
   actorType: AuditActorKind;
   actorAccountId?: string | null;
   actorGuestId?: string | null;
-  action: IdentityAccessAction | MeetingAction | LobbyAction | MediaAction;
+  action:
+    | IdentityAccessAction
+    | MeetingAction
+    | LobbyAction
+    | MediaAction
+    | ScreenShareAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;

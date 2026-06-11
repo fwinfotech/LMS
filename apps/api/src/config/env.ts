@@ -114,6 +114,14 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // --- Screen sharing & visual collaboration (feature 005, FR-016/FR-018) -----
+  /** Maximum simultaneous screen shares per room. 1 at MVP; N>1 needs no reshape. */
+  SCREEN_SHARE_MAX_CONCURRENT: z.coerce.number().int().min(1).default(1),
+  /** Auto-raise the presenter to the room spotlight on share-start (off by default). */
+  SCREEN_SHARE_AUTO_SPOTLIGHT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -141,6 +149,8 @@ export interface ApiEnv {
   readonly mediaReconnectWindowSec: number;
   readonly mediaLowBandwidthSustainedSec: number;
   readonly sessionRealtimeEnabled: boolean;
+  readonly screenShareMaxConcurrent: number;
+  readonly screenShareAutoSpotlight: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -198,6 +208,8 @@ export function loadApiEnv(): ApiEnv {
     mediaReconnectWindowSec: env.MEDIA_RECONNECT_WINDOW_SEC,
     mediaLowBandwidthSustainedSec: env.MEDIA_LOW_BANDWIDTH_SUSTAINED_SEC,
     sessionRealtimeEnabled: env.SESSION_REALTIME_ENABLED,
+    screenShareMaxConcurrent: env.SCREEN_SHARE_MAX_CONCURRENT,
+    screenShareAutoSpotlight: env.SCREEN_SHARE_AUTO_SPOTLIGHT,
   };
   return cached;
 }

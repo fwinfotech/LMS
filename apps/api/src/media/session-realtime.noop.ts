@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { ParticipantStateDelta } from './dto/session-events.dto.js';
+import type {
+  ParticipantStateDelta,
+  ShareRequestPayload,
+  ShareStartedPayload,
+  ShareStateDelta,
+} from './dto/session-events.dto.js';
 import type {
   RoomModeDto,
   RosterEntryDto,
@@ -39,5 +44,24 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   rosterReconciled(meetingId: string, removed: string[]): void {
     void meetingId;
     void removed;
+  }
+  shareState(meetingId: string, delta: ShareStateDelta): void {
+    void meetingId;
+    void delta;
+  }
+  shareStarted(meetingId: string, payload: ShareStartedPayload): void {
+    void meetingId;
+    void payload;
+  }
+  shareStopped(
+    meetingId: string,
+    payload: { shareEventId: string; endReason: string },
+  ): void {
+    void meetingId;
+    void payload;
+  }
+  shareRequest(meetingId: string, payload: ShareRequestPayload): void {
+    void meetingId;
+    void payload;
   }
 }

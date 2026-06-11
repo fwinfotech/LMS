@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { ParticipantStateDelta } from '../src/media/dto/session-events.dto.js';
+import type {
+  ParticipantStateDelta,
+  ShareRequestPayload,
+  ShareStartedPayload,
+  ShareStateDelta,
+} from '../src/media/dto/session-events.dto.js';
 import type {
   RoomModeDto,
   RosterEntryDto,
@@ -40,6 +45,13 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   readonly modes: { meetingId: string; mode: RoomModeDto }[] = [];
   readonly rooms: { meetingId: string; room: SessionRoomDto }[] = [];
   readonly reconciled: { meetingId: string; removed: string[] }[] = [];
+  readonly shareStates: { meetingId: string; delta: ShareStateDelta }[] = [];
+  readonly shareStarts: { meetingId: string; payload: ShareStartedPayload }[] = [];
+  readonly shareStops: {
+    meetingId: string;
+    payload: { shareEventId: string; endReason: string };
+  }[] = [];
+  readonly shareRequests: { meetingId: string; payload: ShareRequestPayload }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -58,6 +70,21 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }
   rosterReconciled(meetingId: string, removed: string[]): void {
     this.reconciled.push({ meetingId, removed });
+  }
+  shareState(meetingId: string, delta: ShareStateDelta): void {
+    this.shareStates.push({ meetingId, delta });
+  }
+  shareStarted(meetingId: string, payload: ShareStartedPayload): void {
+    this.shareStarts.push({ meetingId, payload });
+  }
+  shareStopped(
+    meetingId: string,
+    payload: { shareEventId: string; endReason: string },
+  ): void {
+    this.shareStops.push({ meetingId, payload });
+  }
+  shareRequest(meetingId: string, payload: ShareRequestPayload): void {
+    this.shareRequests.push({ meetingId, payload });
   }
 }
 
@@ -218,6 +245,163 @@ export async function readStaffRoster(
   token: string,
 ) {
   return api(h, 'GET', `/orgs/${org.orgId}/session/${meetingId}/roster`, { token });
+}
+
+// --- feature 005 screen-share REST helpers -----------------------------------
+
+/** Bring a host onto the media plane so they are a roster participant (presenter). */
+export async function connectedHost(
+  h: Harness,
+  org: TestOrg,
+  ownerToken: string,
+): Promise<{ meeting: CreatedMeeting; hostToken: string; participantId: string }> {
+  const { meeting, hostToken } = await admittedHost(h, org, ownerToken);
+  await mintMediaToken(h, hostToken);
+  await connectSession(h, hostToken, meeting.id);
+  const session = await h.prisma.mediaSession.findFirstOrThrow({
+    where: { meetingId: meeting.id },
+  });
+  const row = await h.prisma.participantMediaState.findFirstOrThrow({
+    where: { mediaSessionId: session.id, accountId: { not: null } },
+  });
+  return { meeting, hostToken, participantId: row.id };
+}
+
+/** Bring an admitted participant onto the media plane (connected roster member). */
+export async function connectedParticipant(
+  h: Harness,
+  org: TestOrg,
+  ownerToken: string,
+  displayName = 'Sharer',
+): Promise<{ meeting: CreatedMeeting; sessionToken: string; participantId: string }> {
+  const { meeting, sessionToken } = await admittedParticipant(h, org, ownerToken, displayName);
+  await mintMediaToken(h, sessionToken);
+  await connectSession(h, sessionToken, meeting.id);
+  const session = await h.prisma.mediaSession.findFirstOrThrow({
+    where: { meetingId: meeting.id },
+  });
+  const row = await h.prisma.participantMediaState.findFirstOrThrow({
+    where: { mediaSessionId: session.id, displayName },
+  });
+  return { meeting, sessionToken, participantId: row.id };
+}
+
+/** Add another admitted+connected participant to an existing meeting. */
+export async function joinParticipant(
+  h: Harness,
+  meeting: CreatedMeeting,
+  displayName: string,
+): Promise<{ sessionToken: string; participantId: string }> {
+  const sessionToken = await participantSession(h, meeting, displayName);
+  await beginArrival(h, sessionToken);
+  await mintMediaToken(h, sessionToken);
+  await connectSession(h, sessionToken, meeting.id);
+  const session = await h.prisma.mediaSession.findFirstOrThrow({
+    where: { meetingId: meeting.id },
+  });
+  const row = await h.prisma.participantMediaState.findFirstOrThrow({
+    where: { mediaSessionId: session.id, displayName },
+  });
+  return { sessionToken, participantId: row.id };
+}
+
+export async function getShare(h: Harness, sessionToken: string, meetingId: string) {
+  return api(h, 'GET', `/session/${meetingId}/share`, { token: sessionToken });
+}
+
+export async function startShare(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  contentType: 'SCREEN' | 'WINDOW' | 'TAB' = 'SCREEN',
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/start`, {
+    body: { sessionToken, contentType },
+  });
+}
+
+export async function stopShare(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  shareEventId?: string,
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/stop`, {
+    body: { sessionToken, ...(shareEventId !== undefined ? { shareEventId } : {}) },
+  });
+}
+
+export async function setSharePolicy(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  permissionMode: 'HOST_ONLY' | 'EXPLICIT_GRANT' | 'ALL_PARTICIPANTS',
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/permission/policy`, {
+    body: { sessionToken, permissionMode },
+  });
+}
+
+export async function grantSharePermission(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  participantId: string,
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/permission/grant`, {
+    body: { sessionToken, participantId },
+  });
+}
+
+export async function revokeSharePermission(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  participantId: string,
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/permission/revoke`, {
+    body: { sessionToken, participantId },
+  });
+}
+
+export async function requestShare(h: Harness, sessionToken: string, meetingId: string) {
+  return api(h, 'POST', `/session/${meetingId}/share/request`, {
+    body: { sessionToken },
+  });
+}
+
+export async function decideShareRequest(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  shareEventId: string,
+  decision: 'GRANT' | 'DENY',
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/request/${shareEventId}/decision`, {
+    body: { sessionToken, decision },
+  });
+}
+
+export async function cancelShareRequest(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  shareEventId: string,
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/request/${shareEventId}/cancel`, {
+    body: { sessionToken },
+  });
+}
+
+export async function setSpotlight(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  spotlightParticipantId: string | null,
+) {
+  return api(h, 'POST', `/session/${meetingId}/share/spotlight`, {
+    body: { sessionToken, spotlightParticipantId },
+  });
 }
 
 /** Re-export common meeting helpers used by media specs. */

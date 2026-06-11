@@ -104,6 +104,18 @@ export type {
   MediaSession,
   ParticipantMediaState,
 } from './generated/prisma/client.js';
+
+// Feature 005 — screen sharing & visual collaboration.
+export {
+  ScreenSharePermissionMode,
+  ScreenShareContentType,
+  ScreenShareEventType,
+} from './generated/prisma/client.js';
+export type {
+  ScreenShareState,
+  ScreenShareGrant,
+  ScreenShareEvent,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

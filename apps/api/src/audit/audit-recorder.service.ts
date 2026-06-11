@@ -5,6 +5,7 @@ import {
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
+  SCREEN_SHARE_ACTIONS,
   type AuditEventInput,
   type AuditPort,
 } from '@repo/shared';
@@ -19,6 +20,7 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   ...MEETING_ACTIONS,
   ...LOBBY_ACTIONS,
   ...MEDIA_ACTIONS,
+  ...SCREEN_SHARE_ACTIONS,
 ]);
 
 /**

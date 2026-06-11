@@ -3,6 +3,7 @@ import {
   ConnectionState,
   Room,
   RoomEvent,
+  Track,
 } from 'livekit-client';
 
 /**
@@ -16,7 +17,10 @@ import {
  */
 
 export type { Room };
-export { ConnectionQuality, ConnectionState, RoomEvent };
+export { ConnectionQuality, ConnectionState, RoomEvent, Track };
+
+/** Wire content-type for the API, derived from the browser display surface. */
+export type ShareContentType = 'SCREEN' | 'WINDOW' | 'TAB';
 
 /** Create a Room instance (adaptive stream + dynacast for bandwidth, R3). */
 export function createRoom(): Room {
@@ -59,4 +63,57 @@ export async function disconnectRoom(room: Room): Promise<void> {
  */
 export async function setNoiseSuppression(room: Room, enabled: boolean): Promise<void> {
   await room.localParticipant.setMicrophoneEnabled(true, { noiseSuppression: enabled });
+}
+
+/**
+ * T055 — start a local screen-share capture (US1). Opens the browser
+ * `getDisplayMedia` picker (screen / window / tab) and publishes the chosen
+ * source as a screen-share track DISTINCT from the camera. Returns the content
+ * type the browser reported (the `displaySurface` of the captured track) so the
+ * control plane can record what kind of source was shared. Mocked at this module
+ * boundary in tests (no real screen capture); never reached when serverUrl is
+ * null (no live SFU — the caller mocks the share).
+ *
+ * If the user cancels the picker or denies the capture permission the SDK rejects;
+ * the caller treats that as "no share started" (a client-side condition, never an
+ * authorization denial — Edge Cases).
+ */
+export async function startScreenShare(room: Room): Promise<ShareContentType> {
+  const publication = await room.localParticipant.setScreenShareEnabled(true, {
+    video: true,
+    audio: false,
+  });
+  const settings = publication?.track?.mediaStreamTrack.getSettings();
+  return mapDisplaySurface(settings?.displaySurface);
+}
+
+/** Stop and unpublish the local screen-share track (US1). Mocked in tests. */
+export async function stopScreenShare(room: Room): Promise<void> {
+  await room.localParticipant.setScreenShareEnabled(false);
+}
+
+/**
+ * The active REMOTE screen-share track in the room, if any (US1 delivery — the
+ * presenter's shared content as seen by a viewer, distinct from their camera).
+ * Returns null when no remote participant is sharing. Mocked in tests.
+ */
+export function getRemoteShareTrackId(room: Room): string | null {
+  for (const participant of room.remoteParticipants.values()) {
+    const pub = participant.getTrackPublication(Track.Source.ScreenShare);
+    if (pub?.trackSid !== undefined) return pub.trackSid;
+  }
+  return null;
+}
+
+/** Map a W3C `displaySurface` to the wire content type. Tab/browser → TAB. */
+function mapDisplaySurface(surface: string | undefined): ShareContentType {
+  switch (surface) {
+    case 'window':
+      return 'WINDOW';
+    case 'browser':
+      return 'TAB';
+    case 'monitor':
+    default:
+      return 'SCREEN';
+  }
 }

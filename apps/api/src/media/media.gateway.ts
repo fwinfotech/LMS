@@ -13,7 +13,12 @@ import type { Server, Socket } from 'socket.io';
 import { TokenService } from '../auth/token.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
-import type { ParticipantStateDelta } from './dto/session-events.dto.js';
+import type {
+  ParticipantStateDelta,
+  ShareRequestPayload,
+  ShareStartedPayload,
+  ShareStateDelta,
+} from './dto/session-events.dto.js';
 import type {
   RoomModeDto,
   RosterEntryDto,
@@ -135,6 +140,25 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
   }
   rosterReconciled(meetingId: string, removed: string[]): void {
     this.emit(sessionRoom(meetingId), 'session:roster_reconciled', { removed });
+  }
+
+  // --- Feature 005 — screen-share push events (screen-share-realtime.md) ------
+
+  shareState(meetingId: string, delta: ShareStateDelta): void {
+    this.emit(sessionRoom(meetingId), 'session:share_state', delta);
+  }
+  shareStarted(meetingId: string, payload: ShareStartedPayload): void {
+    this.emit(sessionRoom(meetingId), 'session:share_started', payload);
+  }
+  shareStopped(
+    meetingId: string,
+    payload: { shareEventId: string; endReason: string },
+  ): void {
+    this.emit(sessionRoom(meetingId), 'session:share_stopped', payload);
+  }
+  /** A pending request goes to the STAFF room ONLY — a participant never sees another's request. */
+  shareRequest(meetingId: string, payload: ShareRequestPayload): void {
+    this.emit(staffRoom(meetingId), 'session:share_request', payload);
   }
 
   // --- internals ------------------------------------------------------------
