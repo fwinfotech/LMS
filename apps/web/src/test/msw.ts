@@ -118,3 +118,57 @@ export function testJoinLink(
     ...overrides,
   };
 }
+
+/** A contract-shaped ArrivalViewDto (host/assistant queue row) for tests. */
+export function testArrivalView(
+  overrides: Partial<components['schemas']['ArrivalViewDto']> = {},
+): components['schemas']['ArrivalViewDto'] {
+  return {
+    id: 'a2b054a0-0000-4000-8000-000000000040',
+    claimedDisplayName: 'Asha Client',
+    reasonForVisit: 'Follow-up appointment',
+    inviteStatus: 'UNKNOWN',
+    arrivedAt: '2026-06-20T10:30:00.000Z',
+    waitingMs: 120000,
+    state: 'WAITING',
+    flags: [],
+    decision: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped ArrivalSelfDto (participant own status) for tests. */
+export function testArrivalSelf(
+  overrides: Partial<components['schemas']['ArrivalSelfDto']> = {},
+): components['schemas']['ArrivalSelfDto'] {
+  return {
+    id: 'a2b054a0-0000-4000-8000-000000000040',
+    state: 'WAITING',
+    inviteStatus: 'UNKNOWN',
+    reasonForVisit: 'Follow-up appointment',
+    arrivedAt: '2026-06-20T10:30:00.000Z',
+    admittedAt: null,
+    readmission: false,
+    positionInQueue: 1,
+    mediaHandoff: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped RoomStateDto for tests. */
+export function testRoomState(
+  overrides: Partial<components['schemas']['RoomStateDto']> = {},
+): components['schemas']['RoomStateDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    admissionPolicy: 'WAITING_ROOM',
+    locked: false,
+    lockedAt: null,
+    lockedByAccountId: null,
+    hostPresent: true,
+    waitingCount: 1,
+    admittedCount: 0,
+    capacity: null,
+    ...overrides,
+  };
+}

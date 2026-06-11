@@ -51,6 +51,11 @@ export const PERMISSIONS = [
   'meeting:cancel',
   'meeting:delegate:manage',
   'meeting:schedule:delegated',
+  // Feature 003 — lobby, waiting room & admission control (R5/FR-031).
+  'lobby:read',
+  'lobby:admit',
+  'lobby:lock',
+  'lobby:policy:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -90,6 +95,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'meeting:update',
     'meeting:cancel',
     'meeting:delegate:manage',
+    'lobby:read',
+    'lobby:admit',
+    'lobby:lock',
+    'lobby:policy:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -113,6 +122,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'meeting:update',
     'meeting:cancel',
     'meeting:delegate:manage',
+    'lobby:read',
+    'lobby:admit',
+    'lobby:lock',
+    'lobby:policy:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -125,6 +138,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'meeting:read',
     'meeting:update',
     'meeting:cancel',
+    // HOST owns the lobby for own meetings (own-scope at the service layer, R5).
+    'lobby:read',
+    'lobby:admit',
+    'lobby:lock',
+    'lobby:policy:manage',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -136,6 +154,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'meeting:create',
     'meeting:update',
     'meeting:cancel',
+    // ASSISTANT holds read+admit so the role-only guard admits it; the live
+    // pre-screening grant is the service-layer gate (R5), exactly like delegated
+    // scheduling. NOT lobby:lock / lobby:policy:manage.
+    'lobby:read',
+    'lobby:admit',
   ]),
   PARTICIPANT: new Set<Permission>([]),
   AUDITOR: new Set<Permission>([
@@ -173,6 +196,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   'meeting:update',
   'meeting:cancel',
   'meeting:delegate:manage',
+  // Feature 003 — lobby mutating permissions (NOT privileged: no MFA step-up,
+  // the host may hold a meeting_host session token, R5).
+  'lobby:admit',
+  'lobby:lock',
+  'lobby:policy:manage',
 ]);
 
 /**

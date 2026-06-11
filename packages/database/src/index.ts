@@ -77,6 +77,22 @@ export type {
   RecurrenceRule,
   ReminderScheduleEntry,
 } from './generated/prisma/client.js';
+
+// Feature 003 — lobby, waiting room & admission control.
+export {
+  AutoAdmitOutcome,
+  InviteStatus,
+  LobbyAdmissionKind,
+  LobbyArrivalState,
+  LobbyDecisionActorType,
+} from './generated/prisma/client.js';
+export type {
+  AutoAdmitRule,
+  LobbyArrival,
+  LobbyArrivalFlag,
+  LobbyRoom,
+  PreScreeningGrant,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

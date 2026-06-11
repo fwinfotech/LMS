@@ -105,3 +105,35 @@ export function testMeetingSummary(
     ...overrides,
   };
 }
+
+/** A contract-shaped AutoAdmitRuleDto for tests (feature 003). */
+export function testAutoAdmitRule(
+  overrides: Partial<components['schemas']['AutoAdmitRuleDto']> = {},
+): components['schemas']['AutoAdmitRuleDto'] {
+  return {
+    id: 'd2c054a0-0000-4000-8000-000000000060',
+    scope: 'ORG',
+    meetingId: null,
+    matchRole: 'ASSISTANT',
+    matchInviteStatus: null,
+    outcome: 'ADMIT',
+    enabled: true,
+    createdAt: '2026-06-11T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped PreScreeningGrantDto for tests (feature 003). */
+export function testPreScreeningGrant(
+  overrides: Partial<components['schemas']['PreScreeningGrantDto']> = {},
+): components['schemas']['PreScreeningGrantDto'] {
+  return {
+    id: 'd3d054a0-0000-4000-8000-000000000070',
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    assistantAccountId: '7d8b54a0-0000-4000-8000-000000000003',
+    grantedByAccountId: '7d8b54a0-0000-4000-8000-000000000001',
+    createdAt: '2026-06-11T00:00:00.000Z',
+    revokedAt: null,
+    ...overrides,
+  };
+}

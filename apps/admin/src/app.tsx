@@ -8,6 +8,7 @@ import { MembersPage } from './pages/members';
 import { MemberDetailPage } from './pages/members/member-detail';
 import { AccessHistoryPage } from './pages/members/access-history';
 import { SettingsPage } from './pages/settings';
+import { AutoAdmitPage } from './pages/settings/auto-admit';
 import { AuditPage } from './pages/audit';
 import { AdminMeetingsPage } from './pages/meetings';
 import { DelegationsPage } from './pages/delegations';
@@ -36,6 +37,7 @@ export function App() {
             element={<AccessHistoryPage />}
           />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/auto-admit" element={<AutoAdmitPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/meetings" element={<AdminMeetingsPage />} />
           <Route path="/delegations" element={<DelegationsPage />} />

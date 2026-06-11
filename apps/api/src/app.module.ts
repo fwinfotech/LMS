@@ -22,6 +22,7 @@ import { EmailModule } from './email/email.module.js';
 import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
+import { LobbyModule } from './lobby/lobby.module.js';
 import { MeetingsModule } from './meetings/meetings.module.js';
 import { MembershipsModule } from './memberships/memberships.module.js';
 import { MfaModule } from './mfa/mfa.module.js';
@@ -105,6 +106,7 @@ import { RbacModule } from './rbac/rbac.module.js';
     InvitationsModule,
     GuestsModule,
     MeetingsModule,
+    LobbyModule,
     HealthModule,
   ],
   providers: [

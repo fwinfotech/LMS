@@ -177,6 +177,12 @@ model Organization {
   joinLinks          JoinLink[]
   reminderEntries    ReminderScheduleEntry[]
   meetingDelegations MeetingDelegation[]
+  // Feature 003 back-relations (additive).
+  lobbyRooms         LobbyRoom[]
+  lobbyArrivals      LobbyArrival[]
+  lobbyArrivalFlags  LobbyArrivalFlag[]
+  autoAdmitRules     AutoAdmitRule[]
+  preScreeningGrants PreScreeningGrant[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -269,6 +275,7 @@ model GuestIdentity {
 
   organization      Organization           @relation(fields: [organizationId], references: [id])
   joinAuthorization GuestJoinAuthorization @relation(fields: [joinAuthorizationId], references: [id])
+  lobbyArrivals     LobbyArrival[] // feature 003 (back-relation for guestIdentityId FK)
 
   @@index([organizationId, meetingRef])
   @@index([joinAuthorizationId])
@@ -371,6 +378,7 @@ model Meeting {
   recurrenceRule RecurrenceRule?
   occurrences    MeetingOccurrence[]
   joinLinks      JoinLink[]
+  lobbyRoom      LobbyRoom? // feature 003 (1:1, additive)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -489,4 +497,161 @@ model MeetingDelegation {
   @@unique([organizationId, hostAccountId, assistantAccountId]) // one live grant per (host, assistant)
   @@index([organizationId, assistantAccountId])
   @@index([organizationId, hostAccountId])
+}
+
+// =============================================================================
+// Feature 003 — Lobby, waiting room & admission control (additive, data-model.md)
+// =============================================================================
+
+enum LobbyArrivalState {
+  WAITING // held; not connected to the session (FR-001)
+  ADMITTED // admission decided yes; handed off toward media (feature 004, C7)
+  DENIED // refused; needs a fresh explicit approval to return (FR-008/FR-009)
+  LEFT // abandoned the waiting room or swept idle (FR-005, R12)
+}
+
+enum LobbyAdmissionKind {
+  MANUAL_HOST // a host admitted (FR-006/FR-007)
+  MANUAL_ASSISTANT // a granted assistant admitted on the host's behalf (FR-019b)
+  AUTO_RULE // an auto-admit rule matched (FR-016) — actor is SYSTEM in audit
+  READMISSION // previously-admitted reconnect within the window (FR-023, C3)
+}
+
+enum LobbyDecisionActorType {
+  HOST
+  ASSISTANT
+  OWNER_ADMIN
+  SYSTEM // automatic (rule) admission
+}
+
+enum InviteStatus {
+  INVITED // recognized invitee / org member by role (R4)
+  UNKNOWN // valid link-holder, not recognized — and INDETERMINATE→UNKNOWN (FR-018a)
+}
+
+enum AutoAdmitOutcome {
+  ADMIT // matching arrivals admitted automatically (FR-016)
+  HOLD // explicit hold/deny condition — wins over ADMIT (FR-018, C1)
+}
+
+/// LobbyRoom — admission state of a meeting's room (FR-011..FR-015, FR-003).
+model LobbyRoom {
+  id                String    @id @default(uuid())
+  organizationId    String // tenant boundary (FR-032)
+  meetingId         String    @unique // one room per meeting
+  admissionPolicy   String    @default("WAITING_ROOM") // "WAITING_ROOM" | "OPEN" (snapshot from Meeting, FR-003)
+  locked            Boolean   @default(false) // FR-011/FR-012
+  lockedAt          DateTime?
+  lockedByAccountId String? // null when SYSTEM/never locked
+  hostPresentAt     DateTime? // set when a host first joins (C6)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  organization       Organization        @relation(fields: [organizationId], references: [id])
+  meeting            Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  arrivals           LobbyArrival[]
+  autoAdmitRules     AutoAdmitRule[]
+  preScreeningGrants PreScreeningGrant[]
+
+  @@index([organizationId])
+}
+
+/// LobbyArrival — one person's request to enter a meeting (FR-001, FR-004..FR-010, FR-023).
+model LobbyArrival {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-032)
+  lobbyRoomId    String
+  meetingId      String // denormalized for queue/audit queries
+  occurrenceId   String? // per-occurrence scope when the link was per-occurrence
+
+  // Resolved identity (feature-001) — exactly one of the two id columns is set.
+  resolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — de-dup + re-admission key (R7/R13)
+  accountId           String? // member arrival
+  guestIdentityId     String? // participant-link arrival (001 GuestIdentity)
+
+  claimedDisplayName String // shown to host/assistant (FR-020)
+  reasonForVisit     String? // optional; never blocks (FR-026)
+  inviteStatus       InviteStatus @default(UNKNOWN) // R4/FR-018a
+
+  state              LobbyArrivalState       @default(WAITING)
+  decisionKind       LobbyAdmissionKind? // null while WAITING
+  decidedByAccountId String? // human decider; null for AUTO_RULE
+  decidedByActorType LobbyDecisionActorType?
+  matchedRuleId      String? // the AutoAdmitRule that authorized an AUTO_RULE admit (FR-029)
+  decisionReason     String? // e.g. 'locked' | 'capacity' | free text for deny
+
+  readmission Boolean   @default(false) // distinguishes reconnect from first entry (FR-023/SC-009)
+  arrivedAt   DateTime  @default(now()) // FIFO ordering key (FR-019)
+  lastSeenAt  DateTime  @default(now()) // refreshed by poll/heartbeat; drives idle sweep (R12)
+  admittedAt  DateTime?
+  droppedAt   DateTime? // admitted participant lost connection (enables fast-path, C3)
+  deniedAt    DateTime?
+  leftAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  organization  Organization       @relation(fields: [organizationId], references: [id])
+  lobbyRoom     LobbyRoom          @relation(fields: [lobbyRoomId], references: [id], onDelete: Cascade)
+  guestIdentity GuestIdentity?     @relation(fields: [guestIdentityId], references: [id])
+  flags         LobbyArrivalFlag[]
+
+  @@index([organizationId, meetingId, state])
+  @@index([lobbyRoomId, arrivedAt]) // FIFO queue render (FR-019)
+  @@index([state, lastSeenAt]) // idle sweeper claim (R12)
+  @@index([guestIdentityId])
+}
+
+/// LobbyArrivalFlag — a pre-screening note/flag for the host's attention (US4-AS5).
+model LobbyArrivalFlag {
+  id                 String                 @id @default(uuid())
+  organizationId     String
+  arrivalId          String
+  note               String // free text shown to the host alongside the arrival
+  createdByAccountId String
+  createdByActorType LobbyDecisionActorType
+  createdAt          DateTime               @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  arrival      LobbyArrival @relation(fields: [arrivalId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, arrivalId])
+}
+
+/// AutoAdmitRule — role/invite-status auto-admit or hold condition (FR-016..FR-018, C1).
+model AutoAdmitRule {
+  id                String           @id @default(uuid())
+  organizationId    String
+  meetingId         String? // null = org-wide default; set = meeting-specific
+  lobbyRoomId       String? // resolved binding when meeting-specific
+  matchRole         OrgRole? // e.g. ASSISTANT/HOST auto-admit (US3-AS1)
+  matchInviteStatus InviteStatus? // e.g. auto-admit INVITED (US3-AS2)
+  outcome           AutoAdmitOutcome // ADMIT or HOLD (HOLD wins over ADMIT, FR-018)
+  enabled           Boolean          @default(true)
+  createdByAccountId String
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  lobbyRoom    LobbyRoom?   @relation(fields: [lobbyRoomId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId, enabled])
+}
+
+/// PreScreeningGrant — lets a specific assistant act on a specific meeting's queue (FR-019b, FR-025a).
+model PreScreeningGrant {
+  id                 String    @id @default(uuid())
+  organizationId     String
+  meetingId          String
+  lobbyRoomId        String?
+  assistantAccountId String // the granted assistant (must be an ACTIVE member)
+  grantedByAccountId String // host/owner/admin who granted it
+  revokedAt          DateTime? // immediate authority end on revoke (FR-025a)
+  createdAt          DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  lobbyRoom    LobbyRoom?   @relation(fields: [lobbyRoomId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, assistantAccountId]) // one live grant per (meeting, assistant)
+  @@index([organizationId, meetingId])
+  @@index([organizationId, assistantAccountId])
 }

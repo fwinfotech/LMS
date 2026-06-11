@@ -1136,6 +1136,317 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lobby/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin (or resume) waiting — the admission engine decides the outcome (FR-001..FR-003) */
+        post: operations["LobbyController_begin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lobby/arrivals/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Poll own waiting status (refreshes lastSeenAt — R12) */
+        get: operations["LobbyController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lobby/arrivals/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Voluntarily abandon the waiting room (idempotent, 204) */
+        post: operations["LobbyController_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live FIFO waiting queue, role-projected (FR-019) */
+        get: operations["AdmissionController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/arrivals/{arrivalId}/admit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admit a waiting arrival (idempotent, FR-007) */
+        post: operations["AdmissionController_admit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/arrivals/{arrivalId}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a waiting arrival (FR-008) */
+        post: operations["AdmissionController_deny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/arrivals/{arrivalId}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annotate an arrival for the host (US4-AS5) */
+        post: operations["AdmissionController_flag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/arrivals/{arrivalId}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Host override of an assistant decision — host wins (FR-025) */
+        post: operations["AdmissionController_override"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the room's admission state */
+        get: operations["RoomController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/room/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock the room (host-present control, FR-011) */
+        post: operations["RoomController_lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/room/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock the room (FR-014) */
+        post: operations["RoomController_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/room/host-present": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a host present (enables lock + fan-in, C6) */
+        post: operations["RoomController_hostPresent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/lobby/auto-admit-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List org-wide auto-admit rules */
+        get: operations["PolicyController_list"];
+        put?: never;
+        /** Create an org-wide auto-admit rule (FR-016) */
+        post: operations["PolicyController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/lobby/auto-admit-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an org-wide auto-admit rule */
+        delete: operations["PolicyController_remove"];
+        options?: never;
+        head?: never;
+        /** Update an org-wide auto-admit rule */
+        patch: operations["PolicyController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/auto-admit-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List rules visible to the meeting (org-wide + meeting-specific) */
+        get: operations["MeetingPolicyController_listRules"];
+        put?: never;
+        /** Create a meeting-scoped auto-admit rule (FR-016) */
+        post: operations["MeetingPolicyController_createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/auto-admit-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a meeting-scoped auto-admit rule */
+        delete: operations["MeetingPolicyController_removeRule"];
+        options?: never;
+        head?: never;
+        /** Update a meeting-scoped auto-admit rule */
+        patch: operations["MeetingPolicyController_updateRule"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/prescreening-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List live pre-screening grants */
+        get: operations["MeetingPolicyController_listGrants"];
+        put?: never;
+        /** Grant an assistant pre-screening authority (FR-019b) */
+        post: operations["MeetingPolicyController_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/lobby/prescreening-grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a pre-screening grant (authority ends immediately, FR-025a) */
+        delete: operations["MeetingPolicyController_revokeGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1893,6 +2204,190 @@ export interface components {
         ReminderListResponseDto: {
             items: components["schemas"]["ReminderDto"][];
             nextCursor: string | null;
+        };
+        BeginArrivalDto: {
+            /** @description guest_session or meeting_host JWT */
+            sessionToken: string;
+            /** @description Optional reason for visit — never blocks (FR-026) */
+            reasonForVisit?: string;
+        };
+        MediaHandoffDto: {
+            meetingId: string;
+            occurrenceId: string | null;
+            /** Format: date-time */
+            admittedAt: string;
+        };
+        ArrivalSelfDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT";
+            /** @enum {string} */
+            inviteStatus: "INVITED" | "UNKNOWN";
+            reasonForVisit: string | null;
+            /** Format: date-time */
+            arrivedAt: string;
+            /** Format: date-time */
+            admittedAt: string | null;
+            readmission: boolean;
+            /** @description 1-based FIFO position while WAITING; null once decided */
+            positionInQueue: number | null;
+            mediaHandoff: components["schemas"]["MediaHandoffDto"] | null;
+        };
+        ArrivalSelfResponseDto: {
+            arrival: components["schemas"]["ArrivalSelfDto"];
+        };
+        LeaveArrivalDto: {
+            /** @description guest_session or meeting_host JWT */
+            sessionToken: string;
+        };
+        IntakeSummaryViewDto: {
+            text: string;
+            /** Format: date-time */
+            capturedAt: string;
+        };
+        ArrivalFlagDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            arrivalId: string;
+            note: string;
+            createdByAccountId: string;
+            createdByActorType: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ArrivalDecisionDto: {
+            /** @enum {string} */
+            kind: "MANUAL_HOST" | "MANUAL_ASSISTANT" | "AUTO_RULE" | "READMISSION";
+            actorType: string | null;
+            decidedByAccountId: string | null;
+            matchedRuleId: string | null;
+            readmission: boolean;
+        };
+        ArrivalViewDto: {
+            /** Format: uuid */
+            id: string;
+            claimedDisplayName: string;
+            reasonForVisit: string | null;
+            /** @enum {string} */
+            inviteStatus: "INVITED" | "UNKNOWN";
+            /** Format: date-time */
+            arrivedAt: string;
+            /** @description Milliseconds spent waiting so far */
+            waitingMs: number;
+            /** @enum {string} */
+            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT";
+            /** @description Host-only; omitted from the assistant projection (FR-024) */
+            intakeSummary?: components["schemas"]["IntakeSummaryViewDto"] | null;
+            /** @description true in the assistant projection (host-only fields withheld) */
+            intakeSummaryRedacted?: boolean;
+            flags: components["schemas"]["ArrivalFlagDto"][];
+            decision: components["schemas"]["ArrivalDecisionDto"] | null;
+        };
+        RoomStateDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            admissionPolicy: "WAITING_ROOM" | "OPEN";
+            locked: boolean;
+            /** Format: date-time */
+            lockedAt: string | null;
+            lockedByAccountId: string | null;
+            hostPresent: boolean;
+            waitingCount: number;
+            admittedCount: number;
+            capacity: number | null;
+        };
+        ArrivalQueueResponseDto: {
+            items: components["schemas"]["ArrivalViewDto"][];
+            /** @description Room lock/policy/host-presence state (hydrates the console) */
+            room: components["schemas"]["RoomStateDto"];
+        };
+        ArrivalViewResponseDto: {
+            arrival: components["schemas"]["ArrivalViewDto"];
+        };
+        DenyArrivalDto: {
+            reason?: string;
+        };
+        FlagArrivalDto: {
+            /** @description Note shown to the host alongside the arrival */
+            note: string;
+        };
+        ArrivalFlagResponseDto: {
+            flag: components["schemas"]["ArrivalFlagDto"];
+        };
+        OverrideArrivalDto: {
+            /** @enum {string} */
+            outcome: "ADMIT" | "DENY";
+            reason?: string;
+        };
+        RoomStateResponseDto: {
+            room: components["schemas"]["RoomStateDto"];
+        };
+        CreateAutoAdmitRuleDto: {
+            /** @enum {string} */
+            matchRole?: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            /** @enum {string} */
+            matchInviteStatus?: "INVITED" | "UNKNOWN";
+            /** @enum {string} */
+            outcome: "ADMIT" | "HOLD";
+            /** @default true */
+            enabled: boolean;
+            readonly _atLeastOneMatch?: string;
+        };
+        AutoAdmitRuleDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "ORG" | "MEETING";
+            meetingId: string | null;
+            /** @enum {string|null} */
+            matchRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR" | null;
+            /** @enum {string|null} */
+            matchInviteStatus: "INVITED" | "UNKNOWN" | null;
+            /** @enum {string} */
+            outcome: "ADMIT" | "HOLD";
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AutoAdmitRuleResponseDto: {
+            rule: components["schemas"]["AutoAdmitRuleDto"];
+        };
+        AutoAdmitRuleListResponseDto: {
+            items: components["schemas"]["AutoAdmitRuleDto"][];
+        };
+        UpdateAutoAdmitRuleDto: {
+            /** @enum {string|null} */
+            matchRole?: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR" | null;
+            /** @enum {string|null} */
+            matchInviteStatus?: "INVITED" | "UNKNOWN" | null;
+            /** @enum {string} */
+            outcome?: "ADMIT" | "HOLD";
+            enabled?: boolean;
+        };
+        CreatePreScreeningGrantDto: {
+            /** Format: uuid */
+            assistantAccountId: string;
+        };
+        PreScreeningGrantDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            assistantAccountId: string;
+            grantedByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        PreScreeningGrantResponseDto: {
+            grant: components["schemas"]["PreScreeningGrantDto"];
+        };
+        PreScreeningGrantListResponseDto: {
+            items: components["schemas"]["PreScreeningGrantDto"][];
         };
         HealthResponseDto: {
             /**
@@ -3651,6 +4146,543 @@ export interface operations {
                 content: {
                     "application/json": string;
                 };
+            };
+        };
+    };
+    LobbyController_begin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginArrivalDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalSelfResponseDto"];
+                };
+            };
+        };
+    };
+    LobbyController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalSelfResponseDto"];
+                };
+            };
+        };
+    };
+    LobbyController_leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveArrivalDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdmissionController_list: {
+        parameters: {
+            query?: {
+                /** @description Add recently-decided rows for the session timeline view */
+                include?: "decided";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalQueueResponseDto"];
+                };
+            };
+        };
+    };
+    AdmissionController_admit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                arrivalId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalViewResponseDto"];
+                };
+            };
+        };
+    };
+    AdmissionController_deny: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                arrivalId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DenyArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalViewResponseDto"];
+                };
+            };
+        };
+    };
+    AdmissionController_flag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                arrivalId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagArrivalDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalFlagResponseDto"];
+                };
+            };
+        };
+    };
+    AdmissionController_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                arrivalId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalViewResponseDto"];
+                };
+            };
+        };
+    };
+    RoomController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStateResponseDto"];
+                };
+            };
+        };
+    };
+    RoomController_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStateResponseDto"];
+                };
+            };
+        };
+    };
+    RoomController_unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStateResponseDto"];
+                };
+            };
+        };
+    };
+    RoomController_hostPresent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStateResponseDto"];
+                };
+            };
+        };
+    };
+    PolicyController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleListResponseDto"];
+                };
+            };
+        };
+    };
+    PolicyController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAutoAdmitRuleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleResponseDto"];
+                };
+            };
+        };
+    };
+    PolicyController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PolicyController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutoAdmitRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleListResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_createRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAutoAdmitRuleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_removeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                ruleId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeetingPolicyController_updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                ruleId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAutoAdmitRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAdmitRuleResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_listGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreScreeningGrantListResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePreScreeningGrantDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreScreeningGrantResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingPolicyController_revokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                grantId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

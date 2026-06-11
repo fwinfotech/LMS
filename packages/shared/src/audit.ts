@@ -93,6 +93,31 @@ export const MEETING_ACTIONS = [
 
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
+/**
+ * FR-029 (feature 003) — the lobby/admission event-action catalog
+ * (data-model.md "Audit event catalog"). Emitted through the same
+ * {@link AuditPort}; the API recorder's runtime allowlist must include these
+ * (see audit-recorder.service.ts — widened in T017b).
+ */
+export const LOBBY_ACTIONS = [
+  'lobby.arrival_waiting',
+  'lobby.admitted',
+  'lobby.auto_admitted',
+  'lobby.denied',
+  'lobby.readmitted',
+  'lobby.left',
+  'lobby.room_locked',
+  'lobby.room_unlocked',
+  'lobby.policy_updated',
+  'lobby.prescreen_granted',
+  'lobby.prescreen_revoked',
+  'lobby.prescreen_action',
+  'lobby.host_override',
+  'lobby.action_denied',
+] as const;
+
+export type LobbyAction = (typeof LOBBY_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -109,7 +134,7 @@ export interface AuditEventInput {
   actorType: AuditActorKind;
   actorAccountId?: string | null;
   actorGuestId?: string | null;
-  action: IdentityAccessAction | MeetingAction;
+  action: IdentityAccessAction | MeetingAction | LobbyAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;
