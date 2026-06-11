@@ -202,7 +202,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -222,6 +222,9 @@ describe('createTenantClient', () => {
       'LobbyArrivalFlag',
       'AutoAdmitRule',
       'PreScreeningGrant',
+      // Feature 004.
+      'MediaSession',
+      'ParticipantMediaState',
     ].sort());
   });
 
@@ -666,6 +669,130 @@ describe('createTenantClient — feature 003 lobby models', () => {
     const updated = await tenantA.lobbyArrival.updateMany({
       where: { id: arrivalBId },
       data: { state: 'LEFT' },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+/**
+ * T009 (feature 004) — tenant scoping for the two new media models. Two orgs
+ * seeded; org A's tenant client must inject organizationId on reads/writes and
+ * treat org B's rows as invisible / un-addressable (Article VII, FR-029).
+ */
+describe('createTenantClient — feature 004 media models', () => {
+  const run4 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let sessionAId: string;
+  let sessionBId: string;
+  let stateBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `m4-a-${run4}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `m4-b-${run4}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `M4 Org A ${run4}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `M4 Org B ${run4}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `M4 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const session = await prisma.mediaSession.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          roomName: `org_${orgId}__mtg_${meeting.id}`,
+        },
+      });
+      const state = await prisma.participantMediaState.create({
+        data: {
+          organizationId: orgId,
+          mediaSessionId: session.id,
+          resolvedIdentityKey: `acct:${acctId}`,
+          accountId: acctId,
+          displayName: `Person ${ref}`,
+          participantRole: 'PARTICIPANT',
+        },
+      });
+      if (ref === 'A') {
+        sessionAId = session.id;
+      } else {
+        sessionBId = session.id;
+        stateBId = state.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.participantMediaState.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each new media model', async () => {
+    expect((await tenantA.mediaSession.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.participantMediaState.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.mediaSession.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign media rows invisible (404-shaped)', async () => {
+    expect(await tenantA.mediaSession.findUnique({ where: { id: sessionBId } })).toBeNull();
+    expect(await tenantA.participantMediaState.findUnique({ where: { id: stateBId } })).toBeNull();
+    expect(sessionAId).not.toBe(sessionBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a media model', async () => {
+    await expect(
+      tenantA.participantMediaState.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.mediaSession.create({
+        data: {
+          organizationId: orgBId,
+          meetingId: sessionBId,
+          roomName: `sneaky-${run4}`,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign media rows', async () => {
+    const updated = await tenantA.participantMediaState.updateMany({
+      where: { id: stateBId },
+      data: { connectionState: 'DISCONNECTED' },
     });
     expect(updated.count).toBe(0);
   });

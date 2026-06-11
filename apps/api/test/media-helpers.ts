@@ -1,0 +1,231 @@
+import { Injectable } from '@nestjs/common';
+import type { ParticipantStateDelta } from '../src/media/dto/session-events.dto.js';
+import type {
+  RoomModeDto,
+  RosterEntryDto,
+  SessionRoomDto,
+} from '../src/media/dto/session-room.dto.js';
+import type { SessionRealtimePort } from '../src/media/session-realtime.port.js';
+import type {
+  MintTokenInput,
+  MintedToken,
+} from '../src/media/media-server.port.js';
+import { grantForRole } from '../src/media/media-server.port.js';
+import { api, type Harness, type TestOrg } from './helpers.js';
+import {
+  createMeeting,
+  hostJoin,
+  hostLink,
+  participantJoin,
+  participantLink,
+  type CreatedMeeting,
+} from './meetings-helpers.js';
+import {
+  beginArrival,
+  createWaitingRoomMeeting,
+  hostSession,
+  participantSession,
+} from './lobby-helpers.js';
+
+/**
+ * Recording in-memory {@link SessionRealtimePort} (R8) — bound in tests so the
+ * suite never opens a socket. Every published delta is captured for assertion
+ * (the exact 003 LOBBY_REALTIME_PORT approach).
+ */
+@Injectable()
+export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
+  readonly joined: { meetingId: string; entry: RosterEntryDto }[] = [];
+  readonly states: { meetingId: string; delta: ParticipantStateDelta }[] = [];
+  readonly left: { meetingId: string; participantId: string }[] = [];
+  readonly modes: { meetingId: string; mode: RoomModeDto }[] = [];
+  readonly rooms: { meetingId: string; room: SessionRoomDto }[] = [];
+  readonly reconciled: { meetingId: string; removed: string[] }[] = [];
+
+  participantJoined(meetingId: string, entry: RosterEntryDto): void {
+    this.joined.push({ meetingId, entry });
+  }
+  participantState(meetingId: string, delta: ParticipantStateDelta): void {
+    this.states.push({ meetingId, delta });
+  }
+  participantLeft(meetingId: string, participantId: string): void {
+    this.left.push({ meetingId, participantId });
+  }
+  modeChanged(meetingId: string, mode: RoomModeDto): void {
+    this.modes.push({ meetingId, mode });
+  }
+  roomState(meetingId: string, room: SessionRoomDto): void {
+    this.rooms.push({ meetingId, room });
+  }
+  rosterReconciled(meetingId: string, removed: string[]): void {
+    this.reconciled.push({ meetingId, removed });
+  }
+}
+
+/**
+ * Recording mock {@link MediaServerPort} — never runs token crypto / SDK. Returns
+ * a deterministic fake token and records every mint so tests can assert the
+ * grant + room scope without an SFU.
+ */
+@Injectable()
+export class RecordingMediaServerAdapter {
+  readonly mints: MintTokenInput[] = [];
+
+  async mintToken(input: MintTokenInput): Promise<MintedToken> {
+    this.mints.push(input);
+    return {
+      token: `fake-token:${input.roomName}:${input.identity}`,
+      serverUrl: null,
+      expiresAt: new Date(Date.now() + input.ttlSec * 1000),
+    };
+  }
+
+  grantFor(input: MintTokenInput) {
+    return grantForRole(input.participantRole);
+  }
+}
+
+/** A capacity adapter returning a fixed cap (SC-013). */
+export function fixedMediaCapacityAdapter(cap: number | null) {
+  @Injectable()
+  class FixedMediaCapacityAdapter {
+    async capacityFor(): Promise<number | null> {
+      return cap;
+    }
+  }
+  return FixedMediaCapacityAdapter;
+}
+
+/**
+ * Admit a participant through the REAL 003 flow (OPEN policy auto-admits): create
+ * an OPEN-policy meeting, join as participant, begin arrival → ADMITTED. Returns
+ * the meeting + the guest_session token.
+ */
+export async function admittedParticipant(
+  h: Harness,
+  org: TestOrg,
+  ownerToken: string,
+  displayName = 'Therapy Client',
+): Promise<{ meeting: CreatedMeeting; sessionToken: string }> {
+  const meeting = await createWaitingRoomMeeting(h, org, ownerToken, {
+    admissionPolicy: 'OPEN',
+  });
+  const sessionToken = await participantSession(h, meeting, displayName);
+  const arrival = await beginArrival(h, sessionToken);
+  if (arrival.status !== 201) {
+    throw new Error(`begin arrival failed: ${arrival.status} ${JSON.stringify(arrival.body)}`);
+  }
+  return { meeting, sessionToken };
+}
+
+/** A participant who reached only WAITING (WAITING_ROOM policy, never admitted). */
+export async function waitingParticipant(
+  h: Harness,
+  org: TestOrg,
+  ownerToken: string,
+  displayName = 'Waiting Client',
+): Promise<{ meeting: CreatedMeeting; sessionToken: string }> {
+  const meeting = await createWaitingRoomMeeting(h, org, ownerToken, {
+    admissionPolicy: 'WAITING_ROOM',
+  });
+  const sessionToken = await participantSession(h, meeting, displayName);
+  const arrival = await beginArrival(h, sessionToken);
+  if (arrival.status !== 201) {
+    throw new Error(`begin arrival failed: ${arrival.status} ${JSON.stringify(arrival.body)}`);
+  }
+  return { meeting, sessionToken };
+}
+
+/** An admitted HOST via the 002 host-join → meeting_host session token (R6 seam). */
+export async function admittedHost(
+  h: Harness,
+  org: TestOrg,
+  ownerToken: string,
+): Promise<{ meeting: CreatedMeeting; hostToken: string }> {
+  const meeting = await createWaitingRoomMeeting(h, org, ownerToken, {
+    admissionPolicy: 'OPEN',
+  });
+  const hostToken = await hostSession(h, meeting);
+  // A link host on an OPEN meeting is admitted directly when they begin arrival.
+  const arrival = await beginArrival(h, hostToken);
+  if (arrival.status !== 201) {
+    throw new Error(`host begin arrival failed: ${arrival.status} ${JSON.stringify(arrival.body)}`);
+  }
+  return { meeting, hostToken };
+}
+
+// --- media REST helpers ------------------------------------------------------
+
+export async function mintMediaToken(
+  h: Harness,
+  sessionToken: string,
+  deviceLabel?: string,
+) {
+  return api(h, 'POST', '/session/media-token', {
+    body: { sessionToken, ...(deviceLabel !== undefined ? { deviceLabel } : {}) },
+  });
+}
+
+export async function renewMediaToken(h: Harness, sessionToken: string) {
+  return api(h, 'POST', '/session/media-token/renew', { body: { sessionToken } });
+}
+
+export async function getRoom(h: Harness, sessionToken: string, meetingId: string) {
+  return api(h, 'GET', `/session/${meetingId}/room`, { token: sessionToken });
+}
+
+export async function connectSession(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  body: { connectionState?: 'CONNECTED' | 'RECONNECTING'; hasMicCapability?: boolean } = {},
+) {
+  return api(h, 'POST', `/session/${meetingId}/connect`, {
+    body: { sessionToken, ...body },
+  });
+}
+
+export async function updateSelf(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  body: Record<string, unknown>,
+) {
+  return api(h, 'PATCH', `/session/${meetingId}/self`, {
+    body: { sessionToken, ...body },
+  });
+}
+
+export async function leaveSession(h: Harness, sessionToken: string, meetingId: string) {
+  return api(h, 'POST', `/session/${meetingId}/leave`, { body: { sessionToken } });
+}
+
+export async function setMode(
+  h: Harness,
+  sessionToken: string,
+  meetingId: string,
+  mode: string,
+  expectedMode?: string,
+) {
+  return api(h, 'POST', `/session/${meetingId}/mode`, {
+    body: { sessionToken, mode, ...(expectedMode !== undefined ? { expectedMode } : {}) },
+  });
+}
+
+export async function readStaffRoster(
+  h: Harness,
+  org: TestOrg,
+  meetingId: string,
+  token: string,
+) {
+  return api(h, 'GET', `/orgs/${org.orgId}/session/${meetingId}/roster`, { token });
+}
+
+/** Re-export common meeting helpers used by media specs. */
+export {
+  createMeeting,
+  hostJoin,
+  hostLink,
+  participantJoin,
+  participantLink,
+  type CreatedMeeting,
+};

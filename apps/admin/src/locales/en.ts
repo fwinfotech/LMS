@@ -315,4 +315,33 @@ export const en = {
     revoked: 'Pre-screening revoked.',
     empty: 'No pre-screening grants for this meeting.',
   },
+  sessions: {
+    title: 'Live session',
+    loading: 'Loading the live roster…',
+    notFound: 'This session is not available for your account.',
+    mode: 'Room mode',
+    rosterHeading: 'Connected ({{n}})',
+    empty: 'No one is connected to this session yet.',
+    quality: 'Connection',
+    muted: 'Muted',
+    unmuted: 'Unmuted',
+    role: {
+      HOST: 'Practitioner',
+      PARTICIPANT: 'Participant',
+      OBSERVER: 'Observer',
+    },
+    modeName: {
+      CONSULTATION: 'Consultation',
+      CLASS: 'Class',
+      PRIVATE: 'Private',
+      OBSERVATION: 'Observation',
+      LOW_BANDWIDTH: 'Low bandwidth',
+    },
+    qualityLevel: {
+      GOOD: 'Good',
+      FAIR: 'Fair',
+      POOR: 'Poor',
+      UNKNOWN: 'Unknown',
+    },
+  },
 } as const;

@@ -57,6 +57,10 @@ export const ERROR_CODES = [
   'NOT_WAITING', // 409 — decision targets an arrival not in WAITING
   'PRESCREEN_NOT_GRANTED', // 403 — assistant without a live grant (FR-019b)
   'ADMISSION_POLICY_OPEN', // 409 — waiting-room-only action on an OPEN meeting (FR-003)
+  // Feature 004 — audio/video session experience (contracts/errors.md).
+  'NOT_ADMITTED', // 403 — no ADMITTED LobbyArrival for this identity+meeting (default-deny)
+  'MEDIA_CAPACITY_REACHED', // 409 — a configured cap (015/002 seam) would be exceeded
+  'INVALID_MEDIA_STATE', // 409 — action incompatible with the participant's media lifecycle
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

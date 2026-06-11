@@ -18,3 +18,13 @@ process.env['TERMS_CURRENT_VERSION'] ??= '2026-06-01';
 process.env['ARGON2_M_KIB'] ??= '64';
 process.env['ARGON2_T'] ??= '1';
 process.env['ARGON2_P'] ??= '1';
+
+// Feature 004 — the gate suite needs NO running media server, Redis, or socket
+// server (R1/R8). SESSION_REALTIME_ENABLED=false ⇒ the /session gateway is not
+// mounted (integration tests bind a recording SessionRealtimePort adapter);
+// empty LIVEKIT_* ⇒ the MediaServerPort default adapter mints tokens locally and
+// never connects (serverUrl null).
+process.env['SESSION_REALTIME_ENABLED'] = 'false';
+process.env['LIVEKIT_URL'] ??= '';
+process.env['LIVEKIT_API_KEY'] ??= '';
+process.env['LIVEKIT_API_SECRET'] ??= '';

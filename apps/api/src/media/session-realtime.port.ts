@@ -1,0 +1,31 @@
+import type { ParticipantStateDelta } from './dto/session-events.dto.js';
+import type {
+  RoomModeDto,
+  RosterEntryDto,
+  SessionRoomDto,
+} from './dto/session-room.dto.js';
+
+/**
+ * T018 — the real-time transport seam (R8, contracts/session-realtime.md). The
+ * media services publish committed REST deltas through this port; the default
+ * adapter is the socket.io `/session` gateway (T074/T075) and tests bind a
+ * recording in-memory adapter so the suite never opens a socket. The channel is
+ * **push-only** — it carries no mutations (every authoritative write is a REST
+ * endpoint that commits and then re-emits the committed delta).
+ */
+export interface SessionRealtimePort {
+  /** A participant became a live roster member (CONNECTING → CONNECTED). */
+  participantJoined(meetingId: string, entry: RosterEntryDto): void;
+  /** A participant changed self-state or reconnect-state flipped (FR-005/FR-017). */
+  participantState(meetingId: string, delta: ParticipantStateDelta): void;
+  /** A participant left or was reconciled to DISCONNECTED (FR-027). */
+  participantLeft(meetingId: string, participantId: string): void;
+  /** The host changed the room mode — broadcast to the whole room (FR-021/SC-008). */
+  modeChanged(meetingId: string, mode: RoomModeDto): void;
+  /** A full snapshot, sent on (re)subscribe / after reconciliation (FR-007/SC-002). */
+  roomState(meetingId: string, room: SessionRoomDto): void;
+  /** The sweeper removed phantom participants (FR-027/SC-012). */
+  rosterReconciled(meetingId: string, removed: string[]): void;
+}
+
+export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

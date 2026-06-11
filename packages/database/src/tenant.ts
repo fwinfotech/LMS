@@ -29,6 +29,9 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'LobbyArrivalFlag',
   'AutoAdmitRule',
   'PreScreeningGrant',
+  // Feature 004 — audio/video session experience (Article VII).
+  'MediaSession',
+  'ParticipantMediaState',
 ]);
 
 /**

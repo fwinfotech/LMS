@@ -13,6 +13,8 @@ import { InviteAcceptPage } from './pages/invite/accept';
 import { JoinPage } from './pages/join';
 import { WaitingPage } from './pages/lobby/waiting';
 import { LobbyHostConsolePage } from './pages/lobby/host-console';
+import { SessionPrejoinPage } from './pages/session/prejoin';
+import { SessionRoomPage } from './pages/session/room';
 import { MeetingsListPage } from './pages/meetings';
 import { MeetingCreatePage } from './pages/meetings/create';
 import { MeetingDetailPage } from './pages/meetings/detail';
@@ -54,6 +56,11 @@ export function App() {
             path="/meetings/:meetingId/lobby"
             element={<LobbyHostConsolePage />}
           />
+          <Route
+            path="/session/:meetingId/prejoin"
+            element={<SessionPrejoinPage />}
+          />
+          <Route path="/session/:meetingId" element={<SessionRoomPage />} />
           <Route path="/meetings" element={<MeetingsListPage />} />
           <Route path="/meetings/create" element={<MeetingCreatePage />} />
           <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />

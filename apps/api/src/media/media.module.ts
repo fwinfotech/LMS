@@ -1,0 +1,75 @@
+import { Module, type Provider } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { loadApiEnv } from '../config/env.js';
+import { RbacModule } from '../rbac/rbac.module.js';
+import { MediaController } from './media.controller.js';
+import { MediaGateway } from './media.gateway.js';
+import { MediaModeController } from './media-mode.controller.js';
+import { MediaModeService } from './media-mode.service.js';
+import { MediaService } from './media.service.js';
+import { SessionAdminController } from './session-admin.controller.js';
+import { SessionAdminService } from './session-admin.service.js';
+import { SessionReconcileSweeper } from './session-reconcile.sweeper.js';
+import {
+  MEDIA_CAPACITY_PORT,
+  UnlimitedMediaCapacityAdapter,
+} from './media-capacity.port.js';
+import {
+  MEDIA_SERVER_PORT,
+  LocalLiveKitAdapter,
+} from './media-server.port.js';
+import { NoopSessionRealtimeAdapter } from './session-realtime.noop.js';
+import { SESSION_REALTIME_PORT } from './session-realtime.port.js';
+import {
+  TELEMETRY_PORT,
+  LoggingTelemetryAdapter,
+} from './telemetry.port.js';
+
+/**
+ * The realtime providers are env-gated (R8): when SESSION_REALTIME_ENABLED is
+ * true the socket.io `/session` gateway is mounted and IS the SessionRealtimePort
+ * adapter; when false (tests, REST-poll deployments) the gateway is NOT
+ * registered — so no socket.io server attaches — and the port resolves to a
+ * no-op. Tests further override SESSION_REALTIME_PORT with a recording adapter to
+ * assert deltas. Keeping the gateway out of providers when disabled prevents a
+ * dormant socket.io server per app (handle/timer accumulation across the suite).
+ */
+function realtimeProviders(): Provider[] {
+  if (loadApiEnv().sessionRealtimeEnabled) {
+    return [
+      MediaGateway,
+      { provide: SESSION_REALTIME_PORT, useExisting: MediaGateway },
+    ];
+  }
+  return [{ provide: SESSION_REALTIME_PORT, useClass: NoopSessionRealtimeAdapter }];
+}
+
+/**
+ * T028/T030/T075/T076 — MediaModule (feature 004). Mirrors the feature-003
+ * LobbyModule shape: thin controllers; services own logic + audit; ports with
+ * safe default adapters for every cross-feature seam (SFU 015/livekit,
+ * capacity 015/002, telemetry 018, realtime gateway); a @nestjs/schedule reconcile
+ * sweeper (Article X). RbacModule provides the request-scoped TenantPrismaService
+ * (for the @OrgScoped staff read); AuthModule provides TokenService.
+ *
+ * The gateway IS the default SessionRealtimePort adapter (push-only). It
+ * self-disables when SESSION_REALTIME_ENABLED=false (disconnects sockets); the
+ * REST plane stays authoritative. Tests override SESSION_REALTIME_PORT with a
+ * recording adapter so the suite never opens a socket (R8). The MediaServerPort
+ * default adapter computes tokens locally and NEVER connects to a live SFU.
+ */
+@Module({
+  imports: [RbacModule, AuthModule],
+  controllers: [MediaController, MediaModeController, SessionAdminController],
+  providers: [
+    MediaService,
+    MediaModeService,
+    SessionAdminService,
+    SessionReconcileSweeper,
+    { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
+    { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
+    { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
+    ...realtimeProviders(),
+  ],
+})
+export class MediaModule {}

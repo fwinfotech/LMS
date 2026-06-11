@@ -137,3 +137,27 @@ export function testPreScreeningGrant(
     ...overrides,
   };
 }
+
+/** A contract-shaped SessionRosterDto for tests (feature 004). */
+export function testSessionRoster(
+  overrides: Partial<components['schemas']['SessionRosterDto']> = {},
+): components['schemas']['SessionRosterDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    mode: 'CONSULTATION',
+    roster: [
+      {
+        participantId: 'p1a054a0-0000-4000-8000-000000000060',
+        displayName: 'Asha Client',
+        role: 'PARTICIPANT',
+        connectionState: 'CONNECTED',
+        micMuted: false,
+        cameraOn: true,
+        listenOnly: false,
+        qualityLevel: 'GOOD',
+      },
+    ],
+    connectedCount: 1,
+    ...overrides,
+  };
+}
