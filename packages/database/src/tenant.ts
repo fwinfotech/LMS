@@ -36,6 +36,12 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'ScreenShareState',
   'ScreenShareGrant',
   'ScreenShareEvent',
+  // Feature 006 — chat & message history (Article VII).
+  'ChatChannel',
+  'ChatPolicy',
+  'ChatMessage',
+  'ChatMessageRecipient',
+  'ChatModerationEvent',
 ]);
 
 /**

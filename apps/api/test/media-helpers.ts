@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  ChatDeletedPayload,
+  ChatMessagePayload,
+  ChatStateDelta,
   ParticipantStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -52,6 +55,21 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
     payload: { shareEventId: string; endReason: string };
   }[] = [];
   readonly shareRequests: { meetingId: string; payload: ShareRequestPayload }[] = [];
+  // Feature 006 — chat push captures (per-identity keys recorded so private-scope
+  // tests can assert a non-party key never received the frame).
+  readonly chatMessages: { meetingId: string; payload: ChatMessagePayload }[] = [];
+  readonly chatAnnouncements: { meetingId: string; payload: ChatMessagePayload }[] = [];
+  readonly chatPrivates: {
+    meetingId: string;
+    recipientKeys: readonly string[];
+    payload: ChatMessagePayload;
+  }[] = [];
+  readonly chatStates: { meetingId: string; delta: ChatStateDelta }[] = [];
+  readonly chatDeletes: {
+    meetingId: string;
+    recipientKeys: readonly string[] | null;
+    payload: ChatDeletedPayload;
+  }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -85,6 +103,29 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }
   shareRequest(meetingId: string, payload: ShareRequestPayload): void {
     this.shareRequests.push({ meetingId, payload });
+  }
+  chatMessage(meetingId: string, payload: ChatMessagePayload): void {
+    this.chatMessages.push({ meetingId, payload });
+  }
+  chatAnnouncement(meetingId: string, payload: ChatMessagePayload): void {
+    this.chatAnnouncements.push({ meetingId, payload });
+  }
+  chatPrivate(
+    meetingId: string,
+    recipientKeys: readonly string[],
+    payload: ChatMessagePayload,
+  ): void {
+    this.chatPrivates.push({ meetingId, recipientKeys, payload });
+  }
+  chatState(meetingId: string, delta: ChatStateDelta): void {
+    this.chatStates.push({ meetingId, delta });
+  }
+  chatDeleted(
+    meetingId: string,
+    recipientKeys: readonly string[] | null,
+    payload: ChatDeletedPayload,
+  ): void {
+    this.chatDeletes.push({ meetingId, recipientKeys, payload });
   }
 }
 

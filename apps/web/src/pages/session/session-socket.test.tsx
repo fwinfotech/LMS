@@ -111,3 +111,40 @@ it('T054/SC-009: a share_state (spotlight) and a staff-only share_request delta 
   handlers.get('session:share_request')?.({ shareEventId: 'r1' });
   expect(spy).toHaveBeenCalledWith({ queryKey: ['session-share'] });
 });
+
+it('T070/SC-013: chat:message / chat:announcement / chat:state / chat:deleted deltas reconcile the chat cache', async () => {
+  const { useSessionSocket } = await import('../../hooks/use-session-socket');
+  const client = new QueryClient();
+  const spy = vi.spyOn(client, 'invalidateQueries');
+
+  renderHook(
+    () => useSessionSocket({ meetingId: 'm1', token: 'tok' }),
+    { wrapper: wrapper(client) },
+  );
+  handlers.get('connect')?.();
+
+  for (const event of ['chat:message', 'chat:announcement', 'chat:state', 'chat:deleted'] as const) {
+    spy.mockClear();
+    handlers.get(event)?.({ id: 'x' });
+    expect(spy, `${event} should invalidate the chat cache`).toHaveBeenCalledWith({
+      queryKey: ['session-chat'],
+    });
+  }
+});
+
+it('T070/SC-005: a chat:private delta (to the viewer\'s identity) surfaces in their panel via cache invalidation', async () => {
+  const { useSessionSocket } = await import('../../hooks/use-session-socket');
+  const client = new QueryClient();
+  const spy = vi.spyOn(client, 'invalidateQueries');
+
+  renderHook(
+    () => useSessionSocket({ meetingId: 'm1', token: 'tok' }),
+    { wrapper: wrapper(client) },
+  );
+  handlers.get('connect')?.();
+
+  // The server only delivers chat:private to the parties' identity rooms; when it
+  // arrives the viewer's chat history refetches (the private message appears).
+  handlers.get('chat:private')?.({ id: 'priv-1', scope: 'PRIVATE' });
+  expect(spy).toHaveBeenCalledWith({ queryKey: ['session-chat'] });
+});

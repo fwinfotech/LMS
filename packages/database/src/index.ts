@@ -116,6 +116,22 @@ export type {
   ScreenShareGrant,
   ScreenShareEvent,
 } from './generated/prisma/client.js';
+
+// Feature 006 — chat & message history.
+export {
+  ChatAnnounceMode,
+  ChatMessageScope,
+  ChatMessageState,
+  ChatDeletionReason,
+  ChatModerationEventType,
+} from './generated/prisma/client.js';
+export type {
+  ChatChannel,
+  ChatPolicy,
+  ChatMessage,
+  ChatMessageRecipient,
+  ChatModerationEvent,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

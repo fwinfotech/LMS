@@ -95,5 +95,9 @@ function realtimeProviders(): Provider[] {
     { provide: SHARE_RECORDING_PORT, useClass: NoRecordingShareAdapter },
     ...realtimeProviders(),
   ],
+  // Export the shared realtime port so the feature-006 ChatModule publishes chat
+  // deltas through the SAME `/session` gateway (the plan's "reuses 004's gateway"
+  // decision — no second gateway). The binding is no-op-safe when realtime is off.
+  exports: [SESSION_REALTIME_PORT],
 })
 export class MediaModule {}

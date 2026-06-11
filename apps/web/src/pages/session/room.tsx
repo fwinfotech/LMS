@@ -15,6 +15,7 @@ import {
   type RosterEntryDto,
 } from '../../hooks/use-session-room';
 import { useSessionSocket } from '../../hooks/use-session-socket';
+import { ChatPanel } from './chat-panel';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -263,6 +264,9 @@ export function SessionRoomPage() {
         shareState={share.data}
         media={media}
       />
+
+      {/* Chat & message history (feature 006, US1–US7). */}
+      <ChatPanel meetingId={mid} sessionToken={sessionToken} enabled={credential !== null} />
 
       {/* The roster (FR-027) — authoritative from the control plane. */}
       <section aria-label={t('session.room.rosterHeading', { n: roster.length })}>

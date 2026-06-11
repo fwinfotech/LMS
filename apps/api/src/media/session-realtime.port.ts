@@ -1,4 +1,7 @@
 import type {
+  ChatDeletedPayload,
+  ChatMessagePayload,
+  ChatStateDelta,
   ParticipantStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -43,6 +46,32 @@ export interface SessionRealtimePort {
   ): void;
   /** A pending request → the STAFF room ONLY (default-deny on the wire, FR-010). */
   shareRequest(meetingId: string, payload: ShareRequestPayload): void;
+  // --- Feature 006 — chat push events (chat-realtime.md) ----------------------
+  /** A room message was posted → whole room (FR-001). */
+  chatMessage(meetingId: string, payload: ChatMessagePayload): void;
+  /** An announcement was posted → whole room (FR-005). */
+  chatAnnouncement(meetingId: string, payload: ChatMessagePayload): void;
+  /**
+   * A private message → the sender's + recipients' IDENTITY rooms ONLY
+   * (server-side scope; a non-party never receives the frame, FR-008/SC-005).
+   */
+  chatPrivate(
+    meetingId: string,
+    recipientKeys: readonly string[],
+    payload: ChatMessagePayload,
+  ): void;
+  /** The host changed policy or pin/unpin → whole room (FR-011/FR-014/FR-028). */
+  chatState(meetingId: string, delta: ChatStateDelta): void;
+  /**
+   * A message was tombstoned (moderation OR retention) → the room for ROOM/
+   * ANNOUNCEMENT, the identity rooms for a PRIVATE (FR-018). `recipientKeys`
+   * null ⇒ whole room; a non-null list ⇒ those identity rooms only.
+   */
+  chatDeleted(
+    meetingId: string,
+    recipientKeys: readonly string[] | null,
+    payload: ChatDeletedPayload,
+  ): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

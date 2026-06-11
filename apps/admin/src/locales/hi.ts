@@ -341,5 +341,18 @@ export const hi = {
       POOR: 'कमज़ोर',
       UNKNOWN: 'अज्ञात',
     },
+    chatExport: {
+      heading: 'चैट अनुपालन निर्यात',
+      action: 'चैट निर्यात करें',
+      notPermitted: 'आपको यह चैट निर्यात करने की अनुमति नहीं है।',
+      count: '{{n}} संदेश',
+      deleted: 'संदेश हटा दिया गया',
+      recipients: '{{n}} प्राप्तकर्ता',
+      scope: {
+        ROOM: 'कक्ष',
+        ANNOUNCEMENT: 'घोषणा',
+        PRIVATE: 'निजी',
+      },
+    },
   },
 } as const;

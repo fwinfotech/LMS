@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_ACTIONS,
   correlationId,
   SCREEN_SHARE_ACTIONS,
   toUserId,
   z,
   type AuditEventInput,
+  type ChatAction,
   type ScreenShareAction,
 } from './index.js';
 
@@ -62,6 +64,45 @@ describe('SCREEN_SHARE_ACTIONS (feature 005, T010)', () => {
   it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
     for (const action of SCREEN_SHARE_ACTIONS) {
       const a: ScreenShareAction = action;
+      const event: AuditEventInput = {
+        actorType: 'SYSTEM',
+        action: a,
+        correlationId: correlationId(),
+      };
+      expect(event.action).toBe(action);
+    }
+  });
+});
+
+describe('CHAT_ACTIONS (feature 006, T011)', () => {
+  it('contains exactly the 11 expected chat action strings', () => {
+    expect([...CHAT_ACTIONS]).toEqual([
+      'chat.announcement',
+      'chat.announce_denied',
+      'chat.private_message',
+      'chat.private_denied',
+      'chat.policy_changed',
+      'chat.pinned',
+      'chat.unpinned',
+      'chat.message_deleted',
+      'chat.delete_denied',
+      'chat.retention_deleted',
+      'chat.exported',
+    ]);
+    expect(new Set(CHAT_ACTIONS).size).toBe(CHAT_ACTIONS.length);
+  });
+
+  it('does NOT contain chat.message (an ordinary room message is history, not audit — FR-027)', () => {
+    expect([...CHAT_ACTIONS]).not.toContain('chat.message');
+  });
+
+  it('does NOT contain chat.export_denied (a refused export is the guard access.denied event)', () => {
+    expect([...CHAT_ACTIONS]).not.toContain('chat.export_denied');
+  });
+
+  it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
+    for (const action of CHAT_ACTIONS) {
+      const a: ChatAction = action;
       const event: AuditEventInput = {
         actorType: 'SYSTEM',
         action: a,

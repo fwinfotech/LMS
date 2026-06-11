@@ -77,6 +77,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // gate, not a guard cell. `session:moderate` is RESERVED — granted to NO role.
   'session:read': ['OWNER', 'ADMIN', 'HOST'],
   'session:moderate': [],
+  // Feature 006 — chat & message history (FR-022). The compliance export is a
+  // READ, mapped to the compliance roles (mirrors audit:read); the AUDITOR holds
+  // it and stays read-only.
+  'chat:export': ['OWNER', 'ADMIN', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -266,5 +270,29 @@ describe('Session permissions (feature 004, R5)', () => {
       expect(roleHasPermission(role, 'session:moderate')).toBe(false);
     }
     expect(MUTATING_PERMISSIONS.has('session:moderate')).toBe(false);
+  });
+});
+
+describe('Chat permissions (feature 006, FR-022)', () => {
+  it('chat:export is present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('chat:export');
+  });
+
+  it('chat:export is held by exactly {OWNER, ADMIN, AUDITOR} — default-deny', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'chat:export')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'chat:export')).toBe(false);
+    }
+  });
+
+  it('chat:export is a READ — absent from MUTATING and PRIVILEGED (AUDITOR stays read-only)', () => {
+    expect(MUTATING_PERMISSIONS.has('chat:export')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('chat:export')).toBe(false);
+    // The existing AUDITOR ∩ MUTATING_PERMISSIONS = ∅ invariant still holds.
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
   });
 });

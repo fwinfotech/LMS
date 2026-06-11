@@ -12,6 +12,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
+import { ChatModule } from './chat/chat.module.js';
 import { AppExceptionFilter } from './common/http-exception.filter.js';
 import {
   CORRELATION_ID_HEADER,
@@ -97,7 +98,15 @@ import { RbacModule } from './rbac/rbac.module.js';
         },
       },
     }),
-    ScheduleModule.forRoot(),
+    // Mount the @Cron scheduler everywhere EXCEPT tests. Under `pnpm -r test`
+    // every suite shares one sequential dev DB and tears its app/pg-pool down in
+    // afterAll; an EVERY_MINUTE sweeper tick (lobby-idle, reminder, session-
+    // reconcile, chat-retention, …) firing mid-teardown rejects its in-flight
+    // transaction as an unhandled rejection and crashes the vitest worker
+    // ("Worker exited unexpectedly"), making the gate flaky. Every sweeper is
+    // covered by DIRECT invocation in its spec (Article X — server-authoritative,
+    // not timing-dependent), so disabling the cron in tests changes no coverage.
+    ...(process.env['NODE_ENV'] === 'test' ? [] : [ScheduleModule.forRoot()]),
     DatabaseModule,
     AuditModule,
     EmailModule,
@@ -112,6 +121,7 @@ import { RbacModule } from './rbac/rbac.module.js';
     MeetingsModule,
     LobbyModule,
     MediaModule,
+    ChatModule,
     HealthModule,
   ],
   providers: [
