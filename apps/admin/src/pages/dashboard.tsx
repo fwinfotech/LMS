@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '../hooks/use-health';
+import { AdminNav } from '../components/admin-shell';
 
 export function DashboardPage() {
   const { t } = useTranslation();
@@ -7,6 +8,7 @@ export function DashboardPage() {
 
   return (
     <main>
+      <AdminNav />
       <h1>{t('app.title')}</h1>
       <p>{t('app.tagline')}</p>
       <section aria-label={t('health.label')}>

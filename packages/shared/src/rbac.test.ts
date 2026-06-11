@@ -1,0 +1,120 @@
+/**
+ * T013 — matrix-encoding test: asserts every FR-017 row×role cell against
+ * ROLE_PERMISSIONS (✓ = present, blank = absent), that AUDITOR holds zero
+ * mutating permissions (FR-014), and that PRIVILEGED_PERMISSIONS covers
+ * exactly the Owner/Admin-only rows (FR-028).
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  MUTATING_PERMISSIONS,
+  ORG_ROLES,
+  PERMISSIONS,
+  PRIVILEGED_PERMISSIONS,
+  ROLE_PERMISSIONS,
+  roleHasPermission,
+  type OrgRole,
+  type Permission,
+} from './rbac.js';
+
+/**
+ * The FR-017 table, transcribed row by row from spec.md. Keys are
+ * permissions; values are the roles whose cell is ✓.
+ */
+const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
+  // View organization profile & settings
+  'org:settings:read': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT', 'AUDITOR'],
+  // Edit organization profile & settings
+  'org:settings:update': ['OWNER', 'ADMIN'],
+  // Manage billing (details in feature 015)
+  'billing:manage': ['OWNER'],
+  // View member directory (names, roles, status)
+  'member:read': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT', 'AUDITOR'],
+  // Invite member — any role incl. Owner/Admin
+  'invitation:create:privileged': ['OWNER'],
+  // Invite member — Host/Assistant/Participant/Auditor
+  'invitation:create': ['OWNER', 'ADMIN'],
+  // Change member role — grant/revoke Owner or Admin
+  'member:role:update:privileged': ['OWNER'],
+  // Change member role — non-privileged roles
+  'member:role:update': ['OWNER', 'ADMIN'],
+  // Revoke membership — Owner/Admin members
+  'member:revoke:privileged': ['OWNER'],
+  // Revoke membership — non-privileged members
+  'member:revoke': ['OWNER', 'ADMIN'],
+  // View invitation history & statuses
+  'invitation:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Revoke a pending invitation
+  'invitation:revoke': ['OWNER', 'ADMIN'],
+  // Configure domain restrictions
+  'org:domains:manage': ['OWNER', 'ADMIN'],
+  // View identity/access audit events (org-wide)
+  'audit:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Issue & revoke guest join authorizations ("own" for HOST — query-level)
+  'guest_authorization:create': ['OWNER', 'ADMIN', 'HOST'],
+  'guest_authorization:revoke': ['OWNER', 'ADMIN', 'HOST'],
+  // View guest identities & attribution records ("own" for HOST)
+  'guest_identity:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
+  // Reset another member's MFA / force password reset (Admin: non-privileged
+  // targets only — target restriction enforced in the service layer)
+  'member:mfa:reset': ['OWNER', 'ADMIN'],
+  'member:password:force-reset': ['OWNER', 'ADMIN'],
+};
+
+describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
+  it('matches every ✓ cell of the FR-017 matrix', () => {
+    for (const permission of PERMISSIONS) {
+      for (const role of ORG_ROLES) {
+        const expected = EXPECTED_MATRIX[permission].includes(role);
+        expect(
+          roleHasPermission(role, permission),
+          `${role} × ${permission} should be ${expected ? '✓' : 'denied'}`,
+        ).toBe(expected);
+      }
+    }
+  });
+
+  it('grants no permission that is not in the FR-017 matrix (default-deny)', () => {
+    for (const role of ORG_ROLES) {
+      for (const permission of ROLE_PERMISSIONS[role]) {
+        expect(
+          EXPECTED_MATRIX[permission].includes(role),
+          `${role} holds ${permission} which the matrix does not grant`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('AUDITOR holds zero mutating permissions (FR-014)', () => {
+    const auditor = ROLE_PERMISSIONS.AUDITOR;
+    for (const permission of auditor) {
+      expect(
+        MUTATING_PERMISSIONS.has(permission),
+        `AUDITOR must not hold mutating permission ${permission}`,
+      ).toBe(false);
+    }
+  });
+
+  it('PARTICIPANT holds no org-level permission (own profile only)', () => {
+    expect(ROLE_PERMISSIONS.PARTICIPANT.size).toBe(0);
+  });
+
+  it('PRIVILEGED_PERMISSIONS covers exactly the Owner/Admin-only rows (FR-028)', () => {
+    const ownerAdminOnly = PERMISSIONS.filter((permission) => {
+      const grantedTo = EXPECTED_MATRIX[permission];
+      return grantedTo.every((role) => role === 'OWNER' || role === 'ADMIN');
+    });
+    expect([...PRIVILEGED_PERMISSIONS].sort()).toEqual(ownerAdminOnly.sort());
+  });
+
+  it('every privileged permission is held only by OWNER/ADMIN', () => {
+    for (const permission of PRIVILEGED_PERMISSIONS) {
+      for (const role of ORG_ROLES) {
+        if (role === 'OWNER' || role === 'ADMIN') continue;
+        expect(
+          roleHasPermission(role, permission),
+          `${role} must not hold privileged ${permission}`,
+        ).toBe(false);
+      }
+    }
+  });
+});

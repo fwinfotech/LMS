@@ -1,16 +1,32 @@
 import {
   Module,
+  ValidationPipe,
   type MiddlewareConsumer,
   type NestModule,
 } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { correlationId } from '@repo/shared';
+import { AccountsModule } from './accounts/accounts.module.js';
+import { AuditModule } from './audit/audit.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { AuthGuard } from './auth/guards/auth.guard.js';
+import { AppExceptionFilter } from './common/http-exception.filter.js';
 import {
   CORRELATION_ID_HEADER,
   CorrelationIdMiddleware,
 } from './correlation-id.middleware.js';
+import { DatabaseModule } from './database/database.module.js';
+import { EmailModule } from './email/email.module.js';
+import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
+import { InvitationsModule } from './invitations/invitations.module.js';
+import { MembershipsModule } from './memberships/memberships.module.js';
+import { MfaModule } from './mfa/mfa.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
+import { PermissionsGuard } from './rbac/permissions.guard.js';
+import { RbacModule } from './rbac/rbac.module.js';
 
 @Module({
   imports: [
@@ -31,23 +47,76 @@ import { HealthModule } from './health/health.module.js';
         customProps: (req) => ({
           correlationId: (req as { id?: string | number }).id ?? '',
         }),
-        // Structured JSON logs with PII redaction. Wildcards cover nested
-        // objects one level deep (pino redact semantics).
+        // Structured JSON logs with PII/secret redaction (Article XIII,
+        // FR-043): passwords, tokens, secrets, recovery codes never reach
+        // logs. Wildcards cover nested objects one level deep.
         redact: {
           paths: [
             'req.headers.authorization',
             'req.headers.cookie',
             'res.headers["set-cookie"]',
             '*.password',
+            '*.newPassword',
+            '*.currentPassword',
             '*.email',
+            '*.token',
+            '*.refreshToken',
+            '*.accessToken',
+            '*.mfaToken',
+            '*.joinToken',
+            '*.guestToken',
+            '*.secret',
+            '*.otpauthUri',
+            '*.recoveryCode',
+            '*.recoveryCodes',
+            '*.passwordHash',
+            '*.mfaSecretEnc',
+            '*.tokenHash',
+            '*.refreshTokenHash',
+            '*.codeHash',
             'req.body.password',
+            'req.body.newPassword',
+            'req.body.currentPassword',
             'req.body.email',
+            'req.body.token',
+            'req.body.refreshToken',
+            'req.body.mfaToken',
+            'req.body.code',
+            'req.body.recoveryCode',
+            'req.body.joinToken',
+            'req.body.guestToken',
           ],
         },
       },
     }),
     ScheduleModule.forRoot(),
+    DatabaseModule,
+    AuditModule,
+    EmailModule,
+    RbacModule,
+    AuthModule,
+    MfaModule,
+    AccountsModule,
+    OrganizationsModule,
+    MembershipsModule,
+    InvitationsModule,
+    GuestsModule,
     HealthModule,
+  ],
+  providers: [
+    // Guard order is significant (research R8): authentication first, then
+    // the default-deny permission layer (T028).
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    },
+    { provide: APP_FILTER, useClass: AppExceptionFilter },
   ],
 })
 export class AppModule implements NestModule {

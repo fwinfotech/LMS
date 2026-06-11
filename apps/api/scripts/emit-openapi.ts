@@ -1,14 +1,27 @@
 /**
  * Emits the OpenAPI document to apps/api/openapi.json (gitignored) without
  * binding to a port. Used by @repo/api-client's `generate` script.
+ *
+ * CODEGEN-ONLY environment: building the document instantiates AppModule,
+ * whose env loader fails fast on missing secrets (T015). Codegen needs no
+ * real secrets and performs no I/O, so deterministic placeholders are
+ * installed for any variable not already set. They are NEVER used to serve
+ * traffic.
  */
 import 'reflect-metadata';
-import { writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../src/app.module.js';
-import { buildOpenApiDocument } from '../src/openapi.js';
+
+process.env['NODE_ENV'] ??= 'test';
+process.env['DATABASE_URL'] ??=
+  'postgresql://codegen:codegen@localhost:5434/codegen';
+process.env['JWT_SECRET'] ??= Buffer.alloc(32, 1).toString('base64');
+process.env['MFA_ENC_KEY'] ??= Buffer.alloc(32, 2).toString('base64');
+
+const { writeFile } = await import('node:fs/promises');
+const { dirname, resolve } = await import('node:path');
+const { fileURLToPath } = await import('node:url');
+const { NestFactory } = await import('@nestjs/core');
+const { AppModule } = await import('../src/app.module.js');
+const { buildOpenApiDocument } = await import('../src/openapi.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(here, '..', 'openapi.json');

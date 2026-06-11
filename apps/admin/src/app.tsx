@@ -2,6 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './i18n';
 import { DashboardPage } from './pages/dashboard';
+import { AdminSignInPage } from './pages/auth/signin';
+import { InvitationsPage } from './pages/invitations';
+import { MembersPage } from './pages/members';
+import { MemberDetailPage } from './pages/members/member-detail';
+import { AccessHistoryPage } from './pages/members/access-history';
+import { SettingsPage } from './pages/settings';
+import { AuditPage } from './pages/audit';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +25,16 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/auth/signin" element={<AdminSignInPage />} />
+          <Route path="/invitations" element={<InvitationsPage />} />
+          <Route path="/members" element={<MembersPage />} />
+          <Route path="/members/:membershipId" element={<MemberDetailPage />} />
+          <Route
+            path="/members/:membershipId/history"
+            element={<AccessHistoryPage />}
+          />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/audit" element={<AuditPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

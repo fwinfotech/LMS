@@ -34,3 +34,33 @@ export function createPrismaClient(
 
 export { Prisma, PrismaClient } from './generated/prisma/client.js';
 export type { ServiceHealth } from './generated/prisma/client.js';
+
+// Feature 001 — identity, organizations & access control.
+export {
+  AuditActorType,
+  InvitationStatus,
+  MembershipStatus,
+  MfaState,
+  OrgRole,
+  VerificationPurpose,
+} from './generated/prisma/client.js';
+export type {
+  Account,
+  AuditEvent,
+  GuestIdentity,
+  GuestJoinAuthorization,
+  Invitation,
+  Membership,
+  MfaRecoveryCode,
+  Organization,
+  OrganizationDomain,
+  Session,
+  TermsAcceptance,
+  VerificationToken,
+} from './generated/prisma/client.js';
+export {
+  createTenantClient,
+  TenantIsolationError,
+  TENANT_OWNED_MODELS,
+  type TenantClient,
+} from './tenant.js';

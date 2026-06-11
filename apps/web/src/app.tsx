@@ -2,6 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './i18n';
 import { HomePage } from './pages/home';
+import { SignupPage } from './pages/auth/signup';
+import { SignInPage } from './pages/auth/signin';
+import { VerifyEmailPage } from './pages/auth/verify-email';
+import { MfaChallengePage } from './pages/auth/mfa-challenge';
+import { ForgotPasswordPage } from './pages/auth/forgot-password';
+import { ResetPasswordPage } from './pages/auth/reset-password';
+import { OrgCreatePage } from './pages/org/create';
+import { InviteAcceptPage } from './pages/invite/accept';
+import { JoinPage } from './pages/join';
+import { ProfilePage } from './pages/account/profile';
+import { PasswordPage } from './pages/account/password';
+import { SessionsPage } from './pages/account/sessions';
+import { MfaPage } from './pages/account/mfa';
+import { PrivacyPage } from './pages/account/privacy';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +32,23 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/auth/signup" element={<SignupPage />} />
+          <Route path="/auth/signin" element={<SignInPage />} />
+          <Route path="/auth/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/auth/mfa-challenge" element={<MfaChallengePage />} />
+          <Route
+            path="/auth/forgot-password"
+            element={<ForgotPasswordPage />}
+          />
+          <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/org/create" element={<OrgCreatePage />} />
+          <Route path="/invite/accept" element={<InviteAcceptPage />} />
+          <Route path="/join/:joinToken" element={<JoinPage />} />
+          <Route path="/account/profile" element={<ProfilePage />} />
+          <Route path="/account/password" element={<PasswordPage />} />
+          <Route path="/account/sessions" element={<SessionsPage />} />
+          <Route path="/account/mfa" element={<MfaPage />} />
+          <Route path="/account/privacy" element={<PrivacyPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

@@ -33,5 +33,10 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
     setupFiles: ['./test/setup.ts'],
+    // Integration suites share the dev Postgres — run files sequentially so
+    // sweepers/lockouts/audit assertions never race across workers.
+    fileParallelism: false,
+    testTimeout: 30000,
+    hookTimeout: 60000,
   },
 });
