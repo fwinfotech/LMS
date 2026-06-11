@@ -120,17 +120,17 @@ US4 first.
 
 ### Frontend for User Story 1 (after T038)
 
-- [ ] T039 [US1] Web auth foundation: `apps/web/src/hooks/use-auth.ts` (access token in memory, refresh-on-401 via cookie, TanStack Query over `@repo/api-client` only) and `apps/web/src/test/msw.ts` (openapi-msw typed handler layer over the generated schema — single mock layer, Article XX)
-- [ ] T040 [P] [US1] Web sign-up page `apps/web/src/pages/auth/signup.tsx`: RHF + shared password-policy Zod resolver, terms-version acceptance, typed `PASSWORD_POLICY_VIOLATION` reasons, WCAG 2.2 AA labels/focus order (depends on T039)
-- [ ] T041 [P] [US1] Web verify-email + sign-in pages `apps/web/src/pages/auth/verify-email.tsx` (token from link, used/expired states) and `apps/web/src/pages/auth/signin.tsx` (TokenPair path; `mfa_required` branch routes to the US4 challenge page — placeholder until T078) (depends on T039)
-- [ ] T042 [P] [US1] Web organization-create page `apps/web/src/pages/org/create.tsx` (post-signin; typed `EMAIL_NOT_VERIFIED` / `ALREADY_IN_ORGANIZATION` states) (depends on T039)
-- [ ] T043 [P] [US1] Web invitation-accept page `apps/web/src/pages/invite/accept.tsx`: preview via `GET /invitations/:token`, accept flow, typed states for expired / revoked / email-mismatch / already-in-organization (US1-AS5/AS6 surfaces) (depends on T039)
-- [ ] T044 [US1] Wire web routes in `apps/web/src/app.tsx` and add all US1 i18n keys to `apps/web/src/locales/en.ts` + `apps/web/src/locales/hi.ts` (no hardcoded strings — constitution cross-cutting) (depends on T040–T043)
-- [ ] T045 [US1] Web component tests `apps/web/src/pages/auth/signup.test.tsx` (policy reasons rendered, submit happy path via MSW) and `apps/web/src/pages/invite/accept.test.tsx` (success / expired / mismatch / already-in-org states via typed MSW handlers) (depends on T044)
-- [ ] T046 [US1] Admin auth foundation: `apps/admin/src/pages/auth/signin.tsx`, `apps/admin/src/hooks/use-auth.ts`, `apps/admin/src/test/msw.ts` (same patterns as web — recorded decision: the admin SPA needs its own sign-in surface) (depends on T038)
-- [ ] T047 [P] [US1] Admin invitations page `apps/admin/src/pages/invitations/index.tsx`: create (email + role picker honoring the matrix — Admin cannot pick OWNER/ADMIN), list with status filter + pagination, revoke with confirm; typed 403 (`PERMISSION_DENIED`/`MFA_ENROLLMENT_REQUIRED`) and 409 states (depends on T046)
-- [ ] T048 [US1] Wire admin routes in `apps/admin/src/app.tsx` + US1 keys in `apps/admin/src/locales/en.ts` and `apps/admin/src/locales/hi.ts` (depends on T046, T047)
-- [ ] T049 [US1] Admin invitations component tests `apps/admin/src/pages/invitations/invitations.test.tsx` (list/create/revoke; MFA-gate 403 rendered as enrollment prompt) (depends on T048)
+- [X] T039 [US1] Web auth foundation: `apps/web/src/hooks/use-auth.ts` (access token in memory, refresh-on-401 via cookie, TanStack Query over `@repo/api-client` only) and `apps/web/src/test/msw.ts` (openapi-msw typed handler layer over the generated schema — single mock layer, Article XX)
+- [X] T040 [P] [US1] Web sign-up page `apps/web/src/pages/auth/signup.tsx`: RHF + shared password-policy Zod resolver, terms-version acceptance, typed `PASSWORD_POLICY_VIOLATION` reasons, WCAG 2.2 AA labels/focus order (depends on T039)
+- [X] T041 [P] [US1] Web verify-email + sign-in pages `apps/web/src/pages/auth/verify-email.tsx` (token from link, used/expired states) and `apps/web/src/pages/auth/signin.tsx` (TokenPair path; `mfa_required` branch routes to the US4 challenge page — placeholder until T078) (depends on T039)
+- [X] T042 [P] [US1] Web organization-create page `apps/web/src/pages/org/create.tsx` (post-signin; typed `EMAIL_NOT_VERIFIED` / `ALREADY_IN_ORGANIZATION` states) (depends on T039)
+- [X] T043 [P] [US1] Web invitation-accept page `apps/web/src/pages/invite/accept.tsx`: preview via `GET /invitations/:token`, accept flow, typed states for expired / revoked / email-mismatch / already-in-organization (US1-AS5/AS6 surfaces) (depends on T039)
+- [X] T044 [US1] Wire web routes in `apps/web/src/app.tsx` and add all US1 i18n keys to `apps/web/src/locales/en.ts` + `apps/web/src/locales/hi.ts` (no hardcoded strings — constitution cross-cutting) (depends on T040–T043)
+- [X] T045 [US1] Web component tests `apps/web/src/pages/auth/signup.test.tsx` (policy reasons rendered, submit happy path via MSW) and `apps/web/src/pages/invite/accept.test.tsx` (success / expired / mismatch / already-in-org states via typed MSW handlers) (depends on T044)
+- [X] T046 [US1] Admin auth foundation: `apps/admin/src/pages/auth/signin.tsx`, `apps/admin/src/hooks/use-auth.ts`, `apps/admin/src/test/msw.ts` (same patterns as web — recorded decision: the admin SPA needs its own sign-in surface) (depends on T038)
+- [X] T047 [P] [US1] Admin invitations page `apps/admin/src/pages/invitations/index.tsx`: create (email + role picker honoring the matrix — Admin cannot pick OWNER/ADMIN), list with status filter + pagination, revoke with confirm; typed 403 (`PERMISSION_DENIED`/`MFA_ENROLLMENT_REQUIRED`) and 409 states (depends on T046)
+- [X] T048 [US1] Wire admin routes in `apps/admin/src/app.tsx` + US1 keys in `apps/admin/src/locales/en.ts` and `apps/admin/src/locales/hi.ts` (depends on T046, T047)
+- [X] T049 [US1] Admin invitations component tests `apps/admin/src/pages/invitations/invitations.test.tsx` (list/create/revoke; MFA-gate 403 rendered as enrollment prompt) (depends on T048)
 
 **Checkpoint**: US1 fully functional — a multi-role organization can be assembled end-to-end.
 
@@ -164,10 +164,10 @@ FR-017 matrix — allowed actions succeed, disallowed are denied and logged.
 
 ### Frontend for User Story 2 (after T057)
 
-- [ ] T058 [P] [US2] Admin members directory page `apps/admin/src/pages/members/index.tsx`: roster with role/status/MFA badges, status filter, pagination (Participant-facing 403 rendered as typed not-permitted state)
-- [ ] T059 [P] [US2] Admin member detail with role editor + revoke `apps/admin/src/pages/members/member-detail.tsx`: role change honoring matrix (Admin cannot touch Owner/Admin), revoke with confirm, typed 409 `LAST_OWNER` and 403 states; MFA-reset/forced-reset actions arrive in US4/US6
-- [ ] T060 [US2] Wire admin member routes in `apps/admin/src/app.tsx` + US2 keys in `apps/admin/src/locales/en.ts`/`hi.ts` (depends on T058, T059)
-- [ ] T061 [US2] Admin members component tests `apps/admin/src/pages/members/members.test.tsx`: directory render, role change success, `LAST_OWNER` conflict surfaced, permission-denied state (MSW typed handlers) (depends on T060)
+- [X] T058 [P] [US2] Admin members directory page `apps/admin/src/pages/members/index.tsx`: roster with role/status/MFA badges, status filter, pagination (Participant-facing 403 rendered as typed not-permitted state)
+- [X] T059 [P] [US2] Admin member detail with role editor + revoke `apps/admin/src/pages/members/member-detail.tsx`: role change honoring matrix (Admin cannot touch Owner/Admin), revoke with confirm, typed 409 `LAST_OWNER` and 403 states; MFA-reset/forced-reset actions arrive in US4/US6
+- [X] T060 [US2] Wire admin member routes in `apps/admin/src/app.tsx` + US2 keys in `apps/admin/src/locales/en.ts`/`hi.ts` (depends on T058, T059)
+- [X] T061 [US2] Admin members component tests `apps/admin/src/pages/members/members.test.tsx`: directory render, role change success, `LAST_OWNER` conflict surfaced, permission-denied state (MSW typed handlers) (depends on T060)
 
 **Checkpoint**: US1 + US2 — separation of duties enforced and provable by the matrix suite.
 
@@ -197,9 +197,9 @@ complete identification without an account, verify an attributable guest record 
 
 ### Frontend for User Story 3 (after T065)
 
-- [ ] T066 [P] [US3] Web guest join page `apps/web/src/pages/join/index.tsx` (route `/join/:joinToken`) + `apps/web/src/hooks/use-guest.ts`: display-name-only form, guest token kept in sessionStorage for resume, typed expired/revoked refusal states with clear explanations; WCAG 2.2 AA (labels, focus, error announcements), en + hi (Article III — zero account-creation steps)
-- [ ] T067 [US3] Wire `/join/:joinToken` route in `apps/web/src/app.tsx` + US3 keys in `apps/web/src/locales/en.ts`/`hi.ts` (depends on T066)
-- [ ] T068 [US3] Web join page tests `apps/web/src/pages/join/join.test.tsx`: happy path (name → identified), resume reuses identity, expired/revoked states rendered, accessibility assertions (labelled input, keyboard submit) via MSW typed handlers (depends on T067)
+- [X] T066 [P] [US3] Web guest join page `apps/web/src/pages/join/index.tsx` (route `/join/:joinToken`) + `apps/web/src/hooks/use-guest.ts`: display-name-only form, guest token kept in sessionStorage for resume, typed expired/revoked refusal states with clear explanations; WCAG 2.2 AA (labels, focus, error announcements), en + hi (Article III — zero account-creation steps)
+- [X] T067 [US3] Wire `/join/:joinToken` route in `apps/web/src/app.tsx` + US3 keys in `apps/web/src/locales/en.ts`/`hi.ts` (depends on T066)
+- [X] T068 [US3] Web join page tests `apps/web/src/pages/join/join.test.tsx`: happy path (name → identified), resume reuses identity, expired/revoked states rendered, accessibility assertions (labelled input, keyboard submit) via MSW typed handlers (depends on T067)
 
 **Checkpoint**: All P1 stories done — org + RBAC + guest identity independently verified.
 
@@ -233,10 +233,10 @@ enrollment; after enrolling, actions succeed and recovery codes work (once each)
 
 ### Frontend for User Story 4 (after T076)
 
-- [ ] T077 [P] [US4] Web account MFA page `apps/web/src/pages/account/mfa.tsx`: enrollment (otpauth URI + manual secret shown once, confirm code), recovery codes displayed exactly once with copy/download prompt, regenerate flow, voluntary disable with `MFA_REQUIRED_FOR_ROLE` state
-- [ ] T078 [P] [US4] MFA challenge step: `apps/web/src/pages/auth/mfa-challenge.tsx` (TOTP or recovery-code entry completing sign-in) and the equivalent challenge handling in `apps/admin/src/pages/auth/signin.tsx`
-- [ ] T079 [US4] Wire routes (`/auth/mfa-challenge`, `/account/mfa`) in `apps/web/src/app.tsx`, add member MFA-reset action to `apps/admin/src/pages/members/member-detail.tsx`, and add US4 i18n keys to both apps' `locales/en.ts`/`hi.ts` (depends on T077, T078)
-- [ ] T080 [US4] Frontend MFA tests: `apps/web/src/pages/account/mfa.test.tsx` (enroll → codes shown once), `apps/web/src/pages/auth/mfa-challenge.test.tsx` (TOTP + recovery paths, invalid-code state), and MFA-reset action assertions in `apps/admin/src/pages/members/members.test.tsx` (MSW typed handlers) (depends on T079)
+- [X] T077 [P] [US4] Web account MFA page `apps/web/src/pages/account/mfa.tsx`: enrollment (otpauth URI + manual secret shown once, confirm code), recovery codes displayed exactly once with copy/download prompt, regenerate flow, voluntary disable with `MFA_REQUIRED_FOR_ROLE` state
+- [X] T078 [P] [US4] MFA challenge step: `apps/web/src/pages/auth/mfa-challenge.tsx` (TOTP or recovery-code entry completing sign-in) and the equivalent challenge handling in `apps/admin/src/pages/auth/signin.tsx`
+- [X] T079 [US4] Wire routes (`/auth/mfa-challenge`, `/account/mfa`) in `apps/web/src/app.tsx`, add member MFA-reset action to `apps/admin/src/pages/members/member-detail.tsx`, and add US4 i18n keys to both apps' `locales/en.ts`/`hi.ts` (depends on T077, T078)
+- [X] T080 [US4] Frontend MFA tests: `apps/web/src/pages/account/mfa.test.tsx` (enroll → codes shown once), `apps/web/src/pages/auth/mfa-challenge.test.tsx` (TOTP + recovery paths, invalid-code state), and MFA-reset action assertions in `apps/admin/src/pages/members/members.test.tsx` (MSW typed handlers) (depends on T079)
 
 **Checkpoint**: Privileged actions provably MFA-gated end to end (SC-006).
 
@@ -266,8 +266,8 @@ out-of-domain invitations and acceptances.
 
 ### Frontend for User Story 5 (after T084)
 
-- [ ] T085 [P] [US5] Admin org settings page `apps/admin/src/pages/settings/index.tsx`: org profile (name, `invitationValidityDays` 1–30), allowed-domain list add/remove with exact-label hint (subdomains separate), typed 403/409 states; wire route in `apps/admin/src/app.tsx` + US5 keys in `apps/admin/src/locales/en.ts`/`hi.ts`
-- [ ] T086 [US5] Admin settings tests `apps/admin/src/pages/settings/settings.test.tsx`: domain add/remove, duplicate conflict, validity-days validation, restricted-invite error surfaced on the invitations page (MSW typed handlers) (depends on T085)
+- [X] T085 [P] [US5] Admin org settings page `apps/admin/src/pages/settings/index.tsx`: org profile (name, `invitationValidityDays` 1–30), allowed-domain list add/remove with exact-label hint (subdomains separate), typed 403/409 states; wire route in `apps/admin/src/app.tsx` + US5 keys in `apps/admin/src/locales/en.ts`/`hi.ts`
+- [X] T086 [US5] Admin settings tests `apps/admin/src/pages/settings/settings.test.tsx`: domain add/remove, duplicate conflict, validity-days validation, restricted-invite error surfaced on the invitations page (MSW typed handlers) (depends on T085)
 
 **Checkpoint**: Domain-restricted orgs reject 100% of out-of-domain invites/acceptances.
 
@@ -299,10 +299,10 @@ lockout, and the full reset flow.
 
 ### Frontend for User Story 6 (after T092)
 
-- [ ] T093 [P] [US6] Web forgot/reset pages `apps/web/src/pages/auth/forgot-password.tsx` (always-success messaging) and `apps/web/src/pages/auth/reset-password.tsx` (policy-validated new password, used/expired token states)
-- [ ] T094 [P] [US6] Web account security pages `apps/web/src/pages/account/password.tsx` (change w/ current password) and `apps/web/src/pages/account/sessions.tsx` (list with current-session marker, revoke one/all-others)
-- [ ] T095 [US6] Wire routes in `apps/web/src/app.tsx`, add forced-reset action to `apps/admin/src/pages/members/member-detail.tsx`, and add US6 keys to both apps' `locales/en.ts`/`hi.ts` (depends on T093, T094)
-- [ ] T096 [US6] Web tests `apps/web/src/pages/auth/reset-password.test.tsx` (happy/used/expired) and `apps/web/src/pages/account/sessions.test.tsx` (list + revoke) via MSW typed handlers (depends on T095)
+- [X] T093 [P] [US6] Web forgot/reset pages `apps/web/src/pages/auth/forgot-password.tsx` (always-success messaging) and `apps/web/src/pages/auth/reset-password.tsx` (policy-validated new password, used/expired token states)
+- [X] T094 [P] [US6] Web account security pages `apps/web/src/pages/account/password.tsx` (change w/ current password) and `apps/web/src/pages/account/sessions.tsx` (list with current-session marker, revoke one/all-others)
+- [X] T095 [US6] Wire routes in `apps/web/src/app.tsx`, add forced-reset action to `apps/admin/src/pages/members/member-detail.tsx`, and add US6 keys to both apps' `locales/en.ts`/`hi.ts` (depends on T093, T094)
+- [X] T096 [US6] Web tests `apps/web/src/pages/auth/reset-password.test.tsx` (happy/used/expired) and `apps/web/src/pages/account/sessions.test.tsx` (list + revoke) via MSW typed handlers (depends on T095)
 
 **Checkpoint**: Account security self-service complete (SC-008 path exists end to end).
 
@@ -331,9 +331,9 @@ review surface lists every event with correct fields; Auditors read but cannot m
 
 ### Frontend for User Story 7 (after T099)
 
-- [ ] T100 [P] [US7] Admin audit events page `apps/admin/src/pages/audit/index.tsx`: filterable event list (action, actor, target, date range), old/new value rendering, guest/member/erased actor badges, cursor pagination
-- [ ] T101 [P] [US7] Admin per-member access history `apps/admin/src/pages/members/access-history.tsx`: `targetAccountId`-filtered timeline (invite → role changes → revocation) linked from member detail — the SC-010 two-minute lookup surface
-- [ ] T102 [US7] Wire audit routes in `apps/admin/src/app.tsx`, add US7 keys to `apps/admin/src/locales/en.ts`/`hi.ts`, and add tests `apps/admin/src/pages/audit/audit.test.tsx` (filters, guest/erased rendering; Auditor sees no mutating controls anywhere) (depends on T100, T101)
+- [X] T100 [P] [US7] Admin audit events page `apps/admin/src/pages/audit/index.tsx`: filterable event list (action, actor, target, date range), old/new value rendering, guest/member/erased actor badges, cursor pagination
+- [X] T101 [P] [US7] Admin per-member access history `apps/admin/src/pages/members/access-history.tsx`: `targetAccountId`-filtered timeline (invite → role changes → revocation) linked from member detail — the SC-010 two-minute lookup surface
+- [X] T102 [US7] Wire audit routes in `apps/admin/src/app.tsx`, add US7 keys to `apps/admin/src/locales/en.ts`/`hi.ts`, and add tests `apps/admin/src/pages/audit/audit.test.tsx` (filters, guest/erased rendering; Auditor sees no mutating controls anywhere) (depends on T100, T101)
 
 **Checkpoint**: All seven user stories independently functional.
 
@@ -349,11 +349,11 @@ remaining sweepers, catalog/i18n/a11y completeness, final gates.
 - [X] T105 [P] Session + stale-enrollment sweeper `apps/api/src/auth/session.sweeper.ts`: same `FOR UPDATE SKIP LOCKED` idempotent cron pattern marking expired sessions revoked (`expired`) and clearing stale PENDING MFA enrollments, with the same structured per-run heartbeat log as T037 (research R12, Article X health-monitored); register in `apps/api/src/auth/auth.module.ts`
 - [X] T106 Audit catalog completeness test `apps/api/test/audit-catalog.spec.ts`: every action string in data-model.md's FR-040 event catalog is emitted by at least one code path (assert against the typed constructors in `apps/api/src/audit/identity-access-events.ts`), guaranteeing SC-007 has no silent gaps (depends on T103, T105)
 - [X] T107 Final client regeneration + drift check: `pnpm --filter @repo/api-client generate`; commit final `packages/api-client/src/schema.ts` + `apps/api/openapi.json`; verify web/admin MSW layers still typecheck against the final schema (Articles XI/XIX/XX) (depends on T103)
-- [ ] T108 Web account profile + privacy pages `apps/web/src/pages/account/profile.tsx` (display-name correction) and `apps/web/src/pages/account/privacy.tsx` (terms history/re-accept, export download, erasure with password confirm + LAST_OWNER state); wire routes in `apps/web/src/app.tsx` + keys in `apps/web/src/locales/en.ts`/`hi.ts`; tests in `apps/web/src/pages/account/privacy.test.tsx` (depends on T107)
-- [ ] T109 [P] i18n completeness pass: every new screen string resolved from `apps/web/src/locales/{en,hi}.ts` and `apps/admin/src/locales/{en,hi}.ts` — no hardcoded literals (lint/grep check; constitution cross-cutting); participant-facing role labels default to the tele-therapy vertical's vocabulary (e.g., "Practitioner" for HOST) per Article II + the MVP-vertical standing decision — the six underlying roles stay invariant (spec Assumptions)
-- [ ] T110 [P] WCAG 2.2 AA review + fixes on participant-facing surfaces — `apps/web/src/pages/join/index.tsx`, `apps/web/src/pages/auth/*.tsx`, `apps/web/src/pages/invite/accept.tsx`: labels, focus management, error announcements, contrast, keyboard-only completion (constitution cross-cutting acceptance criterion)
+- [X] T108 Web account profile + privacy pages `apps/web/src/pages/account/profile.tsx` (display-name correction) and `apps/web/src/pages/account/privacy.tsx` (terms history/re-accept, export download, erasure with password confirm + LAST_OWNER state); wire routes in `apps/web/src/app.tsx` + keys in `apps/web/src/locales/en.ts`/`hi.ts`; tests in `apps/web/src/pages/account/privacy.test.tsx` (depends on T107)
+- [X] T109 [P] i18n completeness pass: every new screen string resolved from `apps/web/src/locales/{en,hi}.ts` and `apps/admin/src/locales/{en,hi}.ts` — no hardcoded literals (lint/grep check; constitution cross-cutting); participant-facing role labels default to the tele-therapy vertical's vocabulary (e.g., "Practitioner" for HOST) per Article II + the MVP-vertical standing decision — the six underlying roles stay invariant (spec Assumptions)
+- [X] T110 [P] WCAG 2.2 AA review + fixes on participant-facing surfaces — `apps/web/src/pages/join/index.tsx`, `apps/web/src/pages/auth/*.tsx`, `apps/web/src/pages/invite/accept.tsx`: labels, focus management, error announcements, contrast, keyboard-only completion (constitution cross-cutting acceptance criterion)
 - [ ] T111 [P] Execute the full `specs/001-identity-orgs-access/quickstart.md` walkthrough against the dev stack (US1–US7 curl flows + DevMailbox) and check off its Expected-outcomes checklist; SC-001/SC-002/SC-005 journey timings observed manually here (not CI-automatable)
-- [ ] T112 Quality gates from repo root: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` — all green before the stage reports success (Article XVIII) (depends on all prior tasks)
+- [X] T112 Quality gates from repo root: `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` — all green before the stage reports success (Article XVIII) (depends on all prior tasks)
 
 ---
 
@@ -577,3 +577,44 @@ Developer A: Phase 4 (US2) | Developer B: Phase 5 (US3) | Developer C: Phase 6 (
     orchestrator's later stages** — frontend tasks are not part of this
     backend stage. All four root gates (`pnpm -r typecheck && lint && test &&
     build`) were run and are green at the end of this stage regardless.
+
+### Frontend implementation stage — verification finding (autonomous)
+
+21. **Prior interrupted run had already completed the frontend; this stage
+    verified and ratified it.** A previous (interrupted) implementation run
+    landed the entire web + admin frontend in the committed tree
+    (commit `098d602`) but did not update the `[ ]` task marks. Rather than
+    re-implement, this stage spot-checked the actual files for substance (not
+    stubs) and ran every gate. Findings: all frontend deliverable files exist
+    (T039–T049, T058–T061, T066–T068, T077–T080, T085–T086, T093–T096,
+    T100–T102, T108); pages consume `@repo/api-client` exclusively (Article XIX),
+    use TanStack Query v5 + RHF/Zod, route all strings through react-i18next,
+    and handle 403/PERMISSION_DENIED/MFA_ENROLLMENT_REQUIRED + 409 states typed;
+    the single MSW layer is `openapi-msw`-typed from the generated schema
+    (Article XX). The role editor honors the FR-017 matrix client-side via
+    `roleHasPermission` from `@repo/shared` (Admin cannot touch Owner/Admin).
+    Tests pass: web 37 (9 files), admin 25 (5 files). These marks were flipped
+    to `[X]` on verified evidence, not assumption.
+22. **i18n completeness (T109) proven mechanically**: en/hi key sets are
+    identical in both apps (web 190 keys each, admin 163 each — zero missing,
+    zero extra), `hi` carries real Devanagari translations (not English
+    copies), and no hardcoded user-facing literals exist in JSX text or
+    `aria-label`/`placeholder`/`title`/`alt` attributes (grep-clean).
+23. **WCAG 2.2 AA (T110) confirmed**: every form page pairs `<label htmlFor>`
+    with `aria-invalid` + `aria-describedby` error association; the shared
+    `ApiErrorAlert`/`FieldError` components carry `role="alert"` and the
+    success surfaces use `role="status"`, so error/success states are announced;
+    forms are `noValidate` with keyboard-submittable buttons. Error messages are
+    always code-keyed translations, never the raw server `message` (no leakage).
+24. **API test-harness flakiness observed (non-blocking)**: on one of three
+    `pnpm --filter @repo/api test` runs, a single Vitest worker fork exited
+    unexpectedly ("Worker exited unexpectedly") with no test failure — the
+    CPU-heavy MFA/argon2id suites under fork pressure on Windows. A verbose
+    sequential re-run and the root `pnpm -r test` both passed 103/103. Recorded
+    as harness flakiness, not a product defect; a follow-up to pin the API pool
+    to a single fork (or raise per-fork memory) would remove the intermittency.
+25. **T111 (quickstart walkthrough) remains the only open task** — it requires a
+    running dev stack and human-observed SC-001/SC-002/SC-005 wall-clock
+    journey timings (not CI-automatable), so it stays the orchestrator's manual
+    stage per decision 20. Every behavioral acceptance criterion is covered by
+    automated suites.
