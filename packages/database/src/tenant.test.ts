@@ -202,7 +202,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -216,6 +216,12 @@ describe('createTenantClient', () => {
       'ReminderScheduleEntry',
       'Membership',
       'OrganizationDomain',
+      // Feature 003.
+      'LobbyRoom',
+      'LobbyArrival',
+      'LobbyArrivalFlag',
+      'AutoAdmitRule',
+      'PreScreeningGrant',
     ].sort());
   });
 
@@ -510,5 +516,157 @@ describe('createTenantClient — feature 002 meeting models', () => {
         },
       }),
     ).rejects.toThrow(TenantIsolationError);
+  });
+});
+
+/**
+ * T010 (feature 003) — tenant scoping for the five new lobby models. Two orgs
+ * seeded; org A's tenant client must inject organizationId on reads/writes and
+ * treat org B's rows as invisible / un-addressable (Article VII, FR-032).
+ */
+describe('createTenantClient — feature 003 lobby models', () => {
+  const run3 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let roomAId: string;
+  let roomBId: string;
+  let arrivalBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `l3-a-${run3}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `l3-b-${run3}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `L3 Org A ${run3}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `L3 Org B ${run3}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `L3 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const room = await prisma.lobbyRoom.create({
+        data: { organizationId: orgId, meetingId: meeting.id },
+      });
+      const arrival = await prisma.lobbyArrival.create({
+        data: {
+          organizationId: orgId,
+          lobbyRoomId: room.id,
+          meetingId: meeting.id,
+          resolvedIdentityKey: `acct:${acctId}`,
+          accountId: acctId,
+          claimedDisplayName: `Person ${ref}`,
+        },
+      });
+      await prisma.lobbyArrivalFlag.create({
+        data: {
+          organizationId: orgId,
+          arrivalId: arrival.id,
+          note: 'flag',
+          createdByAccountId: acctId,
+          createdByActorType: 'HOST',
+        },
+      });
+      await prisma.autoAdmitRule.create({
+        data: {
+          organizationId: orgId,
+          matchRole: 'ASSISTANT',
+          outcome: 'ADMIT',
+          createdByAccountId: acctId,
+        },
+      });
+      await prisma.preScreeningGrant.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          assistantAccountId: acctId,
+          grantedByAccountId: acctId,
+        },
+      });
+      if (ref === 'A') {
+        roomAId = room.id;
+      } else {
+        roomBId = room.id;
+        arrivalBId = arrival.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.lobbyArrivalFlag.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.preScreeningGrant.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.autoAdmitRule.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.lobbyArrival.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.lobbyRoom.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each new lobby model', async () => {
+    expect((await tenantA.lobbyRoom.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.lobbyArrival.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.lobbyArrivalFlag.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.autoAdmitRule.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.preScreeningGrant.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.lobbyRoom.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign lobby rows invisible (404-shaped)', async () => {
+    expect(await tenantA.lobbyRoom.findUnique({ where: { id: roomBId } })).toBeNull();
+    expect(await tenantA.lobbyArrival.findUnique({ where: { id: arrivalBId } })).toBeNull();
+    expect(roomAId).not.toBe(roomBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a lobby model', async () => {
+    await expect(
+      tenantA.lobbyArrival.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.autoAdmitRule.create({
+        data: {
+          organizationId: orgBId,
+          matchRole: 'HOST',
+          outcome: 'ADMIT',
+          createdByAccountId: acctBId,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign lobby rows', async () => {
+    const updated = await tenantA.lobbyArrival.updateMany({
+      where: { id: arrivalBId },
+      data: { state: 'LEFT' },
+    });
+    expect(updated.count).toBe(0);
   });
 });

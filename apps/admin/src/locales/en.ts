@@ -30,6 +30,7 @@ export const en = {
     meetings_admin: 'Meetings',
     delegations: 'Delegations',
     settings: 'Settings',
+    autoAdmit: 'Lobby policy',
     audit: 'Audit events',
     signin: 'Sign in',
   },
@@ -41,6 +42,7 @@ export const en = {
     code_required: 'Enter the 6-digit code',
     domain_invalid: 'Enter a domain like firm.com (exact label, lowercase)',
     days_range: 'Must be between 1 and 30 days',
+    at_least_one_match: 'Choose at least a role or an invite status to match',
   },
   password: {
     reason: {
@@ -102,6 +104,15 @@ export const en = {
     PLAN_LIMIT_EXCEEDED: 'This exceeds the organization’s plan limit.',
     DELEGATION_REQUIRED:
       'A live scheduling delegation is required for this action.',
+    ROOM_LOCKED: 'The room is locked — new arrivals cannot enter right now.',
+    INVALID_LOBBY_STATE:
+      'That action is not allowed in the current room state.',
+    LOBBY_CAPACITY_REACHED: 'The session is at capacity right now.',
+    NOT_WAITING: 'This person is no longer waiting.',
+    PRESCREEN_NOT_GRANTED:
+      'This assistant has not been granted pre-screening for this meeting.',
+    ADMISSION_POLICY_OPEN:
+      'This meeting admits everyone directly — there is no waiting room.',
   },
   auth: {
     signin: {
@@ -264,5 +275,44 @@ export const en = {
     empty: 'No delegations yet.',
     mfaPrompt:
       'Granting a delegation is a privileged action — enroll in two-factor authentication first.',
+  },
+  lobby: {
+    invite: {
+      invited: 'Invited',
+      unknown: 'Unknown link-holder',
+    },
+  },
+  autoAdmit: {
+    title: 'Lobby admission policy',
+    precedenceNote:
+      'Precedence: a locked room wins, then HOLD rules, then ADMIT rules, then default-hold. Anyone not matched by an ADMIT rule waits.',
+    createTitle: 'Add an auto-admit rule',
+    matchRole: 'Match role',
+    anyRole: 'Any role',
+    matchInvite: 'Match invite status',
+    anyInvite: 'Any invite status',
+    outcome: 'Outcome',
+    admit: 'Auto-admit',
+    hold: 'Hold (always wait)',
+    create: 'Add rule',
+    created: 'Rule added.',
+    listTitle: 'Current rules',
+    empty: 'No auto-admit rules — everyone waits to be admitted (default-deny).',
+    ruleSummary: '{{role}} · {{invite}} → {{outcome}}',
+    delete: 'Delete rule',
+  },
+  prescreen: {
+    title: 'Assistant pre-screening grants',
+    intro:
+      'Let a specific assistant view and act on a meeting’s waiting queue. The host always overrides an assistant decision.',
+    meeting: 'Meeting',
+    chooseMeeting: 'Choose a meeting…',
+    assistant: 'Assistant',
+    chooseAssistant: 'Choose an assistant…',
+    grant: 'Grant pre-screening',
+    granted: 'Pre-screening granted.',
+    revoke: 'Revoke',
+    revoked: 'Pre-screening revoked.',
+    empty: 'No pre-screening grants for this meeting.',
   },
 } as const;

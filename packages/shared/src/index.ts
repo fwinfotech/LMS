@@ -35,7 +35,9 @@ export {
   type Permission,
 } from './rbac.js';
 export {
+  LOBBY_ACTIONS,
   MEETING_ACTIONS,
+  type LobbyAction,
   type MeetingAction,
 } from './audit.js';
 export {

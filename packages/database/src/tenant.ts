@@ -23,6 +23,12 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'JoinLink',
   'ReminderScheduleEntry',
   'MeetingDelegation',
+  // Feature 003 — lobby, waiting room & admission control (Article VII).
+  'LobbyRoom',
+  'LobbyArrival',
+  'LobbyArrivalFlag',
+  'AutoAdmitRule',
+  'PreScreeningGrant',
 ]);
 
 /**

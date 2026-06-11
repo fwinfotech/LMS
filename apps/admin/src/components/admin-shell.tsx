@@ -46,6 +46,9 @@ export function AdminNav() {
           <Link to="/settings">{t('nav.settings')}</Link>
         </li>
         <li>
+          <Link to="/settings/auto-admit">{t('nav.autoAdmit')}</Link>
+        </li>
+        <li>
           <Link to="/audit">{t('nav.audit')}</Link>
         </li>
       </ul>

@@ -67,6 +67,12 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   'meeting:cancel': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
   'meeting:delegate:manage': ['OWNER', 'ADMIN'],
   'meeting:schedule:delegated': ['ASSISTANT'],
+  // Feature 003 — lobby & admission (R5/FR-031). HOST own-scope and the
+  // ASSISTANT live-grant requirement are service-layer gates, not guard cells.
+  'lobby:read': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
+  'lobby:admit': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
+  'lobby:lock': ['OWNER', 'ADMIN', 'HOST'],
+  'lobby:policy:manage': ['OWNER', 'ADMIN', 'HOST'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -178,5 +184,54 @@ describe('Meeting permissions (feature 002, R5)', () => {
       ).toBe(true);
     }
     expect(PRIVILEGED_PERMISSIONS.has('meeting:delegate:manage')).toBe(true);
+  });
+});
+
+describe('Lobby permissions (feature 003, R5/FR-031)', () => {
+  it('OWNER/ADMIN/HOST hold all four lobby permissions', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      for (const p of [
+        'lobby:read',
+        'lobby:admit',
+        'lobby:lock',
+        'lobby:policy:manage',
+      ] as const) {
+        expect(roleHasPermission(role, p)).toBe(true);
+      }
+    }
+  });
+
+  it('ASSISTANT holds exactly lobby:read + lobby:admit (grant-gated at service)', () => {
+    expect(roleHasPermission('ASSISTANT', 'lobby:read')).toBe(true);
+    expect(roleHasPermission('ASSISTANT', 'lobby:admit')).toBe(true);
+    expect(roleHasPermission('ASSISTANT', 'lobby:lock')).toBe(false);
+    expect(roleHasPermission('ASSISTANT', 'lobby:policy:manage')).toBe(false);
+  });
+
+  it('PARTICIPANT and AUDITOR hold ZERO of the four lobby permissions', () => {
+    for (const role of ['PARTICIPANT', 'AUDITOR'] as const) {
+      for (const p of [
+        'lobby:read',
+        'lobby:admit',
+        'lobby:lock',
+        'lobby:policy:manage',
+      ] as const) {
+        expect(roleHasPermission(role, p)).toBe(false);
+      }
+    }
+  });
+
+  it('the three mutating lobby permissions are MUTATING; none are PRIVILEGED', () => {
+    for (const p of ['lobby:admit', 'lobby:lock', 'lobby:policy:manage'] as const) {
+      expect(MUTATING_PERMISSIONS.has(p)).toBe(true);
+    }
+    for (const p of [
+      'lobby:read',
+      'lobby:admit',
+      'lobby:lock',
+      'lobby:policy:manage',
+    ] as const) {
+      expect(PRIVILEGED_PERMISSIONS.has(p)).toBe(false);
+    }
   });
 });

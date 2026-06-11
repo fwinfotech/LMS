@@ -50,6 +50,13 @@ export const ERROR_CODES = [
   'MEETING_ENDED',
   'MEETING_CANCELLED',
   'LINK_SCOPE_MISMATCH',
+  // Feature 003 — lobby, waiting room & admission (contracts/README.md).
+  'ROOM_LOCKED', // 409 — new arrival refused; room locked (FR-012)
+  'INVALID_LOBBY_STATE', // 409 — incompatible arrival/room state (FR-028)
+  'LOBBY_CAPACITY_REACHED', // 409 — admit would exceed configured capacity (FR-034)
+  'NOT_WAITING', // 409 — decision targets an arrival not in WAITING
+  'PRESCREEN_NOT_GRANTED', // 403 — assistant without a live grant (FR-019b)
+  'ADMISSION_POLICY_OPEN', // 409 — waiting-room-only action on an OPEN meeting (FR-003)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

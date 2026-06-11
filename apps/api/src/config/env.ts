@@ -82,6 +82,14 @@ const envSchema = z.object({
       return offsets;
     }),
   MEETINGS_JOIN_BASE_URL: z.string().min(1).default('http://localhost:5173'),
+  // --- Lobby, waiting room & admission (feature 003, research R1/R12) --------
+  /** Seconds of idle (lastSeenAt) before a WAITING arrival is swept to LEFT. */
+  LOBBY_WAITING_IDLE_SEC: z.coerce.number().int().min(1).default(120),
+  /** Mount the socket.io /lobby gateway? false ⇒ REST poll only. */
+  LOBBY_REALTIME_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -100,6 +108,8 @@ export interface ApiEnv {
   readonly joinGraceMin: number;
   readonly reminderOffsetsMin: readonly number[];
   readonly meetingsJoinBaseUrl: string;
+  readonly lobbyWaitingIdleSec: number;
+  readonly lobbyRealtimeEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -148,6 +158,8 @@ export function loadApiEnv(): ApiEnv {
     joinGraceMin: env.JOIN_GRACE_MIN,
     reminderOffsetsMin: env.REMINDER_OFFSETS_MIN,
     meetingsJoinBaseUrl: env.MEETINGS_JOIN_BASE_URL,
+    lobbyWaitingIdleSec: env.LOBBY_WAITING_IDLE_SEC,
+    lobbyRealtimeEnabled: env.LOBBY_REALTIME_ENABLED,
   };
   return cached;
 }

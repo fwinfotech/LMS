@@ -26,12 +26,28 @@ export interface Harness {
 
 type ClassRef = new (...args: never[]) => unknown;
 
+/** A provider override applied to the test module (token → class or value). */
+export interface ProviderOverride {
+  provide: unknown;
+  useClass?: ClassRef;
+  useValue?: unknown;
+}
+
 export async function createHarness(
   extraModules: ClassRef[] = [],
+  overrides: ProviderOverride[] = [],
 ): Promise<Harness> {
-  const moduleRef = await Test.createTestingModule({
+  let builder = Test.createTestingModule({
     imports: [AppModule, ...extraModules],
-  }).compile();
+  });
+  for (const override of overrides) {
+    const ob = builder.overrideProvider(override.provide);
+    builder =
+      override.useValue !== undefined
+        ? ob.useValue(override.useValue)
+        : ob.useClass(override.useClass as ClassRef);
+  }
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication({ logger: false });
   await app.init();
