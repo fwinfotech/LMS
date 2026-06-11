@@ -16,6 +16,13 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'GuestJoinAuthorization',
   'GuestIdentity',
   'AuditEvent',
+  // Feature 002 — meetings & scheduling (Article VII).
+  'Meeting',
+  'RecurrenceRule',
+  'MeetingOccurrence',
+  'JoinLink',
+  'ReminderScheduleEntry',
+  'MeetingDelegation',
 ]);
 
 /**

@@ -27,6 +27,8 @@ export const en = {
     dashboard: 'Dashboard',
     members: 'Members',
     invitations: 'Invitations',
+    meetings_admin: 'Meetings',
+    delegations: 'Delegations',
     settings: 'Settings',
     audit: 'Audit events',
     signin: 'Sign in',
@@ -95,6 +97,11 @@ export const en = {
     INVALID_REFRESH_TOKEN: 'Your session has ended — sign in again.',
     SESSION_NOT_FOUND: 'That session no longer exists.',
     NOT_FOUND: 'Not found.',
+    INVALID_MEETING_STATE:
+      'This meeting can no longer be changed in its current state.',
+    PLAN_LIMIT_EXCEEDED: 'This exceeds the organization’s plan limit.',
+    DELEGATION_REQUIRED:
+      'A live scheduling delegation is required for this action.',
   },
   auth: {
     signin: {
@@ -215,5 +222,47 @@ export const en = {
     title: 'Access history',
     intro: 'Newest first — invitations, role changes, revocations, MFA and lockout events for this member.',
     back: 'Back to member',
+  },
+  meetings: {
+    title: 'Meetings',
+    empty: 'No meetings match the filters.',
+    statusFilter: 'Status',
+    statusAll: 'All statuses',
+    colTitle: 'Title',
+    colType: 'Type',
+    colStatus: 'Status',
+    colNext: 'Next session',
+    noNext: 'No upcoming session',
+    type: {
+      INSTANT: 'Instant',
+      SCHEDULED: 'Scheduled',
+      RECURRING: 'Recurring',
+    },
+    status: {
+      SCHEDULED: 'Scheduled',
+      STARTED: 'In progress',
+      ENDED: 'Ended',
+      CANCELLED: 'Cancelled',
+    },
+  },
+  delegations: {
+    title: 'Scheduling delegations',
+    createTitle: 'Grant a delegation',
+    listTitle: 'Delegations',
+    host: 'Practitioner (host)',
+    assistant: 'Assistant',
+    choose: 'Choose…',
+    grant: 'Grant delegation',
+    granted: 'Delegation granted.',
+    granted_at: 'Granted',
+    statusCol: 'Status',
+    statusActive: 'Active',
+    statusRevoked: 'Revoked',
+    revoke: 'Revoke',
+    confirmRevoke: 'Confirm revoke',
+    revoked: 'Delegation revoked.',
+    empty: 'No delegations yet.',
+    mfaPrompt:
+      'Granting a delegation is a privileged action — enroll in two-factor authentication first.',
   },
 } as const;

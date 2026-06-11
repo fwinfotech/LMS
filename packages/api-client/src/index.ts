@@ -19,4 +19,4 @@ export function createApiClient(
   return createClient<paths>({ ...options, baseUrl });
 }
 
-export type { paths } from './schema.js';
+export type { paths, components } from './schema.js';

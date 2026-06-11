@@ -58,6 +58,15 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // targets only — target restriction enforced in the service layer)
   'member:mfa:reset': ['OWNER', 'ADMIN'],
   'member:password:force-reset': ['OWNER', 'ADMIN'],
+  // Feature 002 — meetings & scheduling (R5). HOST/ASSISTANT scope (own /
+  // delegated) is a query-and-service concern, never a guard concern.
+  'meeting:create': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
+  'meeting:read': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT', 'AUDITOR'],
+  'meeting:read:any': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'meeting:update': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
+  'meeting:cancel': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
+  'meeting:delegate:manage': ['OWNER', 'ADMIN'],
+  'meeting:schedule:delegated': ['ASSISTANT'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -116,5 +125,58 @@ describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
         ).toBe(false);
       }
     }
+  });
+});
+
+describe('Meeting permissions (feature 002, R5)', () => {
+  it('ASSISTANT holds the write permissions (delegation is the service gate)', () => {
+    for (const p of [
+      'meeting:create',
+      'meeting:update',
+      'meeting:cancel',
+      'meeting:read',
+      'meeting:schedule:delegated',
+    ] as const) {
+      expect(roleHasPermission('ASSISTANT', p)).toBe(true);
+    }
+  });
+
+  it('AUDITOR is read-only — read perms, zero mutating meeting perms', () => {
+    expect(roleHasPermission('AUDITOR', 'meeting:read')).toBe(true);
+    expect(roleHasPermission('AUDITOR', 'meeting:read:any')).toBe(true);
+    for (const p of [
+      'meeting:create',
+      'meeting:update',
+      'meeting:cancel',
+      'meeting:delegate:manage',
+    ] as const) {
+      expect(roleHasPermission('AUDITOR', p)).toBe(false);
+    }
+  });
+
+  it('PARTICIPANT holds no meeting permission', () => {
+    for (const p of [
+      'meeting:create',
+      'meeting:read',
+      'meeting:update',
+      'meeting:cancel',
+    ] as const) {
+      expect(roleHasPermission('PARTICIPANT', p)).toBe(false);
+    }
+  });
+
+  it('mutating meeting permissions are registered MUTATING; delegate is PRIVILEGED', () => {
+    for (const p of [
+      'meeting:create',
+      'meeting:update',
+      'meeting:cancel',
+      'meeting:delegate:manage',
+    ] as const) {
+      expect(
+        MUTATING_PERMISSIONS.has(p),
+        `${p} should be a mutating permission`,
+      ).toBe(true);
+    }
+    expect(PRIVILEGED_PERMISSIONS.has('meeting:delegate:manage')).toBe(true);
   });
 });

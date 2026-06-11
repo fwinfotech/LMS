@@ -58,6 +58,25 @@ export type {
   TermsAcceptance,
   VerificationToken,
 } from './generated/prisma/client.js';
+
+// Feature 002 — meeting creation & scheduling.
+export {
+  JoinLinkRole,
+  MeetingStatus,
+  MeetingType,
+  OccurrenceStatus,
+  RecurrenceFreq,
+  ReminderChannel,
+  ReminderState,
+} from './generated/prisma/client.js';
+export type {
+  JoinLink,
+  Meeting,
+  MeetingDelegation,
+  MeetingOccurrence,
+  RecurrenceRule,
+  ReminderScheduleEntry,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

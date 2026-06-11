@@ -13,124 +13,158 @@ afterAll(() => server.close());
 
 const ROUTE = { route: '/join/join-token-1', path: '/join/:joinToken' };
 
+const publicMeeting = {
+  id: 'd1e054a0-0000-4000-8000-000000000010',
+  title: 'Therapy session',
+  timezone: 'Asia/Kolkata',
+  durationMinutes: 30,
+  occurrenceId: null,
+};
+
 const guest = {
   id: 'e1f054a0-0000-4000-8000-0000000000aa',
   displayName: 'Asha',
-  meetingRef: 'meeting-1',
+  meetingRef: 'd1e054a0-0000-4000-8000-000000000010',
   organizationId: 'c1d054a0-0000-4000-8000-00000000000b',
   kind: 'guest' as const,
 };
 
-it('joins with a display name only and announces success (US3-AS1/AS2)', async () => {
-  let requestedBody: unknown = null;
+function resolveAs(
+  role: 'HOST' | 'PARTICIPANT',
+  joinState: 'OPEN' | 'NOT_YET_STARTED' | 'ENDED' | 'CANCELLED',
+) {
+  return http.post('/join/resolve', ({ response }) =>
+    response(200).json({
+      meeting: publicMeeting,
+      role,
+      joinState,
+      startsAt: '2026-06-20T10:30:00.000Z',
+      timezone: 'Asia/Kolkata',
+    }),
+  );
+}
+
+it('participant joins with a display name only when OPEN (US3-AS1)', async () => {
+  let body: unknown = null;
   server.use(
-    http.post('/guest/identify', async ({ request, response }) => {
-      requestedBody = await request.json();
-      return response(201).json({ guest, guestToken: 'guest-jwt-1' });
+    resolveAs('PARTICIPANT', 'OPEN'),
+    http.post('/join/participant', async ({ request, response }) => {
+      body = await request.json();
+      return response(201).json({
+        guest,
+        guestToken: 'guest-jwt-1',
+        meeting: publicMeeting,
+      });
     }),
   );
 
   renderPage(<JoinPage />, ROUTE);
 
-  const nameInput = screen.getByLabelText('Your display name');
+  const nameInput = await screen.findByLabelText('Your display name');
   fireEvent.change(nameInput, { target: { value: 'Asha' } });
   fireEvent.click(screen.getByRole('button', { name: 'Join meeting' }));
 
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'You are in the meeting as Asha.',
-  );
-  expect(requestedBody).toEqual({
-    joinToken: 'join-token-1',
-    displayName: 'Asha',
-  });
+  expect(
+    await screen.findByText('You are in the meeting as Asha.'),
+  ).toBeInTheDocument();
+  expect(body).toEqual({ token: 'join-token-1', displayName: 'Asha' });
   expect(window.sessionStorage.getItem('videomeet.guest-token')).toBe(
     'guest-jwt-1',
   );
 });
 
-it('resumes the SAME identity from a stored guest token (US3-AS3)', async () => {
-  window.sessionStorage.setItem('videomeet.guest-token', 'guest-jwt-1');
-  let identifyCalled = false;
-  server.use(
-    http.post('/guest/resume', ({ response }) =>
-      response(200).json({ guest, guestToken: 'guest-jwt-2' }),
-    ),
-    http.post('/guest/identify', ({ response }) => {
-      identifyCalled = true;
-      return response(201).json({ guest, guestToken: 'x' });
-    }),
-  );
+it('shows a not-yet-started state with the local start time (US2-AS3)', async () => {
+  server.use(resolveAs('PARTICIPANT', 'NOT_YET_STARTED'));
 
   renderPage(<JoinPage />, ROUTE);
 
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'You are in the meeting as Asha.',
-  );
-  expect(identifyCalled).toBe(false);
+  expect(
+    await screen.findByText(/This meeting has not started yet\./),
+  ).toBeInTheDocument();
+  // No display-name form before the window opens.
+  expect(screen.queryByLabelText('Your display name')).not.toBeInTheDocument();
 });
 
-it('renders the expired refusal with no form left (US3-AS4)', async () => {
+it('shows an ended state and no join form (US2-AS6)', async () => {
+  server.use(resolveAs('PARTICIPANT', 'ENDED'));
+
+  renderPage(<JoinPage />, ROUTE);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'This meeting has already ended.',
+  );
+  expect(screen.queryByLabelText('Your display name')).not.toBeInTheDocument();
+});
+
+it('shows a cancelled state (US4-AS2)', async () => {
+  server.use(resolveAs('PARTICIPANT', 'CANCELLED'));
+
+  renderPage(<JoinPage />, ROUTE);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'This meeting was cancelled.',
+  );
+});
+
+it('refuses an expired link with no identity created (US3-AS5)', async () => {
   server.use(
-    http.post('/guest/identify', ({ response }) =>
-      response.untyped(apiError(403, 'GUEST_AUTHORIZATION_EXPIRED')),
+    http.post('/join/resolve', ({ response }) =>
+      response.untyped(apiError(403, 'JOIN_LINK_EXPIRED')),
     ),
   );
 
   renderPage(<JoinPage />, ROUTE);
-  fireEvent.change(screen.getByLabelText('Your display name'), {
-    target: { value: 'Asha' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Join meeting' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'This join link has expired.',
   );
   expect(screen.queryByLabelText('Your display name')).not.toBeInTheDocument();
+  expect(window.sessionStorage.getItem('videomeet.guest-token')).toBeNull();
 });
 
-it('renders the revoked refusal (US3-AS4)', async () => {
+it('refuses a scope-mismatched link (US3-AS4)', async () => {
   server.use(
-    http.post('/guest/identify', ({ response }) =>
-      response.untyped(apiError(403, 'GUEST_AUTHORIZATION_REVOKED')),
+    http.post('/join/resolve', ({ response }) =>
+      response.untyped(apiError(403, 'LINK_SCOPE_MISMATCH')),
     ),
   );
 
   renderPage(<JoinPage />, ROUTE);
-  fireEvent.change(screen.getByLabelText('Your display name'), {
-    target: { value: 'Asha' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Join meeting' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'This join link was revoked.',
+    'This link is for a different meeting.',
   );
 });
 
-it('is keyboard-completable: a labelled input and form submit suffice', async () => {
+it('host link continues to a host-scoped session (US3-AS3)', async () => {
   server.use(
-    http.post('/guest/identify', ({ response }) =>
-      response(201).json({ guest, guestToken: 'guest-jwt-1' }),
+    resolveAs('HOST', 'OPEN'),
+    http.post('/join/host', ({ response }) =>
+      response(200).json({
+        role: 'HOST',
+        meeting: publicMeeting,
+        hostToken: 'host-jwt-1',
+      }),
     ),
   );
 
   renderPage(<JoinPage />, ROUTE);
 
-  // Label is programmatically associated (getByLabelText resolves it).
-  const nameInput = screen.getByLabelText('Your display name');
-  fireEvent.change(nameInput, { target: { value: 'Asha' } });
-  // Keyboard path: submitting the form directly (Enter key semantics).
-  const form = nameInput.closest('form');
-  expect(form).not.toBeNull();
-  if (form !== null) fireEvent.submit(form);
-
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'You are in the meeting as Asha.',
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Continue as practitioner' }),
   );
+
+  expect(
+    await screen.findByText('You are ready to host this session.'),
+  ).toBeInTheDocument();
 });
 
 it('requires a display name before any request (client-side)', async () => {
+  server.use(resolveAs('PARTICIPANT', 'OPEN'));
+
   renderPage(<JoinPage />, ROUTE);
-  fireEvent.click(screen.getByRole('button', { name: 'Join meeting' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Join meeting' }));
 
   expect(await screen.findByText('Enter a name')).toBeInTheDocument();
 });

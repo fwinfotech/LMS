@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createOpenApiHttp } from 'openapi-msw';
-import type { paths } from '@repo/api-client';
+import type { components, paths } from '@repo/api-client';
 
 /**
  * T039 — the single contract-typed mock layer (Article XX): handlers are
@@ -51,6 +51,57 @@ export function testAccount(
     emailVerified: true,
     mfaEnabled: false,
     createdAt: '2026-06-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped MembershipViewDto for tests (feature 002 pickers). */
+export function testMember(
+  overrides: Partial<components['schemas']['MembershipViewDto']> = {},
+): components['schemas']['MembershipViewDto'] {
+  return {
+    id: 'b6f054a0-0000-4000-8000-00000000000a',
+    accountId: '7d8b54a0-0000-4000-8000-000000000002',
+    displayName: 'Member One',
+    email: 'member@firm.test',
+    role: 'HOST',
+    status: 'ACTIVE',
+    mfaEnabled: false,
+    createdAt: '2026-06-01T00:00:00.000Z',
+    revokedAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped DelegationDto for tests. */
+export function testDelegation(
+  overrides: Partial<components['schemas']['DelegationDto']> = {},
+): components['schemas']['DelegationDto'] {
+  return {
+    id: 'c7a054a0-0000-4000-8000-000000000050',
+    hostAccountId: '7d8b54a0-0000-4000-8000-000000000002',
+    assistantAccountId: '7d8b54a0-0000-4000-8000-000000000003',
+    grantedByAccountId: '7d8b54a0-0000-4000-8000-000000000001',
+    createdAt: '2026-06-11T00:00:00.000Z',
+    revokedAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped MeetingSummaryDto for tests. */
+export function testMeetingSummary(
+  overrides: Partial<components['schemas']['MeetingSummaryDto']> = {},
+): components['schemas']['MeetingSummaryDto'] {
+  return {
+    id: 'd1e054a0-0000-4000-8000-000000000010',
+    type: 'SCHEDULED',
+    status: 'SCHEDULED',
+    title: 'Therapy session',
+    timezone: 'Asia/Kolkata',
+    durationMinutes: 30,
+    hostAccountId: '7d8b54a0-0000-4000-8000-000000000002',
+    nextOccurrenceStartsAt: '2026-06-20T10:30:00.000Z',
+    createdAt: '2026-06-11T00:00:00.000Z',
     ...overrides,
   };
 }

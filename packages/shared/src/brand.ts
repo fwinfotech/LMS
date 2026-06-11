@@ -12,6 +12,8 @@ export type Brand<TValue, TBrand extends string> = TValue & {
 export type UserId = Brand<string, 'UserId'>;
 export type OrganizationId = Brand<string, 'OrganizationId'>;
 export type MeetingId = Brand<string, 'MeetingId'>;
+export type OccurrenceId = Brand<string, 'OccurrenceId'>;
+export type JoinLinkId = Brand<string, 'JoinLinkId'>;
 export type AccountId = Brand<string, 'AccountId'>;
 export type SessionId = Brand<string, 'SessionId'>;
 export type MembershipId = Brand<string, 'MembershipId'>;
@@ -28,6 +30,14 @@ export function toOrganizationId(value: string): OrganizationId {
 
 export function toMeetingId(value: string): MeetingId {
   return value as MeetingId;
+}
+
+export function toOccurrenceId(value: string): OccurrenceId {
+  return value as OccurrenceId;
+}
+
+export function toJoinLinkId(value: string): JoinLinkId {
+  return value as JoinLinkId;
 }
 
 export function toAccountId(value: string): AccountId {

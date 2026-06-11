@@ -757,6 +757,385 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List meetings visible to the actor (HOST/Assistant auto-filtered) */
+        get: operations["MeetingsController_list"];
+        put?: never;
+        /** Create an instant, scheduled, or recurring meeting (FR-001..FR-003) */
+        post: operations["MeetingsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a meeting (404 if not visible under own-scope) */
+        get: operations["MeetingsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit non-temporal meeting metadata (409 on cancelled/ended) */
+        patch: operations["MeetingsController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reschedule a non-recurring meeting (links kept, reminders recomputed) */
+        post: operations["MeetingsController_reschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel the meeting — all links invalidated immediately (SC-006) */
+        post: operations["MeetingsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a scheduled meeting (SCHEDULED → STARTED; 409 otherwise) */
+        post: operations["MeetingsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a started meeting (STARTED → ENDED; 409 otherwise) */
+        post: operations["MeetingsController_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List materialized occurrences (reflects SKIPPED/override) */
+        get: operations["OccurrencesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/occurrences/{occurrenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one occurrence */
+        get: operations["OccurrencesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit/reschedule a single occurrence as an override (FR-013) */
+        patch: operations["OccurrencesController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/occurrences/{occurrenceId}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip a single occurrence (FR-014; links revoked, reminders cancelled) */
+        post: operations["OccurrencesController_skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/occurrences/{occurrenceId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a single occurrence (FR-016; terminal, links revoked) */
+        post: operations["OccurrencesController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the whole series (FR-015; future non-overridden adopt the change) */
+        patch: operations["OccurrencesController_updateSeries"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/series/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel the whole series (FR-016; future cancelled, past retained) */
+        post: operations["OccurrencesController_cancelSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/join-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List join links (url omitted — raw token shown only at issuance) */
+        get: operations["JoinLinksController_list"];
+        put?: never;
+        /** Issue an additional host/participant or per-occurrence join link */
+        post: operations["JoinLinksController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/join-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a join link (409 JOIN_LINK_REVOKED if already revoked) */
+        delete: operations["JoinLinksController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve a join token to meeting state without admitting (US2-AS3/AS5) */
+        post: operations["JoinController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join/participant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Participant join — display name only, reuses the 001 guest model (Article III) */
+        post: operations["JoinController_participant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Host join — exchange a host link for a short-lived host-scoped token (US3-AS3) */
+        post: operations["JoinController_host"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List delegations (Owner/Admin org-wide; others self-scoped) */
+        get: operations["DelegationsController_list"];
+        put?: never;
+        /** Grant an Assistant delegation to schedule for a host (privileged, MFA-gated) */
+        post: operations["DelegationsController_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/delegations/{delegationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a delegation (409 if already revoked) */
+        delete: operations["DelegationsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the reminder schedule for a meeting (all occurrences) */
+        get: operations["RemindersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a .ics for a meeting/series (cancelled never an active event) */
+        get: operations["CalendarController_meeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/occurrences/{occurrenceId}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a .ics for a single occurrence */
+        get: operations["CalendarController_occurrence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1197,6 +1576,323 @@ export interface components {
         };
         GuestResumeRequestDto: {
             guestToken: string;
+        };
+        RecurrenceInputDto: {
+            /** @enum {string} */
+            freq: "DAILY" | "WEEKLY" | "MONTHLY";
+            /** @default 1 */
+            interval: number;
+            /** @description 0=MO..6=SU (weekly BYDAY) */
+            byWeekday?: number[];
+            /** @description Terminate after N occurrences */
+            count?: number;
+            /**
+             * Format: date-time
+             * @description Terminate by UTC instant of last allowed start
+             */
+            until?: string;
+        };
+        CreateMeetingRequestDto: {
+            /** @enum {string} */
+            type: "INSTANT" | "SCHEDULED" | "RECURRING";
+            title: string;
+            /** @description Positive duration in minutes (FR-004) */
+            durationMinutes: number;
+            /** @description IANA timezone id; defaults to org.defaultTimezone (FR-010) */
+            timezone?: string;
+            /**
+             * Format: date-time
+             * @description SCHEDULED start (UTC ISO-8601)
+             */
+            startsAt?: string;
+            /** @description RECURRING first start as wall-clock in `timezone` (e.g. 2026-06-16T16:00) */
+            firstStartLocal?: string;
+            recurrence?: components["schemas"]["RecurrenceInputDto"];
+            /** @description Reminder offsets in minutes before start (defaults from env) */
+            reminderOffsetsMinutes?: number[];
+            /**
+             * Format: uuid
+             * @description Optional vertical-template reference (R10/C8)
+             */
+            templateId?: string;
+            /**
+             * Format: uuid
+             * @description Delegated scheduling: the host the meeting is for (FR-027)
+             */
+            hostAccountId?: string;
+        };
+        RecurrenceDto: {
+            /** @enum {string} */
+            freq: "DAILY" | "WEEKLY" | "MONTHLY";
+            interval: number;
+            byWeekday: number[];
+            count: number | null;
+            /** Format: date-time */
+            until: string | null;
+        };
+        MeetingDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** @enum {string} */
+            type: "INSTANT" | "SCHEDULED" | "RECURRING";
+            /** @enum {string} */
+            status: "SCHEDULED" | "STARTED" | "ENDED" | "CANCELLED";
+            title: string;
+            timezone: string;
+            durationMinutes: number;
+            /** Format: uuid */
+            hostAccountId: string;
+            /** Format: uuid */
+            createdByAccountId: string;
+            admissionPolicy: string;
+            recordingDefault: boolean;
+            layoutMode: string;
+            /** Format: uuid */
+            templateId: string | null;
+            requiredSteps: string[];
+            recurrence?: components["schemas"]["RecurrenceDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+        };
+        OccurrenceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /**
+             * Format: date-time
+             * @description Absolute UTC instant
+             */
+            startsAt: string;
+            durationMinutes: number;
+            timezone: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "STARTED" | "ENDED" | "CANCELLED" | "SKIPPED";
+            sequence: number;
+            isOverride: boolean;
+            /** Format: date-time */
+            originalStartsAt: string | null;
+        };
+        JoinLinkDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "HOST" | "PARTICIPANT";
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            occurrenceId: string | null;
+            /** @description Full shareable URL carrying the raw token — returned ONLY at issuance; omitted on list */
+            url?: string | null;
+            /** Format: date-time */
+            validFrom: string;
+            /** Format: date-time */
+            validUntil: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        ConflictDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            occurrenceId: string;
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
+        };
+        CreateMeetingResponseDto: {
+            meeting: components["schemas"]["MeetingDto"];
+            occurrences: components["schemas"]["OccurrenceDto"][];
+            joinLinks: components["schemas"]["JoinLinkDto"][];
+            conflicts: components["schemas"]["ConflictDto"][];
+        };
+        MeetingSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "INSTANT" | "SCHEDULED" | "RECURRING";
+            /** @enum {string} */
+            status: "SCHEDULED" | "STARTED" | "ENDED" | "CANCELLED";
+            title: string;
+            timezone: string;
+            durationMinutes: number;
+            /** Format: uuid */
+            hostAccountId: string;
+            /** Format: date-time */
+            nextOccurrenceStartsAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MeetingListResponseDto: {
+            items: components["schemas"]["MeetingSummaryDto"][];
+            nextCursor: string | null;
+        };
+        MeetingResponseDto: {
+            meeting: components["schemas"]["MeetingDto"];
+        };
+        UpdateMeetingRequestDto: {
+            title?: string;
+            durationMinutes?: number;
+            admissionPolicy?: string;
+            recordingDefault?: boolean;
+            layoutMode?: string;
+            reminderOffsetsMinutes?: number[];
+        };
+        RescheduleMeetingRequestDto: {
+            /** Format: date-time */
+            startsAt: string;
+            durationMinutes?: number;
+        };
+        RescheduleMeetingResponseDto: {
+            meeting: components["schemas"]["MeetingDto"];
+            occurrence: components["schemas"]["OccurrenceDto"];
+        };
+        OccurrenceListResponseDto: {
+            items: components["schemas"]["OccurrenceDto"][];
+            nextCursor: string | null;
+        };
+        OccurrenceResponseDto: {
+            occurrence: components["schemas"]["OccurrenceDto"];
+        };
+        UpdateOccurrenceRequestDto: {
+            /**
+             * Format: date-time
+             * @description New absolute UTC start (single-occurrence reschedule)
+             */
+            startsAt?: string;
+            durationMinutes?: number;
+        };
+        UpdateSeriesRequestDto: {
+            /** @description New wall-clock first start in the meeting timezone (re-anchors future slots) */
+            firstStartLocal?: string;
+            durationMinutes?: number;
+            recurrence?: components["schemas"]["RecurrenceInputDto"];
+            /** @description When true, previously overridden occurrences revert to the series default */
+            resetOverrides?: boolean;
+        };
+        SeriesUpdateResponseDto: {
+            meeting: components["schemas"]["MeetingDto"];
+            occurrences: components["schemas"]["OccurrenceDto"][];
+        };
+        IssueJoinLinkRequestDto: {
+            /** @enum {string} */
+            role: "HOST" | "PARTICIPANT";
+            /**
+             * Format: uuid
+             * @description For recurring: per-occurrence scope (FR-021)
+             */
+            occurrenceId?: string;
+        };
+        IssueJoinLinkResponseDto: {
+            joinLink: components["schemas"]["JoinLinkDto"];
+        };
+        JoinLinkListResponseDto: {
+            items: components["schemas"]["JoinLinkDto"][];
+        };
+        ResolveJoinRequestDto: {
+            /** @description Signed join token */
+            token: string;
+        };
+        PublicMeetingDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            timezone: string;
+            durationMinutes: number;
+            /** Format: uuid */
+            occurrenceId: string | null;
+        };
+        ResolveJoinResponseDto: {
+            meeting: components["schemas"]["PublicMeetingDto"];
+            /** @enum {string} */
+            role: "HOST" | "PARTICIPANT";
+            /** @enum {string} */
+            joinState: "OPEN" | "NOT_YET_STARTED" | "ENDED" | "CANCELLED";
+            /** Format: date-time */
+            startsAt: string;
+            timezone: string;
+        };
+        ParticipantJoinRequestDto: {
+            /** @description Participant join token */
+            token: string;
+            /** @description Claimed display name — the ONLY field (Article III) */
+            displayName: string;
+        };
+        ParticipantJoinResponseDto: {
+            guest: components["schemas"]["GuestPublicDto"];
+            /** @description Guest session JWT (purpose 'guest_session') */
+            guestToken: string;
+            meeting: components["schemas"]["PublicMeetingDto"];
+        };
+        HostJoinRequestDto: {
+            /** @description Host join token */
+            token: string;
+        };
+        HostJoinResponseDto: {
+            /** @enum {string} */
+            role: "HOST";
+            meeting: components["schemas"]["PublicMeetingDto"];
+            /** @description Short-lived host-scoped token for features 003/004 */
+            hostToken: string;
+        };
+        CreateDelegationRequestDto: {
+            /** Format: uuid */
+            hostAccountId: string;
+            /** Format: uuid */
+            assistantAccountId: string;
+        };
+        DelegationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            hostAccountId: string;
+            /** Format: uuid */
+            assistantAccountId: string;
+            /** Format: uuid */
+            grantedByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        CreateDelegationResponseDto: {
+            delegation: components["schemas"]["DelegationDto"];
+        };
+        DelegationListResponseDto: {
+            items: components["schemas"]["DelegationDto"][];
+            nextCursor: string | null;
+        };
+        ReminderDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            occurrenceId: string;
+            offsetMinutes: number;
+            /** Format: date-time */
+            dueAt: string;
+            /** @enum {string} */
+            channel: "EMAIL";
+            /** @enum {string} */
+            recipientScope: "ALL" | "HOST" | "PARTICIPANTS";
+            /** @enum {string} */
+            state: "PENDING" | "FIRED" | "CANCELLED" | "SKIPPED";
+            /** Format: date-time */
+            firedAt: string | null;
+            stale: boolean;
+        };
+        ReminderListResponseDto: {
+            items: components["schemas"]["ReminderDto"][];
+            nextCursor: string | null;
         };
         HealthResponseDto: {
             /**
@@ -2304,6 +3000,656 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuestIdentifyResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                status?: "SCHEDULED" | "STARTED" | "ENDED" | "CANCELLED";
+                from?: string;
+                to?: string;
+                hostAccountId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingListResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMeetingRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateMeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeetingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_reschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleMeetingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RescheduleMeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingsController_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                from?: string;
+                to?: string;
+                status?: "SCHEDULED" | "STARTED" | "ENDED" | "CANCELLED" | "SKIPPED";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceListResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                occurrenceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                occurrenceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOccurrenceRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_skip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                occurrenceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                occurrenceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_updateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSeriesRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesUpdateResponseDto"];
+                };
+            };
+        };
+    };
+    OccurrencesController_cancelSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponseDto"];
+                };
+            };
+        };
+    };
+    JoinLinksController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinLinkListResponseDto"];
+                };
+            };
+        };
+    };
+    JoinLinksController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueJoinLinkRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueJoinLinkResponseDto"];
+                };
+            };
+        };
+    };
+    JoinLinksController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                linkId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JoinController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveJoinRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolveJoinResponseDto"];
+                };
+            };
+        };
+    };
+    JoinController_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParticipantJoinRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantJoinResponseDto"];
+                };
+            };
+        };
+    };
+    JoinController_host: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostJoinRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostJoinResponseDto"];
+                };
+            };
+        };
+    };
+    DelegationsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                hostAccountId?: string;
+                assistantAccountId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelegationListResponseDto"];
+                };
+            };
+        };
+    };
+    DelegationsController_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDelegationRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateDelegationResponseDto"];
+                };
+            };
+        };
+    };
+    DelegationsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delegationId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RemindersController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                occurrenceId?: string;
+                state?: "PENDING" | "FIRED" | "CANCELLED" | "SKIPPED";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderListResponseDto"];
+                };
+            };
+        };
+    };
+    CalendarController_meeting: {
+        parameters: {
+            query?: {
+                role?: "PARTICIPANT" | "HOST";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    CalendarController_occurrence: {
+        parameters: {
+            query?: {
+                role?: "PARTICIPANT" | "HOST";
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+                occurrenceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

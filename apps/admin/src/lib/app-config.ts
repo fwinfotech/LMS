@@ -18,3 +18,20 @@ export function formatDateTime(iso: string, locale: string): string {
     timeStyle: 'short',
   }).format(new Date(iso));
 }
+
+/**
+ * Renders a UTC instant in the VIEWER's local timezone with the zone
+ * indicated (R2). Used for org-wide meeting times so an administrator sees the
+ * correct local wall-clock. Explicit component options (not the *Style
+ * shortcuts) so the zone name can be included per ECMA-402.
+ */
+export function formatDateTimeLocal(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(new Date(iso));
+}

@@ -202,15 +202,21 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the six tenant-owned models', () => {
+  it('covers exactly the tenant-owned models (001 + 002)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
       'GuestJoinAuthorization',
       'Invitation',
+      'JoinLink',
+      'Meeting',
+      'MeetingDelegation',
+      'MeetingOccurrence',
+      'RecurrenceRule',
+      'ReminderScheduleEntry',
       'Membership',
       'OrganizationDomain',
-    ]);
+    ].sort());
   });
 
   it('injects organizationId into reads for every tenant-owned model', async () => {
@@ -338,5 +344,171 @@ describe('createTenantClient', () => {
       where: { accountId: accountBId },
     });
     expect(Array.isArray(terms)).toBe(true);
+  });
+});
+
+/**
+ * T008 (feature 002) — tenant scoping for the six new meeting models. Two
+ * orgs seeded; org A's tenant client must inject organizationId on
+ * reads/writes and treat org B's rows as invisible / un-addressable.
+ */
+describe('createTenantClient — feature 002 meeting models', () => {
+  const run2 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let meetingAId: string;
+  let meetingBId: string;
+  let occAId: string;
+  let occBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `m2-a-${run2}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `m2-b-${run2}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `M2 Org A ${run2}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `M2 Org B ${run2}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const occ = await prisma.meetingOccurrence.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          startsAt: new Date(Date.now() + 86_400_000),
+          durationMinutes: 30,
+          timezone: 'Asia/Kolkata',
+          sequence: 0,
+          originalStartsAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+      await prisma.joinLink.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          occurrenceId: occ.id,
+          role: 'PARTICIPANT',
+          tokenHash: `th-${ref}-${run2}`,
+          validFrom: new Date(),
+          validUntil: new Date(Date.now() + 90_000_000),
+          createdByAccountId: acctId,
+        },
+      });
+      await prisma.reminderScheduleEntry.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          occurrenceId: occ.id,
+          offsetMinutes: 10,
+          dueAt: new Date(Date.now() + 85_000_000),
+        },
+      });
+      await prisma.meetingDelegation.create({
+        data: {
+          organizationId: orgId,
+          hostAccountId: acctId,
+          assistantAccountId: acctId,
+          grantedByAccountId: acctId,
+        },
+      });
+      if (ref === 'A') {
+        meetingAId = meeting.id;
+        occAId = occ.id;
+      } else {
+        meetingBId = meeting.id;
+        occBId = occ.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.reminderScheduleEntry.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.joinLink.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.meetingOccurrence.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.meetingDelegation.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.meeting.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.organization.deleteMany({
+      where: { id: { in: [orgAId, orgBId] } },
+    });
+    await prisma.account.deleteMany({
+      where: { id: { in: [acctAId, acctBId] } },
+    });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each new model', async () => {
+    expect((await tenantA.meeting.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.meetingOccurrence.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.joinLink.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.reminderScheduleEntry.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.meetingDelegation.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    // At least one row each.
+    expect((await tenantA.meeting.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign meeting/occurrence rows invisible (404-shaped)', async () => {
+    expect(await tenantA.meeting.findUnique({ where: { id: meetingBId } })).toBeNull();
+    expect(await tenantA.meetingOccurrence.findUnique({ where: { id: occBId } })).toBeNull();
+    expect(meetingAId).not.toBe(meetingBId);
+    expect(occAId).not.toBe(occBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a meeting', async () => {
+    await expect(
+      tenantA.meeting.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.joinLink.create({
+        data: {
+          organizationId: orgBId,
+          meetingId: meetingBId,
+          role: 'PARTICIPANT',
+          tokenHash: `sneaky-${run2}`,
+          validFrom: new Date(),
+          validUntil: new Date(Date.now() + 1000),
+          createdByAccountId: acctBId,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
   });
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { API_ENV, type ApiEnv } from '../config/env.js';
@@ -12,7 +13,9 @@ export type TokenPurpose =
   | 'access'
   | 'mfa_challenge'
   | 'guest_join'
-  | 'guest_session';
+  | 'guest_session'
+  | 'meeting_host'
+  | 'meeting_participant';
 
 export interface AccessTokenPayload {
   sub: string; // accountId
@@ -34,6 +37,21 @@ export interface GuestSessionPayload {
   org: string;
   meetingRef: string;
 }
+
+/**
+ * Feature 002 (R3) — a meeting join token. The DB `JoinLink` row is
+ * authoritative on every use (window + revocation re-checked); the token is
+ * convenience only and carries the `purpose` discipline so a participant
+ * token can never be replayed on a host flow.
+ */
+export interface MeetingJoinPayload {
+  mid: string; // meetingId
+  oid?: string | undefined; // occurrenceId (per-occurrence scope) or undefined
+  org: string;
+  role: 'HOST' | 'PARTICIPANT';
+}
+
+const MEETING_HOST_SESSION_TTL_SECONDS = 60 * 60; // short-lived host-scoped token (features 003/004)
 
 const MFA_CHALLENGE_TTL_SECONDS = 5 * 60;
 
@@ -160,5 +178,77 @@ export class TokenService {
       org: payload['org'],
       meetingRef: payload['meetingRef'],
     };
+  }
+
+  /**
+   * Mint a scoped meeting join token (R3). `role` selects the purpose so the
+   * two flows cannot be crossed; `validUntil` is the JoinLink window close.
+   */
+  async signMeetingJoinToken(
+    payload: MeetingJoinPayload,
+    validUntil: Date,
+  ): Promise<string> {
+    return this.sign(
+      payload.role === 'HOST' ? 'meeting_host' : 'meeting_participant',
+      {
+        mid: payload.mid,
+        org: payload.org,
+        role: payload.role,
+        // A per-link nonce: HS256 is deterministic, so two links for the same
+        // scope minted in the same second would otherwise collide on tokenHash.
+        jti: randomUUID(),
+        ...(payload.oid !== undefined ? { oid: payload.oid } : {}),
+      },
+      validUntil,
+    );
+  }
+
+  /**
+   * Verify a meeting join token for an EXPECTED role/purpose. Returns null on
+   * bad signature, wrong purpose, or shape mismatch — the caller then maps to
+   * the typed JOIN_LINK_INVALID error and re-checks the DB row.
+   */
+  async verifyMeetingJoinToken(
+    token: string,
+    expectedRole: 'HOST' | 'PARTICIPANT',
+  ): Promise<MeetingJoinPayload | null> {
+    const purpose =
+      expectedRole === 'HOST' ? 'meeting_host' : 'meeting_participant';
+    const payload = await this.verify(token, purpose);
+    if (
+      payload === null ||
+      typeof payload['mid'] !== 'string' ||
+      typeof payload['org'] !== 'string' ||
+      payload['role'] !== expectedRole
+    ) {
+      return null;
+    }
+    const oid = payload['oid'];
+    return {
+      mid: payload['mid'],
+      org: payload['org'],
+      role: expectedRole,
+      oid: typeof oid === 'string' ? oid : undefined,
+    };
+  }
+
+  /** A short-lived host-scoped session token handed to features 003/004. */
+  async signMeetingHostSessionToken(
+    payload: MeetingJoinPayload,
+  ): Promise<string> {
+    const expiresAt = new Date(
+      Date.now() + MEETING_HOST_SESSION_TTL_SECONDS * 1000,
+    );
+    return this.sign(
+      'meeting_host',
+      {
+        mid: payload.mid,
+        org: payload.org,
+        role: 'HOST',
+        ...(payload.oid !== undefined ? { oid: payload.oid } : {}),
+        scope: 'session',
+      },
+      expiresAt,
+    );
   }
 }

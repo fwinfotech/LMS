@@ -11,6 +11,9 @@ import { ResetPasswordPage } from './pages/auth/reset-password';
 import { OrgCreatePage } from './pages/org/create';
 import { InviteAcceptPage } from './pages/invite/accept';
 import { JoinPage } from './pages/join';
+import { MeetingsListPage } from './pages/meetings';
+import { MeetingCreatePage } from './pages/meetings/create';
+import { MeetingDetailPage } from './pages/meetings/detail';
 import { ProfilePage } from './pages/account/profile';
 import { PasswordPage } from './pages/account/password';
 import { SessionsPage } from './pages/account/sessions';
@@ -44,6 +47,9 @@ export function App() {
           <Route path="/org/create" element={<OrgCreatePage />} />
           <Route path="/invite/accept" element={<InviteAcceptPage />} />
           <Route path="/join/:joinToken" element={<JoinPage />} />
+          <Route path="/meetings" element={<MeetingsListPage />} />
+          <Route path="/meetings/create" element={<MeetingCreatePage />} />
+          <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
           <Route path="/account/profile" element={<ProfilePage />} />
           <Route path="/account/password" element={<PasswordPage />} />
           <Route path="/account/sessions" element={<SessionsPage />} />

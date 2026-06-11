@@ -159,6 +159,7 @@ model Organization {
   id                     String   @id @default(uuid())
   name                   String
   invitationValidityDays Int      @default(7) // FR-020: app-validated 1–30
+  defaultTimezone        String   @default("Asia/Kolkata") // feature 002 (R12/FR-010): default tz for new meetings
   createdByAccountId     String
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -169,6 +170,13 @@ model Organization {
   guestAuthorizations GuestJoinAuthorization[]
   guestIdentities     GuestIdentity[]
   auditEvents         AuditEvent[]
+  // Feature 002 back-relations (additive).
+  meetings           Meeting[]
+  recurrenceRules    RecurrenceRule[]
+  occurrences        MeetingOccurrence[]
+  joinLinks          JoinLink[]
+  reminderEntries    ReminderScheduleEntry[]
+  meetingDelegations MeetingDelegation[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -286,4 +294,199 @@ model AuditEvent {
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([actorAccountId])
   @@index([targetType, targetId])
+}
+
+// =============================================================================
+// Feature 002 — Meeting creation & scheduling (additive)
+// Source of truth: specs/002-meetings-scheduling/data-model.md
+// =============================================================================
+
+enum MeetingType {
+  INSTANT
+  SCHEDULED
+  RECURRING
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  STARTED
+  ENDED
+  CANCELLED
+}
+
+enum OccurrenceStatus {
+  SCHEDULED
+  STARTED
+  ENDED
+  CANCELLED
+  SKIPPED // single-occurrence skip exception (FR-014)
+}
+
+enum JoinLinkRole {
+  HOST // confers host privileges (FR-017)
+  PARTICIPANT // low-friction, never host controls (FR-017)
+}
+
+enum RecurrenceFreq {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ReminderState {
+  PENDING
+  FIRED
+  CANCELLED
+  SKIPPED // due time already past at config, or occurrence passed (FR-037)
+}
+
+enum ReminderChannel {
+  EMAIL // SMS later (feature 016); channel intent only — delivery is 016
+}
+
+/// Meeting — session definition; unit of audit & access control (FR-005, FR-006)
+model Meeting {
+  id                    String        @id @default(uuid())
+  organizationId        String // tenant boundary (FR-006)
+  type                  MeetingType
+  status                MeetingStatus @default(SCHEDULED)
+  title                 String
+  timezone              String // IANA id; source of truth (R2/C3)
+  durationMinutes       Int // positive; validated (FR-004)
+  hostAccountId         String // the practitioner who owns it (FR-005)
+  createdByAccountId    String // actor; differs from host when delegated (FR-027)
+  admissionPolicy       String        @default("WAITING_ROOM") // default value handed to feature 003
+  recordingDefault      Boolean       @default(false) // default handed to feature 008
+  layoutMode            String        @default("DEFAULT") // default handed to feature 004
+  templateId            String? // reference to feature-011 template (R10/C8)
+  appliedTemplateConfig Json? // snapshot of resolved defaults at creation (FR-030)
+  requiredSteps         String[]      @default([]) // template-declared required steps, recorded not enforced (FR-031)
+  cancelledAt           DateTime?
+  startedAt             DateTime? // set when INSTANT created or SCHEDULED started
+  endedAt               DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  recurrenceRule RecurrenceRule?
+  occurrences    MeetingOccurrence[]
+  joinLinks      JoinLink[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/// RecurrenceRule — RFC 5545 pattern for a recurring meeting (FR-011, R1/C1)
+model RecurrenceRule {
+  id             String         @id @default(uuid())
+  organizationId String // denormalized for tenant scoping
+  meetingId      String         @unique // one rule per recurring meeting
+  rrule          String // canonical RFC 5545 RRULE string (source of truth for .ics, R8)
+  freq           RecurrenceFreq // structured mirror for indexing/validation
+  interval       Int            @default(1) // every N units
+  byWeekday      Int[]          @default([]) // 0=MO..6=SU (weekly BYDAY); empty otherwise
+  count          Int? // termination by count
+  until          DateTime? // termination by end date (UTC instant of last allowed start)
+  materializedTo DateTime? // rolling-horizon watermark (R6); null = fully materialized
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  meeting      Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([materializedTo]) // sweeper scan for horizon extension (R6)
+}
+
+/// MeetingOccurrence — a single materialized instance (FR-003, FR-012, R2)
+model MeetingOccurrence {
+  id               String           @id @default(uuid())
+  organizationId   String // denormalized for tenant scoping
+  meetingId        String
+  startsAt         DateTime // absolute UTC instant (R2); display converted per attendee
+  durationMinutes  Int // inherits meeting unless overridden
+  timezone         String // inherited meeting tz at materialization (R2)
+  status           OccurrenceStatus @default(SCHEDULED)
+  sequence         Int // 0-based index within the series (stable ordering)
+  isOverride       Boolean          @default(false) // diverges from series (FR-013)
+  originalStartsAt DateTime? // RECURRENCE-ID anchor for overrides/.ics (FR-013, R8)
+  cancelledAt      DateTime?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id])
+  meeting      Meeting                 @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  joinLinks    JoinLink[]
+  reminders    ReminderScheduleEntry[]
+
+  @@unique([meetingId, originalStartsAt]) // one occurrence per series slot (idempotent materialization)
+  @@index([organizationId, startsAt])
+  @@index([meetingId, sequence])
+  @@index([status, startsAt]) // lifecycle sweeps
+}
+
+/// JoinLink — role-scoped, time-bounded, revocable join means (FR-017..FR-023, R3/C2)
+model JoinLink {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  meetingId          String
+  occurrenceId       String? // per-occurrence scope for recurring (default, FR-021); null = whole meeting
+  role               JoinLinkRole
+  tokenHash          String       @unique // SHA-256 of the signed token; raw token only in the shared link
+  validFrom          DateTime // window open (R7): scheduledStart - 15m
+  validUntil         DateTime // window close (R7): scheduledEnd + 15m grace
+  revokedAt          DateTime? // immediate invalidation on cancel (FR-023)
+  createdByAccountId String
+  createdAt          DateTime     @default(now())
+
+  organization Organization       @relation(fields: [organizationId], references: [id])
+  meeting      Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  occurrence   MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId])
+  @@index([occurrenceId])
+}
+
+/// ReminderScheduleEntry — server-authoritative reminder truth (FR-035..FR-038, R9/C9)
+model ReminderScheduleEntry {
+  id             String          @id @default(uuid())
+  organizationId String
+  meetingId      String
+  occurrenceId   String // reminders are per-occurrence (FR-035, US7-AS4)
+  offsetMinutes  Int // minutes before occurrence start (e.g. 1440, 10)
+  dueAt          DateTime // absolute UTC instant = occurrence.startsAt - offset (R9)
+  channel        ReminderChannel @default(EMAIL) // channel intent; delivery is feature 016
+  recipientScope String          @default("ALL") // "ALL" | "HOST" | "PARTICIPANTS" — context for 016
+  state          ReminderState   @default(PENDING)
+  firedAt        DateTime?
+  stale          Boolean         @default(false) // fired late after a missed tick (FR-038)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id])
+  occurrence   MeetingOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+
+  @@unique([occurrenceId, offsetMinutes, channel]) // one reminder per offset/channel/occurrence (idempotent, SC-009)
+  @@index([state, dueAt]) // sweeper claim: due PENDING rows (R9)
+  @@index([organizationId, meetingId])
+}
+
+/// MeetingDelegation — Assistant-schedules-for-Host grant (FR-027, R5/C5)
+model MeetingDelegation {
+  id                 String    @id @default(uuid())
+  organizationId     String
+  hostAccountId      String // the practitioner being scheduled for
+  assistantAccountId String // the Assistant granted delegation
+  grantedByAccountId String // Owner/Admin (or Host) who granted it
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, hostAccountId, assistantAccountId]) // one live grant per (host, assistant)
+  @@index([organizationId, assistantAccountId])
+  @@index([organizationId, hostAccountId])
 }

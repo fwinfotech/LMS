@@ -63,6 +63,36 @@ export const IDENTITY_ACCESS_ACTIONS = [
 
 export type IdentityAccessAction = (typeof IDENTITY_ACCESS_ACTIONS)[number];
 
+/**
+ * FR-025 (feature 002) — the meeting/scheduling event-action catalog
+ * (data-model.md "Audit event catalog"). Emitted through the same
+ * {@link AuditPort} as identity events; the API recorder's runtime
+ * allowlist must include these (see audit-recorder.service.ts).
+ */
+export const MEETING_ACTIONS = [
+  'meeting.created',
+  'meeting.updated',
+  'meeting.rescheduled',
+  'meeting.cancelled',
+  'meeting.started',
+  'meeting.ended',
+  'occurrence.updated',
+  'occurrence.rescheduled',
+  'occurrence.skipped',
+  'occurrence.cancelled',
+  'series.updated',
+  'series.cancelled',
+  'joinlink.issued',
+  'joinlink.revoked',
+  'reminder.scheduled',
+  'reminder.fired',
+  'reminder.skipped',
+  'delegation.granted',
+  'delegation.revoked',
+] as const;
+
+export type MeetingAction = (typeof MEETING_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -79,7 +109,7 @@ export interface AuditEventInput {
   actorType: AuditActorKind;
   actorAccountId?: string | null;
   actorGuestId?: string | null;
-  action: IdentityAccessAction;
+  action: IdentityAccessAction | MeetingAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;
