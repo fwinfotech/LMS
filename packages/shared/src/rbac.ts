@@ -1,0 +1,169 @@
+/**
+ * RBAC permission matrix — the single executable encoding of spec FR-017
+ * (research R1). The six roles and their capabilities are product law
+ * (constitution Article VI), not tenant data: the API's PermissionsGuard
+ * enforces this table; frontends import the same table to hide/disable UI
+ * (never to authorize).
+ */
+
+/** The six fixed organization roles (FR-012). Matches @repo/database OrgRole. */
+export const ORG_ROLES = [
+  'OWNER',
+  'ADMIN',
+  'HOST',
+  'ASSISTANT',
+  'PARTICIPANT',
+  'AUDITOR',
+] as const;
+
+export type OrgRole = (typeof ORG_ROLES)[number];
+
+/**
+ * Permission identifiers — one per FR-017 capability row reachable in
+ * feature 001 (billing:manage is the reserved Owner-exclusive slot for
+ * feature 015).
+ */
+export const PERMISSIONS = [
+  'org:settings:read',
+  'org:settings:update',
+  'org:domains:manage',
+  'member:read',
+  'member:role:update',
+  'member:role:update:privileged',
+  'member:revoke',
+  'member:revoke:privileged',
+  'member:mfa:reset',
+  'member:password:force-reset',
+  'invitation:create',
+  'invitation:create:privileged',
+  'invitation:read',
+  'invitation:revoke',
+  'guest_authorization:create',
+  'guest_authorization:revoke',
+  'guest_identity:read',
+  'audit:read',
+  'billing:manage',
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+/**
+ * FR-017 — the authoritative matrix. ✓ cells are present; blank cells are
+ * absent (default-deny governs anything not listed, FR-013).
+ *
+ * "Own"-scoped cells (HOST guest authorizations/identities) grant the
+ * permission here; the own-resource restriction is a query-level filter at
+ * the data-access layer (research R8/R9), not a guard concern.
+ */
+export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
+  OWNER: new Set<Permission>([
+    'org:settings:read',
+    'org:settings:update',
+    'org:domains:manage',
+    'member:read',
+    'member:role:update',
+    'member:role:update:privileged',
+    'member:revoke',
+    'member:revoke:privileged',
+    'member:mfa:reset',
+    'member:password:force-reset',
+    'invitation:create',
+    'invitation:create:privileged',
+    'invitation:read',
+    'invitation:revoke',
+    'guest_authorization:create',
+    'guest_authorization:revoke',
+    'guest_identity:read',
+    'audit:read',
+    'billing:manage',
+  ]),
+  ADMIN: new Set<Permission>([
+    'org:settings:read',
+    'org:settings:update',
+    'org:domains:manage',
+    'member:read',
+    'member:role:update',
+    'member:revoke',
+    'member:mfa:reset',
+    'member:password:force-reset',
+    'invitation:create',
+    'invitation:read',
+    'invitation:revoke',
+    'guest_authorization:create',
+    'guest_authorization:revoke',
+    'guest_identity:read',
+    'audit:read',
+  ]),
+  HOST: new Set<Permission>([
+    'org:settings:read',
+    'member:read',
+    'guest_authorization:create',
+    'guest_authorization:revoke',
+    'guest_identity:read',
+  ]),
+  ASSISTANT: new Set<Permission>(['org:settings:read', 'member:read']),
+  PARTICIPANT: new Set<Permission>([]),
+  AUDITOR: new Set<Permission>([
+    'org:settings:read',
+    'member:read',
+    'invitation:read',
+    'guest_identity:read',
+    'audit:read',
+  ]),
+};
+
+/**
+ * Permissions that mutate organization state. The AUDITOR role must hold
+ * none of these (FR-014) — proven by the matrix test.
+ */
+export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
+  'org:settings:update',
+  'org:domains:manage',
+  'member:role:update',
+  'member:role:update:privileged',
+  'member:revoke',
+  'member:revoke:privileged',
+  'member:mfa:reset',
+  'member:password:force-reset',
+  'invitation:create',
+  'invitation:create:privileged',
+  'invitation:revoke',
+  'guest_authorization:create',
+  'guest_authorization:revoke',
+  'billing:manage',
+]);
+
+/**
+ * FR-028 — the Owner/Admin-only rows of FR-017. These are MFA-gated: the
+ * PermissionsGuard refuses them with 403 MFA_ENROLLMENT_REQUIRED until the
+ * Owner/Admin actor has MFA enabled.
+ */
+export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
+  new Set<Permission>([
+    'org:settings:update',
+    'org:domains:manage',
+    'member:role:update',
+    'member:role:update:privileged',
+    'member:revoke',
+    'member:revoke:privileged',
+    'member:mfa:reset',
+    'member:password:force-reset',
+    'invitation:create',
+    'invitation:create:privileged',
+    'invitation:revoke',
+    'billing:manage',
+  ]);
+
+/** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */
+export const MFA_REQUIRED_ROLES: ReadonlySet<OrgRole> = new Set<OrgRole>([
+  'OWNER',
+  'ADMIN',
+]);
+
+/** True when `role` holds `permission` in the FR-017 matrix. */
+export function roleHasPermission(
+  role: OrgRole,
+  permission: Permission,
+): boolean {
+  return ROLE_PERMISSIONS[role].has(permission);
+}

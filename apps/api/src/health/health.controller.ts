@@ -5,6 +5,7 @@ import {
   ApiProperty,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../common/decorators/public.decorator.js';
 
 // NOTE: @ApiProperty types are declared explicitly. The dev runner (tsx) uses
 // esbuild, which does not emit decorator metadata, so swagger cannot infer
@@ -26,6 +27,7 @@ export class HealthResponseDto {
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Liveness probe' })
   @ApiOkResponse({ type: HealthResponseDto, description: 'Service is healthy' })

@@ -22,3 +22,268 @@ model ServiceHealth {
   id        String   @id @default(uuid())
   checkedAt DateTime @default(now())
 }
+
+// =============================================================================
+// Feature 001 — Identity, organizations & access control (additive)
+// Source of truth: specs/001-identity-orgs-access/data-model.md
+// =============================================================================
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  HOST // "Host/Practitioner" — vertical relabeling is i18n-only (spec Assumptions)
+  ASSISTANT
+  PARTICIPANT // "Participant/Client"
+  AUDITOR // strictly read-only (FR-014)
+}
+
+enum MembershipStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+  SUPERSEDED
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+enum MfaState {
+  DISABLED
+  PENDING // secret provisioned, awaiting confirmation code (research R4)
+  ENABLED
+}
+
+enum AuditActorType {
+  ACCOUNT
+  GUEST
+  SYSTEM
+}
+
+/// Account — account-owned; exists independently of any org (spec Key Entities)
+model Account {
+  id                String    @id @default(uuid())
+  email             String    @unique // lowercased; pseudonymized on erasure
+  emailVerifiedAt   DateTime? // null until FR-001 verification
+  displayName       String
+  passwordHash      String // argon2id PHC string (research R5)
+  passwordUpdatedAt DateTime  @default(now())
+  failedSignInCount Int       @default(0) // FR-003; covers password + MFA failures
+  lockedUntil       DateTime? // 15-min lockout window
+  mfaState          MfaState  @default(DISABLED)
+  mfaSecretEnc      String? // AES-256-GCM(base64) TOTP secret; null unless PENDING/ENABLED
+  mfaEnabledAt      DateTime?
+  erasedAt          DateTime? // FR-042: anonymized, row retained as pseudonymous ref
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  memberships         Membership[]
+  sessions            Session[]
+  recoveryCodes       MfaRecoveryCode[]
+  verificationTokens  VerificationToken[]
+  termsAcceptances    TermsAcceptance[]
+  sentInvitations     Invitation[]        @relation("InvitationInviter")
+  acceptedInvitations Invitation[]        @relation("InvitationAcceptor")
+}
+
+/// Session — account-owned (FR-005, research R7)
+model Session {
+  id                String    @id @default(uuid())
+  accountId         String
+  refreshTokenHash  String    @unique // SHA-256 of current refresh token (rotated)
+  userAgent         String? // coarse device label; no IP at MVP (research, assumption 6)
+  createdAt         DateTime  @default(now())
+  lastUsedAt        DateTime  @default(now()) // sliding idle expiry (7 d)
+  absoluteExpiresAt DateTime // hard cap (30 d)
+  revokedAt         DateTime?
+  revokedReason     String? // 'signout' | 'password_change' | 'membership_revoked' | 'reuse_detected' | 'expired' | 'user_revoked' | 'admin_action'
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@index([absoluteExpiresAt]) // sweeper scan (research R12)
+}
+
+/// VerificationToken — account-owned (FR-001/FR-004/email change)
+model VerificationToken {
+  id        String              @id @default(uuid())
+  accountId String
+  purpose   VerificationPurpose
+  tokenHash String              @unique // SHA-256; raw token only in the emailed link
+  newEmail  String? // EMAIL_CHANGE only (lowercased)
+  expiresAt DateTime // 24 h verify / 60 min reset / 24 h email change
+  usedAt    DateTime? // single-use (FR-004)
+  createdAt DateTime            @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, purpose])
+}
+
+/// MfaRecoveryCode — account-owned (FR-030)
+model MfaRecoveryCode {
+  id        String    @id @default(uuid())
+  accountId String
+  codeHash  String // SHA-256 of one code; raw shown exactly once
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@unique([accountId, codeHash])
+  @@index([accountId])
+}
+
+/// TermsAcceptance — account-owned; append-only (FR-041, Article VIII)
+model TermsAcceptance {
+  id           String   @id @default(uuid())
+  accountId    String
+  termsVersion String
+  acceptedAt   DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+}
+
+/// Organization — the tenant boundary (FR-007, FR-010)
+model Organization {
+  id                     String   @id @default(uuid())
+  name                   String
+  invitationValidityDays Int      @default(7) // FR-020: app-validated 1–30
+  createdByAccountId     String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  memberships         Membership[]
+  invitations         Invitation[]
+  domains             OrganizationDomain[]
+  guestAuthorizations GuestJoinAuthorization[]
+  guestIdentities     GuestIdentity[]
+  auditEvents         AuditEvent[]
+}
+
+/// Membership — account↔org with role + status (FR-008/FR-012, research R2)
+model Membership {
+  id             String           @id @default(uuid())
+  organizationId String
+  accountId      String
+  role           OrgRole
+  status         MembershipStatus @default(ACTIVE)
+  invitationId   String?          @unique // provenance: which invite created it (null for org creator)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  revokedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  account      Account      @relation(fields: [accountId], references: [id])
+  invitation   Invitation?  @relation(fields: [invitationId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([accountId, status])
+}
+
+/// Invitation (FR-018..FR-023)
+model Invitation {
+  id                  String           @id @default(uuid())
+  organizationId      String
+  email               String // lowercased invitee address; bound to address, not account
+  role                OrgRole
+  status              InvitationStatus @default(PENDING)
+  tokenHash           String           @unique // SHA-256 of the emailed token
+  invitedByAccountId  String
+  acceptedByAccountId String?
+  supersededById      String?          @unique // the newer invitation that replaced this one
+  createdAt           DateTime         @default(now())
+  expiresAt           DateTime // createdAt + org.invitationValidityDays
+  statusChangedAt     DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  invitedBy    Account      @relation("InvitationInviter", fields: [invitedByAccountId], references: [id])
+  acceptedBy   Account?     @relation("InvitationAcceptor", fields: [acceptedByAccountId], references: [id])
+  supersededBy Invitation?  @relation("InvitationSupersede", fields: [supersededById], references: [id])
+  supersedes   Invitation?  @relation("InvitationSupersede")
+  membership   Membership?
+
+  @@index([organizationId, status])
+  @@index([organizationId, email])
+  @@index([status, expiresAt]) // expiry sweeper (research R12)
+}
+
+/// OrganizationDomain (FR-024..FR-026)
+model OrganizationDomain {
+  id                 String   @id @default(uuid())
+  organizationId     String
+  domain             String // lowercased, exact label match (no subdomain wildcard)
+  createdByAccountId String
+  createdAt          DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain])
+  @@index([organizationId])
+}
+
+/// GuestJoinAuthorization — placeholder meeting context (research R3)
+model GuestJoinAuthorization {
+  id                 String    @id @default(uuid())
+  organizationId     String
+  meetingRef         String // opaque until feature 002 adds Meeting FK (additive)
+  createdByAccountId String
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  guests       GuestIdentity[]
+
+  @@index([organizationId, meetingRef])
+}
+
+/// GuestIdentity — attribution anchor (FR-034..FR-039)
+model GuestIdentity {
+  id                  String    @id @default(uuid())
+  organizationId      String
+  joinAuthorizationId String
+  meetingRef          String // denormalized scope for log queries
+  displayName         String // claimed; collisions allowed (attribution by record)
+  createdAt           DateTime  @default(now())
+  lastSeenAt          DateTime  @default(now())
+  erasedAt            DateTime? // org-mediated erasure (FR-042)
+
+  organization      Organization           @relation(fields: [organizationId], references: [id])
+  joinAuthorization GuestJoinAuthorization @relation(fields: [joinAuthorizationId], references: [id])
+
+  @@index([organizationId, meetingRef])
+  @@index([joinAuthorizationId])
+}
+
+/// AuditEvent — recording interface until feature 009's backbone (FR-040, research R10)
+model AuditEvent {
+  id             String         @id @default(uuid())
+  organizationId String? // null for pre-org account events (sign-up, sign-in)
+  actorType      AuditActorType
+  actorAccountId String? // pseudonymous ref survives erasure
+  actorGuestId   String?
+  action         String // namespaced verb, e.g. 'invitation.accepted', 'access.denied'
+  targetType     String? // 'Account' | 'Membership' | 'Invitation' | ...
+  targetId       String?
+  oldValue       Json? // e.g. { "role": "HOST" }
+  newValue       Json?
+  correlationId  String // Article XIII; flows from x-correlation-id
+  createdAt      DateTime       @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([actorAccountId])
+  @@index([targetType, targetId])
+}

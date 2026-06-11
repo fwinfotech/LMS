@@ -1,0 +1,243 @@
+import type { PrismaClient } from './generated/prisma/client.js';
+
+/**
+ * Models owned by an organization (the tenant boundary). Every query against
+ * these models MUST carry the tenant's organizationId — enforced here, at the
+ * data-access layer, per constitution Article VII and research R9.
+ *
+ * Account-owned models (Account, Session, VerificationToken, MfaRecoveryCode,
+ * TermsAcceptance) are keyed by accountId and are intentionally NOT in this
+ * set — they pass through untouched.
+ */
+export const TENANT_OWNED_MODELS = new Set<string>([
+  'Membership',
+  'Invitation',
+  'OrganizationDomain',
+  'GuestJoinAuthorization',
+  'GuestIdentity',
+  'AuditEvent',
+]);
+
+/**
+ * Thrown when a caller explicitly addresses a different organization through
+ * a tenant-scoped client — a programming error that must never reach users.
+ */
+export class TenantIsolationError extends Error {
+  constructor(model: string, operation: string) {
+    super(
+      `Tenant isolation violation: ${model}.${operation} attempted to address another organization`,
+    );
+    this.name = 'TenantIsolationError';
+  }
+}
+
+type AnyArgs = Record<string, unknown>;
+
+function readOrgId(container: AnyArgs | undefined): string | undefined {
+  if (container === undefined) return undefined;
+  const raw = container['organizationId'];
+  if (typeof raw === 'string') return raw;
+  if (raw !== null && typeof raw === 'object') {
+    const eq = (raw as AnyArgs)['equals'];
+    if (typeof eq === 'string') return eq;
+  }
+  return undefined;
+}
+
+function readRelationOrgId(container: AnyArgs | undefined): string | undefined {
+  if (container === undefined) return undefined;
+  const relation = container['organization'];
+  if (relation === null || typeof relation !== 'object') return undefined;
+  const connect = (relation as AnyArgs)['connect'];
+  if (connect === null || typeof connect !== 'object') return undefined;
+  const id = (connect as AnyArgs)['id'];
+  return typeof id === 'string' ? id : undefined;
+}
+
+function scopeWhere(
+  model: string,
+  operation: string,
+  where: AnyArgs | undefined,
+  organizationId: string,
+): AnyArgs {
+  const explicit = readOrgId(where);
+  if (explicit !== undefined && explicit !== organizationId) {
+    throw new TenantIsolationError(model, operation);
+  }
+  return { ...(where ?? {}), organizationId };
+}
+
+function scopeData(
+  model: string,
+  operation: string,
+  data: AnyArgs,
+  organizationId: string,
+): AnyArgs {
+  const explicit = readOrgId(data);
+  if (explicit !== undefined && explicit !== organizationId) {
+    throw new TenantIsolationError(model, operation);
+  }
+  const relationOrg = readRelationOrgId(data);
+  if (relationOrg !== undefined && relationOrg !== organizationId) {
+    throw new TenantIsolationError(model, operation);
+  }
+  if (relationOrg !== undefined) {
+    // Caller used the relation form for the right org — leave it untouched.
+    return data;
+  }
+  return { ...data, organizationId };
+}
+
+/** Update payloads must never move a row to another organization. */
+function assertUpdateData(
+  model: string,
+  operation: string,
+  data: AnyArgs | undefined,
+  organizationId: string,
+): void {
+  if (data === undefined) return;
+  const raw = data['organizationId'];
+  const explicit =
+    typeof raw === 'string'
+      ? raw
+      : raw !== null && typeof raw === 'object'
+        ? (() => {
+            const set = (raw as AnyArgs)['set'];
+            return typeof set === 'string' ? set : undefined;
+          })()
+        : undefined;
+  if (explicit !== undefined && explicit !== organizationId) {
+    throw new TenantIsolationError(model, operation);
+  }
+  const relationOrg = readRelationOrgId(data);
+  if (relationOrg !== undefined && relationOrg !== organizationId) {
+    throw new TenantIsolationError(model, operation);
+  }
+}
+
+const WHERE_OPERATIONS = new Set<string>([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'update',
+  'updateMany',
+  'updateManyAndReturn',
+  'upsert',
+  'delete',
+  'deleteMany',
+  'aggregate',
+  'count',
+  'groupBy',
+]);
+
+const CREATE_OPERATIONS = new Set<string>([
+  'create',
+  'createMany',
+  'createManyAndReturn',
+]);
+
+function scopeArgs(
+  model: string,
+  operation: string,
+  args: AnyArgs,
+  organizationId: string,
+): AnyArgs {
+  const scoped: AnyArgs = { ...args };
+
+  if (WHERE_OPERATIONS.has(operation)) {
+    scoped['where'] = scopeWhere(
+      model,
+      operation,
+      scoped['where'] as AnyArgs | undefined,
+      organizationId,
+    );
+  }
+
+  if (CREATE_OPERATIONS.has(operation)) {
+    const data = scoped['data'];
+    if (Array.isArray(data)) {
+      scoped['data'] = data.map((row) =>
+        scopeData(model, operation, row as AnyArgs, organizationId),
+      );
+    } else if (data !== null && typeof data === 'object') {
+      scoped['data'] = scopeData(
+        model,
+        operation,
+        data as AnyArgs,
+        organizationId,
+      );
+    }
+  }
+
+  if (operation === 'update' || operation === 'updateMany' || operation === 'updateManyAndReturn') {
+    assertUpdateData(
+      model,
+      operation,
+      scoped['data'] as AnyArgs | undefined,
+      organizationId,
+    );
+  }
+
+  if (operation === 'upsert') {
+    const create = scoped['create'];
+    if (create !== null && typeof create === 'object') {
+      scoped['create'] = scopeData(
+        model,
+        operation,
+        create as AnyArgs,
+        organizationId,
+      );
+    }
+    assertUpdateData(
+      model,
+      operation,
+      scoped['update'] as AnyArgs | undefined,
+      organizationId,
+    );
+  }
+
+  return scoped;
+}
+
+/**
+ * Wraps a PrismaClient so every operation against a tenant-owned model is
+ * forcibly scoped to `organizationId`:
+ *
+ * - reads/updates/deletes get `organizationId` injected into `where`
+ *   (top-level AND — nested OR blocks cannot escape the tenant);
+ * - creates get `organizationId` injected into `data`;
+ * - explicitly addressing a different organization throws
+ *   {@link TenantIsolationError}.
+ *
+ * Handlers and services in the API receive this client from the guard chain
+ * and never see the raw client for tenant models (research R9, Article VII).
+ */
+export function createTenantClient(
+  prisma: PrismaClient,
+  organizationId: string,
+) {
+  return prisma.$extends({
+    name: 'tenant-scope',
+    query: {
+      $allModels: {
+        $allOperations({ model, operation, args, query }) {
+          if (!TENANT_OWNED_MODELS.has(model)) {
+            return query(args);
+          }
+          return query(
+            scopeArgs(
+              model,
+              operation,
+              args as unknown as AnyArgs,
+              organizationId,
+            ) as typeof args,
+          );
+        },
+      },
+    },
+  });
+}
+
+export type TenantClient = ReturnType<typeof createTenantClient>;
