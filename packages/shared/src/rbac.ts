@@ -56,6 +56,9 @@ export const PERMISSIONS = [
   'lobby:admit',
   'lobby:lock',
   'lobby:policy:manage',
+  // Feature 004 — audio/video session experience (R5).
+  'session:read', // staff observation of live roster/quality for owned meetings
+  'session:moderate', // RESERVED future host-moderation seam — granted to NO role tonight (C9/R5)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -99,6 +102,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:admit',
     'lobby:lock',
     'lobby:policy:manage',
+    'session:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -126,6 +130,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:admit',
     'lobby:lock',
     'lobby:policy:manage',
+    'session:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -143,6 +148,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:admit',
     'lobby:lock',
     'lobby:policy:manage',
+    // HOST observes own meetings' live session (own-scope at the service layer, R5).
+    'session:read',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',

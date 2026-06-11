@@ -73,6 +73,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   'lobby:admit': ['OWNER', 'ADMIN', 'HOST', 'ASSISTANT'],
   'lobby:lock': ['OWNER', 'ADMIN', 'HOST'],
   'lobby:policy:manage': ['OWNER', 'ADMIN', 'HOST'],
+  // Feature 004 — audio/video session (R5). HOST own-scope is a service-layer
+  // gate, not a guard cell. `session:moderate` is RESERVED — granted to NO role.
+  'session:read': ['OWNER', 'ADMIN', 'HOST'],
+  'session:moderate': [],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -116,6 +120,9 @@ describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
   it('PRIVILEGED_PERMISSIONS covers exactly the Owner/Admin-only rows (FR-028)', () => {
     const ownerAdminOnly = PERMISSIONS.filter((permission) => {
       const grantedTo = EXPECTED_MATRIX[permission];
+      // A reserved permission granted to NO role (e.g. session:moderate) is not a
+      // privileged row — exclude the vacuous case.
+      if (grantedTo.length === 0) return false;
       return grantedTo.every((role) => role === 'OWNER' || role === 'ADMIN');
     });
     expect([...PRIVILEGED_PERMISSIONS].sort()).toEqual(ownerAdminOnly.sort());
@@ -233,5 +240,31 @@ describe('Lobby permissions (feature 003, R5/FR-031)', () => {
     ] as const) {
       expect(PRIVILEGED_PERMISSIONS.has(p)).toBe(false);
     }
+  });
+});
+
+describe('Session permissions (feature 004, R5)', () => {
+  it('OWNER/ADMIN and HOST hold session:read (staff observation)', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'session:read')).toBe(true);
+    }
+  });
+
+  it('PARTICIPANT, ASSISTANT, and AUDITOR hold ZERO session:* permissions', () => {
+    for (const role of ['PARTICIPANT', 'ASSISTANT', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'session:read')).toBe(false);
+      expect(roleHasPermission(role, 'session:moderate')).toBe(false);
+    }
+  });
+
+  it('session:read is NOT privileged (no MFA step-up, like lobby:read)', () => {
+    expect(PRIVILEGED_PERMISSIONS.has('session:read')).toBe(false);
+  });
+
+  it('session:moderate is RESERVED — granted to no role and not MUTATING', () => {
+    for (const role of ORG_ROLES) {
+      expect(roleHasPermission(role, 'session:moderate')).toBe(false);
+    }
+    expect(MUTATING_PERMISSIONS.has('session:moderate')).toBe(false);
   });
 });

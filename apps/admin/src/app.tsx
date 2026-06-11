@@ -12,6 +12,7 @@ import { AutoAdmitPage } from './pages/settings/auto-admit';
 import { AuditPage } from './pages/audit';
 import { AdminMeetingsPage } from './pages/meetings';
 import { DelegationsPage } from './pages/delegations';
+import { AdminSessionsPage } from './pages/sessions';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +41,7 @@ export function App() {
           <Route path="/settings/auto-admit" element={<AutoAdmitPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/meetings" element={<AdminMeetingsPage />} />
+          <Route path="/meetings/:meetingId/session" element={<AdminSessionsPage />} />
           <Route path="/delegations" element={<DelegationsPage />} />
         </Routes>
       </BrowserRouter>

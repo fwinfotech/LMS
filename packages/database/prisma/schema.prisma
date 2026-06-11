@@ -183,6 +183,9 @@ model Organization {
   lobbyArrivalFlags  LobbyArrivalFlag[]
   autoAdmitRules     AutoAdmitRule[]
   preScreeningGrants PreScreeningGrant[]
+  // Feature 004 back-relations (additive).
+  mediaSessions          MediaSession[]
+  participantMediaStates ParticipantMediaState[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -276,6 +279,7 @@ model GuestIdentity {
   organization      Organization           @relation(fields: [organizationId], references: [id])
   joinAuthorization GuestJoinAuthorization @relation(fields: [joinAuthorizationId], references: [id])
   lobbyArrivals     LobbyArrival[] // feature 003 (back-relation for guestIdentityId FK)
+  mediaStates       ParticipantMediaState[] // feature 004 (back-relation for guestIdentityId FK)
 
   @@index([organizationId, meetingRef])
   @@index([joinAuthorizationId])
@@ -654,4 +658,107 @@ model PreScreeningGrant {
   @@unique([meetingId, assistantAccountId]) // one live grant per (meeting, assistant)
   @@index([organizationId, meetingId])
   @@index([organizationId, assistantAccountId])
+}
+
+// =====================================================================
+// Feature 004 — audio/video session experience (data-model.md). Additive
+// only; no feature-001/002/003 model is altered. The connection-lost state
+// reserved by 003 (LobbyArrival.droppedAt) is WRITTEN by this feature's
+// services/sweeper but its column is unchanged.
+// =====================================================================
+
+/// The host-authoritative arrangement of the room (FR-021, C5). Default carried
+/// from Meeting.layoutMode (002/011); identical across verticals (relabel = i18n).
+enum MediaRoomMode {
+  CONSULTATION // speaker-first, one-to-few (FR-021)
+  CLASS // instructor spotlight
+  PRIVATE // one-to-one
+  OBSERVATION // assistants/trainees watch without disrupting
+  LOW_BANDWIDTH // audio-first prioritization room-wide
+}
+
+/// A participant's media connection lifecycle (FR-033). Server-authoritative.
+enum MediaConnectionState {
+  CONNECTING // credential issued; establishing media (FR-001)
+  CONNECTED // live in the room
+  RECONNECTING // transient drop; auto-reconnect within the bounded window (FR-017)
+  DISCONNECTED // left, or reconnect window elapsed (sets LobbyArrival.droppedAt, R9)
+}
+
+/// The role scope of a participant's media credential (FR-024, R7). Derived from
+/// the resolved org role / admission capacity at mint time, not stored on identity.
+enum MediaParticipantRole {
+  HOST // host/practitioner — publish + subscribe
+  PARTICIPANT // ordinary participant/client — publish + subscribe
+  OBSERVER // assistant/trainee — subscribe-only, no disruptive publish (US6-AS3)
+}
+
+/// MediaSession — the live media room for a meeting/occurrence (Key Entity
+/// "Media Session (Room)"; FR-001, FR-021, FR-029). Tenant-scoped; distinct from
+/// Meeting (002) and LobbyRoom (003).
+model MediaSession {
+  id                     String        @id @default(uuid())
+  organizationId         String // tenant boundary (FR-029)
+  meetingId              String // the owning meeting (002)
+  occurrenceId           String? // per-occurrence scope when the join was per-occurrence; null = whole meeting
+  roomName               String        @unique // SFU room name: namespaced org+meeting(+occurrence) — never reused cross-org (R1/R7)
+  mode                   MediaRoomMode @default(CONSULTATION) // active room mode; seeded from Meeting.layoutMode (FR-021/FR-023)
+  modeChangedByAccountId String? // last host who changed the mode (null = seeded default)
+  modeChangedAt          DateTime? // last mode change time (LWW marker, FR-023)
+  recordingActive        Boolean       @default(false) // RESERVED seam for feature 008's recording indicator (not driven here)
+  startedAt              DateTime      @default(now()) // first admitted media join
+  endedAt                DateTime? // session closed (meeting ended / last participant gone)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id])
+  participants ParticipantMediaState[]
+
+  @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
+  @@index([organizationId, meetingId])
+  @@index([organizationId, endedAt]) // active-session scans
+}
+
+/// ParticipantMediaState — one participant's live state in a MediaSession
+/// (FR-004..FR-007, FR-013, FR-026, FR-027, FR-033). Server-authoritative;
+/// broadcast to the room. Attributable to the resolved identity (001).
+model ParticipantMediaState {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-029)
+  mediaSessionId String
+
+  // Resolved identity (feature 001) — exactly one of the two id columns is set,
+  // and resolvedIdentityKey mirrors the LobbyArrival key for the join (R6).
+  resolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — links to the admitted LobbyArrival
+  accountId           String? // member participant
+  guestIdentityId     String? // participant-link / guest participant (001 GuestIdentity)
+  lobbyArrivalId      String? // the admitted arrival this media presence derives from (003 handoff)
+
+  displayName     String // claimed name for the roster (FR-026)
+  participantRole MediaParticipantRole // credential scope used (FR-024/R7)
+
+  connectionState  MediaConnectionState @default(CONNECTING) // FR-033 lifecycle
+  micMuted         Boolean              @default(true) // self-controlled; default muted on entry (privacy, FR-004/FR-006)
+  cameraOn         Boolean              @default(false) // self-controlled; camera not mandatory (FR-002)
+  hasMicCapability Boolean              @default(true) // false = listen-only (no mic device, FR-002)
+  qualityLevel     String               @default("UNKNOWN") // coarse quality bucket: GOOD|FAIR|POOR|UNKNOWN (FR-013) — non-PII, non-content
+  audioFirst       Boolean              @default(false) // true = low-bandwidth audio-first state (FR-015)
+
+  credentialIssuedAt  DateTime? // when the latest media token was minted (FR-024) — token itself is never stored
+  credentialExpiresAt DateTime? // expiry of the latest token (FR-025)
+  joinedAt            DateTime  @default(now())
+  lastSeenAt          DateTime  @default(now()) // heartbeat; drives reconnect-window + phantom reconciliation (R9, FR-027)
+  droppedAt           DateTime? // ungraceful drop marker (mirrors LobbyArrival.droppedAt write, R9)
+  leftAt              DateTime? // clean leave
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id])
+  mediaSession  MediaSession   @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  guestIdentity GuestIdentity? @relation(fields: [guestIdentityId], references: [id])
+
+  @@unique([mediaSessionId, resolvedIdentityKey]) // one live presence per identity per session (idempotent connect, FR-027)
+  @@index([organizationId, mediaSessionId, connectionState]) // roster render + per-session counts (FR-027/FR-028)
+  @@index([connectionState, lastSeenAt]) // reconcile sweeper claim (R9/FR-027)
+  @@index([guestIdentityId])
 }

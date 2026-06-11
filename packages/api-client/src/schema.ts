@@ -1447,6 +1447,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/media-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mint a short-lived role-scoped media credential for an ADMITTED arrival (US6, default-deny) */
+        post: operations["MediaController_mint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/media-token/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transparent media-credential renewal for an entitled, connected participant (FR-025) */
+        post: operations["MediaController_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The participant's authoritative room view: mode, self role, roster (FR-027) */
+        get: operations["MediaController_room"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect-confirmation / reconnect liveness (CONNECTING→CONNECTED, FR-001/FR-017) */
+        post: operations["MediaController_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update OWN media state — mute/camera/audio-first/quality (FR-004, self-only) */
+        patch: operations["MediaController_self"];
+        trace?: never;
+    };
+    "/session/{meetingId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clean leave (idempotent, 204); sets droppedAt for 003 re-admission (R9) */
+        post: operations["MediaController_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the room mode — host-only, audited, last-write-wins (FR-021/FR-022/FR-023) */
+        post: operations["MediaModeController_setMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/session/{meetingId}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff read of the live roster + per-participant quality (read-only) */
+        get: operations["SessionAdminController_roster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2388,6 +2524,129 @@ export interface components {
         };
         PreScreeningGrantListResponseDto: {
             items: components["schemas"]["PreScreeningGrantDto"][];
+        };
+        MediaTokenRequestDto: {
+            /** @description guest_session or meeting_host JWT */
+            sessionToken: string;
+            /** @description Optional human-readable device/client label for the roster */
+            deviceLabel?: string;
+        };
+        MediaCapabilitiesDto: {
+            canPublish: boolean;
+            canSubscribe: boolean;
+            canPublishData: boolean;
+        };
+        MediaTokenResponseDto: {
+            /** @description The short-lived LiveKit access token (redacted from logs) */
+            mediaToken: string;
+            /** @description The org-namespaced SFU room name */
+            roomName: string;
+            /** @description The in-region SFU URL; null in dev/test (media plane unavailable) */
+            serverUrl: string | null;
+            /** @enum {string} */
+            participantRole: "HOST" | "PARTICIPANT" | "OBSERVER";
+            capabilities: components["schemas"]["MediaCapabilitiesDto"];
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            mediaSessionId: string;
+            /** @enum {string} */
+            mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+        };
+        RosterEntryDto: {
+            /** Format: uuid */
+            participantId: string;
+            displayName: string;
+            /** @enum {string} */
+            role: "HOST" | "PARTICIPANT" | "OBSERVER";
+            /** @enum {string} */
+            connectionState: "CONNECTING" | "CONNECTED" | "RECONNECTING" | "DISCONNECTED";
+            micMuted: boolean;
+            cameraOn: boolean;
+            /** @description true when the participant has no mic capability (FR-002) */
+            listenOnly: boolean;
+            /** @enum {string} */
+            qualityLevel: "GOOD" | "FAIR" | "POOR" | "UNKNOWN";
+        };
+        SessionRoomDto: {
+            meetingId: string;
+            /** Format: uuid */
+            mediaSessionId: string | null;
+            /** @enum {string} */
+            mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+            /** @description Reserved 008 seam; always false here */
+            recordingActive: boolean;
+            /** @enum {string} */
+            selfRole: "HOST" | "PARTICIPANT" | "OBSERVER";
+            roster: components["schemas"]["RosterEntryDto"][];
+            /** @description Configured cap (015/002) or null */
+            capacity: number | null;
+            connectedCount: number;
+        };
+        ConnectSessionDto: {
+            /** @description The guest_session/meeting_host token used at mint */
+            sessionToken: string;
+            /**
+             * @description Lifecycle state reported; default CONNECTED. RECONNECTING = transient drop within the window.
+             * @enum {string}
+             */
+            connectionState?: "CONNECTED" | "RECONNECTING";
+            /** @description false when the participant has no usable microphone → listenOnly (FR-002) */
+            hasMicCapability?: boolean;
+        };
+        UpdateSelfStateDto: {
+            /** @description participant/host session token */
+            sessionToken: string;
+            /** @description Self mute/unmute (FR-004) */
+            micMuted?: boolean;
+            /** @description Self camera on/off (FR-004) */
+            cameraOn?: boolean;
+            /** @description Enter/leave low-bandwidth audio-first state (FR-015) */
+            audioFirst?: boolean;
+            /**
+             * @description Client-reported coarse quality (FR-013)
+             * @enum {string}
+             */
+            qualityLevel?: "GOOD" | "FAIR" | "POOR" | "UNKNOWN";
+            /** @description Outgoing noise-suppression preference (US7); applied client-side */
+            noiseSuppression?: boolean;
+        };
+        LeaveSessionDto: {
+            /** @description participant/host session token */
+            sessionToken: string;
+        };
+        SetRoomModeDto: {
+            /** @description Must resolve to a host (or permitted role) */
+            sessionToken: string;
+            /**
+             * @description One of consultation/class/private/observation/low-bandwidth
+             * @enum {string}
+             */
+            mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+            /**
+             * @description Optional optimistic-concurrency hint (FR-023); LWW still applied
+             * @enum {string}
+             */
+            expectedMode?: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+        };
+        RoomModeDto: {
+            meetingId: string;
+            /** @enum {string} */
+            mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+            /** @enum {string} */
+            previousMode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+            /** @description host:<accountId> or host:link */
+            changedByActor: string;
+            /** Format: date-time */
+            changedAt: string;
+            correlationId: string;
+        };
+        SessionRosterDto: {
+            meetingId: string;
+            /** @enum {string} */
+            mode: "CONSULTATION" | "CLASS" | "PRIVATE" | "OBSERVATION" | "LOW_BANDWIDTH";
+            roster: components["schemas"]["RosterEntryDto"][];
+            connectedCount: number;
         };
         HealthResponseDto: {
             /**
@@ -4683,6 +4942,193 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    MediaController_mint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaTokenRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTokenResponseDto"];
+                };
+            };
+        };
+    };
+    MediaController_renew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaTokenRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTokenResponseDto"];
+                };
+            };
+        };
+    };
+    MediaController_room: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRoomDto"];
+                };
+            };
+        };
+    };
+    MediaController_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectSessionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterEntryDto"];
+                };
+            };
+        };
+    };
+    MediaController_self: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSelfStateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterEntryDto"];
+                };
+            };
+        };
+    };
+    MediaController_leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveSessionDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MediaModeController_setMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRoomModeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomModeDto"];
+                };
+            };
+        };
+    };
+    SessionAdminController_roster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRosterDto"];
+                };
             };
         };
     };

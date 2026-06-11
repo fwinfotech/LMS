@@ -93,6 +93,17 @@ export type {
   LobbyRoom,
   PreScreeningGrant,
 } from './generated/prisma/client.js';
+
+// Feature 004 — audio/video session experience.
+export {
+  MediaRoomMode,
+  MediaConnectionState,
+  MediaParticipantRole,
+} from './generated/prisma/client.js';
+export type {
+  MediaSession,
+  ParticipantMediaState,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

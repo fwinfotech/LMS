@@ -36,8 +36,10 @@ export {
 } from './rbac.js';
 export {
   LOBBY_ACTIONS,
+  MEDIA_ACTIONS,
   MEETING_ACTIONS,
   type LobbyAction,
+  type MediaAction,
   type MeetingAction,
 } from './audit.js';
 export {

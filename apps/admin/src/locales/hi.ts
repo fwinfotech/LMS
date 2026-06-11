@@ -313,4 +313,33 @@ export const hi = {
     revoked: 'पूर्व-जाँच रद्द कर दी गई।',
     empty: 'इस मीटिंग के लिए कोई पूर्व-जाँच अनुमति नहीं।',
   },
+  sessions: {
+    title: 'लाइव सत्र',
+    loading: 'लाइव सूची लोड हो रही है…',
+    notFound: 'यह सत्र आपके खाते के लिए उपलब्ध नहीं है।',
+    mode: 'कक्ष मोड',
+    rosterHeading: 'जुड़े हुए ({{n}})',
+    empty: 'अभी तक कोई इस सत्र से नहीं जुड़ा है।',
+    quality: 'कनेक्शन',
+    muted: 'म्यूट',
+    unmuted: 'अनम्यूट',
+    role: {
+      HOST: 'प्रैक्टिशनर',
+      PARTICIPANT: 'प्रतिभागी',
+      OBSERVER: 'पर्यवेक्षक',
+    },
+    modeName: {
+      CONSULTATION: 'परामर्श',
+      CLASS: 'कक्षा',
+      PRIVATE: 'निजी',
+      OBSERVATION: 'अवलोकन',
+      LOW_BANDWIDTH: 'कम बैंडविड्थ',
+    },
+    qualityLevel: {
+      GOOD: 'अच्छा',
+      FAIR: 'ठीक-ठाक',
+      POOR: 'कमज़ोर',
+      UNKNOWN: 'अज्ञात',
+    },
+  },
 } as const;

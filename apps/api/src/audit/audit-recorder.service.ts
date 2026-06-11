@@ -3,6 +3,7 @@ import type { PrismaClient } from '@repo/database';
 import {
   IDENTITY_ACCESS_ACTIONS,
   LOBBY_ACTIONS,
+  MEDIA_ACTIONS,
   MEETING_ACTIONS,
   type AuditEventInput,
   type AuditPort,
@@ -17,6 +18,7 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   ...IDENTITY_ACCESS_ACTIONS,
   ...MEETING_ACTIONS,
   ...LOBBY_ACTIONS,
+  ...MEDIA_ACTIONS,
 ]);
 
 /**

@@ -118,6 +118,24 @@ export const LOBBY_ACTIONS = [
 
 export type LobbyAction = (typeof LOBBY_ACTIONS)[number];
 
+/**
+ * Feature 004 — audio/video session experience (research R10, data-model.md
+ * "Control / Media Audit Event"). Only TRUST-RELEVANT control actions are
+ * audited: credential issuance/refusal and the host-authoritative mode change /
+ * denied mode change. Routine self-state (mute/camera/audio-first/layout/noise)
+ * and token renewals are telemetry, NOT audit (C8). Emitted through the same
+ * {@link AuditPort}; the API recorder's runtime allowlist must include these
+ * (see audit-recorder.service.ts).
+ */
+export const MEDIA_ACTIONS = [
+  'media.credential_issued',
+  'media.access_refused',
+  'media.mode_changed',
+  'media.mode_change_denied',
+] as const;
+
+export type MediaAction = (typeof MEDIA_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -134,7 +152,7 @@ export interface AuditEventInput {
   actorType: AuditActorKind;
   actorAccountId?: string | null;
   actorGuestId?: string | null;
-  action: IdentityAccessAction | MeetingAction | LobbyAction;
+  action: IdentityAccessAction | MeetingAction | LobbyAction | MediaAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;

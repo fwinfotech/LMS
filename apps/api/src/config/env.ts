@@ -90,6 +90,30 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // --- Audio/video session experience (feature 004, research R1/R3/R8/R9) ----
+  /**
+   * SFU (LiveKit) connection target + credentials. EMPTY in dev/test ⇒ the
+   * MediaServerPort default adapter computes tokens locally and never connects
+   * (serverUrl returned null). LIVEKIT_API_SECRET is a secret — redacted in
+   * logs (Article XIII).
+   */
+  LIVEKIT_URL: z.string().default(''),
+  LIVEKIT_API_KEY: z.string().default(''),
+  LIVEKIT_API_SECRET: z.string().default(''),
+  /** Short media-credential lifetime (seconds); renewal re-mints (FR-024/FR-025). */
+  MEDIA_TOKEN_TTL_SEC: z.coerce.number().int().min(30).default(300),
+  /**
+   * Bounded auto-reconnect window (seconds): within it presence is preserved,
+   * after it the participant is DISCONNECTED and droppedAt is set (R9/FR-017/FR-018).
+   */
+  MEDIA_RECONNECT_WINDOW_SEC: z.coerce.number().int().min(5).default(60),
+  /** Sustained-low-bandwidth duration before the client forces audio-first (R3/FR-015). */
+  MEDIA_LOW_BANDWIDTH_SUSTAINED_SEC: z.coerce.number().int().min(1).default(8),
+  /** Mount the socket.io /session gateway? false ⇒ REST poll only (tests use false). */
+  SESSION_REALTIME_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -110,6 +134,13 @@ export interface ApiEnv {
   readonly meetingsJoinBaseUrl: string;
   readonly lobbyWaitingIdleSec: number;
   readonly lobbyRealtimeEnabled: boolean;
+  readonly livekitUrl: string;
+  readonly livekitApiKey: string;
+  readonly livekitApiSecret: string;
+  readonly mediaTokenTtlSec: number;
+  readonly mediaReconnectWindowSec: number;
+  readonly mediaLowBandwidthSustainedSec: number;
+  readonly sessionRealtimeEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -160,6 +191,13 @@ export function loadApiEnv(): ApiEnv {
     meetingsJoinBaseUrl: env.MEETINGS_JOIN_BASE_URL,
     lobbyWaitingIdleSec: env.LOBBY_WAITING_IDLE_SEC,
     lobbyRealtimeEnabled: env.LOBBY_REALTIME_ENABLED,
+    livekitUrl: env.LIVEKIT_URL,
+    livekitApiKey: env.LIVEKIT_API_KEY,
+    livekitApiSecret: env.LIVEKIT_API_SECRET,
+    mediaTokenTtlSec: env.MEDIA_TOKEN_TTL_SEC,
+    mediaReconnectWindowSec: env.MEDIA_RECONNECT_WINDOW_SEC,
+    mediaLowBandwidthSustainedSec: env.MEDIA_LOW_BANDWIDTH_SUSTAINED_SEC,
+    sessionRealtimeEnabled: env.SESSION_REALTIME_ENABLED,
   };
   return cached;
 }

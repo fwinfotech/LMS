@@ -172,3 +172,69 @@ export function testRoomState(
     ...overrides,
   };
 }
+
+/** A contract-shaped MediaTokenResponseDto for tests (feature 004). */
+export function testMediaToken(
+  overrides: Partial<components['schemas']['MediaTokenResponseDto']> = {},
+): components['schemas']['MediaTokenResponseDto'] {
+  return {
+    mediaToken: 'fake.media.token',
+    roomName: 'org_x__mtg_d1e054a0',
+    serverUrl: null, // dev/test — media plane unavailable
+    participantRole: 'PARTICIPANT',
+    capabilities: { canPublish: true, canSubscribe: true, canPublishData: true },
+    expiresAt: '2026-06-20T11:00:00.000Z',
+    mediaSessionId: 'b1c054a0-0000-4000-8000-000000000050',
+    mode: 'CONSULTATION',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped RosterEntryDto for tests (feature 004). */
+export function testRosterEntry(
+  overrides: Partial<components['schemas']['RosterEntryDto']> = {},
+): components['schemas']['RosterEntryDto'] {
+  return {
+    participantId: 'p1a054a0-0000-4000-8000-000000000060',
+    displayName: 'Asha Client',
+    role: 'PARTICIPANT',
+    connectionState: 'CONNECTED',
+    micMuted: true,
+    cameraOn: false,
+    listenOnly: false,
+    qualityLevel: 'GOOD',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped SessionRoomDto for tests (feature 004). */
+export function testSessionRoom(
+  overrides: Partial<components['schemas']['SessionRoomDto']> = {},
+): components['schemas']['SessionRoomDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    mediaSessionId: 'b1c054a0-0000-4000-8000-000000000050',
+    mode: 'CONSULTATION',
+    recordingActive: false,
+    selfRole: 'PARTICIPANT',
+    roster: [testRosterEntry()],
+    capacity: null,
+    connectedCount: 1,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped RoomModeDto for tests (feature 004). */
+export function testRoomMode(
+  overrides: Partial<components['schemas']['RoomModeDto']> = {},
+): components['schemas']['RoomModeDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    mode: 'CLASS',
+    previousMode: 'CONSULTATION',
+    changedByActor: 'host:abc',
+    changedAt: '2026-06-20T10:45:00.000Z',
+    correlationId: 'test-correlation-id',
+    ...overrides,
+  };
+}

@@ -51,6 +51,10 @@ export interface MeetingJoinPayload {
   role: 'HOST' | 'PARTICIPANT';
 }
 
+// T015 (feature 004): the media-access path CONSUMES the `meeting_host` and
+// `guest_session` purposes below — it mints no new join token (plan "Owned
+// capability"). The media controllers verify these in-handler exactly as
+// lobby.controller.ts / join.controller.ts do (R6); no new token purpose is added.
 const MEETING_HOST_SESSION_TTL_SECONDS = 60 * 60; // short-lived host-scoped token (features 003/004)
 
 const MFA_CHALLENGE_TTL_SECONDS = 5 * 60;
