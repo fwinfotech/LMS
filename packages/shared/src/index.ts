@@ -38,9 +38,11 @@ export {
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
+  SCREEN_SHARE_ACTIONS,
   type LobbyAction,
   type MediaAction,
   type MeetingAction,
+  type ScreenShareAction,
 } from './audit.js';
 export {
   PASSWORD_MAX_LENGTH,

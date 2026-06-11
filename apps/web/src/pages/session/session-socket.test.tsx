@@ -69,3 +69,45 @@ it('is a no-op (no socket) when disabled or token is missing (REST poll fallback
   // No subscribe emitted because the hook short-circuits without a token.
   expect(emitted.length).toBe(0);
 });
+
+it('T054/SC-009: a share_started / share_stopped delta invalidates the share-state cache (refetch)', async () => {
+  const { useSessionSocket } = await import('../../hooks/use-session-socket');
+  const client = new QueryClient();
+  const spy = vi.spyOn(client, 'invalidateQueries');
+
+  renderHook(
+    () => useSessionSocket({ meetingId: 'm1', token: 'tok' }),
+    { wrapper: wrapper(client) },
+  );
+  handlers.get('connect')?.();
+
+  // A share start → the active-share tile appears (share-state query refetches).
+  handlers.get('session:share_started')?.({ shareEventId: 's1' });
+  expect(spy).toHaveBeenCalledWith({ queryKey: ['session-share'] });
+
+  spy.mockClear();
+  // A share stop → the tile clears (share-state query refetches).
+  handlers.get('session:share_stopped')?.({ shareEventId: 's1' });
+  expect(spy).toHaveBeenCalledWith({ queryKey: ['session-share'] });
+});
+
+it('T054/SC-009: a share_state (spotlight) and a staff-only share_request delta both reconcile the share-state cache', async () => {
+  const { useSessionSocket } = await import('../../hooks/use-session-socket');
+  const client = new QueryClient();
+  const spy = vi.spyOn(client, 'invalidateQueries');
+
+  renderHook(
+    () => useSessionSocket({ meetingId: 'm1', token: 'tok' }),
+    { wrapper: wrapper(client) },
+  );
+  handlers.get('connect')?.();
+
+  // A share_state delta carrying a new spotlight target → refetch flips room focus.
+  handlers.get('session:share_state')?.({ spotlightParticipantId: 'p1' });
+  expect(spy).toHaveBeenCalledWith({ queryKey: ['session-share'] });
+
+  spy.mockClear();
+  // A share_request delta (host/staff room only) → the host pending list refetches.
+  handlers.get('session:share_request')?.({ shareEventId: 'r1' });
+  expect(spy).toHaveBeenCalledWith({ queryKey: ['session-share'] });
+});

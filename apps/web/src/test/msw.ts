@@ -238,3 +238,125 @@ export function testRoomMode(
     ...overrides,
   };
 }
+
+const PRESENTER_ID = 'p1a054a0-0000-4000-8000-000000000060';
+
+/** A contract-shaped ActiveShareDto for tests (feature 005). */
+export function testActiveShare(
+  overrides: Partial<components['schemas']['ActiveShareDto']> = {},
+): components['schemas']['ActiveShareDto'] {
+  return {
+    shareEventId: 'a5e054a0-0000-4000-8000-000000000070',
+    presenterParticipantId: PRESENTER_ID,
+    presenterDisplayName: 'Asha Client',
+    contentType: 'SCREEN',
+    startedAt: '2026-06-20T10:50:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped ShareStateDto for tests (feature 005). */
+export function testShareState(
+  overrides: Partial<components['schemas']['ShareStateDto']> = {},
+): components['schemas']['ShareStateDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    mediaSessionId: 'b1c054a0-0000-4000-8000-000000000050',
+    permissionMode: 'HOST_ONLY',
+    maxConcurrentShares: 1,
+    canShare: false,
+    activeShare: null,
+    spotlightParticipantId: null,
+    recordingActive: false,
+    pendingRequests: [],
+    ...overrides,
+  };
+}
+
+/** A contract-shaped StartShareResponseDto for tests (feature 005). */
+export function testStartShareResponse(
+  overrides: Partial<components['schemas']['StartShareResponseDto']> = {},
+): components['schemas']['StartShareResponseDto'] {
+  return {
+    shareEventId: 'a5e054a0-0000-4000-8000-000000000070',
+    presenterParticipantId: PRESENTER_ID,
+    contentType: 'SCREEN',
+    startedAt: '2026-06-20T10:50:00.000Z',
+    mediaToken: 'fake.augmented.share.token',
+    serverUrl: null, // dev/test — media plane unavailable
+    replacedShareEventId: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped ShareRequestDto for tests (feature 005). */
+export function testShareRequest(
+  overrides: Partial<components['schemas']['ShareRequestDto']> = {},
+): components['schemas']['ShareRequestDto'] {
+  return {
+    shareEventId: 'a5e054a0-0000-4000-8000-000000000071',
+    requesterParticipantId: PRESENTER_ID,
+    requestState: 'PENDING',
+    requestedAt: '2026-06-20T10:48:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped PendingShareRequestDto for tests (feature 005). */
+export function testPendingRequest(
+  overrides: Partial<components['schemas']['PendingShareRequestDto']> = {},
+): components['schemas']['PendingShareRequestDto'] {
+  return {
+    shareEventId: 'a5e054a0-0000-4000-8000-000000000071',
+    requesterParticipantId: PRESENTER_ID,
+    requesterDisplayName: 'Asha Client',
+    requestedAt: '2026-06-20T10:48:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped SpotlightDto for tests (feature 005). */
+export function testSpotlight(
+  overrides: Partial<components['schemas']['SpotlightDto']> = {},
+): components['schemas']['SpotlightDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    spotlightParticipantId: PRESENTER_ID,
+    previousParticipantId: null,
+    changedByActor: 'host:abc',
+    changedAt: '2026-06-20T10:51:00.000Z',
+    correlationId: 'test-correlation-id',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped SharePolicyDto for tests (feature 005). */
+export function testSharePolicy(
+  overrides: Partial<components['schemas']['SharePolicyDto']> = {},
+): components['schemas']['SharePolicyDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    permissionMode: 'ALL_PARTICIPANTS',
+    previousPermissionMode: 'HOST_ONLY',
+    changedByActor: 'host:abc',
+    changedAt: '2026-06-20T10:52:00.000Z',
+    correlationId: 'test-correlation-id',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped SharePermissionGrantDto for tests (feature 005). */
+export function testSharePermissionGrant(
+  overrides: Partial<components['schemas']['SharePermissionGrantDto']> = {},
+): components['schemas']['SharePermissionGrantDto'] {
+  return {
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    participantId: PRESENTER_ID,
+    resolvedIdentityKey: 'guest:asha',
+    grantedByActor: 'host:abc',
+    grantedAt: '2026-06-20T10:53:00.000Z',
+    revokedAt: null,
+    correlationId: 'test-correlation-id',
+    ...overrides,
+  };
+}

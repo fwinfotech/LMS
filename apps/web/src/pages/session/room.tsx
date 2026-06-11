@@ -15,7 +15,22 @@ import {
   type RosterEntryDto,
 } from '../../hooks/use-session-room';
 import { useSessionSocket } from '../../hooks/use-session-socket';
-import { useLiveKitRoom } from '../../hooks/use-livekit-room';
+import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
+import {
+  useShareState,
+  useStartShare,
+  useStopShare,
+  useSetSharePolicy,
+  useGrantSharePermission,
+  useRevokeSharePermission,
+  useRequestShare,
+  useDecideShareRequest,
+  useCancelShareRequest,
+  useSetSpotlight,
+  type ShareStateDto,
+  type PendingShareRequestDto,
+  type SharePermissionMode,
+} from '../../hooks/use-screen-share';
 
 const ROOM_MODES: MediaRoomMode[] = [
   'CONSULTATION',
@@ -54,6 +69,8 @@ export function SessionRoomPage() {
   const setMode = useSetRoomMode(mid);
   const leave = useLeaveSession(mid);
   useSessionSocket({ meetingId: mid, token: sessionToken });
+
+  const share = useShareState(sessionToken, mid, { enabled: credential !== null });
 
   const devices = getStoredDeviceChoice();
   const media = useLiveKitRoom({
@@ -238,12 +255,30 @@ export function SessionRoomPage() {
         </button>
       </section>
 
+      {/* Screen sharing & visual collaboration (US1–US5). */}
+      <ScreenSharePanel
+        meetingId={mid}
+        sessionToken={sessionToken}
+        isHost={isHost}
+        shareState={share.data}
+        media={media}
+      />
+
       {/* The roster (FR-027) — authoritative from the control plane. */}
       <section aria-label={t('session.room.rosterHeading', { n: roster.length })}>
         <h2>{t('session.room.rosterHeading', { n: roster.length })}</h2>
         <ul aria-live="polite" data-layout={layout} data-active-speaker={media.activeSpeaker ?? ''}>
           {roster.map((entry) => (
-            <RosterTile key={entry.participantId} entry={entry} />
+            <RosterTile
+              key={entry.participantId}
+              entry={entry}
+              isHost={isHost}
+              meetingId={mid}
+              sessionToken={sessionToken}
+              pinnedTrackId={media.pinnedTrackId}
+              onPin={() => media.pinTrack(entry.participantId)}
+              onUnpin={media.clearPin}
+            />
           ))}
         </ul>
       </section>
@@ -261,9 +296,30 @@ export function SessionRoomPage() {
   );
 }
 
-/** One roster tile with non-color mute/camera cues (WCAG 2.2 AA). */
-function RosterTile({ entry }: { entry: RosterEntryDto }) {
+/** One roster tile with non-color mute/camera cues (WCAG 2.2 AA). Hosts get a
+ * per-participant share grant/revoke affordance (US2); every viewer gets a
+ * personal pin/unpin on the tile (US5, client-only). */
+function RosterTile({
+  entry,
+  isHost,
+  meetingId,
+  sessionToken,
+  pinnedTrackId,
+  onPin,
+  onUnpin,
+}: {
+  entry: RosterEntryDto;
+  isHost: boolean;
+  meetingId: string;
+  sessionToken: string | null;
+  pinnedTrackId: string | null;
+  onPin: () => void;
+  onUnpin: () => void;
+}) {
   const { t } = useTranslation();
+  const grant = useGrantSharePermission(meetingId);
+  const revoke = useRevokeSharePermission(meetingId);
+  const pinned = pinnedTrackId === entry.participantId;
   return (
     <li data-participant-id={entry.participantId}>
       <span>{entry.displayName}</span>
@@ -275,6 +331,316 @@ function RosterTile({ entry }: { entry: RosterEntryDto }) {
         {entry.cameraOn ? t('session.room.cameraOnLabel') : t('session.room.cameraOffLabel')}
       </span>
       {entry.listenOnly ? <span>{t('session.room.listenOnly')}</span> : null}
+      {/* Per-viewer pin (US5) — personal, no network request, no audit. */}
+      <button
+        type="button"
+        aria-pressed={pinned}
+        onClick={() => (pinned ? onUnpin() : onPin())}
+      >
+        {pinned ? t('session.share.unpin') : t('session.share.pin')}
+      </button>
+      {/* Host grant/revoke a specific participant (US2). Non-hosts never see it. */}
+      {isHost && entry.role !== 'HOST' && sessionToken !== null ? (
+        <>
+          <button
+            type="button"
+            onClick={() => grant.mutate({ sessionToken, participantId: entry.participantId })}
+          >
+            {t('session.share.grant')}
+          </button>
+          <button
+            type="button"
+            onClick={() => revoke.mutate({ sessionToken, participantId: entry.participantId })}
+          >
+            {t('session.share.revoke')}
+          </button>
+        </>
+      ) : null}
     </li>
+  );
+}
+
+const SHARE_POLICY_MODES: SharePermissionMode[] = [
+  'HOST_ONLY',
+  'EXPLICIT_GRANT',
+  'ALL_PARTICIPANTS',
+];
+
+/**
+ * T058–T065 — the consolidated screen-share surface (US1–US5). Server-authoritative
+ * share state drives every affordance; the control plane re-checks on each write
+ * (default-deny). The media plane (capture + publish) is `use-livekit-room`, mocked
+ * in tests. WCAG 2.2 AA: keyboard-operable controls, non-color cues ("is sharing /
+ * is spotlighted / pinned" carry icon + text), and an ARIA live region announces
+ * the active share + spotlight changes to assistive technology.
+ */
+function ScreenSharePanel({
+  meetingId,
+  sessionToken,
+  isHost,
+  shareState,
+  media,
+}: {
+  meetingId: string;
+  sessionToken: string | null;
+  isHost: boolean;
+  shareState: ShareStateDto | undefined;
+  media: ReturnType<typeof useLiveKitRoom>;
+}) {
+  const { t } = useTranslation();
+  const startShare = useStartShare(meetingId);
+  const stopShare = useStopShare(meetingId);
+  const setPolicy = useSetSharePolicy(meetingId);
+  const requestShare = useRequestShare(meetingId);
+  const decideRequest = useDecideShareRequest(meetingId);
+  const cancelRequest = useCancelShareRequest(meetingId);
+  const setSpotlight = useSetSpotlight(meetingId);
+  // Track this viewer's own pending request id so it can be cancelled (US3-AS4).
+  const [ownRequestId, setOwnRequestId] = useState<string | null>(null);
+
+  if (sessionToken === null) return null;
+
+  const active = shareState?.activeShare ?? null;
+  const canShare = shareState?.canShare ?? false;
+  const isSharing = active !== null;
+  const pendingRequests = shareState?.pendingRequests ?? [];
+  const spotlit = shareState?.spotlightParticipantId ?? null;
+  // A non-host who cannot share sees the request-to-share affordance instead
+  // (also the landing spot when a start is refused 403 — FR-005/errors.md).
+  const startDenied = apiErrorCode(startShare.error) === 'SHARE_NOT_PERMITTED';
+  const showRequestAffordance = !isHost && !canShare;
+
+  async function onStartShare(): Promise<void> {
+    if (sessionToken === null) return;
+    // Open the browser picker (screen / window / tab) FIRST; a cancelled picker /
+    // denied capture is a client condition — we never call start (Edge Cases).
+    let contentType: 'SCREEN' | 'WINDOW' | 'TAB' | null;
+    try {
+      contentType = await media.publishShare();
+    } catch {
+      return; // picker cancelled / capture denied — no share started.
+    }
+    startShare.mutate(
+      { sessionToken, contentType: contentType ?? 'SCREEN' },
+      {
+        // If the control plane refused (default-deny / contention), unpublish the
+        // local capture so the room is not left with a phantom local track.
+        onError: () => {
+          void media.unpublishShare();
+        },
+      },
+    );
+  }
+
+  function onStopShare(): void {
+    if (sessionToken === null) return;
+    void media.unpublishShare();
+    stopShare.mutate({ sessionToken });
+  }
+
+  function onHostStop(shareEventId: string): void {
+    if (sessionToken === null) return;
+    stopShare.mutate({ sessionToken, shareEventId });
+  }
+
+  return (
+    <section aria-label={t('session.share.label')}>
+      <h2>{t('session.share.label')}</h2>
+
+      {/* Media plane unavailable (dev/test, serverUrl null) — controls are real,
+          the share track is mocked. */}
+      {media.lifecycle === 'unavailable' ? (
+        <p role="status">{t('session.share.mediaUnavailable')}</p>
+      ) : null}
+
+      {/* Authoritative active-share status with a non-color cue + ARIA live so a
+          new presenter / spotlight is announced (FR-033/SC-013). */}
+      <p role="status" aria-live="polite">
+        {isSharing
+          ? '🖥 ' +
+            t('session.share.activeBy', {
+              name: active.presenterDisplayName,
+              type: t(`session.share.contentType.${active.contentType}`),
+            })
+          : t('session.share.none')}
+      </p>
+      {spotlit !== null ? (
+        <p role="status" aria-live="polite">
+          ⭐ {t('session.share.spotlightActive')}
+        </p>
+      ) : null}
+
+      {/* US1 — start / stop the share. The Share control is enabled only when the
+          server says the caller may share (default-deny); the server re-checks.
+          A non-host presenter stops their OWN share here; a host uses host-stop
+          (below) which can end any active share. */}
+      {canShare && !isSharing ? (
+        <button type="button" onClick={() => void onStartShare()}>
+          {t('session.share.start')}
+        </button>
+      ) : null}
+      {isSharing && canShare && !isHost ? (
+        <button type="button" onClick={onStopShare}>
+          {t('session.share.stop')}
+        </button>
+      ) : null}
+      {apiErrorCode(startShare.error) === 'ANOTHER_PARTICIPANT_SHARING' ? (
+        <p role="alert">{t('session.share.anotherSharing')}</p>
+      ) : null}
+
+      {/* US3 — request-to-share for an unauthorized participant. A 403 on start
+          also routes here (errors.md). */}
+      {showRequestAffordance ? (
+        <div>
+          {ownRequestId === null ? (
+            <button
+              type="button"
+              onClick={() =>
+                requestShare.mutate(
+                  { sessionToken },
+                  { onSuccess: (r) => setOwnRequestId(r.shareEventId) },
+                )
+              }
+            >
+              {t('session.share.request')}
+            </button>
+          ) : (
+            <>
+              <p role="status" aria-live="polite">{t('session.share.requestPending')}</p>
+              <button
+                type="button"
+                onClick={() =>
+                  cancelRequest.mutate(
+                    { sessionToken, shareEventId: ownRequestId },
+                    { onSuccess: () => setOwnRequestId(null) },
+                  )
+                }
+              >
+                {t('session.share.cancelRequest')}
+              </button>
+            </>
+          )}
+          {apiErrorCode(requestShare.error) === 'ALREADY_PERMITTED' ? (
+            <p role="status">{t('session.share.alreadyPermitted')}</p>
+          ) : null}
+          {startDenied ? <p role="alert">{t('session.share.notPermitted')}</p> : null}
+        </div>
+      ) : null}
+
+      {/* US2 — host general policy + host stop-any (host override wins). */}
+      {isHost ? (
+        <div>
+          <label htmlFor="share-policy">{t('session.share.policyLabel')}</label>
+          <select
+            id="share-policy"
+            value={shareState?.permissionMode ?? 'HOST_ONLY'}
+            onChange={(e) =>
+              setPolicy.mutate({
+                sessionToken,
+                permissionMode: e.target.value as SharePermissionMode,
+              })
+            }
+          >
+            {SHARE_POLICY_MODES.map((m) => (
+              <option key={m} value={m}>
+                {t(`session.share.policy.${m}`)}
+              </option>
+            ))}
+          </select>
+          {isSharing ? (
+            <button type="button" onClick={() => onHostStop(active.shareEventId)}>
+              {t('session.share.hostStop')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* US4 — host presenter spotlight (host-authoritative, recorded). */}
+      {isHost && isSharing ? (
+        <div>
+          {spotlit === active.presenterParticipantId ? (
+            <button
+              type="button"
+              onClick={() => setSpotlight.mutate({ sessionToken, spotlightParticipantId: null })}
+            >
+              {t('session.share.unspotlight')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setSpotlight.mutate({
+                  sessionToken,
+                  spotlightParticipantId: active.presenterParticipantId,
+                })
+              }
+            >
+              {t('session.share.spotlight')}
+            </button>
+          )}
+          {apiErrorCode(setSpotlight.error) === 'SHARE_SPOTLIGHT_DENIED' ? (
+            <p role="alert">{t('session.share.spotlightDenied')}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* US3 — the host pending-requests list with per-request grant/deny. Empty
+          on the wire for non-hosts (default-deny). Acting on one does not touch
+          the others (independent per-row mutations). */}
+      {isHost && pendingRequests.length > 0 ? (
+        <div>
+          <h3>{t('session.share.requestsHeading', { n: pendingRequests.length })}</h3>
+          <ul aria-live="polite">
+            {pendingRequests.map((req: PendingShareRequestDto) => (
+              <li key={req.shareEventId} data-request-id={req.shareEventId}>
+                <span>{req.requesterDisplayName}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    decideRequest.mutate({
+                      sessionToken,
+                      shareEventId: req.shareEventId,
+                      decision: 'GRANT',
+                    })
+                  }
+                >
+                  {t('session.share.grantRequest')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    decideRequest.mutate({
+                      sessionToken,
+                      shareEventId: req.shareEventId,
+                      decision: 'DENY',
+                    })
+                  }
+                >
+                  {t('session.share.denyRequest')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {/* US5 — pin/unpin the shared content for THIS viewer only (client-only). A
+          personal pin takes precedence over the room spotlight for this viewer. */}
+      {isSharing ? (
+        <button
+          type="button"
+          aria-pressed={media.pinnedTrackId === SHARE_PIN_SENTINEL}
+          onClick={() =>
+            media.pinnedTrackId === SHARE_PIN_SENTINEL
+              ? media.clearPin()
+              : media.pinTrack(SHARE_PIN_SENTINEL)
+          }
+        >
+          {media.pinnedTrackId === SHARE_PIN_SENTINEL
+            ? t('session.share.unpinContent')
+            : t('session.share.pinContent')}
+        </button>
+      ) : null}
+    </section>
   );
 }

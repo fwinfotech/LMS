@@ -15,19 +15,24 @@ import {
 } from '../src/media/media.mappers.js';
 
 describe('Media role→grant mapping (T021, SC-009)', () => {
-  it('HOST → publish + subscribe + publishData', () => {
+  // Feature 005 added `canPublishScreenShare` to the grant (default-deny: false on
+  // the BASE credential; only an authorized share-start augments it). It is NOT a
+  // base wire capability (capabilitiesFor omits it).
+  it('HOST → publish + subscribe + publishData, no base screen-share publish', () => {
     expect(grantForRole(MediaParticipantRole.HOST)).toEqual({
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      canPublishScreenShare: false,
     });
   });
 
-  it('PARTICIPANT → publish + subscribe + publishData', () => {
+  it('PARTICIPANT → publish + subscribe + publishData, no base screen-share publish', () => {
     expect(grantForRole(MediaParticipantRole.PARTICIPANT)).toEqual({
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      canPublishScreenShare: false,
     });
   });
 
@@ -36,6 +41,7 @@ describe('Media role→grant mapping (T021, SC-009)', () => {
       canPublish: false,
       canSubscribe: true,
       canPublishData: false,
+      canPublishScreenShare: false,
     });
     expect(capabilitiesFor(MediaParticipantRole.OBSERVER)).toEqual({
       canPublish: false,

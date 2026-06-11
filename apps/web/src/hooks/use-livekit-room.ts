@@ -6,8 +6,12 @@ import {
   connectRoom,
   createRoom,
   disconnectRoom,
+  getRemoteShareTrackId,
   setNoiseSuppression,
+  startScreenShare,
+  stopScreenShare,
   type Room,
+  type ShareContentType,
 } from '../lib/livekit';
 
 /**
@@ -28,6 +32,14 @@ export type MediaLifecycle =
   | 'disconnected';
 
 export type QualityLevel = 'GOOD' | 'FAIR' | 'POOR' | 'UNKNOWN';
+
+/**
+ * The stable id used to pin "the shared content" (US5). The shared track's SDK id
+ * is not known to the room component (it lives in the media hook), so the viewer
+ * pins this sentinel; the hook clears it automatically when the share ends
+ * (US5-AS5). Participant tiles pin their own participant id instead.
+ */
+export const SHARE_PIN_SENTINEL = 'shared-content';
 
 export interface UseLiveKitRoomInput {
   serverUrl: string | null;
@@ -79,6 +91,33 @@ export interface UseLiveKitRoomResult {
    * `noiseSuppressionAvailable` to false and resolves false (audio unaffected).
    */
   applyNoiseSuppression: (enabled: boolean) => Promise<boolean>;
+  /**
+   * Capture + publish a local screen-share track (US1). Opens the browser
+   * `getDisplayMedia` picker and resolves the content type the browser reported
+   * (screen / window / tab) so the caller can pass it to `POST /share/start`.
+   * When there is no live media plane (serverUrl null) it resolves `null` and the
+   * share is mocked — the control plane still records the start. Rejects only if
+   * the picker is cancelled / capture denied (a client condition, not an auth
+   * denial); the caller then does NOT call start.
+   */
+  publishShare: () => Promise<ShareContentType | null>;
+  /** Stop + unpublish the local screen-share track (US1). Safe no-op with no SFU. */
+  unpublishShare: () => Promise<void>;
+  /**
+   * The active REMOTE screen-share track id in focus (US1 delivery), or null when
+   * no one is sharing / no live SFU. Distinct from the camera track.
+   */
+  remoteShareTrackId: string | null;
+  /**
+   * The viewer's personal pinned track id (US5, client-only — no API, no audit).
+   * A pin takes precedence over the room spotlight / active speaker for THIS
+   * viewer only (FR-021/FR-022) and clears when the pinned content ends (FR-023).
+   */
+  pinnedTrackId: string | null;
+  /** Pin a track for this viewer only (US5). No network request. */
+  pinTrack: (trackId: string) => void;
+  /** Clear this viewer's personal pin (US5). No network request. */
+  clearPin: () => void;
   /** Manually leave the room. */
   leave: () => Promise<void>;
 }
@@ -110,6 +149,9 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
   const [noiseSuppressionAvailable, setNoiseSuppressionAvailable] = useState(
     serverUrl !== null,
   );
+  // The active remote share track (US1 delivery) + the viewer's personal pin (US5).
+  const [remoteShareTrackId, setRemoteShareTrackId] = useState<string | null>(null);
+  const [pinnedTrackId, setPinnedTrackId] = useState<string | null>(null);
   const roomRef = useRef<Room | null>(null);
   const poorSinceRef = useRef<number | null>(null);
   // Active-speaker stabilization state (FR-020): the currently-committed speaker,
@@ -155,6 +197,28 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
     }
   }, []);
 
+  const publishShare = useCallback(async (): Promise<ShareContentType | null> => {
+    const current = roomRef.current;
+    // No live media plane — the control plane still records the start; the share
+    // track is mocked. Default the reported source kind to a full screen.
+    if (current === null) return null;
+    return startScreenShare(current);
+  }, []);
+
+  const unpublishShare = useCallback(async (): Promise<void> => {
+    const current = roomRef.current;
+    if (current === null) return;
+    await stopScreenShare(current);
+  }, []);
+
+  const pinTrack = useCallback((trackId: string): void => {
+    setPinnedTrackId(trackId);
+  }, []);
+
+  const clearPin = useCallback((): void => {
+    setPinnedTrackId(null);
+  }, []);
+
   useEffect(() => {
     // No live SFU in this environment — render from the control plane only.
     if (serverUrl === null || token === null || token === '') {
@@ -173,6 +237,17 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
       else if (state === ConnectionState.Disconnected) setLifecycle('disconnected');
       else if (state === ConnectionState.Connecting) setLifecycle('connecting');
     });
+
+    // US1 delivery: track the active remote screen-share so the room can render
+    // the shared content distinct from the camera. Re-derived on every
+    // (un)subscribe so a stopped/taken-over share clears the focused tile.
+    const refreshRemoteShare = (): void => {
+      setRemoteShareTrackId(getRemoteShareTrackId(r));
+    };
+    r.on(RoomEvent.TrackSubscribed, refreshRemoteShare);
+    r.on(RoomEvent.TrackUnsubscribed, refreshRemoteShare);
+    r.on(RoomEvent.LocalTrackPublished, refreshRemoteShare);
+    r.on(RoomEvent.LocalTrackUnpublished, refreshRemoteShare);
 
     r.on(RoomEvent.ConnectionQualityChanged, (q: ConnectionQuality) => {
       const level = mapQuality(q);
@@ -267,6 +342,20 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
     setActiveSpeaker(next);
   }, [hostIdentity]);
 
+  // US5-AS5: a personal pin clears when the pinned content ends. When the pinned
+  // track is the remote share and that share ends (remoteShareTrackId no longer
+  // matches), drop the pin so the view returns to the default rather than holding
+  // a stale tile. Pins on other tiles persist (they are participant identities).
+  useEffect(() => {
+    if (
+      pinnedTrackId !== null &&
+      remoteShareTrackId === null &&
+      pinnedTrackId === SHARE_PIN_SENTINEL
+    ) {
+      setPinnedTrackId(null);
+    }
+  }, [pinnedTrackId, remoteShareTrackId]);
+
   return useMemo(
     () => ({
       room,
@@ -276,6 +365,12 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
       audioFirst,
       noiseSuppressionAvailable,
       applyNoiseSuppression,
+      publishShare,
+      unpublishShare,
+      remoteShareTrackId,
+      pinnedTrackId,
+      pinTrack,
+      clearPin,
       leave,
     }),
     [
@@ -286,6 +381,12 @@ export function useLiveKitRoom(input: UseLiveKitRoomInput): UseLiveKitRoomResult
       audioFirst,
       noiseSuppressionAvailable,
       applyNoiseSuppression,
+      publishShare,
+      unpublishShare,
+      remoteShareTrackId,
+      pinnedTrackId,
+      pinTrack,
+      clearPin,
       leave,
     ],
   );

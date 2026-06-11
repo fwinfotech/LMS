@@ -32,6 +32,10 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // Feature 004 — audio/video session experience (Article VII).
   'MediaSession',
   'ParticipantMediaState',
+  // Feature 005 — screen sharing & visual collaboration (Article VII).
+  'ScreenShareState',
+  'ScreenShareGrant',
+  'ScreenShareEvent',
 ]);
 
 /**

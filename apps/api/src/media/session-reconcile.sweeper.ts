@@ -5,6 +5,7 @@ import { Prisma } from '@repo/database';
 import { Logger } from 'nestjs-pino';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
+import { ScreenShareService } from './screen-share.service.js';
 import {
   SESSION_REALTIME_PORT,
   type SessionRealtimePort,
@@ -27,6 +28,7 @@ export class SessionReconcileSweeper {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(API_ENV) private readonly env: ApiEnv,
     @Inject(SESSION_REALTIME_PORT) private readonly realtime: SessionRealtimePort,
+    private readonly screenShare: ScreenShareService,
     private readonly logger: Logger,
   ) {}
 
@@ -86,6 +88,11 @@ export class SessionReconcileSweeper {
     }
     for (const [meetingId, removed] of byMeeting) {
       this.realtime.rosterReconciled(meetingId, removed);
+    }
+    // Feature 005 (FR-026/SC-011): if a dropped participant was the presenter of an
+    // active share, end the share so no phantom share lingers (idempotent, recorded).
+    for (const d of reconciled) {
+      await this.screenShare.endShareForDisconnectedPresenter(d.mediaSessionId, d.id);
     }
     for (const mediaSessionId of touchedSessions) {
       await this.endIfEmpty(mediaSessionId, ranAt);

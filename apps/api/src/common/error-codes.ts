@@ -61,6 +61,16 @@ export const ERROR_CODES = [
   'NOT_ADMITTED', // 403 — no ADMITTED LobbyArrival for this identity+meeting (default-deny)
   'MEDIA_CAPACITY_REACHED', // 409 — a configured cap (015/002 seam) would be exceeded
   'INVALID_MEDIA_STATE', // 409 — action incompatible with the participant's media lifecycle
+  // Feature 005 — screen sharing & visual collaboration (contracts/errors.md).
+  'SHARE_NOT_PERMITTED', // 403 — unauthorized share-start / non-host stopping another's share (default-deny)
+  'SHARE_PERMISSION_DENIED', // 403 — host-only permission action by a non-host / cancel by a non-requester
+  'SHARE_SPOTLIGHT_DENIED', // 403 — non-host attempted to set the room spotlight (default-deny)
+  'ANOTHER_PARTICIPANT_SHARING', // 409 — non-host start while another is sharing under a refuse policy
+  'ALREADY_PERMITTED', // 409 — request-to-share by a participant who already holds permission
+  'SHARE_REQUEST_PENDING', // 409 — a second request while one is already pending (no duplicate)
+  'SHARE_REQUEST_NOT_PENDING', // 409 — grant/deny/cancel on an already-decided/cancelled request
+  'INVALID_SHARE_STATE', // 409 — action incompatible with the current share state
+  'MEDIA_SESSION_NOT_ACTIVE', // 409 — share start/stop/spotlight on a room whose MediaSession is not live
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

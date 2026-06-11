@@ -7,6 +7,11 @@ import { MediaGateway } from './media.gateway.js';
 import { MediaModeController } from './media-mode.controller.js';
 import { MediaModeService } from './media-mode.service.js';
 import { MediaService } from './media.service.js';
+import { ScreenShareAdminController } from './screen-share-admin.controller.js';
+import { ScreenShareController } from './screen-share.controller.js';
+import { ScreenShareRequestService } from './screen-share-request.service.js';
+import { ScreenShareService } from './screen-share.service.js';
+import { ScreenShareSpotlightService } from './screen-share-spotlight.service.js';
 import { SessionAdminController } from './session-admin.controller.js';
 import { SessionAdminService } from './session-admin.service.js';
 import { SessionReconcileSweeper } from './session-reconcile.sweeper.js';
@@ -20,6 +25,14 @@ import {
 } from './media-server.port.js';
 import { NoopSessionRealtimeAdapter } from './session-realtime.noop.js';
 import { SESSION_REALTIME_PORT } from './session-realtime.port.js';
+import {
+  SHARE_RECORDING_PORT,
+  NoRecordingShareAdapter,
+} from './share-recording.port.js';
+import {
+  TEMPLATE_SHARE_POLICY_PORT,
+  HostOnlySharePolicyAdapter,
+} from './template-share-policy.port.js';
 import {
   TELEMETRY_PORT,
   LoggingTelemetryAdapter,
@@ -60,15 +73,26 @@ function realtimeProviders(): Provider[] {
  */
 @Module({
   imports: [RbacModule, AuthModule],
-  controllers: [MediaController, MediaModeController, SessionAdminController],
+  controllers: [
+    MediaController,
+    MediaModeController,
+    SessionAdminController,
+    ScreenShareController,
+    ScreenShareAdminController,
+  ],
   providers: [
     MediaService,
     MediaModeService,
     SessionAdminService,
     SessionReconcileSweeper,
+    ScreenShareService,
+    ScreenShareRequestService,
+    ScreenShareSpotlightService,
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
     { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
     { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
+    { provide: TEMPLATE_SHARE_POLICY_PORT, useClass: HostOnlySharePolicyAdapter },
+    { provide: SHARE_RECORDING_PORT, useClass: NoRecordingShareAdapter },
     ...realtimeProviders(),
   ],
 })
