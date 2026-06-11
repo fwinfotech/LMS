@@ -43,6 +43,14 @@ export const PERMISSIONS = [
   'guest_identity:read',
   'audit:read',
   'billing:manage',
+  // Feature 002 — meetings & scheduling (R5).
+  'meeting:create',
+  'meeting:read',
+  'meeting:read:any',
+  'meeting:update',
+  'meeting:cancel',
+  'meeting:delegate:manage',
+  'meeting:schedule:delegated',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -76,6 +84,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'guest_identity:read',
     'audit:read',
     'billing:manage',
+    'meeting:create',
+    'meeting:read',
+    'meeting:read:any',
+    'meeting:update',
+    'meeting:cancel',
+    'meeting:delegate:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -93,6 +107,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'guest_authorization:revoke',
     'guest_identity:read',
     'audit:read',
+    'meeting:create',
+    'meeting:read',
+    'meeting:read:any',
+    'meeting:update',
+    'meeting:cancel',
+    'meeting:delegate:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -100,8 +120,23 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'guest_authorization:create',
     'guest_authorization:revoke',
     'guest_identity:read',
+    // HOST manages own meetings (own-scope enforced at the data-access layer, R5).
+    'meeting:create',
+    'meeting:read',
+    'meeting:update',
+    'meeting:cancel',
   ]),
-  ASSISTANT: new Set<Permission>(['org:settings:read', 'member:read']),
+  ASSISTANT: new Set<Permission>([
+    'org:settings:read',
+    'member:read',
+    // ASSISTANT holds the write permissions so the role-only guard admits it;
+    // the live-delegation requirement is the service-layer gate (R5).
+    'meeting:read',
+    'meeting:schedule:delegated',
+    'meeting:create',
+    'meeting:update',
+    'meeting:cancel',
+  ]),
   PARTICIPANT: new Set<Permission>([]),
   AUDITOR: new Set<Permission>([
     'org:settings:read',
@@ -109,6 +144,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'invitation:read',
     'guest_identity:read',
     'audit:read',
+    // AUDITOR is read-only — read permissions only, zero mutating (FR-014).
+    'meeting:read',
+    'meeting:read:any',
   ]),
 };
 
@@ -131,6 +169,10 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   'guest_authorization:create',
   'guest_authorization:revoke',
   'billing:manage',
+  'meeting:create',
+  'meeting:update',
+  'meeting:cancel',
+  'meeting:delegate:manage',
 ]);
 
 /**
@@ -152,6 +194,7 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     'invitation:create:privileged',
     'invitation:revoke',
     'billing:manage',
+    'meeting:delegate:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

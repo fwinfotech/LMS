@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createOpenApiHttp } from 'openapi-msw';
-import type { paths } from '@repo/api-client';
+import type { components, paths } from '@repo/api-client';
 
 /**
  * T039 — the single contract-typed mock layer (Article XX): handlers are
@@ -51,6 +51,70 @@ export function testAccount(
     emailVerified: true,
     mfaEnabled: false,
     createdAt: '2026-06-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped MeetingDto for tests (feature 002). */
+export function testMeeting(
+  overrides: Partial<components['schemas']['MeetingDto']> = {},
+): components['schemas']['MeetingDto'] {
+  return {
+    id: 'd1e054a0-0000-4000-8000-000000000010',
+    organizationId: 'c1d054a0-0000-4000-8000-00000000000b',
+    type: 'SCHEDULED',
+    status: 'SCHEDULED',
+    title: 'Therapy session',
+    timezone: 'Asia/Kolkata',
+    durationMinutes: 30,
+    hostAccountId: '7d8b54a0-0000-4000-8000-000000000001',
+    createdByAccountId: '7d8b54a0-0000-4000-8000-000000000001',
+    admissionPolicy: 'WAITING_ROOM',
+    recordingDefault: false,
+    layoutMode: 'GALLERY',
+    templateId: null,
+    requiredSteps: [],
+    recurrence: null,
+    createdAt: '2026-06-11T00:00:00.000Z',
+    updatedAt: '2026-06-11T00:00:00.000Z',
+    startedAt: null,
+    endedAt: null,
+    cancelledAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped OccurrenceDto for tests. */
+export function testOccurrence(
+  overrides: Partial<components['schemas']['OccurrenceDto']> = {},
+): components['schemas']['OccurrenceDto'] {
+  return {
+    id: 'e1f054a0-0000-4000-8000-000000000020',
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    startsAt: '2026-06-20T10:30:00.000Z',
+    durationMinutes: 30,
+    timezone: 'Asia/Kolkata',
+    status: 'SCHEDULED',
+    sequence: 0,
+    isOverride: false,
+    originalStartsAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped JoinLinkDto for tests. */
+export function testJoinLink(
+  overrides: Partial<components['schemas']['JoinLinkDto']> = {},
+): components['schemas']['JoinLinkDto'] {
+  return {
+    id: 'f1a054a0-0000-4000-8000-000000000030',
+    role: 'PARTICIPANT',
+    meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    occurrenceId: null,
+    url: 'http://localhost:5173/join/participant-token',
+    validFrom: '2026-06-20T10:15:00.000Z',
+    validUntil: '2026-06-20T11:15:00.000Z',
+    revokedAt: null,
     ...overrides,
   };
 }

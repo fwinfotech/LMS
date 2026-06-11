@@ -50,6 +50,38 @@ const envSchema = z.object({
   ARGON2_M_KIB: z.coerce.number().int().min(8).default(19456),
   ARGON2_T: z.coerce.number().int().min(1).default(2),
   ARGON2_P: z.coerce.number().int().min(1).default(1),
+  // --- Meetings & scheduling (feature 002, research R6/R7/R9) ---------------
+  MEETINGS_MATERIALIZE_HORIZON_DAYS: z.coerce.number().int().min(1).default(90),
+  JOIN_WINDOW_OPEN_MIN: z.coerce.number().int().min(0).default(15),
+  JOIN_GRACE_MIN: z.coerce.number().int().min(0).default(15),
+  /** Comma-separated positive ints (minutes before start), parsed to number[]. */
+  REMINDER_OFFSETS_MIN: z
+    .string()
+    .default('1440,10')
+    .transform((value, ctx) => {
+      const parts = value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0);
+      const offsets: number[] = [];
+      for (const part of parts) {
+        const n = Number(part);
+        if (!Number.isInteger(n) || n <= 0) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `must be comma-separated positive integers (got "${part}")`,
+          });
+          return z.NEVER;
+        }
+        offsets.push(n);
+      }
+      if (offsets.length === 0) {
+        ctx.addIssue({ code: 'custom', message: 'must list at least one offset' });
+        return z.NEVER;
+      }
+      return offsets;
+    }),
+  MEETINGS_JOIN_BASE_URL: z.string().min(1).default('http://localhost:5173'),
 });
 
 export interface ApiEnv {
@@ -63,6 +95,11 @@ export interface ApiEnv {
   readonly refreshAbsoluteDays: number;
   readonly termsCurrentVersion: string;
   readonly argon2: { mKib: number; t: number; p: number };
+  readonly meetingsMaterializeHorizonDays: number;
+  readonly joinWindowOpenMin: number;
+  readonly joinGraceMin: number;
+  readonly reminderOffsetsMin: readonly number[];
+  readonly meetingsJoinBaseUrl: string;
 }
 
 /** Injection token for the validated environment. */
@@ -106,6 +143,11 @@ export function loadApiEnv(): ApiEnv {
     refreshAbsoluteDays: env.REFRESH_ABSOLUTE_DAYS,
     termsCurrentVersion: env.TERMS_CURRENT_VERSION,
     argon2: { mKib: env.ARGON2_M_KIB, t: env.ARGON2_T, p: env.ARGON2_P },
+    meetingsMaterializeHorizonDays: env.MEETINGS_MATERIALIZE_HORIZON_DAYS,
+    joinWindowOpenMin: env.JOIN_WINDOW_OPEN_MIN,
+    joinGraceMin: env.JOIN_GRACE_MIN,
+    reminderOffsetsMin: env.REMINDER_OFFSETS_MIN,
+    meetingsJoinBaseUrl: env.MEETINGS_JOIN_BASE_URL,
   };
   return cached;
 }

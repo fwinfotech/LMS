@@ -9,6 +9,8 @@ import { MemberDetailPage } from './pages/members/member-detail';
 import { AccessHistoryPage } from './pages/members/access-history';
 import { SettingsPage } from './pages/settings';
 import { AuditPage } from './pages/audit';
+import { AdminMeetingsPage } from './pages/meetings';
+import { DelegationsPage } from './pages/delegations';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +37,8 @@ export function App() {
           />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/audit" element={<AuditPage />} />
+          <Route path="/meetings" element={<AdminMeetingsPage />} />
+          <Route path="/delegations" element={<DelegationsPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import {
   IDENTITY_ACCESS_ACTIONS,
+  MEETING_ACTIONS,
   type AuditEventInput,
   type AuditPort,
 } from '@repo/shared';
@@ -11,7 +12,10 @@ import {
   type PrismaLike,
 } from './audit-events.repository.js';
 
-const KNOWN_ACTIONS: ReadonlySet<string> = new Set(IDENTITY_ACCESS_ACTIONS);
+const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
+  ...IDENTITY_ACCESS_ACTIONS,
+  ...MEETING_ACTIONS,
+]);
 
 /**
  * FR-043 backstop: payload keys that must never appear in an audit event.

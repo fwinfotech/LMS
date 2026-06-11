@@ -27,6 +27,8 @@ export const hi = {
     dashboard: 'डैशबोर्ड',
     members: 'सदस्य',
     invitations: 'आमंत्रण',
+    meetings_admin: 'मीटिंग्स',
+    delegations: 'प्रतिनिधित्व',
     settings: 'सेटिंग्स',
     audit: 'ऑडिट इवेंट',
     signin: 'साइन इन करें',
@@ -94,6 +96,10 @@ export const hi = {
     INVALID_REFRESH_TOKEN: 'आपका सत्र समाप्त हो गया — फिर से साइन इन करें।',
     SESSION_NOT_FOUND: 'वह सत्र अब मौजूद नहीं है।',
     NOT_FOUND: 'नहीं मिला।',
+    INVALID_MEETING_STATE:
+      'इस मीटिंग को इसकी वर्तमान स्थिति में अब बदला नहीं जा सकता।',
+    PLAN_LIMIT_EXCEEDED: 'यह संगठन की योजना सीमा से अधिक है।',
+    DELEGATION_REQUIRED: 'इस क्रिया के लिए एक सक्रिय प्रतिनिधित्व आवश्यक है।',
   },
   auth: {
     signin: {
@@ -215,5 +221,47 @@ export const hi = {
     intro:
       'नवीनतम पहले — इस सदस्य के आमंत्रण, भूमिका परिवर्तन, निरसन, MFA और लॉकआउट इवेंट।',
     back: 'सदस्य पर वापस जाएँ',
+  },
+  meetings: {
+    title: 'मीटिंग्स',
+    empty: 'फ़िल्टर से मेल खाने वाली कोई मीटिंग नहीं।',
+    statusFilter: 'स्थिति',
+    statusAll: 'सभी स्थितियाँ',
+    colTitle: 'शीर्षक',
+    colType: 'प्रकार',
+    colStatus: 'स्थिति',
+    colNext: 'अगला सत्र',
+    noNext: 'कोई आगामी सत्र नहीं',
+    type: {
+      INSTANT: 'तत्काल',
+      SCHEDULED: 'अनुसूचित',
+      RECURRING: 'आवर्ती',
+    },
+    status: {
+      SCHEDULED: 'अनुसूचित',
+      STARTED: 'चालू',
+      ENDED: 'समाप्त',
+      CANCELLED: 'रद्द',
+    },
+  },
+  delegations: {
+    title: 'शेड्यूलिंग प्रतिनिधित्व',
+    createTitle: 'प्रतिनिधित्व प्रदान करें',
+    listTitle: 'प्रतिनिधित्व',
+    host: 'प्रैक्टिशनर (होस्ट)',
+    assistant: 'सहायक',
+    choose: 'चुनें…',
+    grant: 'प्रतिनिधित्व प्रदान करें',
+    granted: 'प्रतिनिधित्व प्रदान किया गया।',
+    granted_at: 'प्रदान किया गया',
+    statusCol: 'स्थिति',
+    statusActive: 'सक्रिय',
+    statusRevoked: 'रद्द',
+    revoke: 'रद्द करें',
+    confirmRevoke: 'रद्द करने की पुष्टि करें',
+    revoked: 'प्रतिनिधित्व रद्द कर दिया गया।',
+    empty: 'अभी कोई प्रतिनिधित्व नहीं।',
+    mfaPrompt:
+      'प्रतिनिधित्व प्रदान करना एक विशेषाधिकार क्रिया है — पहले दो-चरणीय प्रमाणीकरण में नामांकन करें।',
   },
 } as const;

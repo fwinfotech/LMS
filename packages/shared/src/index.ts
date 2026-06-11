@@ -4,8 +4,10 @@ export {
   toAccountId,
   toGuestIdentityId,
   toInvitationId,
+  toJoinLinkId,
   toMeetingId,
   toMembershipId,
+  toOccurrenceId,
   toOrganizationId,
   toSessionId,
   toUserId,
@@ -13,8 +15,10 @@ export {
   type Brand,
   type GuestIdentityId,
   type InvitationId,
+  type JoinLinkId,
   type MeetingId,
   type MembershipId,
+  type OccurrenceId,
   type OrganizationId,
   type SessionId,
   type UserId,
@@ -30,6 +34,10 @@ export {
   type OrgRole,
   type Permission,
 } from './rbac.js';
+export {
+  MEETING_ACTIONS,
+  type MeetingAction,
+} from './audit.js';
 export {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
