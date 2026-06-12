@@ -215,6 +215,10 @@ model Organization {
   // Feature 011 back-relations (additive) — niche workflow templates.
   meetingTemplates         MeetingTemplate[]
   meetingRequiredSteps     MeetingRequiredStep[]
+  // Feature 012 back-relations (additive) — consent, notices & acknowledgments.
+  consentPolicies          ConsentPolicy[]
+  consentPolicyVersions    ConsentPolicyVersion[]
+  consentRecords           ConsentRecord[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -1914,6 +1918,21 @@ enum TemplateStatus {
   ARCHIVED
 }
 
+/// Feature 012 — the consent decision recorded immutably for one (subject, version).
+/// A change of mind is a NEW record (append-only); the LATEST governs enforcement.
+enum ConsentDecision {
+  ACCEPT
+  DECLINE
+  WITHDRAW
+}
+
+/// Feature 012 — the logical policy lifecycle. RETIRED = no longer required for new
+/// joins; prior versions + acceptances are retained forever for evidence.
+enum ConsentPolicyStatus {
+  ACTIVE
+  RETIRED
+}
+
 /// Feature 011 — the recognized required-step types (FR-014). An unrecognized
 /// type in a config is rejected on write (FR-002).
 enum RequiredStepType {
@@ -2002,4 +2021,131 @@ model MeetingRequiredStep {
   @@unique([meetingId, stepType])
   @@index([organizationId, meetingId]) // a meeting's required-step states (the gate read)
   @@index([meetingId, status]) // unsatisfied-step lookup at a gate
+}
+
+/// ConsentPolicy (feature 012) — an org-level, vertical/role-scoped, named consent
+/// notice, identified by an opaque id + a stable `key`. The logical policy under which
+/// immutable VERSIONS are published (FR-001/FR-003). Org-scoped: one org can never list,
+/// read, edit, enforce, export, or audit another's policies (FR-001/Article VII).
+model ConsentPolicy {
+  id             String @id @default(uuid()) // opaque identity (FR-003)
+  organizationId String // tenant boundary (FR-001)
+
+  /// The stable logical key a template's `config.consentNoticeKey` references and the
+  /// join/required-step gate resolves by (FR-002/FR-003). Unique per org.
+  key String
+
+  vertical     TemplateVertical // LEGAL | THERAPY | EDUCATION | FITNESS (FR-001)
+  audienceRole OrgRole? // optional role/audience scope; null = all (FR-001)
+  name         String // display name (may carry org-authored text; never the identity)
+  description  String? // optional admin description
+
+  status ConsentPolicyStatus @default(ACTIVE) // ACTIVE | RETIRED (FR-005)
+
+  // Attribution (FR-028) — the acting Owner/Admin (feature 001).
+  createdByAccountId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization           @relation(fields: [organizationId], references: [id])
+  versions     ConsentPolicyVersion[]
+  records      ConsentRecord[]
+
+  // One logical policy per (org, key) — re-authoring/seed is idempotent (Article XII).
+  @@unique([organizationId, key])
+  @@index([organizationId, status]) // the org policy catalog (active first)
+  @@index([organizationId, vertical, status]) // per-vertical resolution at the gate
+}
+
+/// ConsentPolicyVersion (feature 012) — a specific, IMMUTABLE published version of a
+/// ConsentPolicy (FR-002): a localized body, a monotonic `version`, and an
+/// `effectiveFrom` time. The CURRENTLY-EFFECTIVE version (greatest version whose
+/// effectiveFrom <= now) governs the requirement (FR-003/C5). Retained forever for
+/// evidence; never edited in place. The thing a ConsentRecord is version-pinned to.
+model ConsentPolicyVersion {
+  id             String @id @default(uuid())
+  organizationId String // denormalized for tenant scoping + the gate query
+  policyId       String // the logical ConsentPolicy (FR-002)
+
+  version       Int // monotonic per policy; strictly increasing (FR-003)
+  effectiveFrom DateTime // when this version becomes the governing version (FR-003/C5)
+
+  /// Localized notice content (FR-004/Article II). The i18n key is the niche-aware base
+  /// body; `bodyByLocale` carries optional org-authored overrides per locale. At least
+  /// one localization is required on publish; the body is NEVER copied into audit payloads.
+  bodyI18nKey                String
+  bodyByLocale               Json? // { "<locale>": "<org-authored body>" } | null
+  acknowledgmentLabelI18nKey String // the affirmative acknowledgment label (FR-026)
+
+  // Attribution (FR-028) — the acting Owner/Admin who published this version.
+  publishedByAccountId String
+
+  createdAt DateTime @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  policy       ConsentPolicy   @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  records      ConsentRecord[]
+
+  // One row per (policy, version) — monotonicity is enforced on write (FR-003).
+  @@unique([policyId, version])
+  @@index([organizationId, policyId, effectiveFrom]) // currently-effective lookup (the gate)
+  @@index([policyId, version]) // version-pinned record joins + auditor "which version"
+}
+
+/// ConsentRecord (feature 012) — the IMMUTABLE record of a single consent DECISION
+/// (accept/decline/withdraw) for one (subject, exact policy + version) (FR-006/FR-007).
+/// Append-only and DB-immutable: the BEFORE-UPDATE/DELETE trigger feature 009 authored
+/// binds to this table the moment it exists (FR-007/SC-005). A change of mind is a NEW
+/// record; the LATEST decision for (subject, policyVersion) governs (FR-008). Maps to the
+/// lowercase physical table `consent_record` so the 009 trigger (unquoted identifier) binds.
+model ConsentRecord {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-028)
+
+  policyId        String // the logical ConsentPolicy (denormalized for evidence queries)
+  policyVersionId String // the EXACT version this decision pins to (FR-006/FR-012)
+
+  decision ConsentDecision // ACCEPT | DECLINE | WITHDRAW (FR-006)
+
+  // --- The data principal / subject (FR-006) — a member OR an anonymous guest. ---
+  subjectType      AuditActorType // ACCOUNT | GUEST
+  subjectAccountId String? // set when subjectType = ACCOUNT
+  subjectGuestId   String? // set when subjectType = GUEST (the 001 guest identity)
+  /// A stable resolved key mirroring the lobby/media `resolvedIdentityKey`
+  /// ('acct:<id>' | 'guest:<id>') so the join gate matches the subject deterministically.
+  subjectKey       String
+
+  // --- The acting party (FR-006/FR-027) — may DIFFER from the subject. ---
+  // First-party: actor == subject. Admin-on-behalf / guardian (V1/V2): actor != subject.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+  /// The basis when the actor is not the subject (e.g. 'VERIFIED_DATA_PRINCIPAL_REQUEST',
+  /// 'GUARDIAN'); null for a plain first-party decision (FR-027/C3). PII-free label.
+  onBehalfBasis  String?
+  /// The relationship of the acting party to the subject for guardian/third-party
+  /// (e.g. 'GUARDIAN', 'PARENT'); null for first-party (FR-027/C3).
+  relationship   String?
+
+  /// The meeting/occurrence context the decision was captured in (the evidence-pack
+  /// consent seam keys by meeting). Null for a policy-level decision captured outside a
+  /// specific meeting (e.g. an admin-portal withdrawal). The 009 pack reads by meetingId.
+  meetingId    String?
+  occurrenceId String?
+
+  correlationId String // Article XIII; flows from x-correlation-id (FR-006)
+  createdAt     DateTime @default(now()) // the decision timestamp (FR-006)
+
+  organization  Organization         @relation(fields: [organizationId], references: [id])
+  policy        ConsentPolicy        @relation(fields: [policyId], references: [id])
+  policyVersion ConsentPolicyVersion @relation(fields: [policyVersionId], references: [id])
+
+  // The gate's hot path: the LATEST decision for (subject, version) (FR-008).
+  @@index([organizationId, subjectKey, policyVersionId, createdAt(sort: Desc)])
+  // "Which version did this subject accept/decline/withdraw, when" (auditor, US3).
+  @@index([organizationId, policyId, subjectKey, createdAt(sort: Desc)])
+  // The evidence-pack consent seam for a session (009 reads by meeting, FR-023).
+  @@index([organizationId, meetingId, createdAt])
+  @@map("consent_record") // MUST match the 009 trigger's unquoted identifier (R4)
 }

@@ -19,6 +19,7 @@ import {
   CORRELATION_ID_HEADER,
   CorrelationIdMiddleware,
 } from './correlation-id.middleware.js';
+import { ConsentModule } from './consent/consent.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { FilesModule } from './files/files.module.js';
@@ -133,6 +134,9 @@ import { TemplatesModule } from './templates/templates.module.js';
     // RecordingModule) so its APP_INTERCEPTOR (the post-create template.selected +
     // required-step hook) is reliably mounted and the module graph is explicit.
     TemplatesModule,
+    // Feature 012 — consent, notices & acknowledgments. Owns consent; supplies the real
+    // verdicts behind the four gate seams (008/010/011 + the additive 004 join seam).
+    ConsentModule,
     HealthModule,
   ],
   providers: [

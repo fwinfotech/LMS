@@ -33,6 +33,8 @@ import { FilesGrantsController } from './files-grants.controller.js';
 import { FilesGrantsService } from './files-grants.service.js';
 import { FilesRetentionSweeper } from './files-retention.sweeper.js';
 import { FilesService } from './files.service.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { FileConsentGateAdapter } from '../consent/file-consent-gate.adapter.js';
 
 /**
  * FilesModule (feature 010), a 008 SIBLING module (NOT an extension of ChatModule /
@@ -47,7 +49,10 @@ import { FilesService } from './files.service.js';
  * so ChatModule can repoint its FILE_LINK_PORT binding to the files-owned adapter.
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule],
+  // Feature 012 (T050) — FilesModule imports ConsentModule to repoint the CONSENT_GATE_PORT
+  // binding to the consent-owned FileConsentGateAdapter (the FILE_LINK_PORT precedent; the
+  // interface + files.service.ts are UNCHANGED). ConsentModule imports no consumer (acyclic).
+  imports: [AuthModule, RbacModule, AuditModule, ConsentModule],
   controllers: [
     FilesController,
     FilesAccessController,
@@ -64,7 +69,11 @@ import { FilesService } from './files.service.js';
     FilesRetentionSweeper,
     { provide: FILE_OBJECT_STORAGE_PORT, useClass: FilesystemObjectStorageAdapter },
     { provide: MALWARE_SCAN_PORT, useClass: PassThroughMalwareScanAdapter },
-    { provide: CONSENT_GATE_PORT, useClass: PermissiveConsentGateAdapter },
+    // Feature 012 (T050) — the 010 stub→real replacement: a consent-gated file exchange is
+    // now BLOCKED when the required consent is unaccepted (was always ALLOWED). The
+    // no-policy path stays ALLOWED. PermissiveConsentGateAdapter is the documented fallback.
+    { provide: CONSENT_GATE_PORT, useExisting: FileConsentGateAdapter },
+    PermissiveConsentGateAdapter,
     { provide: FILE_RETENTION_POLICY_PORT, useClass: DefaultFileRetentionPolicyAdapter },
     { provide: FILE_PLAN_LIMITS_PORT, useClass: DefaultFilePlanLimitsAdapter },
   ],

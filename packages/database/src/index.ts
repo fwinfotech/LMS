@@ -194,6 +194,17 @@ export type {
   MeetingRequiredStep,
 } from './generated/prisma/client.js';
 
+// Feature 012 — consent, notices & acknowledgments.
+export {
+  ConsentDecision,
+  ConsentPolicyStatus,
+} from './generated/prisma/client.js';
+export type {
+  ConsentPolicy,
+  ConsentPolicyVersion,
+  ConsentRecord,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

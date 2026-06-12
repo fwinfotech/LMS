@@ -4,6 +4,7 @@ import {
   AUDIT_SYSTEM_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
+  CONSENT_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   LOBBY_ACTIONS,
@@ -37,6 +38,10 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // recorder and are hash-chained by 009 (T013). WITHOUT this every template.*
   // emission throws "Unknown audit action" at runtime.
   ...TEMPLATE_ACTIONS,
+  // Feature 012 — consent actions (consent.*) emit through the unchanged recorder and
+  // are hash-chained by 009 (T012). WITHOUT this every consent.* emission throws
+  // "Unknown audit action" at runtime.
+  ...CONSENT_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

@@ -17,6 +17,10 @@ import { SessionAdminController } from './session-admin.controller.js';
 import { SessionAdminService } from './session-admin.service.js';
 import { SessionReconcileSweeper } from './session-reconcile.sweeper.js';
 import {
+  JOIN_CONSENT_GATE_PORT,
+  AllowAllJoinConsentGateAdapter,
+} from './join-consent-gate.port.js';
+import {
   MEDIA_CAPACITY_PORT,
   UnlimitedMediaCapacityAdapter,
 } from './media-capacity.port.js';
@@ -41,6 +45,8 @@ import {
 } from './telemetry.port.js';
 import { TemplatesModule } from '../templates/templates.module.js';
 import { TemplateBackedSharePolicyAdapter } from '../templates/template-backed-share-policy.adapter.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { JoinConsentGateAdapter } from '../consent/join-consent-gate.adapter.js';
 
 /**
  * The realtime providers are env-gated (R8): when SESSION_REALTIME_ENABLED is
@@ -81,7 +87,17 @@ function realtimeProviders(): Provider[] {
   // TemplateBackedSharePolicyAdapter (the FILE_LINK_PORT precedent; the interface +
   // screen-share.service.ts are UNCHANGED). TemplatesModule imports only
   // Auth/Rbac/Audit, so this is acyclic.
-  imports: [RbacModule, AuthModule, forwardRef(() => RecordingModule), TemplatesModule],
+  imports: [
+    RbacModule,
+    AuthModule,
+    forwardRef(() => RecordingModule),
+    TemplatesModule,
+    // Feature 012 (T024) — MediaModule imports ConsentModule to repoint the additive
+    // JOIN_CONSENT_GATE_PORT binding to the consent-owned JoinConsentGateAdapter (the 008
+    // REQUIRED_STEP_GATE_PORT additive precedent; the mintToken response shape is UNCHANGED).
+    // ConsentModule imports no consumer, so this is acyclic.
+    ConsentModule,
+  ],
   controllers: [
     MediaController,
     MediaModeController,
@@ -100,6 +116,11 @@ function realtimeProviders(): Provider[] {
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
     { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
     { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
+    // Feature 012 (T024) — the additive JOIN consent seam, repointed to the consent-owned
+    // JoinConsentGateAdapter (real per-participant versioned consent). The no-policy path
+    // stays ALLOWED. AllowAllJoinConsentGateAdapter is retained as the documented fallback.
+    { provide: JOIN_CONSENT_GATE_PORT, useExisting: JoinConsentGateAdapter },
+    AllowAllJoinConsentGateAdapter,
     // Feature 011 (T041) — the 005 stub→real replacement: the share default now
     // reflects the meeting's template snapshot (was always HOST_ONLY). The
     // no-template path stays HOST_ONLY (the adapter's safe default when the snapshot

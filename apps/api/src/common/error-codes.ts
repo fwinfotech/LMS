@@ -114,6 +114,11 @@ export const ERROR_CODES = [
   'TEMPLATE_NOT_FOUND', // 404 — unknown id / another org / ARCHIVED-when-selectable; cross-tenant indistinguishable from nonexistent (FR-007)
   'REQUIRED_STEP_NOT_SATISFIED', // 409 — a gated action attempted while its required step is PENDING (invalid transition, Article XII)
   'REQUIRED_STEP_BYPASS_DENIED', // 403 — a forced skip / force-satisfy without the backing verdict (no silent skip, FR-016)
+  // Feature 012 — consent, notices & acknowledgments (contracts/errors.md).
+  'CONSENT_REQUIRED', // 403 — the join gate denies a media credential; a required policy's latest effective version is unaccepted (default-deny); records consent.join_denied
+  'CONSENT_POLICY_NOT_FOUND', // 404 — unknown policy/version OR another org's (indistinguishable — tenant isolation)
+  'CONSENT_VERSION_CONFLICT', // 409 — non-monotonic version publish / initial version != 1 / accepting a non-effective/superseded version (version-pinned)
+  'CONSENT_DECISION_NOT_APPLICABLE', // 409 — a withdrawal with no outstanding acceptance, surfaced explicitly (R10 option)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

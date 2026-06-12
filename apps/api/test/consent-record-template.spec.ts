@@ -1,11 +1,14 @@
 /**
- * T026 (feature 009 US2) — the consent_record append-only TEMPLATE authored here
- * for feature 012's table (SC-003, FR-008; US2-AS4). When the table exists the
- * `to_regclass`-guarded block binds the SAME audit_append_only() function so an
- * UPDATE/DELETE is refused; when absent the block is a no-op. (012 OWNS the
- * consent table/content; 009 owns the enforcement mechanism.)
+ * T026 (feature 009 US2) — the consent_record append-only TEMPLATE authored by 009 for
+ * feature 012's table (SC-003, FR-008; US2-AS4). RECONCILED for 012: feature 012 has now
+ * CREATED the real `consent_record` table (the additive migration), so 009's
+ * `to_regclass`-guarded BEFORE-UPDATE/DELETE block has BOUND automatically. This test no
+ * longer CREATEs/DROPs a *simulated* table (that would clobber the now-real table mid-suite
+ * and break other suites) — it asserts against the REAL table that the trigger is bound and
+ * the guarded block is idempotent (a re-run is a safe no-op). The full tamper-attempt with a
+ * seeded real row lives in 012's consent-immutability.spec.ts. (012 OWNS the consent
+ * table/content; 009 owns the enforcement mechanism.)
  */
-import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PRISMA } from '../src/database/database.module.js';
@@ -24,7 +27,7 @@ END;
 $$;
 `;
 
-describe('consent_record append-only template (T026)', () => {
+describe('consent_record append-only template (T026, reconciled for 012)', () => {
   let h: Harness;
   let prisma: PrismaClient;
 
@@ -37,43 +40,29 @@ describe('consent_record append-only template (T026)', () => {
     await h.close();
   });
 
-  it('the guarded block is a NO-OP when consent_record does not exist', async () => {
-    // ensure absent, then run the block — it must not error
-    await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS consent_record');
-    await expect(prisma.$executeRawUnsafe(GUARDED_BLOCK)).resolves.toBeDefined();
+  it('the REAL consent_record table exists (created by feature 012)', async () => {
+    const rows = await prisma.$queryRawUnsafe<{ reg: string | null }[]>(
+      `SELECT to_regclass('public.consent_record')::text AS reg`,
+    );
+    expect(rows[0]?.reg).toBe('consent_record');
   });
 
-  it('binds the same append-only template once 012 creates the table; UPDATE/DELETE refused', async () => {
-    // simulate 012's table (012 owns its real shape; this is the enforcement test)
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS consent_record (
-        id text PRIMARY KEY,
-        outcome text NOT NULL
-      )`);
-    await prisma.$executeRawUnsafe(GUARDED_BLOCK);
-
-    const id = randomUUID();
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO consent_record (id, outcome) VALUES ($1, $2)`,
-      id,
-      'ALLOWED',
+  it('the 009 append-only triggers are bound to the real table', async () => {
+    const rows = await prisma.$queryRawUnsafe<{ tgname: string }[]>(
+      `SELECT tgname FROM pg_trigger WHERE tgrelid = 'consent_record'::regclass AND NOT tgisinternal ORDER BY tgname`,
     );
+    const names = rows.map((r) => r.tgname);
+    expect(names).toContain('consent_record_no_update');
+    expect(names).toContain('consent_record_no_delete');
+  });
 
-    await expect(
-      prisma.$executeRawUnsafe(`UPDATE consent_record SET outcome = 'BLOCKED' WHERE id = $1`, id),
-    ).rejects.toThrow(/append-only/i);
-    await expect(
-      prisma.$executeRawUnsafe(`DELETE FROM consent_record WHERE id = $1`, id),
-    ).rejects.toThrow(/append-only/i);
-
-    // the row is unchanged + present
-    const rows = await prisma.$queryRawUnsafe<{ outcome: string }[]>(
-      `SELECT outcome FROM consent_record WHERE id = $1`,
-      id,
+  it('re-applying the guarded block is an idempotent no-op (CI/prod reproducibility)', async () => {
+    // The block DROP IF EXISTS + re-CREATEs the triggers — safe to run repeatedly. It must
+    // NOT drop the table (it never does) and must leave the triggers intact.
+    await expect(prisma.$executeRawUnsafe(GUARDED_BLOCK)).resolves.toBeDefined();
+    const rows = await prisma.$queryRawUnsafe<{ tgname: string }[]>(
+      `SELECT tgname FROM pg_trigger WHERE tgrelid = 'consent_record'::regclass AND NOT tgisinternal`,
     );
-    expect(rows[0]?.outcome).toBe('ALLOWED');
-
-    // cleanup so the simulated table does not leak to other suites
-    await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS consent_record');
+    expect(rows.length).toBeGreaterThanOrEqual(2);
   });
 });

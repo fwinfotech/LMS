@@ -9,6 +9,7 @@ import type {
 } from '@repo/database';
 import { MediaParticipantRole, Prisma } from '@repo/database';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
+import { ConsentEvents } from '../audit/consent-events.js';
 import { MediaEvents, type MediaActor } from '../audit/media-events.js';
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';
@@ -23,6 +24,10 @@ import type {
   RosterEntryDto,
   SessionRoomDto,
 } from './dto/session-room.dto.js';
+import {
+  JOIN_CONSENT_GATE_PORT,
+  type JoinConsentGatePort,
+} from './join-consent-gate.port.js';
 import {
   MEDIA_CAPACITY_PORT,
   type MediaCapacityPort,
@@ -80,6 +85,8 @@ export class MediaService {
     @Inject(MEDIA_CAPACITY_PORT) private readonly capacity: MediaCapacityPort,
     @Inject(SESSION_REALTIME_PORT) private readonly realtime: SessionRealtimePort,
     @Inject(TELEMETRY_PORT) private readonly telemetry: TelemetryPort,
+    @Inject(JOIN_CONSENT_GATE_PORT)
+    private readonly joinConsentGate: JoinConsentGatePort,
   ) {}
 
   /**
@@ -100,6 +107,13 @@ export class MediaService {
       correlationId,
     );
     const arrival = await this.requireAdmitted(principal, correlationId);
+
+    // Feature 012 join gate (additive): after admission (003), the latest effective
+    // version of every required consent policy must be accepted or the credential is
+    // DENIED (default-deny, 403 CONSENT_REQUIRED + consent.join_denied) BEFORE any mint.
+    // The no-required-consent path (and the safe-default adapter) returns ALLOWED.
+    await this.requireConsent(principal, correlationId);
+
     const role = resolveParticipantRole(
       this.arrivalRoleOf(arrival, principal),
       principal.isHostToken,
@@ -503,6 +517,42 @@ export class MediaService {
         : null;
     this.assertWithinWindow(meeting, occurrence, principal, correlationId);
     return { meeting, occurrence };
+  }
+
+  /**
+   * The 012 join consent gate (default-deny). A BLOCKED verdict raises 403
+   * CONSENT_REQUIRED and records consent.join_denied; no credential is minted. The
+   * no-required-consent path resolves to ALLOWED (the safe default + the real adapter
+   * agree). The gate reads via the org-claim-scoped raw client inside the adapter.
+   */
+  private async requireConsent(
+    principal: ResolvedPrincipal,
+    correlationId: string,
+  ): Promise<void> {
+    const verdict = await this.joinConsentGate.evaluateForJoin({
+      meetingId: principal.meetingId,
+      occurrenceId: principal.occurrenceId,
+      resolvedIdentityKey: principal.resolvedIdentityKey,
+      isHostToken: principal.isHostToken,
+    });
+    if (verdict.outcome === 'BLOCKED') {
+      await this.audit.record(
+        ConsentEvents.joinDenied({
+          organizationId: principal.organizationId,
+          actor: principal.auditActor,
+          meetingId: principal.meetingId,
+          subjectKey: principal.resolvedIdentityKey,
+          requiredPolicyVersionIds: verdict.requiredPolicyVersionIds,
+          reason: 'consent_required',
+          correlationId,
+        }),
+      );
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'CONSENT_REQUIRED',
+        'Required consent has not been accepted for this meeting',
+      );
+    }
   }
 
   /** The caller's latest LobbyArrival MUST be ADMITTED (default-deny, recorded). */

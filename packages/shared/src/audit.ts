@@ -362,6 +362,34 @@ export const TEMPLATE_ACTIONS = [
 
 export type TemplateAction = (typeof TEMPLATE_ACTIONS)[number];
 
+/**
+ * Feature 012 — consent, notices & acknowledgments (data-model.md §7). Mirrors the
+ * TEMPLATE_ACTIONS / FILE_ACTIONS blocks: the typed constructors
+ * (api/src/audit/consent-events.ts) carry FACTS/ids/labels only — NEVER the private
+ * notice body beyond its identity/version (FR-009/SC-010). Every consent.* event flows
+ * through the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Decision / lifecycle / default-deny / data-principal-right semantics:
+ * consent.accepted/declined/withdrawn record one decision (subject + exact policy+version
+ * + actor, the latest governs, FR-008); consent.policy_published / version_published
+ * (supersession) / policy_retired record the policy lifecycle; consent.join_denied is the
+ * default-deny at the join gate (FR-010/FR-021); consent.erasure_requested records a
+ * data-principal erasure request routed to the retention/erasure seam (FR-017). The API
+ * recorder's runtime allowlist must include these (see audit-recorder.service.ts).
+ */
+export const CONSENT_ACTIONS = [
+  'consent.policy_published',
+  'consent.version_published',
+  'consent.policy_retired',
+  'consent.accepted',
+  'consent.declined',
+  'consent.withdrawn',
+  'consent.join_denied',
+  'consent.erasure_requested',
+] as const;
+
+export type ConsentAction = (typeof CONSENT_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -389,6 +417,7 @@ export interface AuditEventInput {
     | RecordingAction
     | FileAction
     | TemplateAction
+    | ConsentAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

@@ -903,4 +903,50 @@ export const en = {
       },
     },
   },
+  consent: {
+    dialog: {
+      title: 'Before you join',
+      intro:
+        'Please review the notice below. You must acknowledge it to join this session.',
+      loading: 'Checking what you need to acknowledge…',
+      // Fallback notice copy when the org provides no per-locale override body.
+      bodyFallback:
+        'This session requires your informed consent. By acknowledging, you agree to take part under the terms shown here.',
+      acknowledge: 'I have read and understood this notice',
+      acknowledgeRequired: 'Acknowledge the notice to continue.',
+      accept: 'Accept and continue',
+      accepting: 'Recording your acceptance…',
+      decline: 'Decline',
+      declining: 'Recording your decline…',
+      versionLabel: 'Version {{version}}',
+      accepted: 'Accepted',
+      required: 'Acknowledgment required',
+    },
+    held: {
+      // The localized "consent required to join" outcome after a decline / a 403 at the gate.
+      title: 'Consent is required to join',
+      body: 'You declined the required consent, so you are held in the waiting room and not connected. You can accept the notice to join.',
+      reconsider: 'Review the notice again',
+    },
+    withdraw: {
+      action: 'Withdraw my consent',
+      confirmTitle: 'Withdraw consent',
+      confirmBody:
+        'Withdrawing applies going forward. Your earlier acceptance is kept as a record; new consent-gated actions are blocked until you accept again.',
+      confirm: 'Withdraw consent',
+      cancel: 'Keep my consent',
+      withdrawing: 'Recording your withdrawal…',
+      withdrawn:
+        'Your consent has been withdrawn. Consent-gated actions are now blocked going forward.',
+    },
+    error: {
+      // 403 CONSENT_REQUIRED — the server gate denied a media credential.
+      required:
+        'Consent is required to join this session. Please accept the notice to continue.',
+      // 409 CONSENT_VERSION_CONFLICT — the notice changed; a fresh acknowledgment is needed.
+      versionConflict:
+        'This notice has been updated. Please review and acknowledge the current version.',
+      generic: 'Your consent decision could not be recorded. Please try again.',
+    },
+  },
 } as const;

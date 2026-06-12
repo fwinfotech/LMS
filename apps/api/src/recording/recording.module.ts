@@ -37,6 +37,8 @@ import {
 import { TemplatesModule } from '../templates/templates.module.js';
 import { TemplateBackedRecordingPolicyAdapter } from '../templates/template-backed-recording-policy.adapter.js';
 import { TemplateRequiredStepGateAdapter } from '../templates/required-step-gate.adapter.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.adapter.js';
 
 /**
  * RecordingModule (feature 008), a 004 SIBLING module (NOT an extension of
@@ -67,6 +69,11 @@ import { TemplateRequiredStepGateAdapter } from '../templates/required-step-gate
     // recording.service.ts are UNCHANGED). TemplatesModule imports only
     // Auth/Rbac/Audit, so this is acyclic.
     TemplatesModule,
+    // Feature 012 owns consent — RecordingModule imports it to repoint the
+    // CONSENT_GATE_PORT binding to the consent-owned RecordingConsentGateAdapter (the
+    // FILE_LINK_PORT precedent; the interface + recording.service.ts are UNCHANGED).
+    // ConsentModule imports no consumer, so this is acyclic.
+    ConsentModule,
   ],
   controllers: [
     RecordingController,
@@ -83,7 +90,12 @@ import { TemplateRequiredStepGateAdapter } from '../templates/required-step-gate
     RecordingResolveAdapter,
     { provide: RECORDING_RESOLVE_PORT, useClass: RecordingResolveAdapter },
     { provide: OBJECT_STORAGE_PORT, useClass: FilesystemObjectStorageAdapter },
-    { provide: CONSENT_GATE_PORT, useClass: AllowAfterNoticeConsentGateAdapter },
+    // Feature 012 (T049) — the 008 stub→real replacement: recording-start now reflects
+    // REAL per-participant versioned consent (was always ALLOWED-after-notice). The
+    // no-policy path stays ALLOWED (the safe default). AllowAfterNoticeConsentGateAdapter
+    // is retained as the documented no-required-consent fallback.
+    { provide: CONSENT_GATE_PORT, useExisting: RecordingConsentGateAdapter },
+    AllowAfterNoticeConsentGateAdapter,
     {
       provide: RECORDING_RETENTION_POLICY_PORT,
       useClass: DefaultRecordingRetentionPolicyAdapter,

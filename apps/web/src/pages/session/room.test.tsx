@@ -69,8 +69,20 @@ function roomHandler(room = testSessionRoom()) {
   return http.get('/session/{meetingId}/room', ({ response }) => response(200).json(room));
 }
 
+// Feature 012: the room does a required-consent pre-check before minting. These
+// tests exercise the non-consent room paths, so default to "nothing required"
+// (the server gate is the authoritative backstop, covered by the consent specs).
+function consentRequiredHandler() {
+  return http.get('/session/{meetingId}/consent/required', ({ response }) =>
+    response(200).json({ meetingId: MEETING_ID, items: [], allSatisfied: true }),
+  );
+}
+
 async function loadRoom() {
   const { SessionRoomPage } = await import('./room');
+  // Register the default consent pre-check handler (appended after any per-test
+  // handlers; per-test handlers for the same route still take precedence).
+  server.use(consentRequiredHandler());
   return renderPage(<SessionRoomPage />, {
     route: `/session/${MEETING_ID}`,
     path: '/session/:meetingId',
