@@ -10,6 +10,7 @@ import {
 import type { RequestActor } from '../common/request-actor.js';
 import { PRISMA } from '../database/database.module.js';
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
+import { TemplatesSeedService } from '../templates/templates.seed.js';
 import { DomainRestrictionService } from './domain-restriction.service.js';
 import type {
   DomainViewDto,
@@ -37,6 +38,7 @@ export class OrganizationsService {
     private readonly tenantPrisma: TenantPrismaService,
     private readonly audit: AuditRecorder,
     private readonly domains: DomainRestrictionService,
+    private readonly templatesSeed: TemplatesSeedService,
   ) {}
 
   // --- creation (NOT org-scoped — the org does not exist yet) -------------------
@@ -97,6 +99,12 @@ export class OrganizationsService {
         return { organization: org, membership: member };
       },
     );
+
+    // Feature 011 (T053/SC-014) — seed the MVP tele-therapy template for the new
+    // org so the vertical template is available end-to-end (idempotent upsert; the
+    // creator becomes the Owner attribution). Runs AFTER the org transaction commits
+    // so a seed failure never rolls back org creation.
+    await this.templatesSeed.ensureSeeded(organization.id, actor.accountId);
 
     return {
       organization: toOrganizationDto(organization),

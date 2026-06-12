@@ -23,6 +23,8 @@ import {
   TEMPLATE_CHAT_POLICY_PORT,
   DefaultChatPolicyAdapter,
 } from './template-chat-policy.port.js';
+import { TemplatesModule } from '../templates/templates.module.js';
+import { TemplateBackedChatPolicyAdapter } from '../templates/template-backed-chat-policy.adapter.js';
 
 /**
  * T027 — ChatModule (feature 006), a 004 SIBLING module (NOT an extension of
@@ -36,7 +38,12 @@ import {
  * SESSION_REALTIME_ENABLED=false (no-op-safe): MediaModule provides it.
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule, MediaModule, FilesModule],
+  // Feature 011 (T042) — TemplatesModule is imported to repoint the
+  // TEMPLATE_CHAT_POLICY_PORT binding to the templates-owned
+  // TemplateBackedChatPolicyAdapter (the FILE_LINK_PORT precedent; the interface +
+  // the chat services are UNCHANGED). TemplatesModule imports only Auth/Rbac/Audit,
+  // so this is acyclic.
+  imports: [AuthModule, RbacModule, AuditModule, MediaModule, FilesModule, TemplatesModule],
   controllers: [
     ChatController,
     ChatControlController,
@@ -49,7 +56,13 @@ import {
     ChatModerationService,
     ChatExportService,
     ChatRetentionSweeper,
-    { provide: TEMPLATE_CHAT_POLICY_PORT, useClass: DefaultChatPolicyAdapter },
+    // Feature 011 (T042) — the 006 stub→real replacement: the chat policy now
+    // reflects the meeting's template snapshot (announce default + niche canned/
+    // compliance sets), was always HOST_ONLY + empty. The no-template path stays
+    // HOST_ONLY + empty (the adapter's safe default when the snapshot has no chat
+    // slice). DefaultChatPolicyAdapter is retained as the documented safe default.
+    { provide: TEMPLATE_CHAT_POLICY_PORT, useExisting: TemplateBackedChatPolicyAdapter },
+    DefaultChatPolicyAdapter,
     { provide: RETENTION_POLICY_PORT, useClass: DefaultRetentionPolicyAdapter },
     // Feature 010 owns files — the FILE_LINK_PORT binding is repointed from 006's
     // UnavailableFileLinkAdapter to the files-owned FilesFileLinkAdapter (the

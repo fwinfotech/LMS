@@ -8,6 +8,10 @@ import {
   type JoinLinkDto,
 } from '../../hooks/use-meetings';
 import {
+  useSelectableTemplates,
+  type TemplateSummaryDto,
+} from '../../hooks/use-templates';
+import {
   defaultTimezone,
   formatDateTimeLocal,
   wallClockToUtcIso,
@@ -68,6 +72,7 @@ export function MeetingCreatePage() {
   const { t, i18n } = useTranslation();
   const org = useOrgContext();
   const create = useCreateMeeting(org?.orgId ?? null);
+  const templates = useSelectableTemplates(org?.orgId ?? null);
 
   const {
     register,
@@ -95,6 +100,24 @@ export function MeetingCreatePage() {
   });
 
   const type = watch('type');
+  const selectedTemplateId = watch('templateId');
+  const templateList: TemplateSummaryDto[] = templates.data ?? [];
+  const selectedTemplate =
+    selectedTemplateId !== undefined && selectedTemplateId !== ''
+      ? templateList.find((tpl) => tpl.id === selectedTemplateId)
+      : undefined;
+
+  /** Maps a required-step type to its localized label key (camelCase tail). */
+  function stepLabelKey(step: string): string {
+    const map: Record<string, string> = {
+      INTAKE: 'templates.requiredStep.intake',
+      CONSENT: 'templates.requiredStep.consent',
+      IDENTITY_CHECK: 'templates.requiredStep.identityCheck',
+      ATTENDANCE: 'templates.requiredStep.attendance',
+      CERTIFICATE: 'templates.requiredStep.certificate',
+    };
+    return map[step] ?? step;
+  }
 
   function toBody(values: CreateMeetingFormValues): CreateMeetingRequestDto {
     const base: CreateMeetingRequestDto = {
@@ -246,11 +269,50 @@ export function MeetingCreatePage() {
           ) : null}
 
           <div>
-            <label htmlFor="m-template">
-              {t('meetings.create.templateLabel')}
-            </label>
-            <input id="m-template" type="text" {...register('templateId')} />
-            <p>{t('meetings.create.templateEmpty')}</p>
+            <label htmlFor="m-template">{t('templates.picker.label')}</label>
+            {templateList.length === 0 ? (
+              <>
+                <select id="m-template" {...register('templateId')} disabled>
+                  <option value="">{t('templates.picker.none')}</option>
+                </select>
+                <p>{t('meetings.create.templateEmpty')}</p>
+              </>
+            ) : (
+              <>
+                <select id="m-template" {...register('templateId')}>
+                  <option value="">{t('templates.picker.none')}</option>
+                  {templateList.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {`${t(`templates.vertical.${tpl.vertical}`)} — ${t(tpl.name)}`}
+                    </option>
+                  ))}
+                </select>
+                <p id="m-template-hint">{t('templates.picker.hint')}</p>
+                {selectedTemplate !== undefined && (
+                  <div
+                    data-testid="template-required-steps"
+                    aria-label={t('templates.picker.requiredStepsLabel')}
+                  >
+                    <span>{t('templates.picker.requiredStepsLabel')}</span>
+                    {selectedTemplate.requiredSteps.length === 0 ? (
+                      <span>{t('templates.picker.requiredStepsNone')}</span>
+                    ) : (
+                      <ul>
+                        {selectedTemplate.requiredSteps.map((step) => (
+                          <li
+                            key={step}
+                            data-testid={`required-step-badge-${step}`}
+                          >
+                            <span aria-hidden="true">{'✓ '}</span>
+                            {t(stepLabelKey(step))}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <ApiErrorAlert error={create.error} />

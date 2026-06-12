@@ -21,6 +21,7 @@ import { BreakoutPanel } from './breakout-panel';
 import { BreakoutBanner } from './breakout-banner';
 import { RecordingIndicator } from './recording-indicator';
 import { RecordingControls } from './recording-controls';
+import { RequiredStepsChecklist } from './required-steps-checklist';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -251,6 +252,14 @@ export function SessionRoomPage() {
           meetingId={mid}
           sessionToken={sessionToken}
           canRecord={isHost}
+          enabled={credential !== null}
+        />
+        {/* Template required-step checklist (feature 011, US2) — host/staff satisfy;
+            hard-enforced + audited server-side. Absent for no-template meetings. */}
+        <RequiredStepsChecklist
+          meetingId={mid}
+          sessionToken={sessionToken}
+          canManage={isHost}
           enabled={credential !== null}
         />
         <button type="button" aria-pressed={micMuted} onClick={toggleMute}>

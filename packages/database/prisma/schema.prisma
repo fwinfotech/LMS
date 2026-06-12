@@ -212,6 +212,9 @@ model Organization {
   fileAccessGrants         FileAccessGrant[]
   fileUploadAuthorizations FileUploadAuthorization[]
   fileAccessEvents         FileAccessEvent[]
+  // Feature 011 back-relations (additive) — niche workflow templates.
+  meetingTemplates         MeetingTemplate[]
+  meetingRequiredSteps     MeetingRequiredStep[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -440,12 +443,13 @@ model Meeting {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
-  organization   Organization        @relation(fields: [organizationId], references: [id])
-  recurrenceRule RecurrenceRule?
-  occurrences    MeetingOccurrence[]
-  joinLinks      JoinLink[]
-  lobbyRoom      LobbyRoom? // feature 003 (1:1, additive)
-  files          File[] // feature 010 — documents linked to this meeting (additive back-relation)
+  organization       Organization          @relation(fields: [organizationId], references: [id])
+  recurrenceRule     RecurrenceRule?
+  occurrences        MeetingOccurrence[]
+  joinLinks          JoinLink[]
+  lobbyRoom          LobbyRoom? // feature 003 (1:1, additive)
+  files              File[] // feature 010 — documents linked to this meeting (additive back-relation)
+  requiredStepStates MeetingRequiredStep[] // feature 011 — per-meeting required-step satisfaction (additive back-relation)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -1887,4 +1891,115 @@ model FileAccessEvent {
 
   @@index([organizationId, fileId, createdAt]) // the per-file access log (US6/FR-014)
   @@index([organizationId, meetingId, createdAt]) // the per-session timeline + evidence-pack fileAccess (013/009)
+}
+
+// =============================================================================
+// Feature 011 — niche workflow templates (data-model.md §1–§2).
+// Additive only: two models + four enums. No feature-001…010 model is altered;
+// the Meeting template fields (templateId / appliedTemplateConfig / requiredSteps)
+// already exist (002) and are populated, not reshaped.
+// =============================================================================
+
+/// Feature 011 — the four shipped/designed-for verticals (FR-001/FR-004).
+enum TemplateVertical {
+  LEGAL
+  THERAPY
+  EDUCATION
+  FITNESS
+}
+
+/// Feature 011 — template lifecycle. ARCHIVED = unselectable; snapshots survive.
+enum TemplateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// Feature 011 — the recognized required-step types (FR-014). An unrecognized
+/// type in a config is rejected on write (FR-002).
+enum RequiredStepType {
+  INTAKE
+  CONSENT
+  IDENTITY_CHECK
+  ATTENDANCE
+  CERTIFICATE
+}
+
+/// Feature 011 — per-meeting required-step satisfaction state (FR-015/FR-016).
+enum RequiredStepStatus {
+  PENDING
+  SATISFIED
+  BLOCKED
+}
+
+/// MeetingTemplate — an org-level, vertical-typed, named bundle of session
+/// defaults + required steps (feature 011). The `config` JSON is validated on
+/// write by the shared MeetingTemplateConfigSchema (Zod) — an invalid template
+/// can never be stored or selected (FR-002). Resolved by the four real adapters
+/// (002/005/006/008) and snapshotted onto a meeting at creation (FR-006).
+model MeetingTemplate {
+  id             String           @id @default(uuid()) // opaque identity (FR-004)
+  organizationId String // tenant boundary (FR-001/FR-025)
+  vertical       TemplateVertical // LEGAL | THERAPY | EDUCATION | FITNESS (FR-001/FR-004)
+  name           String // display name (may carry org-authored text; never the identity)
+  description    String? // optional admin description
+  status         TemplateStatus   @default(ACTIVE) // ACTIVE | ARCHIVED
+
+  /// The validated config bundle (FR-003): admission policy; recording default +
+  /// playbackAudience + retentionDefaultDays + consentNoticeKey; layoutMode;
+  /// share permissionMode + preGrants; chat announceMode + cannedMessages +
+  /// compliancePrompts; filePermissionDefault; reminderOffsetsMinutes;
+  /// requiredSteps[]. Shape = MeetingTemplateConfigSchema (packages/shared).
+  config Json
+
+  // Attribution (FR-025) — the acting member (feature 001).
+  createdByAccountId String
+  clonedFromId       String? // the source template when this was cloned (FR-023); null for seeded/originals
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id])
+  clonedFrom   MeetingTemplate?  @relation("TemplateClone", fields: [clonedFromId], references: [id])
+  clones       MeetingTemplate[] @relation("TemplateClone")
+
+  // One template per (org, vertical, name) — re-seeding is idempotent (Article XII / R7).
+  @@unique([organizationId, vertical, name])
+  @@index([organizationId, status]) // the org catalog list (active first)
+  @@index([organizationId, vertical, status]) // per-vertical resolution
+}
+
+/// MeetingRequiredStep — the per-meeting satisfaction state of one required step
+/// declared by the meeting's template (feature 011). The gate at each dependent
+/// lifecycle point reads `status`: PENDING => block (409); SATISFIED => proceed.
+/// Satisfaction is idempotent (FR-018). The backing engine (012 consent / 013
+/// attendance / certificate / identity) is a seam with a safe default — the gate +
+/// record hold regardless of whether it is bound (FR-019/SC-010).
+model MeetingRequiredStep {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  meetingId      String // the 002 meeting this step gates (FR-014)
+
+  stepType RequiredStepType // INTAKE | CONSENT | IDENTITY_CHECK | ATTENDANCE | CERTIFICATE
+  status   RequiredStepStatus @default(PENDING) // PENDING | SATISFIED | BLOCKED
+
+  // Satisfaction attribution (FR-017) — who satisfied it, when, and the seam verdict.
+  satisfiedByActorType AuditActorType? // ACCOUNT | GUEST | SYSTEM (when SATISFIED)
+  satisfiedByAccountId String?
+  satisfiedByGuestId   String?
+  satisfiedAt          DateTime?
+  /// PII-free snapshot of the backing-seam verdict that satisfied the step
+  /// (e.g. 'ALLOWED' from the consent gate; 'RECORDED' for the safe default).
+  satisfactionSource   String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the creation/satisfaction correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  meeting      Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  // One state row per (meeting, stepType) — satisfaction is idempotent (FR-018).
+  @@unique([meetingId, stepType])
+  @@index([organizationId, meetingId]) // a meeting's required-step states (the gate read)
+  @@index([meetingId, status]) // unsatisfied-step lookup at a gate
 }

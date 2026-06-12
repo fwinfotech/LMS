@@ -11,6 +11,7 @@ import {
   MEETING_ACTIONS,
   RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
+  TEMPLATE_ACTIONS,
   type AuditEventInput,
   type AuditPort,
 } from '@repo/shared';
@@ -32,6 +33,10 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // Feature 010 — file & document-workflow actions (file.*) emit through the
   // unchanged recorder and are hash-chained by 009 (T015).
   ...FILE_ACTIONS,
+  // Feature 011 — niche-template actions (template.*) emit through the unchanged
+  // recorder and are hash-chained by 009 (T013). WITHOUT this every template.*
+  // emission throws "Unknown audit action" at runtime.
+  ...TEMPLATE_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

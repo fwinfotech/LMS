@@ -34,6 +34,7 @@ import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PermissionsGuard } from './rbac/permissions.guard.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RecordingModule } from './recording/recording.module.js';
+import { TemplatesModule } from './templates/templates.module.js';
 
 @Module({
   imports: [
@@ -128,6 +129,10 @@ import { RecordingModule } from './recording/recording.module.js';
     BreakoutModule,
     RecordingModule,
     FilesModule,
+    // Feature 011 — register TemplatesModule directly (not only transitively via
+    // RecordingModule) so its APP_INTERCEPTOR (the post-create template.selected +
+    // required-step hook) is reliably mounted and the module graph is explicit.
+    TemplatesModule,
     HealthModule,
   ],
   providers: [

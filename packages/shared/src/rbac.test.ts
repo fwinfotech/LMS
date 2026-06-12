@@ -89,6 +89,12 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // access-log read is mapped to the compliance roles; the AUDITOR holds it
   // read-only.
   'file:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Feature 011 — niche workflow templates (C7). template:read (catalog read) is
+  // mapped to the compliance roles; the AUDITOR holds it read-only. template:manage
+  // (clone/edit/archive) is Owner/Admin only (least privilege). Selecting a template
+  // follows meeting-creation rights (meeting:create), not template:read.
+  'template:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'template:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -345,5 +351,42 @@ describe('File permissions (feature 010, FR-014)', () => {
   it('file:read is a READ — absent from MUTATING and PRIVILEGED (AUDITOR stays read-only)', () => {
     expect(MUTATING_PERMISSIONS.has('file:read')).toBe(false);
     expect(PRIVILEGED_PERMISSIONS.has('file:read')).toBe(false);
+  });
+});
+
+describe('Template permissions (feature 011, C7)', () => {
+  it('template:read + template:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('template:read');
+    expect(PERMISSIONS).toContain('template:manage');
+  });
+
+  it('template:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'template:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'template:read')).toBe(false);
+    }
+  });
+
+  it('template:read is a READ — absent from MUTATING (AUDITOR stays read-only)', () => {
+    expect(MUTATING_PERMISSIONS.has('template:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('template:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('template:manage is held by {OWNER, ADMIN} only (least privilege) — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'template:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'template:manage')).toBe(false);
+    }
+  });
+
+  it('template:manage is a MUTATING permission', () => {
+    expect(MUTATING_PERMISSIONS.has('template:manage')).toBe(true);
   });
 });

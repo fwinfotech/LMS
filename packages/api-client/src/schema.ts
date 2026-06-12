@@ -603,6 +603,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/templates/selectable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List selectable templates (ACTIVE-only) for the picker — meeting:create */
+        get: operations["TemplatesAdminController_listSelectable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org template catalog — template:read */
+        get: operations["TemplatesAdminController_list"];
+        put?: never;
+        /** Create a template (validate-on-write 422) — template:manage */
+        post: operations["TemplatesAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one template incl. the full config — template:read */
+        get: operations["TemplatesAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a template within the schema (validate-on-write 422) — template:manage */
+        patch: operations["TemplatesAdminController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/templates/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clone a template — template:manage */
+        post: operations["TemplatesAdminController_clone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a template (idempotent) — template:manage */
+        post: operations["TemplatesAdminController_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/required-steps/{stepType}/satisfy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Satisfy a required step — host/staff; composes the backing verdict; refuses a bypass (FR-016/FR-018) */
+        post: operations["RequiredStepsController_satisfy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/required-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the meeting required-step states (host checklist) — not audited */
+        get: operations["RequiredStepsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -2867,6 +2988,90 @@ export interface components {
         };
         AddDomainResponseDto: {
             domain: components["schemas"]["DomainViewDto"];
+        };
+        TemplateSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /** @description projected from config for the list */
+            requiredSteps: ("INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE")[];
+            /** Format: uuid */
+            clonedFromId: string | null;
+            /** Format: uuid */
+            createdByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TemplateListDto: {
+            templates: components["schemas"]["TemplateSummaryDto"][];
+        };
+        TemplateDetailDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /** @description MeetingTemplateConfig (data-model.md §4) */
+            config: Record<string, never>;
+            /** Format: uuid */
+            clonedFromId: string | null;
+            /** Format: uuid */
+            createdByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateTemplateDto: {
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            name: string;
+            description?: string;
+            /** @description MeetingTemplateConfig — validated by Zod (422 on malformed) */
+            config: Record<string, never>;
+        };
+        CloneTemplateDto: {
+            name?: string;
+            description?: string;
+        };
+        UpdateTemplateDto: {
+            name?: string;
+            description?: string;
+            /** @description full MeetingTemplateConfig — re-validated (422 on malformed) */
+            config?: Record<string, never>;
+        };
+        SatisfyRequiredStepDto: {
+            /** @description the 002 meeting_host/guest_session token (in-body) */
+            sessionToken: string;
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        MeetingRequiredStepDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            stepType: "INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE";
+            /** @enum {string} */
+            status: "PENDING" | "SATISFIED" | "BLOCKED";
+            /** Format: date-time */
+            satisfiedAt: string | null;
+            /** @description PII-free seam verdict source */
+            satisfactionSource: string | null;
+        };
+        RequiredStepListDto: {
+            /** Format: uuid */
+            meetingId: string;
+            steps: components["schemas"]["MeetingRequiredStepDto"][];
         };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
@@ -5421,6 +5626,223 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TemplatesAdminController_listSelectable: {
+        parameters: {
+            query?: {
+                vertical?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateListDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_list: {
+        parameters: {
+            query?: {
+                status?: string;
+                vertical?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateListDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetailDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetailDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetailDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_clone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloneTemplateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetailDto"];
+                };
+            };
+        };
+    };
+    TemplatesAdminController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetailDto"];
+                };
+            };
+        };
+    };
+    RequiredStepsController_satisfy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                stepType: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SatisfyRequiredStepDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingRequiredStepDto"];
+                };
+            };
+        };
+    };
+    RequiredStepsController_list: {
+        parameters: {
+            query?: {
+                sessionToken?: string;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredStepListDto"];
+                };
             };
         };
     };

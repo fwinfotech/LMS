@@ -39,8 +39,11 @@ export const PLAIN_ORG_DEFAULTS: ResolvedTemplateConfig = {
 };
 
 /**
- * Default binding: no template catalog exists yet (feature 011). Returns plain
- * org defaults for any templateId so a no-template meeting is unassociated.
+ * Replaced by feature 011's `MeetingTemplateResolver` (the MEETING_TEMPLATE_PORT
+ * binding is repointed in MeetingsModule without changing this interface); retained
+ * as the documented safe default — the resolver returns these same PLAIN_ORG_DEFAULTS
+ * for the no-template (`templateId === null`) path. Returns plain org defaults for any
+ * templateId so a no-template meeting is unassociated.
  */
 @Injectable()
 export class NoTemplateAdapter implements MeetingTemplatePort {

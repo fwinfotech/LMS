@@ -39,6 +39,8 @@ import {
   TELEMETRY_PORT,
   LoggingTelemetryAdapter,
 } from './telemetry.port.js';
+import { TemplatesModule } from '../templates/templates.module.js';
+import { TemplateBackedSharePolicyAdapter } from '../templates/template-backed-share-policy.adapter.js';
 
 /**
  * The realtime providers are env-gated (R8): when SESSION_REALTIME_ENABLED is
@@ -74,7 +76,12 @@ function realtimeProviders(): Provider[] {
  * default adapter computes tokens locally and NEVER connects to a live SFU.
  */
 @Module({
-  imports: [RbacModule, AuthModule, forwardRef(() => RecordingModule)],
+  // Feature 011 (T041) — TemplatesModule is imported to repoint the
+  // TEMPLATE_SHARE_POLICY_PORT binding to the templates-owned
+  // TemplateBackedSharePolicyAdapter (the FILE_LINK_PORT precedent; the interface +
+  // screen-share.service.ts are UNCHANGED). TemplatesModule imports only
+  // Auth/Rbac/Audit, so this is acyclic.
+  imports: [RbacModule, AuthModule, forwardRef(() => RecordingModule), TemplatesModule],
   controllers: [
     MediaController,
     MediaModeController,
@@ -93,7 +100,13 @@ function realtimeProviders(): Provider[] {
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
     { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
     { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
-    { provide: TEMPLATE_SHARE_POLICY_PORT, useClass: HostOnlySharePolicyAdapter },
+    // Feature 011 (T041) — the 005 stub→real replacement: the share default now
+    // reflects the meeting's template snapshot (was always HOST_ONLY). The
+    // no-template path stays HOST_ONLY (the adapter's safe default when the snapshot
+    // has no share slice). HostOnlySharePolicyAdapter is retained as the documented
+    // safe default.
+    { provide: TEMPLATE_SHARE_POLICY_PORT, useExisting: TemplateBackedSharePolicyAdapter },
+    HostOnlySharePolicyAdapter,
     // Feature 008 (T062) — the 004→008 stub→real replacement: the share-recording
     // read now observes the REAL live recordingActive (the consent half stays 012's).
     // RecordingStateReader needs only the global PRISMA, so no RecordingModule

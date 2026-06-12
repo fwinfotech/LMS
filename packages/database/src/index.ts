@@ -182,6 +182,18 @@ export type {
   FileAccessEvent,
 } from './generated/prisma/client.js';
 
+// Feature 011 — niche workflow templates.
+export {
+  TemplateVertical,
+  TemplateStatus,
+  RequiredStepType,
+  RequiredStepStatus,
+} from './generated/prisma/client.js';
+export type {
+  MeetingTemplate,
+  MeetingRequiredStep,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,
