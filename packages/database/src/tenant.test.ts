@@ -202,7 +202,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -235,6 +235,11 @@ describe('createTenantClient', () => {
       'ChatMessage',
       'ChatMessageRecipient',
       'ChatModerationEvent',
+      // Feature 007.
+      'BreakoutSession',
+      'BreakoutRoom',
+      'BreakoutMembership',
+      'BreakoutEvent',
     ].sort());
   });
 
@@ -1112,6 +1117,176 @@ describe('createTenantClient — feature 006 chat models (T007)', () => {
     const updated = await tenantA.chatMessage.updateMany({
       where: { id: messageBId },
       data: { body: null, state: 'TOMBSTONED' },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+describe('createTenantClient — feature 007 breakout models (T007)', () => {
+  const run7 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let sessionAId: string;
+  let sessionBId: string;
+  let roomBId: string;
+  let membershipBId: string;
+  let eventBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `c7-a-${run7}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `c7-b-${run7}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `C7 Org A ${run7}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `C7 Org B ${run7}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `C7 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const session = await prisma.mediaSession.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          roomName: `c7_org_${orgId}__mtg_${meeting.id}`,
+        },
+      });
+      const breakoutSession = await prisma.breakoutSession.create({
+        data: {
+          organizationId: orgId,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          openedByAccountId: acctId,
+        },
+      });
+      const room = await prisma.breakoutRoom.create({
+        data: {
+          organizationId: orgId,
+          breakoutSessionId: breakoutSession.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          name: `Group ${ref}`,
+          roomName: `c7_org_${orgId}__brk_${ref}`,
+          createdByAccountId: acctId,
+          sequence: 0,
+        },
+      });
+      const membership = await prisma.breakoutMembership.create({
+        data: {
+          organizationId: orgId,
+          breakoutSessionId: breakoutSession.id,
+          roomId: room.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          resolvedIdentityKey: `acct:${acctId}`,
+          accountId: acctId,
+          displayName: `Person ${ref}`,
+          assignedByAccountId: acctId,
+        },
+      });
+      const event = await prisma.breakoutEvent.create({
+        data: {
+          organizationId: orgId,
+          breakoutSessionId: breakoutSession.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          eventType: 'OPENED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          correlationId: `c7-seed-${ref}`,
+        },
+      });
+      if (ref === 'A') {
+        sessionAId = breakoutSession.id;
+      } else {
+        sessionBId = breakoutSession.id;
+        roomBId = room.id;
+        membershipBId = membership.id;
+        eventBId = event.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.breakoutEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.breakoutMembership.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.breakoutRoom.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.breakoutSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each breakout model', async () => {
+    expect((await tenantA.breakoutSession.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.breakoutRoom.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.breakoutMembership.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.breakoutEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.breakoutSession.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign breakout rows invisible (404-shaped)', async () => {
+    expect(await tenantA.breakoutSession.findUnique({ where: { id: sessionBId } })).toBeNull();
+    expect(await tenantA.breakoutRoom.findUnique({ where: { id: roomBId } })).toBeNull();
+    expect(await tenantA.breakoutMembership.findUnique({ where: { id: membershipBId } })).toBeNull();
+    expect(await tenantA.breakoutEvent.findUnique({ where: { id: eventBId } })).toBeNull();
+    expect(sessionAId).not.toBe(sessionBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a breakout model', async () => {
+    await expect(
+      tenantA.breakoutMembership.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.breakoutEvent.create({
+        data: {
+          organizationId: orgBId,
+          breakoutSessionId: sessionBId,
+          mediaSessionId: sessionBId,
+          meetingId: `sneaky-${run7}`,
+          eventType: 'ACTION_DENIED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctBId,
+          correlationId: `c7-sneaky-${run7}`,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign breakout rows', async () => {
+    const updated = await tenantA.breakoutMembership.updateMany({
+      where: { id: membershipBId },
+      data: { roomId: null },
     });
     expect(updated.count).toBe(0);
   });

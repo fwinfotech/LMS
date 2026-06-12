@@ -132,6 +132,20 @@ export type {
   ChatMessageRecipient,
   ChatModerationEvent,
 } from './generated/prisma/client.js';
+
+// Feature 007 — breakout rooms & session segmentation.
+export {
+  BreakoutSessionStatus,
+  BreakoutRoomStatus,
+  BreakoutMemberRole,
+  BreakoutEventType,
+} from './generated/prisma/client.js';
+export type {
+  BreakoutSession,
+  BreakoutRoom,
+  BreakoutMembership,
+  BreakoutEvent,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

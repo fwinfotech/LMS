@@ -12,6 +12,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
+import { BreakoutModule } from './breakout/breakout.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { AppExceptionFilter } from './common/http-exception.filter.js';
 import {
@@ -122,6 +123,7 @@ import { RbacModule } from './rbac/rbac.module.js';
     LobbyModule,
     MediaModule,
     ChatModule,
+    BreakoutModule,
     HealthModule,
   ],
   providers: [

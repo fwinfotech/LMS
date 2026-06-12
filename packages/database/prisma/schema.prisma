@@ -196,6 +196,11 @@ model Organization {
   chatMessages          ChatMessage[]
   chatMessageRecipients ChatMessageRecipient[]
   chatModerationEvents  ChatModerationEvent[]
+  // Feature 007 back-relations (additive).
+  breakoutSessions    BreakoutSession[]
+  breakoutRooms       BreakoutRoom[]
+  breakoutMemberships BreakoutMembership[]
+  breakoutEvents      BreakoutEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -290,6 +295,7 @@ model GuestIdentity {
   joinAuthorization GuestJoinAuthorization @relation(fields: [joinAuthorizationId], references: [id])
   lobbyArrivals     LobbyArrival[] // feature 003 (back-relation for guestIdentityId FK)
   mediaStates       ParticipantMediaState[] // feature 004 (back-relation for guestIdentityId FK)
+  breakoutMemberships BreakoutMembership[] // feature 007 (back-relation for guestIdentityId FK)
 
   @@index([organizationId, meetingRef])
   @@index([joinAuthorizationId])
@@ -725,6 +731,7 @@ model MediaSession {
   participants ParticipantMediaState[]
   screenShareState ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
   chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
+  breakoutSession  BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
 
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
@@ -1149,4 +1156,204 @@ model ChatModerationEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session chat timeline (013)
   @@index([organizationId, meetingId, createdAt]) // per-meeting timeline
   @@index([chatChannelId, eventType, createdAt]) // moderation history view
+}
+
+// ============================================================================
+// Feature 007 — breakout rooms & session segmentation (data-model.md). Additive
+// only; no feature 001..006 model is altered (only back-relations were added to
+// Organization/MediaSession/GuestIdentity). Breakout state attaches to a 004
+// MediaSession (the parent room). BreakoutEvent is append-only by service
+// convention now (hardened by feature 009's trigger later, like ScreenShareEvent
+// / ChatModerationEvent). AuditActorType (001) is reused for actor columns.
+// ============================================================================
+
+/// The parent room's segmentation lifecycle (FR-001/FR-003/FR-013). Server-
+/// authoritative; OPEN → CLOSED on manual return-all, timer expiry, or parent end.
+enum BreakoutSessionStatus {
+  OPEN // breakouts are live; participants may be in sub-rooms
+  CLOSED // ended (return-all / timer / parent session ended); rooms are closed
+}
+
+/// A single breakout room's lifecycle (FR-002/FR-009). OPEN until the session
+/// closes; CLOSED rooms confer no access and reject moves into them (FR-009).
+enum BreakoutRoomStatus {
+  OPEN
+  CLOSED
+}
+
+/// The role scope of a breakout membership (FR-016). A normal placed participant,
+/// or a host/assistant who explicitly (visibly) joined to observe.
+enum BreakoutMemberRole {
+  MEMBER // an assigned/moved participant (the small group)
+  OBSERVER // a host/assistant who explicitly joined the breakout — VISIBLE to members
+}
+
+/// The append-only breakout lifecycle / timeline-feeding event type (FR-023, US1).
+/// Open enum: a V2 template/conditional-assignment event attaches additively
+/// WITHOUT reshaping the model (FR-027). Mirrors ScreenShareEventType.
+enum BreakoutEventType {
+  OPENED // the host opened breakouts (created the session + rooms)
+  CLOSED // breakouts ended (return-all / timer / parent end)
+  ROOM_CREATED // a breakout room was created + named
+  ASSIGNED // a participant was assigned to a breakout (first placement)
+  MOVED // a participant moved room → room (incl. back to main)
+  RETURNED_ALL // every member returned to the main room (manual or timer-driven)
+  AUTO_ASSIGNED // participants auto-distributed across rooms (with placements)
+  TIMER_SET // a time limit was set on the breakout session
+  TIMER_EXTENDED // the host extended the timer (delaying auto-return)
+  TIMER_EXPIRED // the server timer fired → auto-return (actor SYSTEM)
+  OBSERVER_JOINED // a host/assistant explicitly (visibly) joined a breakout
+  OBSERVER_LEFT // a host/assistant left a breakout (move/return)
+  ACTION_DENIED // a non-permitted breakout-control attempt (default-deny)
+}
+
+/// BreakoutSession — the segmentation state of a parent room (1:1 MediaSession).
+/// Holds the optional server-authoritative timer (R4).
+model BreakoutSession {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-022)
+  mediaSessionId String @unique // 1:1 with the 004 MediaSession (the parent room)
+  meetingId      String // denormalized for per-meeting timeline/queries (013)
+
+  status BreakoutSessionStatus @default(OPEN)
+
+  openedByAccountId String // the host who opened breakouts (FR-001)
+  openedAt          DateTime  @default(now())
+  closedAt          DateTime? // set on return-all / timer / parent-end
+  closedReason      String? // 'host_return_all' | 'timer_expired' | 'parent_ended'
+
+  // Server-authoritative timer (FR-012/FR-013, R4). All null = untimed (stays open
+  // until manual return-all). timerEndsAt is the source of truth; the sweeper claims
+  // by it. closingWarningAt = timerEndsAt - BREAKOUT_CLOSING_WARNING_SEC.
+  timerEndsAt         DateTime? // absolute UTC expiry; null = no timer
+  closingWarningAt    DateTime? // when to surface the closing warning; null = no timer
+  warningEmittedAt    DateTime? // set once the warning fired (idempotent guard)
+  timerSetByAccountId String? // last host who set/extended the timer (LWW marker)
+  timerSetAt          DateTime? // last timer change (LWW marker)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id])
+  mediaSession MediaSession        @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  rooms        BreakoutRoom[]
+  memberships  BreakoutMembership[]
+  events       BreakoutEvent[]
+
+  @@index([organizationId, meetingId])
+  @@index([status, timerEndsAt]) // the timer sweeper's due-row claim (Article X)
+  @@index([status, closingWarningAt]) // the closing-warning claim
+}
+
+/// BreakoutRoom — one private media sub-room of the parent. The SFU room name is
+/// parent-namespaced (R2) so it is globally unique and org-scoped.
+model BreakoutRoom {
+  id                String @id @default(uuid())
+  organizationId    String // tenant boundary (FR-022)
+  breakoutSessionId String
+  mediaSessionId    String // denormalized: the parent room (for credential room-name derivation)
+  meetingId         String // denormalized for the per-meeting timeline (013)
+
+  name     String // host-given name (FR-001); niche labels are i18n at the surface, not stored
+  roomName String             @unique // SFU sub-room name: "<parentRoomName>__brk_<id>" (R2) — never reused cross-org
+  status   BreakoutRoomStatus @default(OPEN)
+
+  createdByAccountId String // the host who created it (FR-001)
+  sequence           Int // 0-based creation order (stable ordering for the panel)
+  closedAt           DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization    Organization        @relation(fields: [organizationId], references: [id])
+  breakoutSession BreakoutSession     @relation(fields: [breakoutSessionId], references: [id], onDelete: Cascade)
+  memberships     BreakoutMembership[]
+
+  @@index([organizationId, breakoutSessionId, status])
+  @@index([breakoutSessionId, sequence]) // panel render order
+}
+
+/// BreakoutMembership — the server-authoritative placement (R3). One CURRENT row
+/// per (participant, BreakoutSession). roomId = null ⇒ the participant is in the
+/// MAIN room. A visibly-joined host/assistant is an OBSERVER row in the room.
+model BreakoutMembership {
+  id                String  @id @default(uuid())
+  organizationId    String // tenant boundary (FR-022)
+  breakoutSessionId String
+  roomId            String? // the breakout room; null = the MAIN room (server-authoritative truth)
+  mediaSessionId    String // denormalized: the parent room (credential derivation, queries)
+  meetingId         String // denormalized for queries (013)
+
+  // The placed participant's resolved identity (001), mirroring ParticipantMediaState.
+  resolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — the de-dup + reconcile key
+  participantId       String? // ParticipantMediaState.id at placement (convenience; key is authoritative)
+  accountId           String? // member participant
+  guestIdentityId     String? // guest participant (001 GuestIdentity)
+  displayName         String // claimed name for the breakout roster (attribution survives leaving)
+
+  role BreakoutMemberRole @default(MEMBER) // MEMBER | OBSERVER (a visible host/assistant join, FR-016)
+
+  assignedByAccountId String // the host who placed/moved them (FR-005); 'system' on auto-return
+  assignedAt          DateTime  @default(now()) // last placement change (LWW marker)
+  leftAt              DateTime? // they left the session entirely (membership ended)
+
+  // Credential bookkeeping (the token itself is NEVER stored — 004/005 rule).
+  credentialIssuedAt  DateTime? // when the latest target-room credential was minted
+  credentialExpiresAt DateTime? // its expiry (short TTL; renewal re-mints)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+  breakoutSession BreakoutSession @relation(fields: [breakoutSessionId], references: [id], onDelete: Cascade)
+  room            BreakoutRoom?   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  guestIdentity   GuestIdentity?  @relation(fields: [guestIdentityId], references: [id])
+
+  @@unique([breakoutSessionId, resolvedIdentityKey]) // one current placement per identity per session (idempotent move)
+  @@index([organizationId, breakoutSessionId, roomId]) // a breakout's roster (membership-scoped reads)
+  @@index([roomId, role]) // observer-presence + room-roster scans
+  @@index([guestIdentityId])
+}
+
+/// BreakoutEvent — the append-only lifecycle/membership/observation record (R9).
+/// Written in the same handler as the AuditRecorder event with the same
+/// correlationId. Records membership/actions, NEVER breakout content (FR-018).
+model BreakoutEvent {
+  id                String @id @default(uuid())
+  organizationId    String // tenant boundary (FR-022)
+  breakoutSessionId String
+  mediaSessionId    String // denormalized for the session timeline (013) without a join
+  meetingId         String // denormalized for the per-meeting timeline (013)
+
+  eventType BreakoutEventType // the trust-relevant action (FR-023)
+
+  // Actor (FR-021) — the resolved identity that acted, or SYSTEM for a timer-driven
+  // auto-return. Mirrors the AuditEvent actor columns.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM (reuse the 001 enum)
+  actorAccountId String?
+  actorGuestId   String?
+
+  // Target participant (FR-021) — the placed/moved/observing participant for
+  // ASSIGNED/MOVED/OBSERVER_*; null for room/session-level events.
+  targetParticipantId       String? // ParticipantMediaState.id
+  targetResolvedIdentityKey String? // 'acct:<id>' | 'guest:<id>'
+
+  // The room(s) involved (FR-005). For MOVED: source→target. For ASSIGNED/OBSERVER_*:
+  // targetRoomId. For ROOM_CREATED: targetRoomId. Null for session-level events.
+  sourceRoomId String? // the room moved FROM (null = main room) — MOVED only
+  targetRoomId String? // the room moved/assigned/observed INTO (null = main room)
+
+  // Before/after + detail for timer/auto-assign/denial (FR-023) — PII-free, no content.
+  previousValue Json? // e.g. { timerEndsAt } before extend, or { roomId } before move
+  newValue      Json? // e.g. { timerEndsAt }, { placements: [...] }, { reason, attemptedAction }
+
+  correlationId String // flows to logs + the AuditRecorder event (Article XIII)
+  createdAt     DateTime @default(now())
+
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+  breakoutSession BreakoutSession @relation(fields: [breakoutSessionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, mediaSessionId, createdAt]) // the session breakout timeline (013)
+  @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
+  @@index([breakoutSessionId, eventType, createdAt]) // lifecycle/membership history view
 }

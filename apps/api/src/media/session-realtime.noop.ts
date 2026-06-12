@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  BreakoutClosingWarningPayload,
+  BreakoutMovedPayload,
+  BreakoutReturnedPayload,
+  BreakoutStateDelta,
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
@@ -95,6 +99,37 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   ): void {
     void meetingId;
     void recipientKeys;
+    void payload;
+  }
+  breakoutState(meetingId: string, delta: BreakoutStateDelta): void {
+    void meetingId;
+    void delta;
+  }
+  breakoutMoved(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutMovedPayload,
+  ): void {
+    void meetingId;
+    void identityKeys;
+    void payload;
+  }
+  breakoutClosingWarning(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutClosingWarningPayload,
+  ): void {
+    void meetingId;
+    void identityKeys;
+    void payload;
+  }
+  breakoutReturned(
+    meetingId: string,
+    identityKeys: readonly string[] | null,
+    payload: BreakoutReturnedPayload,
+  ): void {
+    void meetingId;
+    void identityKeys;
     void payload;
   }
 }

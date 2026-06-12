@@ -16,6 +16,8 @@ import {
 } from '../../hooks/use-session-room';
 import { useSessionSocket } from '../../hooks/use-session-socket';
 import { ChatPanel } from './chat-panel';
+import { BreakoutPanel } from './breakout-panel';
+import { BreakoutBanner } from './breakout-banner';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -267,6 +269,26 @@ export function SessionRoomPage() {
 
       {/* Chat & message history (feature 006, US1–US7). */}
       <ChatPanel meetingId={mid} sessionToken={sessionToken} enabled={credential !== null} />
+
+      {/* Breakout rooms & session segmentation (feature 007, US1–US8). The host
+          panel (create/assign/move/auto-assign/return-all/timer/observe/inherited
+          policy) renders for hosts; the participant banner (which breakout, roster,
+          countdown, move/return announcements) renders for everyone and drives the
+          media room switch on a move/return. */}
+      {isHost ? (
+        <BreakoutPanel
+          meetingId={mid}
+          sessionToken={sessionToken}
+          roster={roster}
+          enabled={credential !== null}
+        />
+      ) : null}
+      <BreakoutBanner
+        meetingId={mid}
+        sessionToken={sessionToken}
+        room={media.room}
+        enabled={credential !== null}
+      />
 
       {/* The roster (FR-027) — authoritative from the control plane. */}
       <section aria-label={t('session.room.rosterHeading', { n: roster.length })}>

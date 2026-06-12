@@ -360,3 +360,118 @@ export function testSharePermissionGrant(
     ...overrides,
   };
 }
+
+const BREAKOUT_MEETING = 'd1e054a0-0000-4000-8000-000000000010';
+const BREAKOUT_SESSION = 'bk1054a0-0000-4000-8000-000000000080';
+const BREAKOUT_ROOM_A = 'rm1054a0-0000-4000-8000-000000000081';
+const BREAKOUT_ROOM_B = 'rm2054a0-0000-4000-8000-000000000082';
+
+/** A contract-shaped InheritedPolicyDto for tests (feature 007). */
+export function testInheritedPolicy(
+  overrides: Partial<components['schemas']['InheritedPolicyDto']> = {},
+): components['schemas']['InheritedPolicyDto'] {
+  return {
+    recordingActive: false,
+    consentRequired: false,
+    sharePermissionMode: 'HOST_ONLY',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped BreakoutRoomDto for tests (feature 007). */
+export function testBreakoutRoom(
+  overrides: Partial<components['schemas']['BreakoutRoomDto']> = {},
+): components['schemas']['BreakoutRoomDto'] {
+  return {
+    id: BREAKOUT_ROOM_A,
+    name: 'Group A',
+    status: 'OPEN',
+    sequence: 0,
+    memberCount: 0,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped BreakoutStateDto for tests (feature 007). */
+export function testBreakoutState(
+  overrides: Partial<components['schemas']['BreakoutStateDto']> = {},
+): components['schemas']['BreakoutStateDto'] {
+  return {
+    meetingId: BREAKOUT_MEETING,
+    breakoutSessionId: null,
+    status: 'CLOSED',
+    openedAt: null,
+    rooms: [],
+    timer: null,
+    inheritedPolicy: testInheritedPolicy(),
+    ...overrides,
+  };
+}
+
+/** An OPEN BreakoutStateDto with two rooms + a host membership map (feature 007). */
+export function testOpenBreakoutState(
+  overrides: Partial<components['schemas']['BreakoutStateDto']> = {},
+): components['schemas']['BreakoutStateDto'] {
+  return {
+    meetingId: BREAKOUT_MEETING,
+    breakoutSessionId: BREAKOUT_SESSION,
+    status: 'OPEN',
+    openedAt: '2026-06-20T10:30:00.000Z',
+    rooms: [
+      testBreakoutRoom({ id: BREAKOUT_ROOM_A, name: 'Group A', sequence: 0, memberCount: 1 }),
+      testBreakoutRoom({ id: BREAKOUT_ROOM_B, name: 'Group B', sequence: 1, memberCount: 0 }),
+    ],
+    timer: null,
+    inheritedPolicy: testInheritedPolicy(),
+    memberships: [
+      {
+        participantId: 'p1a054a0-0000-4000-8000-000000000060',
+        roomId: BREAKOUT_ROOM_A,
+        role: 'MEMBER',
+        displayName: 'Asha Client',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** A contract-shaped BreakoutTimerDto for tests (feature 007). */
+export function testBreakoutTimer(
+  overrides: Partial<components['schemas']['BreakoutTimerDto']> = {},
+): components['schemas']['BreakoutTimerDto'] {
+  return {
+    endsAt: '2026-06-20T10:35:00.000Z',
+    remainingSec: 120,
+    closingWarningAt: '2026-06-20T10:34:00.000Z',
+    warningEmitted: false,
+    setByActor: 'acct:host',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped MyBreakoutPlacementDto for tests (feature 007). */
+export function testMyPlacement(
+  overrides: Partial<components['schemas']['MyBreakoutPlacementDto']> = {},
+): components['schemas']['MyBreakoutPlacementDto'] {
+  return {
+    meetingId: BREAKOUT_MEETING,
+    breakoutSessionId: null,
+    roomId: null,
+    roomName: null,
+    role: 'MEMBER',
+    mediaToken: null,
+    serverUrl: null,
+    expiresAt: null,
+    roomMembers: [],
+    timer: null,
+    chatScope: { available: false, channelKey: null },
+    ...overrides,
+  };
+}
+
+export const breakoutIds = {
+  meeting: BREAKOUT_MEETING,
+  session: BREAKOUT_SESSION,
+  roomA: BREAKOUT_ROOM_A,
+  roomB: BREAKOUT_ROOM_B,
+} as const;

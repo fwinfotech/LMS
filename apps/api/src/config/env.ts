@@ -132,6 +132,14 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // --- Breakout rooms & session segmentation (feature 007, FR-013/Article X) --
+  /** The grace-warning window (seconds) before a timed breakout auto-return (FR-013). */
+  BREAKOUT_CLOSING_WARNING_SEC: z.coerce.number().int().min(0).default(60),
+  /** Mount the breakout-timer @Cron sweeper? false ⇒ tests invoke sweepDueTimers() (Article X). */
+  BREAKOUT_TIMER_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -164,6 +172,8 @@ export interface ApiEnv {
   readonly chatMessageMaxChars: number;
   readonly chatRetentionDefaultDays: number;
   readonly chatRetentionSweepEnabled: boolean;
+  readonly breakoutClosingWarningSec: number;
+  readonly breakoutTimerSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -226,6 +236,8 @@ export function loadApiEnv(): ApiEnv {
     chatMessageMaxChars: env.CHAT_MESSAGE_MAX_CHARS,
     chatRetentionDefaultDays: env.CHAT_RETENTION_DEFAULT_DAYS,
     chatRetentionSweepEnabled: env.CHAT_RETENTION_SWEEP_ENABLED,
+    breakoutClosingWarningSec: env.BREAKOUT_CLOSING_WARNING_SEC,
+    breakoutTimerSweepEnabled: env.BREAKOUT_TIMER_SWEEP_ENABLED,
   };
   return cached;
 }

@@ -78,6 +78,14 @@ export const ERROR_CODES = [
   'PIN_NOT_PERMITTED', // 403 — non-permitted role attempted to pin/unpin; recorded
   'DELETE_NOT_PERMITTED', // 403 — non-permitted participant attempted to delete another's message; recorded chat.delete_denied
   'INVALID_CHAT_STATE', // 409 — action incompatible with the current chat state (e.g. pin a tombstone)
+  // Feature 007 — breakout rooms & session segmentation (contracts/errors.md).
+  'BREAKOUT_NOT_PERMITTED', // 403 — non-host breakout control (open/assign/move/return/auto-assign/timer); recorded breakout.action_denied
+  'BREAKOUT_OBSERVE_NOT_PERMITTED', // 403 — role may not observe per the 001 permission model (default-deny); recorded
+  'BREAKOUT_ALREADY_OPEN', // 409 — a breakout session is already OPEN for this room (close it first)
+  'BREAKOUT_NOT_OPEN', // 409 — no OPEN breakout session for the action (create-room/assign/move/timer)
+  'BREAKOUT_TOO_FEW_ROOMS', // 409 — opening breakouts with fewer than 2 rooms (FR-001)
+  'BREAKOUT_CLOSED', // 409 — a move/assign/observe targeting a CLOSED breakout room (FR-009)
+  'BREAKOUT_NO_TIMER', // 409 — extend-timer when no timer is set on the session
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

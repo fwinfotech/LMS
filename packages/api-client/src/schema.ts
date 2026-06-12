@@ -1907,6 +1907,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/breakouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the authoritative breakout state (FR-024) */
+        get: operations["BreakoutController_getState"];
+        put?: never;
+        /** Open breakouts (create + name >=2 rooms) — host-only (FR-001) */
+        post: operations["BreakoutController_open"];
+        /** Close breakouts (return all) — host-only, idempotent (FR-006) */
+        delete: operations["BreakoutController_close"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an additional breakout room — host-only (FR-001) */
+        post: operations["BreakoutController_createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/auto-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Auto-assign participants across rooms — host-only (FR-010) */
+        post: operations["BreakoutController_autoAssignParticipants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a participant to a breakout — host-only (FR-005) */
+        post: operations["BreakoutMembershipController_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a participant between rooms or back to main — host-only (FR-005) */
+        post: operations["BreakoutMembershipController_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/observe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Host/assistant join a breakout to observe — VISIBLE (FR-016) */
+        post: operations["BreakoutMembershipController_observe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My placement + target-room credential — self-read, NOT audited */
+        get: operations["BreakoutMembershipController_myPlacement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/breakouts/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a breakout time limit — host-only (FR-012) */
+        put: operations["BreakoutTimerController_setTimer"];
+        post?: never;
+        /** Clear the breakout timer — host-only (breakouts stay open) */
+        delete: operations["BreakoutTimerController_clearTimer"];
+        options?: never;
+        head?: never;
+        /** Extend the breakout timer — host-only (FR-013) */
+        patch: operations["BreakoutTimerController_extendTimer"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -3312,6 +3452,177 @@ export interface components {
             messageCount: number;
             /** @description every message ordered by createdAt incl. tombstoned */
             messages: components["schemas"]["ChatExportMessageDto"][];
+        };
+        OpenRoomInput: {
+            name: string;
+        };
+        OpenTimerInput: {
+            durationSec: number;
+        };
+        OpenBreakoutsRequest: {
+            /** @description the 002 host session token (in-body) */
+            sessionToken: string;
+            /** @description >= 2 rooms; each name 1..120 */
+            rooms: components["schemas"]["OpenRoomInput"][];
+            timer?: components["schemas"]["OpenTimerInput"];
+        };
+        BreakoutRoomDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            sequence: number;
+            memberCount: number;
+        };
+        BreakoutTimerDto: {
+            /** Format: date-time */
+            endsAt: string;
+            /** @description server-computed; >= 0 */
+            remainingSec: number;
+            /** Format: date-time */
+            closingWarningAt: string | null;
+            warningEmitted: boolean;
+            /** @description acct:<id> who set/extended it */
+            setByActor: string | null;
+        };
+        InheritedPolicyDto: {
+            /** @description inherited from the parent (008 seam) */
+            recordingActive: boolean;
+            /** @description inherited from the parent (012 seam) */
+            consentRequired: boolean;
+            /**
+             * @description the parent's (005) share posture
+             * @enum {string}
+             */
+            sharePermissionMode: "HOST_ONLY" | "EXPLICIT_GRANT" | "ALL_PARTICIPANTS";
+        };
+        BreakoutMembershipDto: {
+            participantId: string;
+            roomId: string | null;
+            /** @enum {string} */
+            role: "MEMBER" | "OBSERVER";
+            displayName: string;
+        };
+        BreakoutStateDto: {
+            meetingId: string;
+            breakoutSessionId: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            /** Format: date-time */
+            openedAt: string | null;
+            rooms: components["schemas"]["BreakoutRoomDto"][];
+            timer: components["schemas"]["BreakoutTimerDto"] | null;
+            inheritedPolicy: components["schemas"]["InheritedPolicyDto"];
+            memberships?: components["schemas"]["BreakoutMembershipDto"][];
+        };
+        CreateRoomRequest: {
+            sessionToken: string;
+            name: string;
+        };
+        AutoAssignGroupInput: {
+            roomId: string;
+            participantIds: string[];
+        };
+        AutoAssignRequest: {
+            sessionToken: string;
+            /** @enum {string} */
+            strategy?: "EVEN";
+            groups?: components["schemas"]["AutoAssignGroupInput"][];
+        };
+        AutoAssignPlacementDto: {
+            participantId: string;
+            roomId: string;
+        };
+        AutoAssignResultDto: {
+            meetingId: string;
+            breakoutSessionId: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            /** Format: date-time */
+            openedAt: string | null;
+            rooms: components["schemas"]["BreakoutRoomDto"][];
+            timer: components["schemas"]["BreakoutTimerDto"] | null;
+            inheritedPolicy: components["schemas"]["InheritedPolicyDto"];
+            memberships?: components["schemas"]["BreakoutMembershipDto"][];
+            placements: components["schemas"]["AutoAssignPlacementDto"][];
+        };
+        CloseBreakoutsRequest: {
+            sessionToken: string;
+        };
+        ReturnAllResultDto: {
+            meetingId: string;
+            breakoutSessionId: string;
+            /** @enum {string} */
+            status: "CLOSED";
+            /** Format: date-time */
+            closedAt: string;
+            returnedCount: number;
+        };
+        AssignRequest: {
+            sessionToken: string;
+            /** @description ParticipantMediaState.id */
+            participantId: string;
+            /** @description the target breakout room */
+            roomId: string;
+        };
+        MovePlacementDto: {
+            participantId: string;
+            roomId: string | null;
+            /** @enum {string} */
+            role: "MEMBER" | "OBSERVER";
+            /** Format: date-time */
+            assignedAt: string;
+        };
+        MoveRequest: {
+            sessionToken: string;
+            participantId: string;
+            /** @description target room; null = back to MAIN */
+            roomId: string | null;
+        };
+        ObserveRequest: {
+            sessionToken: string;
+            /** @description the breakout room to observe */
+            roomId: string;
+        };
+        BreakoutRoomMemberDto: {
+            participantId: string;
+            displayName: string;
+            /** @enum {string} */
+            role: "MEMBER" | "OBSERVER";
+        };
+        BreakoutChatScopeDto: {
+            available: boolean;
+            channelKey: string | null;
+        };
+        MyBreakoutPlacementDto: {
+            meetingId: string;
+            breakoutSessionId: string | null;
+            roomId: string | null;
+            roomName: string | null;
+            /** @enum {string} */
+            role: "MEMBER" | "OBSERVER";
+            /** @description target-room credential (never stored); null in main */
+            mediaToken: string | null;
+            serverUrl: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            roomMembers: components["schemas"]["BreakoutRoomMemberDto"][];
+            timer: components["schemas"]["BreakoutTimerDto"] | null;
+            chatScope: components["schemas"]["BreakoutChatScopeDto"];
+        };
+        SetTimerRequest: {
+            sessionToken: string;
+            durationSec: number;
+        };
+        BreakoutTimerResponseDto: {
+            timer: components["schemas"]["BreakoutTimerDto"] | null;
+        };
+        ExtendTimerRequest: {
+            sessionToken: string;
+            extendBySec: number;
+        };
+        ClearTimerRequest: {
+            sessionToken: string;
         };
         HealthResponseDto: {
             /**
@@ -6285,6 +6596,298 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatExportDto"];
+                };
+            };
+        };
+    };
+    BreakoutController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutStateDto"];
+                };
+            };
+        };
+    };
+    BreakoutController_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenBreakoutsRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutStateDto"];
+                };
+            };
+        };
+    };
+    BreakoutController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBreakoutsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAllResultDto"];
+                };
+            };
+        };
+    };
+    BreakoutController_createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoomRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutRoomDto"];
+                };
+            };
+        };
+    };
+    BreakoutController_autoAssignParticipants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoAssignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAssignResultDto"];
+                };
+            };
+        };
+    };
+    BreakoutMembershipController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovePlacementDto"];
+                };
+            };
+        };
+    };
+    BreakoutMembershipController_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovePlacementDto"];
+                };
+            };
+        };
+    };
+    BreakoutMembershipController_observe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObserveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBreakoutPlacementDto"];
+                };
+            };
+        };
+    };
+    BreakoutMembershipController_myPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBreakoutPlacementDto"];
+                };
+            };
+        };
+    };
+    BreakoutTimerController_setTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTimerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    BreakoutTimerController_clearTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearTimerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    BreakoutTimerController_extendTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendTimerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakoutTimerResponseDto"];
                 };
             };
         };

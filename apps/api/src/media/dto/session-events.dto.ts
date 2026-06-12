@@ -105,3 +105,57 @@ export interface ChatDeletedPayload {
   readonly deletedByActor: string;
   readonly deletedAt: string;
 }
+
+/**
+ * Feature 007 — breakout realtime delta payloads shared by the
+ * {@link SessionRealtimePort} and the socket.io gateway
+ * (contracts/breakout-realtime.md). All are PII-minimal: ids + state + room names
+ * only, NEVER breakout content and NEVER a media token (the credential is fetched
+ * over REST via GET …/breakouts/me — never sent over the socket). Membership-scoped
+ * events (moved/closing-warning/returned) target the affected identity rooms only.
+ */
+
+/** The committed breakout layout — the whole room (the membershipMap only on the :staff copy). */
+export interface BreakoutStateDelta {
+  readonly meetingId: string;
+  readonly breakoutSessionId: string;
+  readonly status: 'OPEN' | 'CLOSED';
+  readonly rooms: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly status: 'OPEN' | 'CLOSED';
+    readonly memberCount: number;
+  }[];
+  readonly timer: { readonly endsAt: string; readonly closingWarningAt: string | null } | null;
+  /** Present ONLY on the staff-room copy (host detail; never the public channel, FR-015). */
+  readonly membershipMap?: readonly {
+    readonly participantId: string;
+    readonly roomId: string | null;
+    readonly role: 'MEMBER' | 'OBSERVER';
+  }[];
+}
+
+/** A participant/observer was placed/moved → their identity room ONLY (server-side scope). */
+export interface BreakoutMovedPayload {
+  readonly meetingId: string;
+  readonly breakoutSessionId: string;
+  readonly roomId: string | null;
+  readonly roomName: string | null;
+  readonly role: 'MEMBER' | 'OBSERVER';
+  readonly reason: 'assigned' | 'moved' | 'observer_joined';
+}
+
+/** The closing-warning before a timed auto-return → the members' identity rooms. */
+export interface BreakoutClosingWarningPayload {
+  readonly meetingId: string;
+  readonly breakoutSessionId: string;
+  readonly endsAt: string;
+  readonly graceSec: number;
+}
+
+/** Everyone returned to main → the returned members' identity rooms (or whole-room layout flip). */
+export interface BreakoutReturnedPayload {
+  readonly meetingId: string;
+  readonly breakoutSessionId: string;
+  readonly reason: 'host_return_all' | 'timer_expired' | 'parent_ended';
+}

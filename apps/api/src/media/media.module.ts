@@ -98,6 +98,11 @@ function realtimeProviders(): Provider[] {
   // Export the shared realtime port so the feature-006 ChatModule publishes chat
   // deltas through the SAME `/session` gateway (the plan's "reuses 004's gateway"
   // decision — no second gateway). The binding is no-op-safe when realtime is off.
-  exports: [SESSION_REALTIME_PORT],
+  // Export MEDIA_SERVER_PORT so the feature-007 BreakoutModule injects the SAME
+  // LocalLiveKitAdapter instance to mint the per-breakout, room-scoped credential
+  // through the existing seam (mintToken({ roomName: <breakout room name>, … }),
+  // the same role→grant mapping) — the plan's "MediaModule must add
+  // MEDIA_SERVER_PORT to its exports" decision (no second SFU adapter).
+  exports: [SESSION_REALTIME_PORT, MEDIA_SERVER_PORT],
 })
 export class MediaModule {}

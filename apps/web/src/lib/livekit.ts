@@ -54,6 +54,28 @@ export async function disconnectRoom(room: Room): Promise<void> {
 }
 
 /**
+ * T074 — switch the live SFU room (feature 007 breakouts). Leaves the current room
+ * and joins the target room with the breakout target-room credential (or rejoins
+ * the main room with the 004 token on return). This is the ONLY place the breakout
+ * media plane is touched; it is mocked at this module boundary in tests.
+ *
+ * When `serverUrl` is null (dev/test — no live SFU, or `LIVEKIT_URL` empty) it does
+ * NOT open a real join: it disconnects the current room (so the participant leaves
+ * the source) and resolves without connecting — the UI renders "media plane
+ * unavailable" and the control plane is authoritative for the placement (the 004
+ * behavior). The membership row, not the media op, is the truth (FR-007).
+ */
+export async function switchRoom(
+  room: Room,
+  serverUrl: string | null,
+  token: string | null,
+): Promise<void> {
+  await room.disconnect();
+  if (serverUrl === null || token === null) return;
+  await room.connect(serverUrl, token);
+}
+
+/**
  * Apply (or remove) background-noise suppression on the local participant's
  * OUTGOING audio (US7). This is the audio-processing seam: it re-publishes the
  * microphone track with the `noiseSuppression` capture constraint toggled. It is
