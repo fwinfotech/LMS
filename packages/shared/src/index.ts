@@ -37,6 +37,7 @@ export {
 export {
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
+  CONSENT_ACTIONS,
   FILE_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
@@ -46,6 +47,7 @@ export {
   TEMPLATE_ACTIONS,
   type BreakoutAction,
   type ChatAction,
+  type ConsentAction,
   type FileAction,
   type LobbyAction,
   type MediaAction,

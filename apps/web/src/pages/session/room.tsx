@@ -22,6 +22,9 @@ import { BreakoutBanner } from './breakout-banner';
 import { RecordingIndicator } from './recording-indicator';
 import { RecordingControls } from './recording-controls';
 import { RequiredStepsChecklist } from './required-steps-checklist';
+import { ConsentDialog } from './consent-dialog';
+import { ConsentWithdraw } from './consent-withdraw';
+import { useRequiredConsent } from '../../hooks/use-consent';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -70,6 +73,15 @@ export function SessionRoomPage() {
 
   const mint = useMintMediaToken();
   const [credential, setCredential] = useState<MediaTokenResponseDto | null>(null);
+  // Consent gate (feature 012, US1): the required-consent determination for this
+  // person — a UI pre-check. The dialog blocks the join only when consent
+  // POSITIVELY reports `allSatisfied:false`; while the check is loading/errored we
+  // proceed and rely on the server gate (mintToken → 403 CONSENT_REQUIRED) as the
+  // non-bypassable backstop, which re-opens the dialog. So a no-consent meeting and
+  // any environment without the consent surface are never spuriously gated.
+  const consent = useRequiredConsent(sessionToken, mid);
+  const consentBlocked = consent.data?.allSatisfied === false;
+  const consentSatisfied = !consentBlocked;
   const connect = useConfirmConnect(mid);
   const room = useSessionRoom(sessionToken, mid, { enabled: credential !== null });
   const updateSelf = useUpdateSelf(mid);
@@ -98,10 +110,13 @@ export function SessionRoomPage() {
   const [noiseAttempted, setNoiseAttempted] = useState(false);
   const started = useRef(false);
 
-  // Mint once on mount, then confirm connect (immediately when serverUrl is null;
-  // the control plane is authoritative for the broadcast state).
+  // Mint once consent is satisfied, then confirm connect (immediately when
+  // serverUrl is null; the control plane is authoritative for the broadcast
+  // state). The mint is deferred until `consentSatisfied` so a required-consent
+  // meeting shows the pre-join dialog first; the server gate is the backstop.
   useEffect(() => {
     if (started.current || sessionToken === null || sessionToken === '') return;
+    if (!consentSatisfied) return;
     started.current = true;
     mint.mutate(sessionToken, {
       onSuccess: (cred) => {
@@ -109,8 +124,8 @@ export function SessionRoomPage() {
         connect.mutate({ sessionToken });
       },
     });
-    // Mint + connect run once per mount (guarded by `started`).
-  }, [sessionToken]);
+    // Mint + connect run once per mount (guarded by `started`), after consent.
+  }, [sessionToken, consentSatisfied]);
 
   // A 403 NOT_ADMITTED routes back to the lobby waiting view (003's authority).
   const mintCode = apiErrorCode(mint.error);
@@ -120,6 +135,17 @@ export function SessionRoomPage() {
       void navigate(`/lobby/waiting${query}`);
     }
   }, [mintCode, navigate, sessionToken]);
+
+  // The server gate is the backstop: if mintToken denies a credential with 403
+  // CONSENT_REQUIRED (the UI was bypassed or consent went stale), re-open the
+  // dialog by re-reading the required-consent determination and allowing a retry.
+  useEffect(() => {
+    if (mintCode === 'CONSENT_REQUIRED') {
+      started.current = false;
+      void consent.refetch();
+    }
+    // Re-run only when the mint error code changes.
+  }, [mintCode]);
 
   function chooseLayout(next: Layout): void {
     setLayout(next);
@@ -171,6 +197,22 @@ export function SessionRoomPage() {
       <main>
         <h1>{t('session.room.title')}</h1>
         <p role="alert" aria-live="assertive">{t('session.room.notAdmitted')}</p>
+      </main>
+    );
+  }
+
+  // Consent gate (feature 012, US1): while required consent is outstanding (or the
+  // server gate denied the credential with CONSENT_REQUIRED), block on the
+  // non-dismissable pre-join consent dialog before any media is requested.
+  if (consentBlocked && credential === null) {
+    return (
+      <main>
+        <h1>{t('session.room.title')}</h1>
+        <ConsentDialog
+          meetingId={mid}
+          sessionToken={sessionToken}
+          onAllSatisfied={() => void consent.refetch()}
+        />
       </main>
     );
   }
@@ -262,6 +304,10 @@ export function SessionRoomPage() {
           canManage={isHost}
           enabled={credential !== null}
         />
+        {/* In-session consent withdrawal (feature 012, US4, DPDP) — the subject may
+            withdraw consent for any policy they have accepted; it applies going
+            forward (the prior acceptance is retained) and blocks new gated actions. */}
+        <ConsentWithdraw meetingId={mid} sessionToken={sessionToken} />
         <button type="button" aria-pressed={micMuted} onClick={toggleMute}>
           {micMuted ? t('session.controls.unmute') : t('session.controls.mute')}
         </button>

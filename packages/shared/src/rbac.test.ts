@@ -95,6 +95,12 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // follows meeting-creation rights (meeting:create), not template:read.
   'template:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'template:manage': ['OWNER', 'ADMIN'],
+  // Feature 012 — consent, notices & acknowledgments. consent:read (catalog /
+  // acceptances read) is mapped to the compliance roles; the AUDITOR holds it
+  // read-only. consent:manage (author/version/retire / on-behalf withdrawal /
+  // erasure) is Owner/Admin only (least privilege + MFA-gated).
+  'consent:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'consent:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -388,5 +394,43 @@ describe('Template permissions (feature 011, C7)', () => {
 
   it('template:manage is a MUTATING permission', () => {
     expect(MUTATING_PERMISSIONS.has('template:manage')).toBe(true);
+  });
+});
+
+describe('Consent permissions (feature 012, contracts/policies-admin.md)', () => {
+  it('consent:read + consent:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('consent:read');
+    expect(PERMISSIONS).toContain('consent:manage');
+  });
+
+  it('consent:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'consent:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'consent:read')).toBe(false);
+    }
+  });
+
+  it('consent:read is a READ — absent from MUTATING (AUDITOR stays read-only, SC-007)', () => {
+    expect(MUTATING_PERMISSIONS.has('consent:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('consent:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('consent:manage is held by {OWNER, ADMIN} only (least privilege) — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'consent:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'consent:manage')).toBe(false);
+    }
+  });
+
+  it('consent:manage is MUTATING + PRIVILEGED (Owner/Admin org mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('consent:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('consent:manage')).toBe(true);
   });
 });

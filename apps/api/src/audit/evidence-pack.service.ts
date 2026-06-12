@@ -69,6 +69,12 @@ export class EvidencePackService {
     // (FR-026). Facts only — never file content.
     const fileAccess = await this.composeFileAccess(keys.meetingRef);
 
+    // (3b) Consent decisions for this session (feature 012) — composed from the
+    // append-only ConsentRecord rows for the session's meeting (mirrors composeFileAccess).
+    // The pack SHAPE is unchanged (the consent field already existed); only its population
+    // is added (FR-023/SC-006). Facts only — never the notice body.
+    const consent = await this.composeConsent(keys.meetingRef);
+
     // (4) The chain-verification result for the org's chain (a break is
     // surfaced here, not swallowed — FR-027).
     const verification = await this.chain.verify(
@@ -85,10 +91,34 @@ export class EvidencePackService {
       timeline: timelineItems,
       recording: { items: recordingItems },
       fileAccess,
-      // (5) The 012 consent seam — present-but-empty until 012 lands (FR-026).
-      consent: [],
+      // (5) The 012 consent seam — populated from the session's ConsentRecord rows
+      // (composeConsent), redacted by the viewer profile, tenant-scoped (FR-023/SC-006).
+      consent,
       verification,
     };
+  }
+
+  /**
+   * Composes feature 012's ConsentRecord rows for the session's meeting into the pack's
+   * consent section (facts only — consentRef + outcome/decision + actor + timestamp, never
+   * the notice body; FR-023). Reads via the tenant client (the 008/010 precedent — the pack
+   * already reaches into feature tables). An empty meeting (no consent) yields []. Tenant-
+   * scoped (another org's rows never appear). The pack already NOT_FOUNDs a foreign session.
+   */
+  private async composeConsent(
+    meetingRef: string | null,
+  ): Promise<EvidencePackResponseDto['consent']> {
+    if (meetingRef === null) return [];
+    const records = await this.tenantPrisma.tenant.consentRecord.findMany({
+      where: { meetingId: meetingRef },
+      orderBy: { createdAt: 'asc' },
+    });
+    return records.map((r) => ({
+      consentRef: r.id,
+      outcome: r.decision,
+      actor: this.recordingActor(r.actorType, r.actorAccountId, r.actorGuestId),
+      createdAt: r.createdAt.toISOString(),
+    }));
   }
 
   /**

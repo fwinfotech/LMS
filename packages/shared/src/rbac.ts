@@ -68,6 +68,9 @@ export const PERMISSIONS = [
   // Feature 011 — niche workflow templates (contracts/templates-admin.md, C7).
   'template:read', // admin catalog / get read — Owner/Admin/Auditor; non-mutating
   'template:manage', // create/clone/edit/archive — Owner/Admin only; mutating
+  // Feature 012 — consent, notices & acknowledgments (contracts/policies-admin.md).
+  'consent:read', // policy catalog / acceptances view+export — Owner/Admin/Auditor; non-mutating
+  'consent:manage', // author/version/retire / on-behalf withdrawal / erasure — Owner/Admin only; mutating + privileged
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -117,6 +120,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'file:read',
     'template:read',
     'template:manage',
+    'consent:read',
+    'consent:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -150,6 +155,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'file:read',
     'template:read',
     'template:manage',
+    'consent:read',
+    'consent:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -209,6 +216,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // read-only; NOT a mutating permission (preserving the FR-014 invariant). The
     // AUDITOR does NOT hold template:manage (clone/edit/archive are Owner/Admin only).
     'template:read',
+    // consent:read is a READ (the policy catalog / acceptances view+export) — the
+    // AUDITOR holds it read-only; NOT a mutating permission (FR-024 invariant). The
+    // AUDITOR does NOT hold consent:manage (author/version/retire/withdraw are
+    // Owner/Admin only — SC-007).
+    'consent:read',
   ]),
 };
 
@@ -243,6 +255,9 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // Feature 011 — managing org templates mutates org state (clone/edit/archive).
   // template:read is intentionally ABSENT (the Auditor read-only invariant).
   'template:manage',
+  // Feature 012 — managing consent policies / on-behalf withdrawal / erasure mutates
+  // org state. consent:read is intentionally ABSENT (the Auditor read-only invariant).
+  'consent:manage',
 ]);
 
 /**
@@ -268,6 +283,9 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Feature 011 — managing org templates is an Owner/Admin-only org mutation, so
     // it is MFA-gated like the other privileged rows (a compliance posture change).
     'template:manage',
+    // Feature 012 — managing consent policies / acting on a verified data-principal
+    // request is an Owner/Admin-only org mutation, MFA-gated like the privileged rows.
+    'consent:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

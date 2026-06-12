@@ -19,6 +19,9 @@ import { AdminRecordingsPage } from './pages/recordings';
 import { AdminFilesPage } from './pages/files';
 import { TemplatesCatalogPage } from './pages/templates';
 import { TemplateEditorPage } from './pages/templates/editor';
+import { ConsentPoliciesPage } from './pages/consent';
+import { ConsentPolicyEditorPage } from './pages/consent/editor';
+import { ConsentAcceptancesPage } from './pages/consent/acceptances';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -54,6 +57,13 @@ export function App() {
           <Route path="/files" element={<AdminFilesPage />} />
           <Route path="/templates" element={<TemplatesCatalogPage />} />
           <Route path="/templates/:id" element={<TemplateEditorPage />} />
+          <Route path="/consent" element={<ConsentPoliciesPage />} />
+          <Route path="/consent/new" element={<ConsentPolicyEditorPage />} />
+          <Route path="/consent/:id" element={<ConsentPolicyEditorPage />} />
+          <Route
+            path="/consent/:id/acceptances"
+            element={<ConsentAcceptancesPage />}
+          />
           <Route path="/delegations" element={<DelegationsPage />} />
         </Routes>
       </BrowserRouter>

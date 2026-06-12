@@ -64,6 +64,13 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // scoped raw client (the 004/006/008/010 split).
   'MeetingTemplate',
   'MeetingRequiredStep',
+  // Feature 012 — consent, notices & acknowledgments (Article VII). The admin policy
+  // catalog/version surface + the consent-evidence read auto-scope through the
+  // request-scoped tenant client; the join/recording/file/template gate evaluators use
+  // the org-claim-scoped raw client (the 004/006/008/010/011 split).
+  'ConsentPolicy',
+  'ConsentPolicyVersion',
+  'ConsentRecord',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

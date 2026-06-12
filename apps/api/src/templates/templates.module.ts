@@ -11,6 +11,8 @@ import {
   AllowAfterNoticeTemplateConsentGateAdapter,
   TEMPLATE_CONSENT_GATE_PORT,
 } from './consent-gate.port.js';
+import { ConsentModule } from '../consent/consent.module.js';
+import { TemplateConsentGateAdapter } from '../consent/template-consent-gate.adapter.js';
 import { MeetingSelectionRegistry } from './meeting-selection.registry.js';
 import { MeetingTemplateResolver } from './meeting-template.resolver.js';
 import { TemplateRequiredStepGateAdapter } from './required-step-gate.adapter.js';
@@ -46,7 +48,11 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
  * meeting create commits — keeping meetings.service.ts unchanged.
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule],
+  // Feature 012 (T051) — TemplatesModule imports ConsentModule to repoint the
+  // TEMPLATE_CONSENT_GATE_PORT binding to the consent-owned TemplateConsentGateAdapter
+  // (the consuming-imports-owner direction; ConsentModule does NOT import TemplatesModule —
+  // the adapter reads via the raw client, no cycle). required-steps.service.ts is UNCHANGED.
+  imports: [AuthModule, RbacModule, AuditModule, ConsentModule],
   controllers: [TemplatesAdminController, RequiredStepsController],
   providers: [
     // The real 002 port + the post-create selection bridge.
@@ -57,10 +63,12 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
     { provide: APP_INTERCEPTOR, useClass: TemplateSelectionInterceptor },
     // The required-step gate + the public satisfy/list surface.
     RequiredStepsService,
-    {
-      provide: TEMPLATE_CONSENT_GATE_PORT,
-      useClass: AllowAfterNoticeTemplateConsentGateAdapter,
-    },
+    // Feature 012 (T051) — the 011 stub→real replacement: a CONSENT required step is now
+    // SATISFIED only on a genuine acceptance (was always ALLOWED). The no-policy /
+    // no-CONSENT-step path stays ALLOWED. The safe default is retained as the documented
+    // fallback for the no-required-consent path.
+    { provide: TEMPLATE_CONSENT_GATE_PORT, useExisting: TemplateConsentGateAdapter },
+    AllowAfterNoticeTemplateConsentGateAdapter,
     TemplateRequiredStepGateAdapter,
     // The three meeting-keyed adapters (005/006/008) + their port bindings — exported
     // so the consuming modules repoint to them.

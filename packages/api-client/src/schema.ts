@@ -724,6 +724,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/consent-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org consent-policy catalog — consent:read */
+        get: operations["ConsentAdminController_list"];
+        put?: never;
+        /** Author a consent policy (+ its v1) — consent:manage */
+        post: operations["ConsentAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one policy + all versions — consent:read */
+        get: operations["ConsentAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a new version (monotonic) — consent:manage */
+        post: operations["ConsentAdminController_publishVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a policy (idempotent) — consent:manage */
+        post: operations["ConsentAdminController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Acceptances by version (newest-first) — consent:read */
+        get: operations["ConsentAdminController_acceptances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/acceptances/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export acceptances (CSV/JSON) — consent:read, read-only */
+        get: operations["ConsentAdminController_exportAcceptances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw on behalf (verified request) — consent:manage */
+        post: operations["ConsentAdminController_withdrawOnBehalf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-erasure-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a data-principal erasure request (routed to 014/010 seam) — consent:manage */
+        post: operations["ConsentAdminController_recordErasureRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/consent/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The meeting's required consent notices for me — not audited */
+        get: operations["ConsentSessionController_required"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/consent/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a required notice (immutable ACCEPT) — consent.accepted */
+        post: operations["ConsentSessionController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/consent/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline a required notice (held in lobby) — consent.declined */
+        post: operations["ConsentSessionController_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/consent/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw own consent (immutable WITHDRAW) — consent.withdrawn */
+        post: operations["ConsentSessionController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -3072,6 +3277,252 @@ export interface components {
             /** Format: uuid */
             meetingId: string;
             steps: components["schemas"]["MeetingRequiredStepDto"][];
+        };
+        ConsentVersionInputDto: {
+            /** @description Monotonic; must be 1 on create, strictly greater on publish */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When this version becomes governing (may be future-dated)
+             */
+            effectiveFrom: string;
+            /** @description The niche-aware base body i18n key */
+            bodyI18nKey: string;
+            /** @description Org-authored body overrides per locale; >=1 localization required */
+            bodyByLocale?: {
+                [key: string]: string;
+            } | null;
+            /** @description The affirmative acknowledgment label i18n key */
+            acknowledgmentLabelI18nKey: string;
+        };
+        CreateConsentPolicyDto: {
+            /** @description Stable logical key (unique per org); templates reference it */
+            key: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            /**
+             * @description null = all audiences
+             * @enum {string|null}
+             */
+            audienceRole?: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR" | null;
+            name: string;
+            description?: string;
+            version: components["schemas"]["ConsentVersionInputDto"];
+        };
+        ConsentVersionDto: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** Format: date-time */
+            effectiveFrom: string;
+            bodyI18nKey: string;
+            bodyByLocale: {
+                [key: string]: string;
+            } | null;
+            acknowledgmentLabelI18nKey: string;
+            /** Format: uuid */
+            publishedByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConsentPolicyDetailDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            /** @enum {string|null} */
+            audienceRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR" | null;
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "RETIRED";
+            /** Format: uuid */
+            createdByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            versions: components["schemas"]["ConsentVersionDto"][];
+        };
+        ConsentPolicySummaryDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            /** @enum {string|null} */
+            audienceRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR" | null;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "RETIRED";
+            /** @description The greatest published version, or null */
+            latestVersion: number | null;
+            /** Format: date-time */
+            latestEffectiveFrom: string | null;
+            /** @description The currently-effective version (effectiveFrom <= now), or null */
+            currentlyEffectiveVersion: number | null;
+        };
+        ConsentPolicyListDto: {
+            policies: components["schemas"]["ConsentPolicySummaryDto"][];
+        };
+        PublishConsentVersionDto: {
+            /** @description Monotonic; must be 1 on create, strictly greater on publish */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When this version becomes governing (may be future-dated)
+             */
+            effectiveFrom: string;
+            /** @description The niche-aware base body i18n key */
+            bodyI18nKey: string;
+            /** @description Org-authored body overrides per locale; >=1 localization required */
+            bodyByLocale?: {
+                [key: string]: string;
+            } | null;
+            /** @description The affirmative acknowledgment label i18n key */
+            acknowledgmentLabelI18nKey: string;
+        };
+        ConsentPartyDto: {
+            /** @enum {string} */
+            type: "ACCOUNT" | "GUEST" | "SYSTEM";
+            /** Format: uuid */
+            accountId?: string;
+            /** Format: uuid */
+            guestId?: string;
+        };
+        ConsentAcceptanceItemDto: {
+            /** Format: uuid */
+            recordId: string;
+            /** Format: uuid */
+            policyId: string;
+            policyKey: string;
+            /** @description The EXACT version (auditor can tell v1 from v2) */
+            version: number;
+            /** @enum {string} */
+            decision: "ACCEPT" | "DECLINE" | "WITHDRAW";
+            subject: components["schemas"]["ConsentPartyDto"];
+            actor: components["schemas"]["ConsentPartyDto"];
+            onBehalfBasis: string | null;
+            relationship: string | null;
+            /** Format: uuid */
+            meetingId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConsentAcceptanceListDto: {
+            items: components["schemas"]["ConsentAcceptanceItemDto"][];
+            nextCursor: string | null;
+        };
+        AdminWithdrawConsentDto: {
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            /**
+             * Format: uuid
+             * @description Set when subjectType=ACCOUNT
+             */
+            subjectAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Set when subjectType=GUEST
+             */
+            subjectGuestId?: string;
+            /** @description PII-free basis, e.g. VERIFIED_DATA_PRINCIPAL_REQUEST */
+            onBehalfBasis: string;
+            /** @description Guardian/third-party relationship (V1/V2); null for an Admin-on-behalf */
+            relationship?: string | null;
+            correlationId?: string;
+        };
+        ConsentDecisionResultDto: {
+            /** Format: uuid */
+            recordId: string;
+            /** @enum {string} */
+            decision: "ACCEPT" | "DECLINE" | "WITHDRAW";
+            /** Format: uuid */
+            policyId: string;
+            version: number;
+            subjectKey: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description true ⇒ consent no longer blocks the join */
+            allSatisfied: boolean;
+        };
+        ConsentErasureRequestDto: {
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            /** Format: uuid */
+            subjectAccountId?: string;
+            /** Format: uuid */
+            subjectGuestId?: string;
+            /** @description Optional PII-free reason */
+            reason?: string;
+            correlationId?: string;
+        };
+        ErasureRequestResultDto: {
+            /** Format: uuid */
+            requestId: string;
+            subjectKey: string;
+            /** @enum {string} */
+            routedTo: "retention_erasure_seam";
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        RequiredConsentItemDto: {
+            /** Format: uuid */
+            policyId: string;
+            policyKey: string;
+            /** @enum {string} */
+            vertical: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            /**
+             * Format: uuid
+             * @description The currently-effective version id to accept
+             */
+            requiredVersionId: string;
+            /** @description The currently-effective version number */
+            version: number;
+            /** @description The niche-aware base body i18n key */
+            bodyI18nKey: string;
+            /** @description Org-authored body overrides per locale (else render the i18n key) */
+            bodyByLocale: {
+                [key: string]: string;
+            } | null;
+            acknowledgmentLabelI18nKey: string;
+            /** @enum {string} */
+            standing: "REQUIRED" | "ACCEPTED";
+        };
+        RequiredConsentDto: {
+            /** Format: uuid */
+            meetingId: string;
+            items: components["schemas"]["RequiredConsentItemDto"][];
+            /** @description true ⇒ consent does not block this person's join */
+            allSatisfied: boolean;
+        };
+        AcceptConsentDto: {
+            /** @description The 002 guest_session/meeting_host token */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description MUST be the currently-effective version (a stale id → 409)
+             */
+            policyVersionId: string;
+            /** @description Falls back to x-correlation-id */
+            correlationId?: string;
+        };
+        DeclineConsentDto: {
+            sessionToken: string;
+            /** Format: uuid */
+            policyVersionId: string;
+            /** @description Optional PII-free decline reason */
+            reason?: string;
+            correlationId?: string;
+        };
+        WithdrawConsentDto: {
+            /** @description The 002 guest_session/meeting_host token */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description The policy to withdraw standing consent for
+             */
+            policyId: string;
+            correlationId?: string;
         };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
@@ -5842,6 +6293,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequiredStepListDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_list: {
+        parameters: {
+            query?: {
+                status?: "ACTIVE" | "RETIRED";
+                vertical?: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPolicyListDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConsentPolicyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPolicyDetailDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPolicyDetailDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_publishVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishConsentVersionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPolicyDetailDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPolicyDetailDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_acceptances: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                version?: number;
+                decision?: "ACCEPT" | "DECLINE" | "WITHDRAW";
+                subjectKey?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentAcceptanceListDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_exportAcceptances: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentAcceptanceListDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_withdrawOnBehalf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminWithdrawConsentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentDecisionResultDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_recordErasureRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentErasureRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasureRequestResultDto"];
+                };
+            };
+        };
+    };
+    ConsentSessionController_required: {
+        parameters: {
+            query?: {
+                sessionToken?: string;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequiredConsentDto"];
+                };
+            };
+        };
+    };
+    ConsentSessionController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptConsentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentDecisionResultDto"];
+                };
+            };
+        };
+    };
+    ConsentSessionController_decline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineConsentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentDecisionResultDto"];
+                };
+            };
+        };
+    };
+    ConsentSessionController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawConsentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentDecisionResultDto"];
                 };
             };
         };
