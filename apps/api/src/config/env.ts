@@ -224,6 +224,17 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // --- Attendance & participation tracking (feature 013, FR-007/FR-012/R2) -----
+  /**
+   * The safe-default min-minutes completion rule when no template/org rule is set
+   * (FR-012). 0 = "present if any presence" (the documented SAFE_DEFAULT_ANY_PRESENCE
+   * verdict) — every session has a defined verdict.
+   */
+  ATTENDANCE_DEFAULT_MIN_MINUTES: z.coerce.number().int().min(0).default(0),
+  /** Late-join grace (seconds) past the session start before the lateJoin flag is set (FR-007). */
+  ATTENDANCE_LATE_JOIN_GRACE_SEC: z.coerce.number().int().min(0).default(300),
+  /** Early-leave margin (seconds) before the session end below which earlyLeave is set (FR-007). */
+  ATTENDANCE_EARLY_LEAVE_MARGIN_SEC: z.coerce.number().int().min(0).default(300),
 });
 
 export interface ApiEnv {
@@ -273,6 +284,9 @@ export interface ApiEnv {
   readonly fileAllowedMimeTypes: readonly string[];
   readonly fileRetentionDefaultDays: number;
   readonly fileRetentionSweepEnabled: boolean;
+  readonly attendanceDefaultMinMinutes: number;
+  readonly attendanceLateJoinGraceSec: number;
+  readonly attendanceEarlyLeaveMarginSec: number;
 }
 
 /** Injection token for the validated environment. */
@@ -352,6 +366,9 @@ export function loadApiEnv(): ApiEnv {
     fileAllowedMimeTypes: env.FILE_ALLOWED_MIME_TYPES,
     fileRetentionDefaultDays: env.FILE_RETENTION_DEFAULT_DAYS,
     fileRetentionSweepEnabled: env.FILE_RETENTION_SWEEP_ENABLED,
+    attendanceDefaultMinMinutes: env.ATTENDANCE_DEFAULT_MIN_MINUTES,
+    attendanceLateJoinGraceSec: env.ATTENDANCE_LATE_JOIN_GRACE_SEC,
+    attendanceEarlyLeaveMarginSec: env.ATTENDANCE_EARLY_LEAVE_MARGIN_SEC,
   };
   return cached;
 }

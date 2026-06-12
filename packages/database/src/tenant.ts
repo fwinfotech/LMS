@@ -71,6 +71,15 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'ConsentPolicy',
   'ConsentPolicyVersion',
   'ConsentRecord',
+  // Feature 013 — attendance & participation tracking (Article VII). The admin report /
+  // override / export / certificate surfaces auto-scope through the request-scoped tenant
+  // client; the derivation/segment-recorder/verdict-adapter/public-verify paths use the
+  // raw global client (the 004/006/008/010/011/012 split — derivation is session-scoped,
+  // the public verify is token-bounded by construction).
+  'AttendanceSegment',
+  'AttendanceRecord',
+  'Certificate',
+  'AttendanceExport',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

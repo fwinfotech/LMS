@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { correlationId } from '@repo/shared';
 import { AccountsModule } from './accounts/accounts.module.js';
+import { AttendanceModule } from './attendance/attendance.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
@@ -137,6 +138,9 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 012 — consent, notices & acknowledgments. Owns consent; supplies the real
     // verdicts behind the four gate seams (008/010/011 + the additive 004 join seam).
     ConsentModule,
+    // Feature 013 — attendance & participation tracking. Owns attendance/certificates;
+    // fills the 004 presence-segment seam + the 011 attendance/certificate verdict seam.
+    AttendanceModule,
     HealthModule,
   ],
   providers: [

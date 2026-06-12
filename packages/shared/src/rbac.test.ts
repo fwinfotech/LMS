@@ -101,6 +101,13 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // erasure) is Owner/Admin only (least privilege + MFA-gated).
   'consent:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'consent:manage': ['OWNER', 'ADMIN'],
+  // Feature 013 — attendance & participation tracking. attendance:read (report /
+  // export / certificate list) is mapped to the compliance roles AND the Host
+  // (own-scope at the service layer); the AUDITOR holds it read-only. attendance:manage
+  // (finalize / override / issue / revoke) is Owner/Admin + Host (own-scope) — NOT the
+  // Auditor (read-only). Host own-scope is a service-layer gate, not a guard cell.
+  'attendance:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
+  'attendance:manage': ['OWNER', 'ADMIN', 'HOST'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -432,5 +439,43 @@ describe('Consent permissions (feature 012, contracts/policies-admin.md)', () =>
   it('consent:manage is MUTATING + PRIVILEGED (Owner/Admin org mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('consent:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('consent:manage')).toBe(true);
+  });
+});
+
+describe('Attendance permissions (feature 013, contracts/README.md)', () => {
+  it('attendance:read + attendance:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('attendance:read');
+    expect(PERMISSIONS).toContain('attendance:manage');
+  });
+
+  it('attendance:read is held by {OWNER, ADMIN, HOST, AUDITOR} but NOT Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'attendance:read')).toBe(true);
+    }
+    for (const role of ['ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'attendance:read')).toBe(false);
+    }
+  });
+
+  it('attendance:read is a READ — absent from MUTATING (AUDITOR stays read-only, SC-014)', () => {
+    expect(MUTATING_PERMISSIONS.has('attendance:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('attendance:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('attendance:manage is held by {OWNER, ADMIN, HOST} (Host own-scope) — NOT Auditor', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'attendance:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'attendance:manage')).toBe(false);
+    }
+  });
+
+  it('attendance:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the lobby:admit precedent)', () => {
+    expect(MUTATING_PERMISSIONS.has('attendance:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('attendance:manage')).toBe(false);
   });
 });

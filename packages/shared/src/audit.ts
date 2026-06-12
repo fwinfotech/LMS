@@ -390,6 +390,35 @@ export const CONSENT_ACTIONS = [
 
 export type ConsentAction = (typeof CONSENT_ACTIONS)[number];
 
+/**
+ * Feature 013 — attendance & participation tracking (data-model.md / spec FR-029,
+ * FR-031). Mirrors the CONSENT_ACTIONS / TEMPLATE_ACTIONS blocks: the typed
+ * constructors (api/src/audit/attendance-events.ts) carry FACTS/ids/labels/counts
+ * only — NEVER a raw verify token, secret, or content (FR-031/SC-012). Every
+ * attendance.* event flows through the UNCHANGED AuditRecorder (the live 009
+ * hash-chained store) and is hash-chained there.
+ *
+ * Trust-relevant / default-deny semantics: attendance.finalized records the
+ * server-authoritative finalize (counts in newValue, target MediaSession → 009
+ * timeline); attendance.overridden records a host's verdict override (old/new
+ * verdict, attributed); attendance.certificate_issued / certificate_revoked record
+ * the certificate lifecycle (ids/criteria only, NEVER the token); attendance.exported
+ * records evidence production (scope/format/rowCount); attendance.action_denied is the
+ * own-scope/state default-deny denial (a non-permitted RBAC attempt remains the
+ * standard access.denied, the 001/002 convention). The API recorder's runtime
+ * allowlist must include these (see audit-recorder.service.ts).
+ */
+export const ATTENDANCE_ACTIONS = [
+  'attendance.finalized',
+  'attendance.overridden',
+  'attendance.certificate_issued',
+  'attendance.certificate_revoked',
+  'attendance.exported',
+  'attendance.action_denied',
+] as const;
+
+export type AttendanceAction = (typeof ATTENDANCE_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -418,6 +447,7 @@ export interface AuditEventInput {
     | FileAction
     | TemplateAction
     | ConsentAction
+    | AttendanceAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

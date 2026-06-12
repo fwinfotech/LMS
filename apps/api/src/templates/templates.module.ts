@@ -11,6 +11,12 @@ import {
   AllowAfterNoticeTemplateConsentGateAdapter,
   TEMPLATE_CONSENT_GATE_PORT,
 } from './consent-gate.port.js';
+import {
+  ATTENDANCE_VERDICT_PORT,
+  RecordedAttendanceVerdictAdapter,
+} from './attendance-verdict.port.js';
+import { AttendanceModule } from '../attendance/attendance.module.js';
+import { AttendanceVerdictAdapter } from '../attendance/attendance-verdict.adapter.js';
 import { ConsentModule } from '../consent/consent.module.js';
 import { TemplateConsentGateAdapter } from '../consent/template-consent-gate.adapter.js';
 import { MeetingSelectionRegistry } from './meeting-selection.registry.js';
@@ -52,7 +58,11 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
   // TEMPLATE_CONSENT_GATE_PORT binding to the consent-owned TemplateConsentGateAdapter
   // (the consuming-imports-owner direction; ConsentModule does NOT import TemplatesModule —
   // the adapter reads via the raw client, no cycle). required-steps.service.ts is UNCHANGED.
-  imports: [AuthModule, RbacModule, AuditModule, ConsentModule],
+  // Feature 013 (T054) — TemplatesModule imports AttendanceModule to repoint the
+  // ATTENDANCE_VERDICT_PORT binding to the attendance-owned AttendanceVerdictAdapter (the
+  // same consuming-imports-owner direction; AttendanceModule does NOT import TemplatesModule —
+  // the adapter reads via the raw PRISMA, no cycle). required-steps.service.ts is UNCHANGED.
+  imports: [AuthModule, RbacModule, AuditModule, ConsentModule, AttendanceModule],
   controllers: [TemplatesAdminController, RequiredStepsController],
   providers: [
     // The real 002 port + the post-create selection bridge.
@@ -69,6 +79,13 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
     // fallback for the no-required-consent path.
     { provide: TEMPLATE_CONSENT_GATE_PORT, useExisting: TemplateConsentGateAdapter },
     AllowAfterNoticeTemplateConsentGateAdapter,
+    // Feature 013 (T054) — the ATTENDANCE/CERTIFICATE verdict seam, repointed to the real
+    // attendance-owned AttendanceVerdictAdapter (ALLOWED only once finalized / issued; the
+    // ConsentModule→Templates TEMPLATE_CONSENT_GATE_PORT precedent). RequiredStepsService /
+    // MeetingRequiredStep are UNCHANGED (Article XI). The safe-default
+    // RecordedAttendanceVerdictAdapter is retained as the documented no-engine fallback.
+    { provide: ATTENDANCE_VERDICT_PORT, useExisting: AttendanceVerdictAdapter },
+    RecordedAttendanceVerdictAdapter,
     TemplateRequiredStepGateAdapter,
     // The three meeting-keyed adapters (005/006/008) + their port bindings — exported
     // so the consuming modules repoint to them.

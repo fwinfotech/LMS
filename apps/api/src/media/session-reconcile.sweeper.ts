@@ -9,6 +9,10 @@ import {
   RECORDING_RESOLVE_PORT,
   type RecordingResolvePort,
 } from './recording-resolve.port.js';
+import {
+  PRESENCE_SEGMENT_PORT,
+  type PresenceSegmentPort,
+} from './presence-segment.port.js';
 import { ScreenShareService } from './screen-share.service.js';
 import {
   SESSION_REALTIME_PORT,
@@ -34,6 +38,8 @@ export class SessionReconcileSweeper {
     @Inject(SESSION_REALTIME_PORT) private readonly realtime: SessionRealtimePort,
     @Inject(RECORDING_RESOLVE_PORT)
     private readonly recordingResolve: RecordingResolvePort,
+    @Inject(PRESENCE_SEGMENT_PORT)
+    private readonly presenceSegments: PresenceSegmentPort,
     private readonly screenShare: ScreenShareService,
     private readonly logger: Logger,
   ) {}
@@ -52,7 +58,12 @@ export class SessionReconcileSweeper {
             AND "lastSeenAt" < ${cutoff}
           FOR UPDATE SKIP LOCKED`,
       );
-      const dropped: { id: string; meetingId: string; mediaSessionId: string }[] = [];
+      const dropped: {
+        id: string;
+        meetingId: string;
+        mediaSessionId: string;
+        resolvedIdentityKey: string;
+      }[] = [];
       for (const { id } of stale) {
         const row = await tx.participantMediaState.findUnique({
           where: { id },
@@ -77,10 +88,23 @@ export class SessionReconcileSweeper {
           id: row.id,
           meetingId: row.mediaSession.meetingId,
           mediaSessionId: row.mediaSessionId,
+          resolvedIdentityKey: row.resolvedIdentityKey,
         });
       }
       return dropped;
     });
+
+    // Feature 013 — close each dropped participant's open present interval (the
+    // segment-sum ledger; DROPPED close reason). No-op when no open segment exists.
+    // Done AFTER the reconcile transaction commits so the close reflects a real drop.
+    for (const d of reconciled) {
+      await this.presenceSegments.closeSegment({
+        mediaSessionId: d.mediaSessionId,
+        resolvedIdentityKey: d.resolvedIdentityKey,
+        endedAt: ranAt,
+        closeReason: 'DROPPED',
+      });
+    }
 
     // Group removals per meeting for the roster_reconciled delta, then end any
     // session whose last live participant is now gone.
