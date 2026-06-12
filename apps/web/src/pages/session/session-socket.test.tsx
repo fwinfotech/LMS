@@ -148,3 +148,33 @@ it('T070/SC-005: a chat:private delta (to the viewer\'s identity) surfaces in th
   handlers.get('chat:private')?.({ id: 'priv-1', scope: 'PRIVATE' });
   expect(spy).toHaveBeenCalledWith({ queryKey: ['session-chat'] });
 });
+
+it('T072/SC-013: each breakout delta reconciles the breakout-state + my-placement caches', async () => {
+  const { useSessionSocket } = await import('../../hooks/use-session-socket');
+  const client = new QueryClient();
+  const spy = vi.spyOn(client, 'invalidateQueries');
+
+  renderHook(
+    () => useSessionSocket({ meetingId: 'm1', token: 'tok' }),
+    { wrapper: wrapper(client) },
+  );
+  handlers.get('connect')?.();
+
+  // A state/layout delta → the panel + banner refetch the authoritative breakout
+  // state and my-placement (the socket is a hint; REST reconciles — FR-024).
+  for (const event of [
+    'session:breakout_state',
+    'session:breakout_moved',
+    'session:breakout_closing_warning',
+    'session:breakout_returned',
+  ] as const) {
+    spy.mockClear();
+    handlers.get(event)?.({ meetingId: 'm1' });
+    expect(spy, `${event} should invalidate the breakout-state cache`).toHaveBeenCalledWith({
+      queryKey: ['session-breakouts'],
+    });
+    expect(spy, `${event} should invalidate the my-placement cache`).toHaveBeenCalledWith({
+      queryKey: ['session-breakouts-me'],
+    });
+  }
+});

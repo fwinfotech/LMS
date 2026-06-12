@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   correlationId,
   SCREEN_SHARE_ACTIONS,
   toUserId,
   z,
   type AuditEventInput,
+  type BreakoutAction,
   type ChatAction,
   type ScreenShareAction,
 } from './index.js';
@@ -103,6 +105,49 @@ describe('CHAT_ACTIONS (feature 006, T011)', () => {
   it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
     for (const action of CHAT_ACTIONS) {
       const a: ChatAction = action;
+      const event: AuditEventInput = {
+        actorType: 'SYSTEM',
+        action: a,
+        correlationId: correlationId(),
+      };
+      expect(event.action).toBe(action);
+    }
+  });
+});
+
+describe('BREAKOUT_ACTIONS (feature 007, T011)', () => {
+  it('contains exactly the 13 expected breakout action strings', () => {
+    expect([...BREAKOUT_ACTIONS]).toEqual([
+      'breakout.opened',
+      'breakout.closed',
+      'breakout.room_created',
+      'breakout.assigned',
+      'breakout.moved',
+      'breakout.returned_all',
+      'breakout.auto_assigned',
+      'breakout.timer_set',
+      'breakout.timer_extended',
+      'breakout.timer_expired',
+      'breakout.observer_joined',
+      'breakout.observer_left',
+      'breakout.action_denied',
+    ]);
+    expect(new Set(BREAKOUT_ACTIONS).size).toBe(BREAKOUT_ACTIONS.length);
+  });
+
+  it('does NOT contain breakout.read (a self-read is not trust-relevant — the 004/006 convention)', () => {
+    expect([...BREAKOUT_ACTIONS]).not.toContain('breakout.read');
+  });
+
+  it('contains the three SYSTEM-or-denial actions (timer_expired, returned_all, action_denied)', () => {
+    expect([...BREAKOUT_ACTIONS]).toContain('breakout.timer_expired');
+    expect([...BREAKOUT_ACTIONS]).toContain('breakout.returned_all');
+    expect([...BREAKOUT_ACTIONS]).toContain('breakout.action_denied');
+  });
+
+  it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
+    for (const action of BREAKOUT_ACTIONS) {
+      const a: BreakoutAction = action;
       const event: AuditEventInput = {
         actorType: 'SYSTEM',
         action: a,

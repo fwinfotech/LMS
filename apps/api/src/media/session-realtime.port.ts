@@ -1,4 +1,8 @@
 import type {
+  BreakoutClosingWarningPayload,
+  BreakoutMovedPayload,
+  BreakoutReturnedPayload,
+  BreakoutStateDelta,
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
@@ -71,6 +75,36 @@ export interface SessionRealtimePort {
     meetingId: string,
     recipientKeys: readonly string[] | null,
     payload: ChatDeletedPayload,
+  ): void;
+  // --- Feature 007 — breakout push events (breakout-realtime.md) --------------
+  /**
+   * The committed breakout layout → the whole room; the `membershipMap` ONLY on
+   * the `:staff` copy (host detail, never the public channel, FR-015).
+   */
+  breakoutState(meetingId: string, delta: BreakoutStateDelta): void;
+  /**
+   * A participant/observer was placed/moved → the affected identity room ONLY (a
+   * non-member never receives the frame; the credential is NEVER on the socket).
+   */
+  breakoutMoved(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutMovedPayload,
+  ): void;
+  /** The closing-warning before a timed auto-return → the members' identity rooms. */
+  breakoutClosingWarning(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutClosingWarningPayload,
+  ): void;
+  /**
+   * Everyone returned to main. `identityKeys` null ⇒ whole-room layout flip; a
+   * non-null list ⇒ those returned members' identity rooms only.
+   */
+  breakoutReturned(
+    meetingId: string,
+    identityKeys: readonly string[] | null,
+    payload: BreakoutReturnedPayload,
   ): void;
 }
 

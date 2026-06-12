@@ -5,6 +5,7 @@ import { apiBaseUrl } from './use-auth';
 import { sessionQueryKeys } from './use-session-room';
 import { shareQueryKeys } from './use-screen-share';
 import { chatQueryKeys } from './use-chat';
+import { breakoutQueryKeys } from './use-breakouts';
 
 /**
  * T077/T053 — session real-time push hook (R8/R12, US1–US4). A thin
@@ -58,6 +59,23 @@ const CHAT_DELTA_EVENTS = [
   'chat:deleted',
 ] as const;
 
+/**
+ * The four breakout push events (feature 007, push-only — not in the OpenAPI
+ * contract). Each invalidates the breakout-state + my-placement queries so the
+ * room/panel/banner refetch the authoritative `GET /session/:meetingId/breakouts`
+ * + `GET …/breakouts/me` (the socket is a push hint; REST reconciles, FR-024). On
+ * `session:breakout_moved`/`session:breakout_returned` the participant refetches
+ * `GET …/breakouts/me` to obtain the TARGET-ROOM credential (the token is never on
+ * the socket) and the banner drives the `lib/livekit` room switch from that read.
+ * `session:breakout_state` carries the membership map only on the `:staff` copy.
+ */
+const BREAKOUT_DELTA_EVENTS = [
+  'session:breakout_state',
+  'session:breakout_moved',
+  'session:breakout_closing_warning',
+  'session:breakout_returned',
+] as const;
+
 export interface SessionSocketOptions {
   meetingId: string | null;
   /** The session/access token for the handshake. */
@@ -95,6 +113,13 @@ export function useSessionSocket({
     const invalidateChat = (): void => {
       void queryClient.invalidateQueries({ queryKey: [chatQueryKeys.chat] });
     };
+    // A breakout delta reconciles the breakout-state + my-placement queries (the
+    // host panel + the participant banner; the banner then reads the target-room
+    // credential from my-placement and switches rooms via lib/livekit).
+    const invalidateBreakout = (): void => {
+      void queryClient.invalidateQueries({ queryKey: [breakoutQueryKeys.state] });
+      void queryClient.invalidateQueries({ queryKey: [breakoutQueryKeys.me] });
+    };
 
     socket.on('connect', () => {
       socket.emit('session:subscribe', { meetingId });
@@ -107,6 +132,9 @@ export function useSessionSocket({
     }
     for (const event of CHAT_DELTA_EVENTS) {
       socket.on(event, invalidateChat);
+    }
+    for (const event of BREAKOUT_DELTA_EVENTS) {
+      socket.on(event, invalidateBreakout);
     }
 
     const heartbeat = setInterval(() => {

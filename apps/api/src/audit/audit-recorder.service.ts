@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import {
+  BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   LOBBY_ACTIONS,
@@ -23,6 +24,7 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   ...MEDIA_ACTIONS,
   ...SCREEN_SHARE_ACTIONS,
   ...CHAT_ACTIONS,
+  ...BREAKOUT_ACTIONS,
 ]);
 
 /**

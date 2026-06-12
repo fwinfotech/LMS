@@ -14,6 +14,10 @@ import { TokenService } from '../auth/token.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
 import type {
+  BreakoutClosingWarningPayload,
+  BreakoutMovedPayload,
+  BreakoutReturnedPayload,
+  BreakoutStateDelta,
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
@@ -203,6 +207,65 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
     }
     for (const key of recipientKeys) {
       this.emit(identityRoom(meetingId, key), 'chat:deleted', payload);
+    }
+  }
+
+  // --- Feature 007 — breakout push events (breakout-realtime.md) --------------
+
+  /**
+   * The breakout layout → the whole room (no membership map on the public channel,
+   * FR-015) PLUS a copy carrying the membershipMap to the STAFF room only.
+   */
+  breakoutState(meetingId: string, delta: BreakoutStateDelta): void {
+    const { membershipMap, ...publicDelta } = delta;
+    this.emit(sessionRoom(meetingId), 'session:breakout_state', publicDelta);
+    if (membershipMap !== undefined) {
+      this.emit(staffRoom(meetingId), 'session:breakout_state', delta);
+    }
+  }
+  /** A move/assign/observe → the affected participant/observer's identity room ONLY. */
+  breakoutMoved(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutMovedPayload,
+  ): void {
+    for (const key of identityKeys) {
+      this.emit(identityRoom(meetingId, key), 'session:breakout_moved', payload);
+    }
+  }
+  /** The closing-warning → the members' identity rooms. */
+  breakoutClosingWarning(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutClosingWarningPayload,
+  ): void {
+    for (const key of identityKeys) {
+      this.emit(
+        identityRoom(meetingId, key),
+        'session:breakout_closing_warning',
+        payload,
+      );
+    }
+  }
+  /**
+   * Everyone returned. `identityKeys` null ⇒ a whole-room layout flip; a non-null
+   * list ⇒ those returned members' identity rooms only.
+   */
+  breakoutReturned(
+    meetingId: string,
+    identityKeys: readonly string[] | null,
+    payload: BreakoutReturnedPayload,
+  ): void {
+    if (identityKeys === null) {
+      this.emit(sessionRoom(meetingId), 'session:breakout_returned', payload);
+      return;
+    }
+    for (const key of identityKeys) {
+      this.emit(
+        identityRoom(meetingId, key),
+        'session:breakout_returned',
+        payload,
+      );
     }
   }
 

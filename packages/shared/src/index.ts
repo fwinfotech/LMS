@@ -35,11 +35,13 @@ export {
   type Permission,
 } from './rbac.js';
 export {
+  BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
+  type BreakoutAction,
   type ChatAction,
   type LobbyAction,
   type MediaAction,

@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  BreakoutClosingWarningPayload,
+  BreakoutMovedPayload,
+  BreakoutReturnedPayload,
+  BreakoutStateDelta,
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
@@ -70,6 +74,24 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
     recipientKeys: readonly string[] | null;
     payload: ChatDeletedPayload;
   }[] = [];
+  // Feature 007 — breakout push captures (per-identity recipient keys recorded so
+  // confidentiality tests can assert a non-member identity key never received a frame).
+  readonly breakoutStates: { meetingId: string; delta: BreakoutStateDelta }[] = [];
+  readonly breakoutMoves: {
+    meetingId: string;
+    identityKeys: readonly string[];
+    payload: BreakoutMovedPayload;
+  }[] = [];
+  readonly breakoutClosingWarnings: {
+    meetingId: string;
+    identityKeys: readonly string[];
+    payload: BreakoutClosingWarningPayload;
+  }[] = [];
+  readonly breakoutReturns: {
+    meetingId: string;
+    identityKeys: readonly string[] | null;
+    payload: BreakoutReturnedPayload;
+  }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -126,6 +148,30 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
     payload: ChatDeletedPayload,
   ): void {
     this.chatDeletes.push({ meetingId, recipientKeys, payload });
+  }
+  breakoutState(meetingId: string, delta: BreakoutStateDelta): void {
+    this.breakoutStates.push({ meetingId, delta });
+  }
+  breakoutMoved(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutMovedPayload,
+  ): void {
+    this.breakoutMoves.push({ meetingId, identityKeys, payload });
+  }
+  breakoutClosingWarning(
+    meetingId: string,
+    identityKeys: readonly string[],
+    payload: BreakoutClosingWarningPayload,
+  ): void {
+    this.breakoutClosingWarnings.push({ meetingId, identityKeys, payload });
+  }
+  breakoutReturned(
+    meetingId: string,
+    identityKeys: readonly string[] | null,
+    payload: BreakoutReturnedPayload,
+  ): void {
+    this.breakoutReturns.push({ meetingId, identityKeys, payload });
   }
 }
 

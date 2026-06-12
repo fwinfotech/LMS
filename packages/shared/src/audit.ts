@@ -195,6 +195,44 @@ export const CHAT_ACTIONS = [
 
 export type ChatAction = (typeof CHAT_ACTIONS)[number];
 
+/**
+ * Feature 007 — breakout rooms & session segmentation (data-model.md
+ * BreakoutEventType, contracts/errors.md "Audit linkage"). Every TRUST-RELEVANT
+ * breakout action is audited: the lifecycle (opened/closed, room created), the
+ * server-authoritative membership writes (assigned, moved source→target,
+ * auto-assigned with placements, returned-all manual + timer), the
+ * server-authoritative timer (set/extend/expire), the VISIBLE observer join/leave,
+ * and every DENIED control attempt (default-deny, FR-004).
+ *
+ * SYSTEM/denial semantics (made explicit for the recorder + the audit-coverage
+ * suite): a timer-driven auto-return emits `breakout.timer_expired` +
+ * `breakout.returned_all` + `breakout.closed` with `actorType=SYSTEM` — the actor
+ * is the server, not a participant (FR-021/FR-023); and every denied control emits
+ * `breakout.action_denied` (default-deny, FR-004). NOTE: a breakout `GET …/me`
+ * self-read is NOT an audit action (a self-read is not trust-relevant — the 004/006
+ * convention), so there is deliberately NO `breakout.read` entry. Records
+ * membership/actions, NEVER breakout content (FR-018). Emitted through the same
+ * {@link AuditPort}; the API recorder's runtime allowlist must include these (see
+ * audit-recorder.service.ts).
+ */
+export const BREAKOUT_ACTIONS = [
+  'breakout.opened',
+  'breakout.closed',
+  'breakout.room_created',
+  'breakout.assigned',
+  'breakout.moved',
+  'breakout.returned_all',
+  'breakout.auto_assigned',
+  'breakout.timer_set',
+  'breakout.timer_extended',
+  'breakout.timer_expired',
+  'breakout.observer_joined',
+  'breakout.observer_left',
+  'breakout.action_denied',
+] as const;
+
+export type BreakoutAction = (typeof BREAKOUT_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -217,7 +255,8 @@ export interface AuditEventInput {
     | LobbyAction
     | MediaAction
     | ScreenShareAction
-    | ChatAction;
+    | ChatAction
+    | BreakoutAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;

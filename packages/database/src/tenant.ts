@@ -42,6 +42,11 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'ChatMessage',
   'ChatMessageRecipient',
   'ChatModerationEvent',
+  // Feature 007 — breakout rooms & session segmentation (Article VII).
+  'BreakoutSession',
+  'BreakoutRoom',
+  'BreakoutMembership',
+  'BreakoutEvent',
 ]);
 
 /**
