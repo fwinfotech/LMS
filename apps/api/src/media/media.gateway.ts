@@ -22,6 +22,7 @@ import type {
   ChatMessagePayload,
   ChatStateDelta,
   ParticipantStateDelta,
+  RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
   ShareStateDelta,
@@ -267,6 +268,18 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
         payload,
       );
     }
+  }
+
+  // --- Feature 008 — recording push event (recording-realtime.md) -------------
+
+  /**
+   * The recording indicator changed → the WHOLE room (the same room the 004–007
+   * deltas use). Push-only: carries no media/content/token, only the room-level
+   * recording state. A late joiner reflects current state via the REST read
+   * (GET …/recording) on (re)subscribe — the snapshot here is a best-effort hint.
+   */
+  recordingState(meetingId: string, delta: RecordingStateDelta): void {
+    this.emit(sessionRoom(meetingId), 'recording_state', delta);
   }
 
   // --- internals ------------------------------------------------------------

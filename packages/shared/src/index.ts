@@ -40,12 +40,14 @@ export {
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
+  RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   type BreakoutAction,
   type ChatAction,
   type LobbyAction,
   type MediaAction,
   type MeetingAction,
+  type RecordingAction,
   type ScreenShareAction,
 } from './audit.js';
 export {

@@ -240,6 +240,11 @@ describe('createTenantClient', () => {
       'BreakoutRoom',
       'BreakoutMembership',
       'BreakoutEvent',
+      // Feature 008.
+      'Recording',
+      'RecordingAccessGrant',
+      'RecordingAccessEvent',
+      'RecordingLifecycleEvent',
     ].sort());
   });
 
@@ -1287,6 +1292,182 @@ describe('createTenantClient — feature 007 breakout models (T007)', () => {
     const updated = await tenantA.breakoutMembership.updateMany({
       where: { id: membershipBId },
       data: { roomId: null },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+describe('createTenantClient — feature 008 recording models (T007)', () => {
+  const run8 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let recordingAId: string;
+  let recordingBId: string;
+  let grantBId: string;
+  let accessEventBId: string;
+  let lifecycleEventBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `c8-a-${run8}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `c8-b-${run8}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `C8 Org A ${run8}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `C8 Org B ${run8}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `C8 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const session = await prisma.mediaSession.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          roomName: `c8_org_${orgId}__mtg_${meeting.id}`,
+        },
+      });
+      const recording = await prisma.recording.create({
+        data: {
+          organizationId: orgId,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          status: 'FINALIZED',
+          startedByActorType: 'ACCOUNT',
+          startedByAccountId: acctId,
+          contentHash: `hash-${ref}`,
+          correlationId: `c8-seed-${ref}`,
+        },
+      });
+      const grant = await prisma.recordingAccessGrant.create({
+        data: {
+          organizationId: orgId,
+          recordingId: recording.id,
+          granteeActorType: 'ACCOUNT',
+          granteeAccountId: acctId,
+          granteeRole: 'ADMIN',
+          capability: 'VIEW',
+          tokenHash: `tokhash-${ref}-${run8}`,
+          issuedByAccountId: acctId,
+          expiresAt: new Date(Date.now() + 60_000),
+          correlationId: `c8-grant-${ref}`,
+        },
+      });
+      const accessEvent = await prisma.recordingAccessEvent.create({
+        data: {
+          organizationId: orgId,
+          recordingId: recording.id,
+          meetingId: meeting.id,
+          eventType: 'URL_ISSUED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          capability: 'VIEW',
+          correlationId: `c8-acc-${ref}`,
+        },
+      });
+      const lifecycleEvent = await prisma.recordingLifecycleEvent.create({
+        data: {
+          organizationId: orgId,
+          recordingId: recording.id,
+          mediaSessionId: session.id,
+          meetingId: meeting.id,
+          eventType: 'FINALIZED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          contentHash: `hash-${ref}`,
+          correlationId: `c8-life-${ref}`,
+        },
+      });
+      if (ref === 'A') {
+        recordingAId = recording.id;
+      } else {
+        recordingBId = recording.id;
+        grantBId = grant.id;
+        accessEventBId = accessEvent.id;
+        lifecycleEventBId = lifecycleEvent.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.recordingLifecycleEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.recordingAccessEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.recordingAccessGrant.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.recording.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each recording model', async () => {
+    expect((await tenantA.recording.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.recordingAccessGrant.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.recordingAccessEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.recordingLifecycleEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.recording.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign recording rows invisible (404-shaped)', async () => {
+    expect(await tenantA.recording.findUnique({ where: { id: recordingBId } })).toBeNull();
+    expect(await tenantA.recordingAccessGrant.findUnique({ where: { id: grantBId } })).toBeNull();
+    expect(await tenantA.recordingAccessEvent.findUnique({ where: { id: accessEventBId } })).toBeNull();
+    expect(await tenantA.recordingLifecycleEvent.findUnique({ where: { id: lifecycleEventBId } })).toBeNull();
+    expect(recordingAId).not.toBe(recordingBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a recording model', async () => {
+    await expect(
+      tenantA.recording.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.recordingAccessEvent.create({
+        data: {
+          organizationId: orgBId,
+          recordingId: recordingBId,
+          meetingId: `sneaky-${run8}`,
+          eventType: 'ACCESS_DENIED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctBId,
+          reason: 'not_permitted',
+          correlationId: `c8-sneaky-${run8}`,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign recording rows', async () => {
+    const updated = await tenantA.recording.updateMany({
+      where: { id: recordingBId },
+      data: { legalHold: true },
     });
     expect(updated.count).toBe(0);
   });

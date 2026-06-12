@@ -766,5 +766,31 @@ export const en = {
         closingWarning: 'This breakout is closing soon — {{sec}} seconds left.',
       },
     },
+    recording: {
+      indicator: {
+        label: 'Recording',
+        startedAnnounce: 'Recording started.',
+        stoppedAnnounce: 'Recording stopped.',
+      },
+      toggle: {
+        start: 'Start recording',
+        stop: 'Stop recording',
+      },
+      consent: {
+        title: 'Recording consent',
+        generic: 'This session is about to be recorded. The recording is stored securely and only authorized people can access it.',
+        confirm: 'Start recording',
+        cancel: 'Cancel',
+      },
+      error: {
+        notPermitted: 'You are not permitted to record this session.',
+        consentNotSatisfied: 'Recording cannot start until the required consent is satisfied.',
+        accessDenied: "You don't have access to this recording.",
+        accessExpired: 'This link has expired — request access again.',
+        deletedByRetention: 'This recording was deleted per the retention policy.',
+        integrityFailed: 'This recording could not be verified — playback is unavailable.',
+        generic: 'Recording could not be updated. Please try again.',
+      },
+    },
   },
 } as const;

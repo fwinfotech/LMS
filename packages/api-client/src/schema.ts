@@ -1753,6 +1753,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/recording/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start recording — host-only, consent-gated, default-deny re-checked server-side (FR-001/FR-006/US7) */
+        post: operations["RecordingController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/recording/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop recording — host-only; finalize + contentHash; clear the indicator (FR-005/US1) */
+        post: operations["RecordingController_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the room recording state — drives the indicator on join (FR-002/FR-003) */
+        get: operations["RecordingController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordings/{recordingId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a signed, expiring, single-recording access URL — default-deny (FR-011/FR-012) */
+        post: operations["RecordingAccessController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordings/{recordingId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve the recording media — re-verifies the signed token server-side (FR-012/SC-004) */
+        get: operations["RecordingAccessController_serveMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org recordings (lifecycle facts + status) — recording:read (FR-014/US6) */
+        get: operations["RecordingAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/recordings/{recordingId}/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a recording access log (issuance + use) + custody trail — recording:read (US6) */
+        get: operations["RecordingAdminController_accessLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/recordings/{recordingId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify recording integrity (re-hash) — recording:read (FR-016/US4) */
+        post: operations["RecordingAdminController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/chat/messages": {
         parameters: {
             query?: never;
@@ -3277,6 +3413,141 @@ export interface components {
             sessionToken: string;
             /** Format: uuid */
             participantId: string;
+        };
+        StartRecordingDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        RecordingDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "FINALIZED" | "FAILED" | "DELETED_BY_RETENTION";
+            /** @description claimed name of the authorizing host */
+            startedByDisplayName: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            /** @enum {string|null} */
+            stopReason: "HOST_STOPPED" | "HOST_DISCONNECT" | "SESSION_ENDED" | "EGRESS_FAILED" | "SYSTEM" | null;
+            /** @description 0-based segment index (FR-004) */
+            segmentSequence: number;
+            durationMs: number | null;
+            /** @description sha256 hex; null until FINALIZED (FR-015) */
+            contentHash: string | null;
+            sizeBytes: number | null;
+            retentionPolicyApplied: string | null;
+            legalHold: boolean;
+            /**
+             * Format: date-time
+             * @description media-deletion time; null = media present
+             */
+            deletedAt: string | null;
+        };
+        StopRecordingDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        RecordingStateDto: {
+            /** @description current state (FR-002/FR-003) — never silent */
+            recordingActive: boolean;
+            /** Format: uuid */
+            activeRecordingId: string | null;
+            /** @description niche-aware consent-notice i18n key (011 seam) */
+            consentNoticeKey: string | null;
+        };
+        IssueAccessDto: {
+            /** @description the caller session token (in-body) */
+            sessionToken: string;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+        };
+        RecordingAccessUrlDto: {
+            /** @description GET /recordings/:id/media?token=... (single-recording capability URL) */
+            url: string;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+            /**
+             * Format: date-time
+             * @description URL expiry (FR-012)
+             */
+            expiresAt: string;
+        };
+        RecordingLibraryItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            mediaSessionId: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "FINALIZED" | "FAILED" | "DELETED_BY_RETENTION";
+            startedByDisplayName: string;
+            /** @description null/'system' for an automatic stop */
+            stoppedByDisplayName: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            stopReason: string | null;
+            segmentSequence: number;
+            durationMs: number | null;
+            /** @description survives media deletion (FR-022) */
+            contentHash: string | null;
+            /** Format: date-time */
+            integrityVerifiedAt: string | null;
+            integrityMismatch: boolean;
+            retentionPolicyApplied: string | null;
+            /** Format: date-time */
+            retentionDueAt: string | null;
+            legalHold: boolean;
+            /** Format: date-time */
+            deletedAt: string | null;
+        };
+        RecordingLibraryPageDto: {
+            items: components["schemas"]["RecordingLibraryItemDto"][];
+            nextCursor: string | null;
+        };
+        RecordingAccessEventDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            eventType: "URL_ISSUED" | "VIEWED" | "DOWNLOADED" | "ACCESS_DENIED";
+            /** @description claimed name of the accessing identity */
+            actorDisplayName: string;
+            actorRole: string | null;
+            /** @enum {string|null} */
+            capability: "VIEW" | "DOWNLOAD" | null;
+            /** @description denial reason for ACCESS_DENIED */
+            reason: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        RecordingCustodyEventDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description RecordingLifecycleEventType */
+            eventType: string;
+            /** @description 'system' for SYSTEM */
+            actorDisplayName: string | null;
+            /** @description on FINALIZED */
+            contentHash: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        RecordingAccessLogDto: {
+            recording: components["schemas"]["RecordingLibraryItemDto"];
+            access: components["schemas"]["RecordingAccessEventDto"][];
+            custody: components["schemas"]["RecordingCustodyEventDto"][];
+        };
+        RecordingVerifyDto: {
+            integrityOk: boolean;
+            /** Format: date-time */
+            verifiedAt: string;
         };
         PostRoomMessageDto: {
             /** @description the 002 session token (host/guest) */
@@ -6350,6 +6621,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharePermissionGrantDto"];
+                };
+            };
+        };
+    };
+    RecordingController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRecordingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingDto"];
+                };
+            };
+        };
+    };
+    RecordingController_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRecordingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingDto"];
+                };
+            };
+        };
+    };
+    RecordingController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingStateDto"];
+                };
+            };
+        };
+    };
+    RecordingAccessController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingAccessUrlDto"];
+                };
+            };
+        };
+    };
+    RecordingAccessController_serveMedia: {
+        parameters: {
+            query: {
+                /** @description the signed access token (NOT the session token) */
+                token: string;
+            };
+            header?: never;
+            path: {
+                recordingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordingAdminController_list: {
+        parameters: {
+            query?: {
+                meetingId?: string;
+                status?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingLibraryPageDto"];
+                };
+            };
+        };
+    };
+    RecordingAdminController_accessLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingAccessLogDto"];
+                };
+            };
+        };
+    };
+    RecordingAdminController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                recordingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingVerifyDto"];
                 };
             };
         };

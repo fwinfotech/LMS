@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // Keep request logs out of test output.
 process.env['LOG_LEVEL'] = 'silent';
@@ -36,3 +38,16 @@ process.env['LIVEKIT_API_SECRET'] ??= '';
 // transaction can reject as an unhandled rejection when a suite's afterAll closes
 // the app/pg pool mid-tick (Article X — server-authoritative, not timing-dependent).
 process.env['CHAT_RETENTION_SWEEP_ENABLED'] = 'false';
+
+// Feature 008 — the recording retention sweeper is exercised by DIRECT invocation
+// (sweepDueRecordings()), never by its @Cron tick (Article X — server-authoritative,
+// not timing-dependent). The object store is the filesystem-fallback adapter at an
+// OS temp dir (real AES-256-GCM encrypted files — encrypt-at-rest + the re-hash
+// integrity check run against real bytes), so no live cloud is contacted and no
+// recording blob lands in the repo. The encrypt-at-rest key reuses the MFA shape.
+process.env['RECORDING_RETENTION_SWEEP_ENABLED'] = 'false';
+process.env['RECORDING_ENC_KEY'] ??= Buffer.alloc(32, 5).toString('base64');
+process.env['RECORDING_STORAGE_DIR'] ??= join(
+  tmpdir(),
+  `videomeet-recordings-${process.pid}`,
+);

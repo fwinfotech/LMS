@@ -7,6 +7,7 @@ import type {
   ChatMessagePayload,
   ChatStateDelta,
   ParticipantStateDelta,
+  RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
   ShareStateDelta,
@@ -106,6 +107,15 @@ export interface SessionRealtimePort {
     identityKeys: readonly string[] | null,
     payload: BreakoutReturnedPayload,
   ): void;
+  // --- Feature 008 — recording push event (recording-realtime.md) -------------
+  /**
+   * The recording indicator changed (started/stopped/resolved) → the WHOLE room.
+   * Broadcast on start, on stop, on a server-authoritative resolve (disconnect/
+   * session-end/egress-failure), and as part of the full room snapshot on
+   * (re)subscribe so a LATE JOINER immediately reflects current state
+   * (FR-002/FR-003). The indicator is NEVER suppressed while recording is active.
+   */
+  recordingState(meetingId: string, delta: RecordingStateDelta): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

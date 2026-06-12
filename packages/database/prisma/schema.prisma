@@ -201,6 +201,11 @@ model Organization {
   breakoutRooms       BreakoutRoom[]
   breakoutMemberships BreakoutMembership[]
   breakoutEvents      BreakoutEvent[]
+  // Feature 008 back-relations (additive).
+  recordings               Recording[]
+  recordingAccessGrants    RecordingAccessGrant[]
+  recordingAccessEvents    RecordingAccessEvent[]
+  recordingLifecycleEvents RecordingLifecycleEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -721,7 +726,8 @@ model MediaSession {
   mode                   MediaRoomMode @default(CONSULTATION) // active room mode; seeded from Meeting.layoutMode (FR-021/FR-023)
   modeChangedByAccountId String? // last host who changed the mode (null = seeded default)
   modeChangedAt          DateTime? // last mode change time (LWW marker, FR-023)
-  recordingActive        Boolean       @default(false) // RESERVED seam for feature 008's recording indicator (not driven here)
+  recordingActive        Boolean       @default(false) // feature 008 — driven here (the recording indicator broadcast truth)
+  activeRecordingId      String?       @unique // feature 008 — guarded one-active-recording pointer (null = not recording, IP-4)
   startedAt              DateTime      @default(now()) // first admitted media join
   endedAt                DateTime? // session closed (meeting ended / last participant gone)
   createdAt              DateTime      @default(now())
@@ -732,6 +738,7 @@ model MediaSession {
   screenShareState ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
   chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
   breakoutSession  BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
+  recordings       Recording[] // feature 008 — the segments captured from this room (additive back-relation)
 
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
@@ -1356,4 +1363,237 @@ model BreakoutEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session breakout timeline (013)
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([breakoutSessionId, eventType, createdAt]) // lifecycle/membership history view
+}
+
+// ============================================================================
+// Feature 008 — recording & playback
+// ============================================================================
+// Additive only. New models attach to a feature-004 MediaSession (the room) and
+// reuse feature-001's AuditActorType for actor columns. The recorded media BYTES
+// live in the object store (filesystem-fallback in dev/tests, S3 in prod); the DB
+// holds metadata + storage references + access/custody records only (Article IX).
+
+/// A recording segment's lifecycle (FR-005/FR-010/FR-020). Server-authoritative.
+/// PENDING (start authorized, egress starting) -> ACTIVE (capturing; indicator
+/// shown) -> FINALIZED (stopped, media stored, contentHash computed) | FAILED
+/// (egress/finalize could not produce a usable recording) | DELETED_BY_RETENTION
+/// (media deleted on schedule; the record/contentHash/custody survive, FR-022).
+enum RecordingStatus {
+  PENDING
+  ACTIVE
+  FINALIZED
+  FAILED
+  DELETED_BY_RETENTION
+}
+
+/// Why a recording stopped (FR-005/US1-AS6). Carried on the stop event + record.
+enum RecordingStopReason {
+  HOST_STOPPED // the host explicitly stopped (US1-AS3)
+  HOST_DISCONNECT // the host's connection dropped; server-authoritative finalize
+  SESSION_ENDED // the meeting/session ended while recording
+  EGRESS_FAILED // the media service could not produce/finalize -> FAILED (SC-013)
+  SYSTEM // any other system-triggered stop
+}
+
+/// The capability a signed access URL grants (FR-012/FR-013). Single-recording-scoped.
+enum RecordingAccessCapability {
+  VIEW // play back (stream)
+  DOWNLOAD // download the media
+}
+
+/// The append-only recording-access event type (FR-013, US3/US6).
+enum RecordingAccessEventType {
+  URL_ISSUED // a signed access URL was issued (who/recording/when, FR-013)
+  VIEWED // a URL was used to view/stream (FR-013)
+  DOWNLOADED // a URL was used to download (FR-013)
+  ACCESS_DENIED // a non-permitted access attempt was blocked (default-deny, FR-011/US7)
+}
+
+/// The append-only recording lifecycle / custody / timeline-feeding event type
+/// (FR-017/FR-026, US4). OPEN enum: a V2 transcript/derived-asset event type
+/// (e.g. TRANSCRIPT_ATTACHED) attaches additively WITHOUT reshaping the model.
+enum RecordingLifecycleEventType {
+  STARTED // recording began (carries who + the consent-gate outcome ref)
+  STOPPED // recording stopped (reason in payload) + finalized
+  FINALIZED // media stored + contentHash computed (carries contentHash)
+  FAILED // egress/finalize failed -> FAILED (SC-013)
+  CONSENT_GATE_DECISION // the consent-gate outcome at start (satisfied/not, FR-008)
+  RETENTION_DELETED // media deleted on schedule (policy applied, FR-020)
+  LEGAL_HOLD_SUPPRESSED // a due deletion was suppressed by a legal hold (FR-021)
+  LEGAL_HOLD_APPLIED // a legal hold was placed (honored from the 014 seam, FR-021)
+  LEGAL_HOLD_LIFTED // a legal hold was lifted (recording eligible again, FR-021)
+  INTEGRITY_VERIFIED // a re-hash matched the contentHash (FR-016)
+  INTEGRITY_MISMATCH // a re-hash did NOT match - tamper/corruption detected (FR-016)
+  START_DENIED // an unauthorized start was blocked (default-deny, FR-001/US7)
+  STOP_DENIED // an unauthorized stop was blocked (default-deny, FR-001/US7)
+}
+
+/// Recording — the captured segment of a session's media. One-to-many with
+/// MediaSession (a session may be recorded in multiple segments, FR-004).
+/// Tenant-scoped.
+model Recording {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  mediaSessionId String // the 004 room this segment was captured from
+  meetingId      String // denormalized for the per-meeting library/timeline (013)
+
+  status RecordingStatus @default(PENDING) // lifecycle (FR-005/FR-010/FR-020)
+
+  // Lifecycle attribution (FR-024). startedBy is the authorizing host; stoppedBy
+  // is the host OR null/system for an automatic stop.
+  startedByActorType AuditActorType // ACCOUNT | GUEST | SYSTEM (reuse the 001 enum)
+  startedByAccountId String?
+  startedByGuestId   String?
+  startedAt          DateTime             @default(now())
+  stoppedByActorType AuditActorType? // null while ACTIVE
+  stoppedByAccountId String?
+  stoppedByGuestId   String?
+  stoppedAt          DateTime?
+  stopReason         RecordingStopReason? // why it stopped (FR-005)
+  segmentSequence    Int                  @default(0) // 0-based segment index (FR-004)
+
+  // Media production seam (004 egress). The egress handle while ACTIVE; the token
+  // itself is NEVER stored — only an opaque handle ref.
+  egressHandle String? // opaque SFU egress handle while ACTIVE; null when finalized/failed
+  durationMs   Int? // captured duration, set at finalize (from stopEgress)
+
+  // Storage reference. The media bytes live in the object store; the DB holds the
+  // org-namespaced key + which backend. CLEARED on retention deletion (FR-022).
+  storageBackend String? // 'filesystem' | 's3'
+  storageKey     String? // org-namespaced key; null until finalized / after deletion
+  sizeBytes      Int? // stored media size, set at finalize
+
+  // Tamper-evidence. SHA-256 of the PLAINTEXT media, computed at finalize.
+  // IMMUTABLE once set (append-only by service convention; DB-hardened by 009).
+  // The contentHash SURVIVES media deletion (FR-022).
+  contentHash         String? // sha256 hex; null until FINALIZED; never re-written
+  integrityVerifiedAt DateTime? // last successful re-hash match (FR-016)
+  integrityMismatch   Boolean   @default(false) // true once a re-hash mismatch is detected (FR-016)
+
+  // Retention & legal hold (value via the 014 RecordingRetentionPolicyPort).
+  retentionPolicyApplied String? // a label/id of the policy applied (FR-015/FR-022)
+  retentionDueAt         DateTime? // delete-after time; the sweeper buckets by this (Article X)
+  legalHold              Boolean   @default(false) // when true, retention deletion is suppressed (FR-021)
+  deletedAt              DateTime? // media-deletion time (retention); null = media present
+  deletionReason         String? // 'RETENTION_EXPIRY' (extensible)
+
+  // Niche defaults snapshot (011 seam, FR-027) — PII-free.
+  appliedTemplateConfig Json? // { recordByDefault, playbackAudience, retentionDefaultDays, consentNoticeKey }
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the start correlation id (Article XIII); flows to the audit event
+
+  organization Organization              @relation(fields: [organizationId], references: [id])
+  mediaSession MediaSession              @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  grants       RecordingAccessGrant[]
+  accessEvents RecordingAccessEvent[]
+  events       RecordingLifecycleEvent[]
+
+  @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin recording library (FR-014/US6)
+  @@index([organizationId, mediaSessionId]) // per-session segments
+  @@index([status, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
+  @@index([mediaSessionId, status]) // active-recording lookup at start/stop (one-active)
+}
+
+/// RecordingAccessGrant — a signed, expiring, role-scoped capability to play back
+/// or download ONE recording. The signed token itself is NEVER stored (only its
+/// hash, the 002 join-link rule).
+model RecordingAccessGrant {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  recordingId    String // the single recording this capability is scoped to (FR-012)
+
+  // The granted/accessing identity (001).
+  granteeActorType AuditActorType // ACCOUNT | GUEST (never SYSTEM — system does not view)
+  granteeAccountId String?
+  granteeGuestId   String?
+  granteeRole      String // resolved role at issuance: HOST|ADMIN|AUDITOR|... (for the record/audit)
+
+  capability RecordingAccessCapability // VIEW | DOWNLOAD (FR-012)
+
+  // The signed-URL token (HS256, existing TokenService key). Only the HASH is
+  // stored; the raw token lives only in the issued URL. Time-limited (FR-012).
+  tokenHash         String    @unique // SHA-256 of the signed access token
+  issuedByAccountId String? // the actor who requested issuance (FR-013); null for a guest
+  issuedAt          DateTime  @default(now())
+  expiresAt         DateTime // issuedAt + RECORDING_ACCESS_URL_TTL_SEC (FR-012)
+  revokedAt         DateTime? // optional early revoke (e.g. access withdrawn)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the issuance correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  recording    Recording    @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, recordingId, issuedAt(sort: Desc)]) // a recording's issued grants (US6 access log)
+  @@index([expiresAt]) // optional expiry housekeeping
+}
+
+/// RecordingAccessEvent — the append-only record of a recording ACCESS: the
+/// issuance of a URL, each use (view|download), and a denied access attempt.
+/// Append-only.
+model RecordingAccessEvent {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  recordingId    String // the accessed recording
+  meetingId      String // denormalized for the per-meeting timeline (013)
+
+  eventType RecordingAccessEventType // URL_ISSUED | VIEWED | DOWNLOADED | ACCESS_DENIED (FR-013)
+
+  // Accessing identity (FR-013/FR-024).
+  actorType      AuditActorType // ACCOUNT | GUEST (SYSTEM does not access)
+  actorAccountId String?
+  actorGuestId   String?
+  actorRole      String? // resolved role at access (for the access-log view, US6)
+
+  capability RecordingAccessCapability? // VIEW|DOWNLOAD for issue/use; null for a generic denial
+  grantId    String? // the RecordingAccessGrant this use exercised (null for a denial / pre-issue)
+  reason     String? // denial reason for ACCESS_DENIED
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  recording    Recording    @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, recordingId, createdAt]) // the per-recording access log (US6/FR-014)
+  @@index([organizationId, meetingId, createdAt]) // per-meeting timeline (013)
+}
+
+/// RecordingLifecycleEvent — the append-only lifecycle / custody / timeline-
+/// feeding record. Records FACTS, never media content. Carries the contentHash on
+/// the FINALIZED event. Append-only (no update/delete code path; DB-hardened by 009).
+model RecordingLifecycleEvent {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-025)
+  recordingId    String // the recording this event concerns
+  mediaSessionId String // denormalized for the session timeline (013) without a join
+  meetingId      String // denormalized for the per-meeting timeline (013)
+
+  eventType RecordingLifecycleEventType // the trust-relevant action (FR-017/FR-026)
+
+  // Actor (FR-024) — the resolved identity that acted, or SYSTEM.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+
+  // Custody/explainability detail (FR-015/FR-026) — PII-free, NEVER media content.
+  contentHash    String? // set on FINALIZED (the integrity proof the 009 chain protects, FR-015)
+  stopReason     String? // set on STOPPED/FAILED
+  consentOutcome String? // set on CONSENT_GATE_DECISION ('ALLOWED'|'BLOCKED'|'HOLD', FR-008)
+  reason         String? // denial/suppression reason
+
+  previousValue Json? // before, for LEGAL_HOLD_* / status changes — PII-free
+  newValue      Json? // after / detail — PII-free
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  recording    Recording    @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, mediaSessionId, createdAt]) // the session recording timeline (013)
+  @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
+  @@index([recordingId, eventType, createdAt]) // a recording's custody history view (US4/US6)
 }

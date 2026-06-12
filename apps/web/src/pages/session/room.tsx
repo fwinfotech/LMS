@@ -18,6 +18,8 @@ import { useSessionSocket } from '../../hooks/use-session-socket';
 import { ChatPanel } from './chat-panel';
 import { BreakoutPanel } from './breakout-panel';
 import { BreakoutBanner } from './breakout-banner';
+import { RecordingIndicator } from './recording-indicator';
+import { RecordingControls } from './recording-controls';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -232,8 +234,24 @@ export function SessionRoomPage() {
         </section>
       ) : null}
 
+      {/* Recording indicator (feature 008, US1/US2) — ALWAYS visible to EVERY
+          participant whenever the room is being recorded (no silent capture); a
+          non-color cue + an aria-live announcement (WCAG 2.2 AA). */}
+      <RecordingIndicator
+        meetingId={mid}
+        sessionToken={sessionToken}
+        enabled={credential !== null}
+      />
+
       {/* Self controls (US2/US7) — self-only; there is no control to mute another. */}
       <section aria-label={t('session.room.label')}>
+        {/* Host-only record toggle + consent-prompt flow (feature 008, US1/US2). */}
+        <RecordingControls
+          meetingId={mid}
+          sessionToken={sessionToken}
+          canRecord={isHost}
+          enabled={credential !== null}
+        />
         <button type="button" aria-pressed={micMuted} onClick={toggleMute}>
           {micMuted ? t('session.controls.unmute') : t('session.controls.mute')}
         </button>

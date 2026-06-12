@@ -5,6 +5,10 @@ import { Prisma } from '@repo/database';
 import { Logger } from 'nestjs-pino';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
+import {
+  RECORDING_RESOLVE_PORT,
+  type RecordingResolvePort,
+} from './recording-resolve.port.js';
 import { ScreenShareService } from './screen-share.service.js';
 import {
   SESSION_REALTIME_PORT,
@@ -28,6 +32,8 @@ export class SessionReconcileSweeper {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(API_ENV) private readonly env: ApiEnv,
     @Inject(SESSION_REALTIME_PORT) private readonly realtime: SessionRealtimePort,
+    @Inject(RECORDING_RESOLVE_PORT)
+    private readonly recordingResolve: RecordingResolvePort,
     private readonly screenShare: ScreenShareService,
     private readonly logger: Logger,
   ) {}
@@ -118,9 +124,18 @@ export class SessionReconcileSweeper {
       },
     });
     if (live > 0) return;
-    await this.prisma.mediaSession.updateMany({
+    const ended = await this.prisma.mediaSession.updateMany({
       where: { id: mediaSessionId, endedAt: null },
       data: { endedAt: at },
     });
+    // Feature 008 (T060): if we just ended the session, resolve any active recording
+    // server-authoritatively (finalize/stop, clear the indicator, backfill retention).
+    // The port is a no-op when no recording is active / the feature is absent.
+    if (ended.count === 1) {
+      await this.recordingResolve.resolveOnSessionEnd({
+        mediaSessionId,
+        reason: 'SESSION_ENDED',
+      });
+    }
   }
 }
