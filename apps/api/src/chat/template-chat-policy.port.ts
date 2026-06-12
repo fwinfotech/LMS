@@ -9,9 +9,11 @@ import type { ChatAnnounceMode } from '@repo/database';
  * {@link DefaultChatPolicyAdapter} returns the safe HOST_ONLY announce default with
  * EMPTY canned/compliance sets (mirroring 005's HostOnlySharePolicyAdapter /
  * 002's UnlimitedPlanLimitsAdapter). The two host-governed private toggles default
- * OFF at the ChatPolicy column level (not via this seam). When 011/012 land they
- * REPLACE the binding without changing the interface; a host's explicit policy
- * change always overrides the default and is recorded.
+ * OFF at the ChatPolicy column level (not via this seam). Replaced by feature 011's
+ * `TemplateBackedChatPolicyAdapter` (the binding is repointed in ChatModule without
+ * changing this interface; 012 still owns consent acceptance); retained as the
+ * documented safe default for the no-template path. A host's explicit policy change
+ * always overrides the default and is recorded.
  *
  * Consent acceptance is NOT captured here — chat surfaces and records the prompt;
  * 012 owns acceptance/versioning/gating (FR-015/C8).

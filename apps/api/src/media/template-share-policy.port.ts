@@ -8,9 +8,11 @@ import type { ScreenSharePermissionMode } from '@repo/database';
  * The default {@link HostOnlySharePolicyAdapter} returns the safe HOST_ONLY
  * default with no per-participant pre-grants (mirroring 002's
  * UnlimitedPlanLimitsAdapter / 003's UnlimitedRoomCapacityAdapter / 004's
- * UnlimitedMediaCapacityAdapter shape). When 011 lands it REPLACES this binding
- * without changing the interface; a host's later explicit change always overrides
- * the default and is recorded.
+ * UnlimitedMediaCapacityAdapter shape). Replaced by feature 011's
+ * `TemplateBackedSharePolicyAdapter` (the binding is repointed in MediaModule
+ * without changing this interface); retained as the documented safe default for the
+ * no-template path. A host's later explicit change always overrides the default and
+ * is recorded (005 owns that path — unchanged).
  */
 
 export interface TemplateSharePolicy {

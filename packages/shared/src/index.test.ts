@@ -6,6 +6,7 @@ import {
   FILE_ACTIONS,
   RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
+  TEMPLATE_ACTIONS,
   toUserId,
   z,
   type AuditEventInput,
@@ -14,6 +15,7 @@ import {
   type FileAction,
   type RecordingAction,
   type ScreenShareAction,
+  type TemplateAction,
 } from './index.js';
 
 const UUID_V4_PATTERN =
@@ -285,6 +287,45 @@ describe('FILE_ACTIONS (feature 010, T010)', () => {
   it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
     for (const action of FILE_ACTIONS) {
       const a: FileAction = action;
+      const event: AuditEventInput = {
+        actorType: 'SYSTEM',
+        action: a,
+        correlationId: correlationId(),
+      };
+      expect(event.action).toBe(action);
+    }
+  });
+});
+
+describe('TEMPLATE_ACTIONS (feature 011, T010)', () => {
+  it('contains exactly the 7 expected template action strings + no duplicates', () => {
+    expect([...TEMPLATE_ACTIONS]).toEqual([
+      'template.created',
+      'template.cloned',
+      'template.updated',
+      'template.archived',
+      'template.selected',
+      'template.required_step_satisfied',
+      'template.required_step_blocked',
+    ]);
+    expect(TEMPLATE_ACTIONS.length).toBe(7);
+    expect(new Set(TEMPLATE_ACTIONS).size).toBe(TEMPLATE_ACTIONS.length);
+  });
+
+  it('does NOT contain template.read / template.listed (a catalog list / self-read is not audited)', () => {
+    expect([...TEMPLATE_ACTIONS]).not.toContain('template.read');
+    expect([...TEMPLATE_ACTIONS]).not.toContain('template.listed');
+  });
+
+  it('does NOT contain template.clone_denied / *_denied (a non-Admin attempt is access.denied)', () => {
+    for (const action of TEMPLATE_ACTIONS) {
+      expect(action).not.toMatch(/_denied$/);
+    }
+  });
+
+  it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
+    for (const action of TEMPLATE_ACTIONS) {
+      const a: TemplateAction = action;
       const event: AuditEventInput = {
         actorType: 'SYSTEM',
         action: a,

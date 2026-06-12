@@ -109,6 +109,11 @@ export const ERROR_CODES = [
   'FILE_TOO_LARGE', // 422 — declared/stored size exceeds the org/plan ceiling; nothing stored (FR-004)
   'FILE_UNREADABLE', // 422 — a stored-bytes/contentHash mismatch on serve; treated as unreadable, not corrupt bytes (FR-018)
   'INVALID_GRANT_SUBJECT', // 422 — a grant without exactly one subject form / an unknown role (FR-010)
+  // Feature 011 — niche workflow templates (contracts/errors.md).
+  'TEMPLATE_CONFIG_INVALID', // 422 — a malformed config on create/clone/edit; field-specific localized reason (FR-002/SC-009)
+  'TEMPLATE_NOT_FOUND', // 404 — unknown id / another org / ARCHIVED-when-selectable; cross-tenant indistinguishable from nonexistent (FR-007)
+  'REQUIRED_STEP_NOT_SATISFIED', // 409 — a gated action attempted while its required step is PENDING (invalid transition, Article XII)
+  'REQUIRED_STEP_BYPASS_DENIED', // 403 — a forced skip / force-satisfy without the backing verdict (no silent skip, FR-016)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

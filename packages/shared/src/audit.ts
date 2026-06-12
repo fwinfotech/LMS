@@ -333,6 +333,35 @@ export const AUDIT_SYSTEM_ACTIONS = [
 
 export type AuditSystemAction = (typeof AUDIT_SYSTEM_ACTIONS)[number];
 
+/**
+ * Feature 011 — niche workflow templates (data-model.md §5). Mirrors the
+ * RECORDING_ACTIONS / FILE_ACTIONS blocks: the typed constructors
+ * (api/src/audit/template-events.ts) carry FACTS/ids/labels only — NEVER a config
+ * body or private content. Every template.* event flows through the UNCHANGED
+ * AuditRecorder (the live 009 hash-chained store) and is hash-chained there.
+ *
+ * SYSTEM/denial/selection-always-audited semantics: template.selected is always
+ * audited on a from-template create (who created which meeting from which template,
+ * FR-008); template.required_step_satisfied is written ONCE on the PENDING→SATISFIED
+ * transition (idempotent, FR-018); template.required_step_blocked records a refused
+ * gated action / forced-skip (no silent skip, FR-016). NOTE: there is deliberately
+ * NO `template.read`/`template.listed` (a catalog list / a required-step self-read is
+ * not trust-relevant — the 004/006/008/010 convention), and NO `template.*_denied` (a
+ * non-Admin manage attempt is the standard `access.denied`, the 001/002 convention).
+ * The API recorder's runtime allowlist must include these (see audit-recorder.service.ts).
+ */
+export const TEMPLATE_ACTIONS = [
+  'template.created',
+  'template.cloned',
+  'template.updated',
+  'template.archived',
+  'template.selected',
+  'template.required_step_satisfied',
+  'template.required_step_blocked',
+] as const;
+
+export type TemplateAction = (typeof TEMPLATE_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -359,6 +388,7 @@ export interface AuditEventInput {
     | BreakoutAction
     | RecordingAction
     | FileAction
+    | TemplateAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

@@ -8,8 +8,10 @@ import { Injectable } from '@nestjs/common';
  * (record OFF unless the template says so — even then the indicator + consent flow
  * still surface; audience = host + admins; per-vertical retention default applies;
  * a generic consent-notice key). The underlying recording/consent/access/retention
- * model is identical across verticals (relabel = i18n only). When 011 lands it
- * REPLACES the binding WITHOUT reshaping the model. Mirrors 005's
+ * model is identical across verticals (relabel = i18n only). Replaced by feature
+ * 011's `TemplateBackedRecordingPolicyAdapter` (the binding is repointed in
+ * RecordingModule WITHOUT reshaping the model or changing this interface); retained
+ * as the documented safe default for the no-template path. Mirrors 005's
  * HostOnlySharePolicyAdapter / 006's DefaultChatPolicyAdapter shape.
  */
 

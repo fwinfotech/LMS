@@ -34,6 +34,10 @@ import {
   RECORDING_TEMPLATE_POLICY_PORT,
   type RecordingTemplatePolicyPort,
 } from './recording-template-policy.port.js';
+import {
+  REQUIRED_STEP_GATE_PORT,
+  type RequiredStepGatePort,
+} from './required-step-gate.port.js';
 import type { RecordingDto, RecordingStateDto } from './dto/recording.dto.js';
 import {
   toRecordingDto,
@@ -82,6 +86,8 @@ export class RecordingService {
     private readonly templatePolicy: RecordingTemplatePolicyPort,
     @Inject(RECORDING_RETENTION_POLICY_PORT)
     private readonly retentionPolicy: RecordingRetentionPolicyPort,
+    @Inject(REQUIRED_STEP_GATE_PORT)
+    private readonly requiredStepGate: RequiredStepGatePort,
   ) {}
 
   /**
@@ -104,6 +110,18 @@ export class RecordingService {
     // The host is the only role permitted to record by default (FR-001/US7). A
     // non-host start is refused server-side + recorded (default-deny).
     await this.requireHostOrDeny(principal, session, 'start', null, input.correlationId);
+
+    // Feature 011 gate: if the meeting's template requires CONSENT before recording,
+    // an unsatisfied step blocks the start (409 REQUIRED_STEP_NOT_SATISFIED) + is
+    // audited by 011 (the no-template path is a no-op via the safe-default adapter).
+    await this.requiredStepGate.requireSatisfied({
+      organizationId: principal.organizationId,
+      meetingId: principal.meetingId,
+      stepType: 'CONSENT',
+      attemptedAction: 'recording.start',
+      actor: principal.auditActor,
+      correlationId: input.correlationId,
+    });
 
     const template = await this.templatePolicy.policyFor(principal.meetingId);
 

@@ -30,6 +30,13 @@ import {
   RECORDING_TEMPLATE_POLICY_PORT,
   DefaultRecordingTemplatePolicyAdapter,
 } from './recording-template-policy.port.js';
+import {
+  REQUIRED_STEP_GATE_PORT,
+  NoRequiredStepGateAdapter,
+} from './required-step-gate.port.js';
+import { TemplatesModule } from '../templates/templates.module.js';
+import { TemplateBackedRecordingPolicyAdapter } from '../templates/template-backed-recording-policy.adapter.js';
+import { TemplateRequiredStepGateAdapter } from '../templates/required-step-gate.adapter.js';
 
 /**
  * RecordingModule (feature 008), a 004 SIBLING module (NOT an extension of
@@ -49,7 +56,18 @@ import {
  * MediaModule's reconcile path resolves recordings server-authoritatively (T060).
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule, forwardRef(() => MediaModule)],
+  imports: [
+    AuthModule,
+    RbacModule,
+    AuditModule,
+    forwardRef(() => MediaModule),
+    // Feature 011 owns templates — RecordingModule imports it to repoint the
+    // RECORDING_TEMPLATE_POLICY_PORT + REQUIRED_STEP_GATE_PORT bindings to the
+    // templates-owned adapters (the FILE_LINK_PORT precedent; the interfaces +
+    // recording.service.ts are UNCHANGED). TemplatesModule imports only
+    // Auth/Rbac/Audit, so this is acyclic.
+    TemplatesModule,
+  ],
   controllers: [
     RecordingController,
     RecordingAccessController,
@@ -70,10 +88,19 @@ import {
       provide: RECORDING_RETENTION_POLICY_PORT,
       useClass: DefaultRecordingRetentionPolicyAdapter,
     },
+    // Feature 011 (T043) — the 008 stub→real replacement: the recording template
+    // policy now reflects the meeting's template snapshot (was the generic default).
     {
       provide: RECORDING_TEMPLATE_POLICY_PORT,
-      useClass: DefaultRecordingTemplatePolicyAdapter,
+      useExisting: TemplateBackedRecordingPolicyAdapter,
     },
+    // Feature 011 (T032/T043) — the recording-start CONSENT gate now reads the
+    // meeting's required-step rows (was a no-op). The no-template path stays a no-op
+    // because a no-template meeting has no MeetingRequiredStep rows.
+    { provide: REQUIRED_STEP_GATE_PORT, useExisting: TemplateRequiredStepGateAdapter },
+    // The safe defaults are retained as documented no-template fallbacks.
+    DefaultRecordingTemplatePolicyAdapter,
+    NoRequiredStepGateAdapter,
   ],
   exports: [RECORDING_RESOLVE_PORT, RecordingService, RecordingStateReader],
 })

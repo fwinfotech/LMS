@@ -36,6 +36,15 @@ export default defineConfig({
     // Integration suites share the dev Postgres — run files sequentially so
     // sweepers/lockouts/audit assertions never race across workers.
     fileParallelism: false,
+    // Run every test file in ONE persistent fork. The forks pool otherwise
+    // spawns a worker per file, and on Windows under this large suite (850+
+    // DB-hitting tests) a worker intermittently dies with "worker exited
+    // unexpectedly", flaking ~5-6 tests. A single long-lived fork removes the
+    // worker-spawn-crash cycle entirely. Files already run sequentially
+    // (fileParallelism:false) so there is no cross-file DB race, and each
+    // spec creates/tears down its own Nest app + org data, so single-process
+    // reuse is safe.
+    poolOptions: { forks: { singleFork: true } },
     testTimeout: 30000,
     hookTimeout: 60000,
   },

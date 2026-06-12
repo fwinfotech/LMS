@@ -269,6 +269,9 @@ describe('createTenantClient', () => {
       'FileAccessGrant',
       'FileUploadAuthorization',
       'FileAccessEvent',
+      // Feature 011.
+      'MeetingTemplate',
+      'MeetingRequiredStep',
     ].sort());
   });
 
@@ -1683,5 +1686,146 @@ describe('createTenantClient — feature 010 file models (T007)', () => {
       data: { legalHold: true },
     });
     expect(updated.count).toBe(0);
+  });
+});
+
+/**
+ * T006 (feature 011) — tenant scoping for the two new niche-template models. Two
+ * orgs seeded; org A's tenant client must inject organizationId on reads/writes
+ * for MeetingTemplate + MeetingRequiredStep and treat org B's rows as invisible /
+ * un-addressable (Article VII).
+ */
+describe('createTenantClient — feature 011 niche-template models', () => {
+  const run11 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let meetingBId: string;
+  let templateBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `t11-a-${run11}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `t11-b-${run11}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `T11 Org A ${run11}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `T11 Org B ${run11}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'INSTANT',
+          title: `T11 ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      if (ref === 'B') meetingBId = meeting.id;
+
+      const template = await prisma.meetingTemplate.create({
+        data: {
+          organizationId: orgId,
+          vertical: 'THERAPY',
+          name: `Tele-therapy ${ref}`,
+          status: 'ACTIVE',
+          config: {},
+          createdByAccountId: acctId,
+        },
+      });
+      if (ref === 'B') templateBId = template.id;
+
+      await prisma.meetingRequiredStep.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          stepType: 'CONSENT',
+          status: 'PENDING',
+          correlationId: `t11-${ref}-${run11}`,
+        },
+      });
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    await prisma.meetingRequiredStep.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.meetingTemplate.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.meeting.deleteMany({
+      where: { organizationId: { in: [orgAId, orgBId] } },
+    });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId into reads for MeetingTemplate + MeetingRequiredStep', async () => {
+    const templates = await tenantA.meetingTemplate.findMany();
+    expect(templates.length).toBeGreaterThan(0);
+    expect(templates.every((t) => t.organizationId === orgAId)).toBe(true);
+
+    const steps = await tenantA.meetingRequiredStep.findMany();
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((s) => s.organizationId === orgAId)).toBe(true);
+  });
+
+  it('makes a foreign template invisible to a unique lookup (404-shaped)', async () => {
+    const foreign = await tenantA.meetingTemplate.findUnique({
+      where: { id: templateBId },
+    });
+    expect(foreign).toBeNull();
+  });
+
+  it('injects organizationId into a template write', async () => {
+    const created = await tenantA.meetingTemplate.create({
+      data: {
+        vertical: 'EDUCATION',
+        name: `Seminar ${run11}`,
+        config: {},
+        createdByAccountId: acctAId,
+      } as never,
+    });
+    expect(created.organizationId).toBe(orgAId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing', async () => {
+    await expect(
+      tenantA.meetingTemplate.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+
+    await expect(
+      tenantA.meetingRequiredStep.create({
+        data: {
+          organizationId: orgBId,
+          meetingId: meetingBId,
+          stepType: 'INTAKE',
+          correlationId: 'sneaky',
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
   });
 });

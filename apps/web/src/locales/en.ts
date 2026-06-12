@@ -119,6 +119,13 @@ export const en = {
       'You have not been granted pre-screening for this meeting.',
     ADMISSION_POLICY_OPEN:
       'This meeting admits everyone directly — there is no waiting room to manage.',
+    TEMPLATE_CONFIG_INVALID:
+      'This template configuration is not valid — check the highlighted fields.',
+    TEMPLATE_NOT_FOUND: 'That template is not available.',
+    REQUIRED_STEP_NOT_SATISFIED:
+      'A required step must be completed before this action.',
+    REQUIRED_STEP_BYPASS_DENIED:
+      'This required step cannot be skipped — it must be properly satisfied.',
   },
   auth: {
     signup: {
@@ -392,6 +399,69 @@ export const en = {
     conflicts: {
       title: 'Possible overlap',
       intro: 'This time overlaps with other meetings you host:',
+    },
+  },
+  templates: {
+    name: 'Workflow template',
+    picker: {
+      label: 'Workflow template',
+      hint: 'Choosing a template applies a vertical’s defaults (admission, recording, chat, required steps) in one step.',
+      none: 'No template (organization defaults)',
+      requiredStepsLabel: 'Required steps:',
+      requiredStepsNone: 'No required steps',
+    },
+    vertical: {
+      LEGAL: 'Tele-law',
+      THERAPY: 'Tele-therapy',
+      EDUCATION: 'Education',
+      FITNESS: 'Fitness & coaching',
+    },
+    requiredStep: {
+      intake: 'Intake',
+      consent: 'Consent',
+      identityCheck: 'Identity check',
+      attendance: 'Attendance',
+      certificate: 'Certificate',
+    },
+    checklist: {
+      title: 'Required steps',
+      intro:
+        'These steps are required by the session’s template and must be completed.',
+      empty: 'This session has no required steps.',
+      status: {
+        PENDING: 'Pending',
+        SATISFIED: 'Done',
+        BLOCKED: 'Blocked',
+      },
+      satisfy: 'Mark done',
+      satisfying: 'Marking…',
+      blocked:
+        'This step could not be completed and cannot be skipped — resolve the underlying requirement.',
+      notSatisfied:
+        'A required step is still pending — complete it before the gated action.',
+      signInRequired: 'Join the session to manage required steps.',
+      error: 'That step could not be updated. Please try again.',
+    },
+    therapy: {
+      name: 'Tele-therapy session',
+      description:
+        'A confidential therapy session: waiting room on, intake and consent required, recording off by default, private files.',
+      canned: {
+        welcome: {
+          label: 'Welcome',
+          body: 'Welcome. This is a private, confidential space. Let me know when you’re ready to begin.',
+        },
+        wrapup: {
+          label: 'Wrap up',
+          body: 'We’re nearing the end of our time today. Is there anything you’d like to note before we close?',
+        },
+      },
+      compliance: {
+        consent: {
+          label: 'Confirm consent',
+          body: 'Please confirm you consent to this session before we continue.',
+        },
+      },
     },
   },
   account: {
@@ -817,6 +887,8 @@ export const en = {
       consent: {
         title: 'Recording consent',
         generic: 'This session is about to be recorded. The recording is stored securely and only authorized people can access it.',
+        telehealth:
+          'This therapy session will be recorded. The recording is confidential, stored securely, and only your practitioner and authorized administrators can access it. You may decline before recording begins.',
         confirm: 'Start recording',
         cancel: 'Cancel',
       },

@@ -30,6 +30,7 @@ export const hi = {
     meetings_admin: 'मीटिंग्स',
     recordings: 'रिकॉर्डिंग',
     files: 'फ़ाइलें',
+    templates: 'टेम्पलेट',
     delegations: 'प्रतिनिधित्व',
     settings: 'सेटिंग्स',
     autoAdmit: 'लॉबी नीति',
@@ -114,6 +115,13 @@ export const hi = {
       'इस सहायक को इस मीटिंग के लिए पूर्व-जाँच की अनुमति नहीं दी गई है।',
     ADMISSION_POLICY_OPEN:
       'यह मीटिंग सभी को सीधे प्रवेश देती है — कोई प्रतीक्षा कक्ष नहीं है।',
+    TEMPLATE_CONFIG_INVALID:
+      'यह टेम्पलेट कॉन्फ़िगरेशन मान्य नहीं है — चिह्नित फ़ील्ड जाँचें।',
+    TEMPLATE_NOT_FOUND: 'वह टेम्पलेट उपलब्ध नहीं है।',
+    REQUIRED_STEP_NOT_SATISFIED:
+      'इस क्रिया से पहले एक आवश्यक चरण पूरा किया जाना चाहिए।',
+    REQUIRED_STEP_BYPASS_DENIED:
+      'इस आवश्यक चरण को छोड़ा नहीं जा सकता — इसे ठीक से पूरा किया जाना चाहिए।',
   },
   auth: {
     signin: {
@@ -474,6 +482,98 @@ export const hi = {
     error: {
       notPermitted: 'आपको इस फ़ाइल तक पहुँच प्रबंधित करने की अनुमति नहीं है।',
       generic: 'अनुरोध पूरा नहीं हो सका। कृपया पुनः प्रयास करें।',
+    },
+  },
+  templates: {
+    title: 'वर्कफ़्लो टेम्पलेट',
+    intro:
+      'संगठन-स्तरीय टेम्पलेट एक वर्टिकल के डिफ़ॉल्ट (प्रवेश, रिकॉर्डिंग, चैट, आवश्यक चरण) को संयोजित करते हैं। मीटिंग बनाते समय किसी एक को चुनने पर ये एक चरण में लागू होते हैं।',
+    empty: 'अभी तक कोई टेम्पलेट नहीं।',
+    loading: 'टेम्पलेट लोड हो रहे हैं…',
+    therapy: {
+      name: 'टेली-थेरेपी सत्र',
+      description:
+        'एक गोपनीय थेरेपी सत्र: प्रतीक्षा कक्ष चालू, इनटेक और सहमति आवश्यक, रिकॉर्डिंग डिफ़ॉल्ट रूप से बंद, निजी फ़ाइलें।',
+    },
+    vertical: {
+      LEGAL: 'टेली-लॉ',
+      THERAPY: 'टेली-थेरेपी',
+      EDUCATION: 'शिक्षा',
+      FITNESS: 'फ़िटनेस और कोचिंग',
+    },
+    status: {
+      ACTIVE: 'सक्रिय',
+      ARCHIVED: 'संग्रहीत',
+    },
+    requiredStep: {
+      INTAKE: 'इनटेक',
+      CONSENT: 'सहमति',
+      IDENTITY_CHECK: 'पहचान जाँच',
+      ATTENDANCE: 'उपस्थिति',
+      CERTIFICATE: 'प्रमाणपत्र',
+    },
+    columns: {
+      name: 'नाम',
+      vertical: 'वर्टिकल',
+      status: 'स्थिति',
+      requiredSteps: 'आवश्यक चरण',
+      actions: 'क्रियाएँ',
+    },
+    actions: {
+      clone: 'क्लोन',
+      edit: 'संपादित करें',
+      archive: 'संग्रहित करें',
+      readOnlyNote: 'केवल पढ़ने हेतु — आप देख सकते हैं पर टेम्पलेट बदल नहीं सकते।',
+    },
+    editor: {
+      titleEdit: 'टेम्पलेट संपादित करें',
+      titleClone: 'टेम्पलेट क्लोन करें',
+      name: 'नाम (i18n कुंजी)',
+      description: 'विवरण (i18n कुंजी)',
+      admissionPolicy: 'प्रवेश नीति',
+      layoutMode: 'लेआउट मोड',
+      recordingDefault: 'डिफ़ॉल्ट रूप से रिकॉर्ड करें',
+      filePermissionDefault: 'फ़ाइल अनुमति डिफ़ॉल्ट',
+      sharePermissionMode: 'स्क्रीन-शेयर अनुमति',
+      chatAnnounceMode: 'चैट घोषणा मोड',
+      retentionDefaultDays: 'रिकॉर्डिंग प्रतिधारण (दिन, रिक्त = कोई नहीं)',
+      consentNoticeKey: 'रिकॉर्डिंग सहमति सूचना (i18n कुंजी)',
+      playbackAudience: 'रिकॉर्डिंग प्लेबैक दर्शक (अल्पविराम-पृथक भूमिकाएँ)',
+      reminderOffsets: 'रिमाइंडर ऑफ़सेट (मिनट, अल्पविराम-पृथक)',
+      requiredSteps: 'आवश्यक चरण',
+      save: 'परिवर्तन सहेजें',
+      saveClone: 'क्लोन बनाएँ',
+      cancel: 'रद्द करें',
+      saved: 'टेम्पलेट सहेजा गया।',
+      cloned: 'टेम्पलेट क्लोन किया गया।',
+    },
+    admission: {
+      WAITING_ROOM: 'प्रतीक्षा कक्ष',
+      OPEN: 'खुला प्रवेश',
+      LOCKED: 'लॉक',
+    },
+    layout: {
+      DEFAULT: 'डिफ़ॉल्ट',
+      SPEAKER: 'वक्ता',
+      GRID: 'ग्रिड',
+    },
+    share: {
+      HOST_ONLY: 'केवल होस्ट',
+      EXPLICIT_GRANT: 'स्पष्ट अनुमति',
+      ALL_PARTICIPANTS: 'सभी प्रतिभागी',
+    },
+    announce: {
+      HOST_ONLY: 'केवल होस्ट',
+      HOST_AND_ASSISTANT: 'होस्ट और सहायक',
+    },
+    filePermission: {
+      PRIVATE: 'निजी',
+      HOST_AND_ADMIN: 'होस्ट और एडमिन',
+    },
+    error: {
+      generic: 'अनुरोध पूरा नहीं हो सका। कृपया पुनः प्रयास करें।',
+      configInvalid:
+        'यह टेम्पलेट कॉन्फ़िगरेशन मान्य नहीं है — चिह्नित फ़ील्ड जाँचें।',
     },
   },
 } as const;

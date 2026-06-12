@@ -24,11 +24,17 @@ function assertNoSecrets(value: unknown): void {
         false,
       );
       if (typeof v === 'string') {
-        // A raw jose token has 3 dot-separated base64url segments.
-        expect(
-          /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v),
-          `audit payload value looks like a token: ${v}`,
-        ).toBe(false);
+        // A raw jose token has 3 dot-separated base64url segments AND each segment
+        // is a long base64url blob (the header alone base64url-encodes to ~36 chars,
+        // always starting `eyJ`). Require a long segment so dotted i18n KEYS (e.g.
+        // `templates.therapy.name`, whose segments are short lowercase identifiers —
+        // a legitimate FR-022 audit value on template.* events) are NOT flagged,
+        // while real tokens still are.
+        const looksLikeJwt =
+          /^[\w-]+\.[\w-]+\.[\w-]+$/.test(v) && /[\w-]{20,}/.test(v);
+        expect(looksLikeJwt, `audit payload value looks like a token: ${v}`).toBe(
+          false,
+        );
       }
       assertNoSecrets(v);
     }

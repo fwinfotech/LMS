@@ -65,6 +65,9 @@ export const PERMISSIONS = [
   'recording:read', // admin recording library / access-log / integrity-verify read — Owner/Admin/Auditor
   // Feature 010 — files & document workflow (contracts/files-admin.md, FR-014).
   'file:read', // admin file library / access-log read — Owner/Admin/Auditor; non-mutating
+  // Feature 011 — niche workflow templates (contracts/templates-admin.md, C7).
+  'template:read', // admin catalog / get read — Owner/Admin/Auditor; non-mutating
+  'template:manage', // create/clone/edit/archive — Owner/Admin only; mutating
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -112,6 +115,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'chat:export',
     'recording:read',
     'file:read',
+    'template:read',
+    'template:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -143,6 +148,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'chat:export',
     'recording:read',
     'file:read',
+    'template:read',
+    'template:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -198,6 +205,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // file:read is a READ (the file library / access-log) — the AUDITOR holds it
     // read-only; NOT a mutating permission (FR-014 invariant).
     'file:read',
+    // template:read is a READ (the template catalog / get) — the AUDITOR holds it
+    // read-only; NOT a mutating permission (preserving the FR-014 invariant). The
+    // AUDITOR does NOT hold template:manage (clone/edit/archive are Owner/Admin only).
+    'template:read',
   ]),
 };
 
@@ -229,6 +240,9 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   'lobby:admit',
   'lobby:lock',
   'lobby:policy:manage',
+  // Feature 011 — managing org templates mutates org state (clone/edit/archive).
+  // template:read is intentionally ABSENT (the Auditor read-only invariant).
+  'template:manage',
 ]);
 
 /**
@@ -251,6 +265,9 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     'invitation:revoke',
     'billing:manage',
     'meeting:delegate:manage',
+    // Feature 011 — managing org templates is an Owner/Admin-only org mutation, so
+    // it is MFA-gated like the other privileged rows (a compliance posture change).
+    'template:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

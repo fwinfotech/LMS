@@ -58,6 +58,12 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'FileAccessGrant',
   'FileUploadAuthorization',
   'FileAccessEvent',
+  // Feature 011 — niche workflow templates (Article VII). The admin catalog /
+  // clone / edit / read surfaces auto-scope through the request-scoped tenant
+  // client; the resolver + the three meeting-keyed adapters use the org-claim-
+  // scoped raw client (the 004/006/008/010 split).
+  'MeetingTemplate',
+  'MeetingRequiredStep',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

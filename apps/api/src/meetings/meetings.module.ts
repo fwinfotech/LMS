@@ -12,10 +12,6 @@ import { MaterializationSweeper } from './materialization.sweeper.js';
 import { MeetingsController } from './meetings.controller.js';
 import { MeetingsService } from './meetings.service.js';
 import {
-  MEETING_TEMPLATE_PORT,
-  NoTemplateAdapter,
-} from './meeting-template.port.js';
-import {
   LoggingNotificationAdapter,
   NOTIFICATION_PORT,
 } from './notification.port.js';
@@ -29,17 +25,27 @@ import { RecurrenceService } from './recurrence.service.js';
 import { ReminderSweeper } from './reminder.sweeper.js';
 import { RemindersController } from './reminders.controller.js';
 import { RemindersService } from './reminders.service.js';
+import { TemplatesModule } from '../templates/templates.module.js';
 
 /**
  * T024 — MeetingsModule (feature 002). Controllers thin; request-scoped
  * services hold business logic + audit; ports with default adapters for the
- * cross-feature seams (plan limits 015, notification 016, template 011);
- * sweepers for server-authoritative materialization + reminder firing
- * (Article X). RbacModule provides the request-scoped TenantPrismaService;
- * AuthModule provides TokenService.
+ * cross-feature seams (plan limits 015, notification 016); sweepers for
+ * server-authoritative materialization + reminder firing (Article X). RbacModule
+ * provides the request-scoped TenantPrismaService; AuthModule provides TokenService.
+ *
+ * Feature 011 (T025) — the MEETING_TEMPLATE_PORT binding is repointed from 002's
+ * NoTemplateAdapter to the templates-owned MeetingTemplateResolver by importing
+ * TemplatesModule (which exports the bound MEETING_TEMPLATE_PORT). The
+ * MeetingTemplatePort interface + meetings.service.ts are UNCHANGED (it already
+ * calls resolve() + spreads the result into appliedTemplateConfig — the
+ * FILE_LINK_PORT precedent, Article XI). NoTemplateAdapter stays in the codebase as
+ * the documented safe default (the resolver's null path returns PLAIN_ORG_DEFAULTS);
+ * the binding simply no longer points at it. TemplatesModule imports only
+ * Auth/Rbac/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule],
+  imports: [RbacModule, AuthModule, TemplatesModule],
   controllers: [
     MeetingsController,
     OccurrencesController,
@@ -61,7 +67,8 @@ import { RemindersService } from './reminders.service.js';
     ReminderSweeper,
     { provide: PLAN_LIMITS_PORT, useClass: UnlimitedPlanLimitsAdapter },
     { provide: NOTIFICATION_PORT, useClass: LoggingNotificationAdapter },
-    { provide: MEETING_TEMPLATE_PORT, useClass: NoTemplateAdapter },
+    // Feature 011 (T025): MEETING_TEMPLATE_PORT is provided by the imported
+    // TemplatesModule (bound to MeetingTemplateResolver) — no local binding.
   ],
   exports: [MeetingsService, JoinLinksService, RemindersService],
 })

@@ -30,6 +30,7 @@ export const en = {
     meetings_admin: 'Meetings',
     recordings: 'Recordings',
     files: 'Files',
+    templates: 'Templates',
     delegations: 'Delegations',
     settings: 'Settings',
     autoAdmit: 'Lobby policy',
@@ -117,6 +118,13 @@ export const en = {
       'This assistant has not been granted pre-screening for this meeting.',
     ADMISSION_POLICY_OPEN:
       'This meeting admits everyone directly — there is no waiting room.',
+    TEMPLATE_CONFIG_INVALID:
+      'This template configuration is not valid — check the highlighted field.',
+    TEMPLATE_NOT_FOUND: 'That template is not available.',
+    REQUIRED_STEP_NOT_SATISFIED:
+      'A required step must be completed before this action.',
+    REQUIRED_STEP_BYPASS_DENIED:
+      'This required step cannot be skipped — it must be properly satisfied.',
   },
   auth: {
     signin: {
@@ -476,6 +484,98 @@ export const en = {
     error: {
       notPermitted: 'You are not permitted to manage access to this file.',
       generic: 'Could not complete the request. Please try again.',
+    },
+  },
+  templates: {
+    title: 'Workflow templates',
+    intro:
+      'Org-level templates bundle a vertical’s defaults (admission, recording, chat, required steps). Selecting one on meeting creation applies them in one step.',
+    empty: 'No templates yet.',
+    loading: 'Loading templates…',
+    therapy: {
+      name: 'Tele-therapy session',
+      description:
+        'A confidential therapy session: waiting room on, intake and consent required, recording off by default, private files.',
+    },
+    vertical: {
+      LEGAL: 'Tele-law',
+      THERAPY: 'Tele-therapy',
+      EDUCATION: 'Education',
+      FITNESS: 'Fitness & coaching',
+    },
+    status: {
+      ACTIVE: 'Active',
+      ARCHIVED: 'Archived',
+    },
+    requiredStep: {
+      INTAKE: 'Intake',
+      CONSENT: 'Consent',
+      IDENTITY_CHECK: 'Identity check',
+      ATTENDANCE: 'Attendance',
+      CERTIFICATE: 'Certificate',
+    },
+    columns: {
+      name: 'Name',
+      vertical: 'Vertical',
+      status: 'Status',
+      requiredSteps: 'Required steps',
+      actions: 'Actions',
+    },
+    actions: {
+      clone: 'Clone',
+      edit: 'Edit',
+      archive: 'Archive',
+      readOnlyNote: 'Read-only — you can view but not change templates.',
+    },
+    editor: {
+      titleEdit: 'Edit template',
+      titleClone: 'Clone template',
+      name: 'Name (i18n key)',
+      description: 'Description (i18n key)',
+      admissionPolicy: 'Admission policy',
+      layoutMode: 'Layout mode',
+      recordingDefault: 'Record by default',
+      filePermissionDefault: 'File permission default',
+      sharePermissionMode: 'Screen-share permission',
+      chatAnnounceMode: 'Chat announce mode',
+      retentionDefaultDays: 'Recording retention (days, blank = none)',
+      consentNoticeKey: 'Recording consent notice (i18n key)',
+      playbackAudience: 'Recording playback audience (comma-separated roles)',
+      reminderOffsets: 'Reminder offsets (minutes, comma-separated)',
+      requiredSteps: 'Required steps',
+      save: 'Save changes',
+      saveClone: 'Create clone',
+      cancel: 'Cancel',
+      saved: 'Template saved.',
+      cloned: 'Template cloned.',
+    },
+    admission: {
+      WAITING_ROOM: 'Waiting room',
+      OPEN: 'Open admission',
+      LOCKED: 'Locked',
+    },
+    layout: {
+      DEFAULT: 'Default',
+      SPEAKER: 'Speaker',
+      GRID: 'Grid',
+    },
+    share: {
+      HOST_ONLY: 'Host only',
+      EXPLICIT_GRANT: 'Explicit grant',
+      ALL_PARTICIPANTS: 'All participants',
+    },
+    announce: {
+      HOST_ONLY: 'Host only',
+      HOST_AND_ASSISTANT: 'Host and assistant',
+    },
+    filePermission: {
+      PRIVATE: 'Private',
+      HOST_AND_ADMIN: 'Host and admin',
+    },
+    error: {
+      generic: 'Could not complete the request. Please try again.',
+      configInvalid:
+        'This template configuration is not valid — check the highlighted field.',
     },
   },
 } as const;
