@@ -1,0 +1,156 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AppException } from '../common/app.exception.js';
+import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
+import { AuditChainService } from './audit-chain.service.js';
+import { AuditTimelineService } from './audit-timeline.service.js';
+import type { RedactionProfile } from './audit-redaction.js';
+import { resolveSessionKeys } from './audit-session.js';
+import type {
+  AuditActorViewDto,
+  EvidencePackResponseDto,
+  RecordingAccessTrailDto,
+  RecordingEvidenceDto,
+} from './dto/audit-events.dto.js';
+
+/** A bounded page size for the pack's timeline assembly (a large session). */
+const PACK_TIMELINE_PAGE = 100;
+
+/**
+ * Feature 009 US7 — the one-click session evidence pack (FR-025..FR-028),
+ * composed SERVER-SIDE at export time (not a stored entity). Bundles the
+ * session timeline + recording metadata/`contentHash`/access trail (from 008's
+ * tables for the `mediaSessionId`, facts only — never media) + present-but-empty
+ * `fileAccess` (010) and `consent` (012) seams + the chain-verification result
+ * for the contained events. Redacted by the viewer profile; tenant-scoped
+ * (another org's session → NOT_FOUND).
+ */
+@Injectable()
+export class EvidencePackService {
+  constructor(
+    private readonly tenantPrisma: TenantPrismaService,
+    private readonly timeline: AuditTimelineService,
+    private readonly chain: AuditChainService,
+  ) {}
+
+  async compose(
+    sessionRef: string,
+    profile: RedactionProfile,
+  ): Promise<EvidencePackResponseDto> {
+    const keys = await resolveSessionKeys(this.tenantPrisma.tenant, sessionRef);
+    if (!keys.exists) {
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        'NOT_FOUND',
+        'Resource not found',
+      );
+    }
+
+    // (1) The session timeline (reuse the timeline service — redacted), paged
+    // forward to a bounded full assembly.
+    const timelineItems: EvidencePackResponseDto['timeline'] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.timeline.forSession(
+        sessionRef,
+        { limit: PACK_TIMELINE_PAGE, cursor },
+        profile,
+      );
+      timelineItems.push(...page.items);
+      if (page.nextCursor === null) break;
+      cursor = page.nextCursor;
+    }
+
+    // (2) Recording metadata for this session (facts only, never media).
+    const recordingItems = await this.composeRecording(sessionRef);
+
+    // (4) The chain-verification result for the org's chain (a break is
+    // surfaced here, not swallowed — FR-027).
+    const verification = await this.chain.verify(
+      this.tenantPrisma.organizationId,
+    );
+
+    return {
+      generatedAt: new Date().toISOString(),
+      organizationId: this.tenantPrisma.organizationId,
+      session: {
+        sessionRef,
+        ...(keys.meetingRef !== null ? { meetingRef: keys.meetingRef } : {}),
+      },
+      timeline: timelineItems,
+      recording: { items: recordingItems },
+      // (3) The 010 / 012 seams — present-but-empty now; populate automatically
+      // when those features land, with NO pack reshape (FR-026).
+      fileAccess: [],
+      consent: [],
+      verification,
+    };
+  }
+
+  /** Composes 008's Recording lifecycle facts + access trail for the session. */
+  private async composeRecording(
+    sessionRef: string,
+  ): Promise<RecordingEvidenceDto[]> {
+    const recordings = await this.tenantPrisma.tenant.recording.findMany({
+      where: { mediaSessionId: sessionRef },
+      orderBy: { startedAt: 'asc' },
+    });
+    if (recordings.length === 0) return [];
+
+    const recordingIds = recordings.map((r) => r.id);
+    const accessEvents = await this.tenantPrisma.tenant.recordingAccessEvent.findMany({
+      where: { recordingId: { in: recordingIds } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const trailByRecording = new Map<string, RecordingAccessTrailDto[]>();
+    for (const ev of accessEvents) {
+      const trail = trailByRecording.get(ev.recordingId) ?? [];
+      trail.push({
+        eventType: ev.eventType,
+        actor: this.recordingActor(ev.actorType, ev.actorAccountId, ev.actorGuestId),
+        ...(ev.capability !== null ? { capability: ev.capability } : {}),
+        createdAt: ev.createdAt.toISOString(),
+      });
+      trailByRecording.set(ev.recordingId, trail);
+    }
+
+    return recordings.map((r) => ({
+      recordingId: r.id,
+      status: r.status,
+      startedBy: this.recordingActor(
+        r.startedByActorType,
+        r.startedByAccountId,
+        r.startedByGuestId,
+      ),
+      startedAt: r.startedAt.toISOString(),
+      stoppedAt: r.stoppedAt !== null ? r.stoppedAt.toISOString() : null,
+      stopReason: r.stopReason,
+      contentHash: r.contentHash,
+      integrityVerifiedAt:
+        r.integrityVerifiedAt !== null ? r.integrityVerifiedAt.toISOString() : null,
+      integrityMismatch: r.integrityMismatch,
+      accessTrail: trailByRecording.get(r.id) ?? [],
+    }));
+  }
+
+  private recordingActor(
+    actorType: string,
+    accountId: string | null,
+    guestId: string | null,
+  ): AuditActorViewDto {
+    if (actorType === 'GUEST') {
+      return {
+        type: 'GUEST',
+        kind: 'guest',
+        ...(guestId !== null ? { guestId } : {}),
+      };
+    }
+    if (actorType === 'SYSTEM') {
+      return { type: 'SYSTEM', kind: 'system' };
+    }
+    return {
+      type: 'ACCOUNT',
+      kind: 'member',
+      ...(accountId !== null ? { accountId } : {}),
+    };
+  }
+}

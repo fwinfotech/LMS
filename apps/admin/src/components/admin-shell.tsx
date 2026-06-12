@@ -54,6 +54,12 @@ export function AdminNav() {
         <li>
           <Link to="/audit">{t('nav.audit')}</Link>
         </li>
+        <li>
+          <Link to="/audit/timeline">{t('nav.auditTimeline')}</Link>
+        </li>
+        <li>
+          <Link to="/audit/evidence-pack">{t('nav.auditPack')}</Link>
+        </li>
       </ul>
     </nav>
   );

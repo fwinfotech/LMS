@@ -161,6 +161,9 @@ export type {
   RecordingAccessEvent,
   RecordingLifecycleEvent,
 } from './generated/prisma/client.js';
+
+// Feature 009 — audit hash chain (the tail-bookkeeping infra table).
+export type { AuditChainHead } from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

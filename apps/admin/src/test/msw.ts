@@ -138,6 +138,77 @@ export function testPreScreeningGrant(
   };
 }
 
+/** A contract-shaped AuditEventViewDto for tests (feature 009). */
+export function testAuditEvent(
+  overrides: Partial<components['schemas']['AuditEventViewDto']> = {},
+): components['schemas']['AuditEventViewDto'] {
+  return {
+    id: 'e0e054a0-0000-4000-8000-0000000000e1',
+    sequence: 42,
+    action: 'recording.viewed',
+    actor: {
+      type: 'ACCOUNT',
+      kind: 'member',
+      accountId: '7d8b54a0-0000-4000-8000-000000000002',
+      displayName: 'Owner One',
+    },
+    target: { type: 'Recording', id: 'rec-1' },
+    oldValue: null,
+    newValue: { capability: 'VIEW' },
+    correlationId: 'corr-1',
+    createdAt: '2026-06-12T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped intact chain-verification result (feature 009). */
+export function testVerificationResult(
+  overrides: Partial<components['schemas']['AuditChainVerificationResultDto']> = {},
+): components['schemas']['AuditChainVerificationResultDto'] {
+  return {
+    chainScope: 'ORGANIZATION',
+    organizationId: 'c1d054a0-0000-4000-8000-00000000000b',
+    intact: true,
+    lastVerifiedSequence: 42,
+    checkedAt: '2026-06-12T10:05:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped evidence pack for tests (feature 009). */
+export function testEvidencePack(
+  overrides: Partial<components['schemas']['EvidencePackResponseDto']> = {},
+): components['schemas']['EvidencePackResponseDto'] {
+  return {
+    generatedAt: '2026-06-12T10:30:00.000Z',
+    organizationId: 'c1d054a0-0000-4000-8000-00000000000b',
+    session: { sessionRef: 'sess-1', meetingRef: 'meet-1' },
+    timeline: [testAuditEvent()],
+    recording: {
+      items: [
+        {
+          recordingId: 'rec-1',
+          status: 'FINALIZED',
+          startedBy: { type: 'ACCOUNT', kind: 'member', accountId: 'a1', displayName: 'Dr. Rao' },
+          startedAt: '2026-06-12T10:00:00.000Z',
+          stoppedAt: '2026-06-12T10:20:00.000Z',
+          stopReason: 'HOST_STOPPED',
+          contentHash: 'c'.repeat(64),
+          integrityVerifiedAt: '2026-06-12T10:21:00.000Z',
+          integrityMismatch: false,
+          accessTrail: [
+            { eventType: 'URL_ISSUED', actor: { type: 'ACCOUNT', kind: 'member' }, capability: 'VIEW', createdAt: '2026-06-12T10:25:00.000Z' },
+          ],
+        },
+      ],
+    },
+    fileAccess: [],
+    consent: [],
+    verification: testVerificationResult(),
+    ...overrides,
+  };
+}
+
 /** A contract-shaped SessionRosterDto for tests (feature 004). */
 export function testSessionRoster(
   overrides: Partial<components['schemas']['SessionRosterDto']> = {},

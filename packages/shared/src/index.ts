@@ -58,9 +58,18 @@ export {
   type PasswordPolicyViolation,
 } from './password-policy.js';
 export {
+  ACCOUNT_CHAIN_KEY,
+  AUDIT_CHAIN_GENESIS,
+  AUDIT_SYSTEM_ACTIONS,
+  canonicalAuditContent,
+  computeAuditHash,
   IDENTITY_ACCESS_ACTIONS,
+  stableStringify,
   type AuditActorKind,
+  type AuditCanonicalContent,
+  type AuditChainVerificationResult,
   type AuditEventInput,
   type AuditPort,
+  type AuditSystemAction,
   type IdentityAccessAction,
 } from './audit.js';

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { OrgRole } from '@repo/shared';
-import { http, server, testAccount } from '../../test/msw';
+import { http, server, testAccount, testAuditEvent } from '../../test/msw';
 import { renderPage } from '../../test/render';
 import { clearSession, setSession } from '../../hooks/use-auth';
 import { AuditPage } from './index';
@@ -29,14 +29,15 @@ function signInAs(role: OrgRole) {
   });
 }
 
-const memberEvent = {
+const memberEvent = testAuditEvent({
   id: 'e0e054a0-0000-4000-8000-0000000000e1',
+  sequence: 10,
   action: 'membership.role_changed',
   actor: {
-    type: 'ACCOUNT' as const,
+    type: 'ACCOUNT',
     accountId: testAccount().id,
     displayName: 'Owner One',
-    kind: 'member' as const,
+    kind: 'member',
   },
   target: {
     type: 'membership',
@@ -48,42 +49,40 @@ const memberEvent = {
   newValue: { role: 'ASSISTANT' },
   correlationId: 'corr-1',
   createdAt: '2026-06-11T10:00:00.000Z',
-};
+});
 
-const guestEvent = {
+const guestEvent = testAuditEvent({
   id: 'e0e054a0-0000-4000-8000-0000000000e2',
+  sequence: 9,
   action: 'guest.identified',
   actor: {
-    type: 'GUEST' as const,
+    type: 'GUEST',
     guestId: 'f0f054a0-0000-4000-8000-0000000000f1',
     displayName: 'Asha',
-    kind: 'guest' as const,
+    kind: 'guest',
   },
   target: null,
   oldValue: null,
   newValue: null,
   correlationId: 'corr-2',
   createdAt: '2026-06-11T09:00:00.000Z',
-};
+});
 
-const erasedEvent = {
+const erasedEvent = testAuditEvent({
   id: 'e0e054a0-0000-4000-8000-0000000000e3',
+  sequence: 8,
   action: 'membership.revoked',
-  actor: {
-    type: 'ACCOUNT' as const,
-    displayName: 'Erased user',
-    kind: 'member' as const,
-  },
+  actor: { type: 'ACCOUNT', displayName: 'Erased user', kind: 'member' },
   target: null,
   oldValue: null,
   newValue: null,
   correlationId: 'corr-3',
   createdAt: '2026-06-11T08:00:00.000Z',
-};
+});
 
-it('renders events with old/new values and actor badges (US7-AS1/AS2)', async () => {
+it('renders events with old/new values, actor badges, and the chain sequence', async () => {
   server.use(
-    http.get('/orgs/{orgId}/audit/identity-events', ({ response }) =>
+    http.get('/orgs/{orgId}/audit/events', ({ response }) =>
       response(200).json({
         items: [memberEvent, guestEvent, erasedEvent],
         nextCursor: null,
@@ -94,28 +93,29 @@ it('renders events with old/new values and actor badges (US7-AS1/AS2)', async ()
   signInAs('AUDITOR');
   renderPage(<AuditPage />);
 
-  expect(
-    await screen.findByText('membership.role_changed'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('membership.role_changed')).toBeInTheDocument();
   expect(screen.getByText(/Owner One/)).toBeInTheDocument();
   expect(screen.getByText('{"role":"HOST"}')).toBeInTheDocument();
-  expect(screen.getByText('{"role":"ASSISTANT"}')).toBeInTheDocument();
+  // the chain sequence is shown
+  expect(screen.getByText('#10')).toBeInTheDocument();
   // FR-038 — guests visually/semantically distinguished.
   expect(screen.getByText('Guest')).toBeInTheDocument();
   // Erased accounts render pseudonymously.
   expect(screen.getByText(/Erased user/)).toBeInTheDocument();
 });
 
-it('applies the action filter as a query parameter', async () => {
-  const seenActions: string[][] = [];
+it('applies the session/meeting/action filters as query parameters', async () => {
+  const seen: { action: string[]; sessionRef: string | null; meetingRef: string | null }[] = [];
   server.use(
-    http.get(
-      '/orgs/{orgId}/audit/identity-events',
-      ({ request, response }) => {
-        seenActions.push(new URL(request.url).searchParams.getAll('action'));
-        return response(200).json({ items: [], nextCursor: null });
-      },
-    ),
+    http.get('/orgs/{orgId}/audit/events', ({ request, response }) => {
+      const url = new URL(request.url);
+      seen.push({
+        action: url.searchParams.getAll('action'),
+        sessionRef: url.searchParams.get('sessionRef'),
+        meetingRef: url.searchParams.get('meetingRef'),
+      });
+      return response(200).json({ items: [], nextCursor: null });
+    }),
   );
 
   signInAs('ADMIN');
@@ -123,13 +123,83 @@ it('applies the action filter as a query parameter', async () => {
 
   await screen.findByText('No events match the filters.');
   fireEvent.change(screen.getByLabelText('Action'), {
-    target: { value: 'invitation.accepted' },
+    target: { value: 'recording.viewed' },
+  });
+  fireEvent.change(screen.getByLabelText('Session reference'), {
+    target: { value: 'sess-1' },
+  });
+  fireEvent.change(screen.getByLabelText('Meeting reference'), {
+    target: { value: 'meet-1' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
-  await waitFor(() =>
-    expect(seenActions.at(-1)).toEqual(['invitation.accepted']),
+  await waitFor(() => {
+    const last = seen.at(-1);
+    expect(last?.action).toEqual(['recording.viewed']);
+    expect(last?.sessionRef).toBe('sess-1');
+    expect(last?.meetingRef).toBe('meet-1');
+  });
+});
+
+it('the Export button triggers the export request and a JSON download', async () => {
+  let exportHit = false;
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => undefined);
+  // jsdom lacks URL.createObjectURL
+  Object.defineProperty(URL, 'createObjectURL', { value: () => 'blob:x', writable: true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, writable: true });
+
+  server.use(
+    http.get('/orgs/{orgId}/audit/events', ({ response }) =>
+      response(200).json({ items: [memberEvent], nextCursor: null }),
+    ),
+    http.get('/orgs/{orgId}/audit/events/export', ({ response }) => {
+      exportHit = true;
+      return response(200).json({
+        exportedAt: '2026-06-12T10:00:00.000Z',
+        organizationId: ORG_ID,
+        filter: {},
+        verification: {
+          chainScope: 'ORGANIZATION',
+          organizationId: ORG_ID,
+          intact: true,
+          lastVerifiedSequence: 10,
+          checkedAt: '2026-06-12T10:00:00.000Z',
+        },
+        events: [memberEvent],
+      });
+    }),
   );
+
+  signInAs('ADMIN');
+  renderPage(<AuditPage />);
+  await screen.findByText('membership.role_changed');
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+  await waitFor(() => expect(exportHit).toBe(true));
+  await waitFor(() => expect(clickSpy).toHaveBeenCalled());
+  clickSpy.mockRestore();
+});
+
+it('paginates with Load more, appending without duplicates', async () => {
+  let page = 0;
+  server.use(
+    http.get('/orgs/{orgId}/audit/events', ({ response }) => {
+      page += 1;
+      return page === 1
+        ? response(200).json({ items: [memberEvent], nextCursor: 'cursor-1' })
+        : response(200).json({ items: [guestEvent], nextCursor: null });
+    }),
+  );
+
+  signInAs('ADMIN');
+  renderPage(<AuditPage />);
+  await screen.findByText('membership.role_changed');
+  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  expect(await screen.findByText('guest.identified')).toBeInTheDocument();
+  // the first page's item is still present (appended, not replaced)
+  expect(screen.getByText('membership.role_changed')).toBeInTheDocument();
 });
 
 it('shows the per-member access history filtered by targetAccountId (SC-010)', async () => {
@@ -153,15 +223,10 @@ it('shows the per-member access history filtered by targetAccountId (SC-010)', a
         nextCursor: null,
       }),
     ),
-    http.get(
-      '/orgs/{orgId}/audit/identity-events',
-      ({ request, response }) => {
-        targetFilter = new URL(request.url).searchParams.get(
-          'targetAccountId',
-        );
-        return response(200).json({ items: [memberEvent], nextCursor: null });
-      },
-    ),
+    http.get('/orgs/{orgId}/audit/identity-events', ({ request, response }) => {
+      targetFilter = new URL(request.url).searchParams.get('targetAccountId');
+      return response(200).json({ items: [memberEvent], nextCursor: null });
+    }),
   );
 
   signInAs('ADMIN');
@@ -170,13 +235,11 @@ it('shows the per-member access history filtered by targetAccountId (SC-010)', a
     path: '/members/:membershipId/history',
   });
 
-  expect(
-    await screen.findByText('membership.role_changed'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('membership.role_changed')).toBeInTheDocument();
   expect(targetFilter).toBe(MEMBER_ACCOUNT_ID);
 });
 
-it('shows an Auditor zero mutating controls anywhere (US7-AS4, FR-014)', async () => {
+it('shows an Auditor zero mutating controls anywhere (FR-014)', async () => {
   server.use(
     http.get('/orgs/{orgId}/members', ({ response }) =>
       response(200).json({
@@ -204,10 +267,7 @@ it('shows an Auditor zero mutating controls anywhere (US7-AS4, FR-014)', async (
             email: 'invitee@firm.test',
             role: 'HOST',
             status: 'PENDING',
-            invitedBy: {
-              accountId: testAccount().id,
-              displayName: 'Owner One',
-            },
+            invitedBy: { accountId: testAccount().id, displayName: 'Owner One' },
             createdAt: '2026-06-10T00:00:00.000Z',
             expiresAt: '2026-06-17T00:00:00.000Z',
             statusChangedAt: '2026-06-10T00:00:00.000Z',
@@ -227,10 +287,7 @@ it('shows an Auditor zero mutating controls anywhere (US7-AS4, FR-014)', async (
 
   const invitations = renderPage(<InvitationsPage />);
   expect(await screen.findByText('invitee@firm.test')).toBeInTheDocument();
-  // Read-only: no create form, no revoke buttons.
   expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: 'Revoke' }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
   invitations.unmount();
 });

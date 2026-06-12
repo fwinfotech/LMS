@@ -1,10 +1,12 @@
 import {
   Controller,
   Get,
+  Header,
   HttpStatus,
   Inject,
   Param,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -12,30 +14,42 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import type { AuditEvent, PrismaClient } from '@repo/database';
+import type { AuditEvent, Prisma, PrismaClient } from '@repo/database';
 import { AppException } from '../common/app.exception.js';
 import { pageLimit } from '../common/pagination.js';
+import type { ActorRequest } from '../common/request-actor.js';
 import { PRISMA } from '../database/database.module.js';
 import { OrgScoped } from '../rbac/org-scoped.decorator.js';
 import { RequirePermission } from '../rbac/require-permission.decorator.js';
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
+import { AuditChainService } from './audit-chain.service.js';
+import { AuditEnricher } from './audit-enricher.service.js';
+import { resolveRedactionProfile } from './audit-profile.js';
+import { redactEventForViewer } from './audit-redaction.js';
+import { resolveSessionKeys, sessionEventPredicate } from './audit-session.js';
 import {
   AuditEventListResponseDto,
   AuditEventViewDto,
+  AuditExportResponseDto,
+  AuditViewQueryDto,
   ListAuditEventsQueryDto,
 } from './dto/audit-events.dto.js';
 
 /**
- * T098 — read-only audit consumption surface (US7, contracts/audit-events.md).
- * Reads go through the tenant-scoped client (another org's events are
- * unreachable by construction). NO write routes exist anywhere under
- * /audit/** — Auditor read-onlyness is structural (US7-AS4).
+ * Feature 009 — the cross-feature audit explorer (generalized from the 001
+ * identity-only list, contracts/audit-explorer.md). Reads go through the
+ * tenant-scoped client (another org's events are unreachable by construction,
+ * Article VII). Every returned item carries the chain `sequence` and is
+ * redaction-aware (support → metadata only). NO write routes exist anywhere
+ * under /audit/** — Auditor read-onlyness is structural (FR-024).
  */
 @ApiTags('audit')
-@Controller('orgs/:orgId/audit/identity-events')
+@Controller('orgs/:orgId/audit')
 export class AuditEventsController {
   constructor(
     private readonly tenantPrisma: TenantPrismaService,
+    private readonly chain: AuditChainService,
+    private readonly enricher: AuditEnricher,
     @Inject(PRISMA) private readonly prisma: PrismaClient,
   ) {}
 
@@ -80,167 +94,111 @@ export class AuditEventsController {
     ];
   }
 
-  private async enrich(events: AuditEvent[]): Promise<AuditEventViewDto[]> {
-    const accountIds = new Set<string>();
-    const guestIds = new Set<string>();
-    const membershipIds = new Set<string>();
-    for (const event of events) {
-      if (event.actorAccountId !== null) accountIds.add(event.actorAccountId);
-      if (event.actorGuestId !== null) guestIds.add(event.actorGuestId);
-      if (event.targetType === 'Account' && event.targetId !== null) {
-        accountIds.add(event.targetId);
-      }
-      if (event.targetType === 'Membership' && event.targetId !== null) {
-        membershipIds.add(event.targetId);
-      }
-      if (event.targetType === 'GuestIdentity' && event.targetId !== null) {
-        guestIds.add(event.targetId);
-      }
-    }
-
-    const memberships =
-      membershipIds.size > 0
-        ? await this.tenantPrisma.tenant.membership.findMany({
-            where: { id: { in: [...membershipIds] } },
-            select: { id: true, accountId: true },
-          })
-        : [];
-    for (const membership of memberships) accountIds.add(membership.accountId);
-    const membershipAccount = new Map(
-      memberships.map((m) => [m.id, m.accountId]),
-    );
-
-    const accounts =
-      accountIds.size > 0
-        ? await this.prisma.account.findMany({
-            where: { id: { in: [...accountIds] } },
-            select: { id: true, displayName: true, erasedAt: true },
-          })
-        : [];
-    // Erased accounts already read "Erased user" (anonymized at erasure — C7).
-    const accountName = new Map(accounts.map((a) => [a.id, a.displayName]));
-
-    const guests =
-      guestIds.size > 0
-        ? await this.tenantPrisma.tenant.guestIdentity.findMany({
-            where: { id: { in: [...guestIds] } },
-            select: { id: true, displayName: true },
-          })
-        : [];
-    const guestName = new Map(guests.map((g) => [g.id, g.displayName]));
-
-    return events.map((event) => {
-      const actor: AuditEventViewDto['actor'] =
-        event.actorType === 'GUEST'
-          ? {
-              type: 'GUEST',
-              kind: 'guest',
-              ...(event.actorGuestId !== null
-                ? {
-                    guestId: event.actorGuestId,
-                    ...(guestName.has(event.actorGuestId)
-                      ? { displayName: guestName.get(event.actorGuestId) as string }
-                      : {}),
-                  }
-                : {}),
-            }
-          : event.actorType === 'SYSTEM'
-            ? { type: 'SYSTEM', kind: 'system' }
-            : {
-                type: 'ACCOUNT',
-                kind: 'member',
-                ...(event.actorAccountId !== null
-                  ? {
-                      accountId: event.actorAccountId,
-                      ...(accountName.has(event.actorAccountId)
-                        ? {
-                            displayName: accountName.get(
-                              event.actorAccountId,
-                            ) as string,
-                          }
-                        : {}),
-                    }
-                  : {}),
-              };
-
-      let target: AuditEventViewDto['target'] = null;
-      if (event.targetType !== null && event.targetId !== null) {
-        const targetAccountId =
-          event.targetType === 'Account'
-            ? event.targetId
-            : (membershipAccount.get(event.targetId) ?? undefined);
-        const displayName =
-          event.targetType === 'GuestIdentity'
-            ? guestName.get(event.targetId)
-            : targetAccountId !== undefined
-              ? accountName.get(targetAccountId)
-              : undefined;
-        target = {
-          type: event.targetType,
-          id: event.targetId,
-          ...(targetAccountId !== undefined &&
-          event.targetType !== 'Account'
-            ? { accountId: targetAccountId }
-            : event.targetType === 'Account'
-              ? { accountId: event.targetId }
-              : {}),
-          ...(displayName !== undefined ? { displayName } : {}),
-        };
-      }
-
-      return {
-        id: event.id,
-        action: event.action,
-        actor,
-        target,
-        oldValue: (event.oldValue as Record<string, unknown> | null) ?? null,
-        newValue: (event.newValue as Record<string, unknown> | null) ?? null,
-        correlationId: event.correlationId,
-        createdAt: event.createdAt.toISOString(),
-      };
-    });
-  }
-
-  @OrgScoped()
-  @RequirePermission('audit:read')
-  @Get()
-  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
-  @ApiOperation({ summary: 'Identity/access event history (newest first; org-scoped by construction)' })
-  @ApiOkResponse({ type: AuditEventListResponseDto })
-  async list(
-    @Query() query: ListAuditEventsQueryDto,
-  ): Promise<AuditEventListResponseDto> {
-    const limit = pageLimit(query.limit);
-
+  /** Builds the shared `where` for the explorer + export from the query. */
+  private async buildWhere(
+    query: ListAuditEventsQueryDto,
+  ): Promise<Prisma.AuditEventWhereInput> {
     const targetOr =
       query.targetAccountId !== undefined
         ? await this.targetFilterFor(query.targetAccountId)
         : null;
 
+    const sessionAnd: Prisma.AuditEventWhereInput[] = [];
+    if (query.sessionRef !== undefined) {
+      const keys = await resolveSessionKeys(
+        this.tenantPrisma.tenant,
+        query.sessionRef,
+      );
+      sessionAnd.push(sessionEventPredicate(query.sessionRef, keys));
+    }
+    if (query.meetingRef !== undefined) {
+      // Events for a meeting: the meeting target, plus any session under it.
+      const sessions = await this.tenantPrisma.tenant.mediaSession.findMany({
+        where: { meetingId: query.meetingRef },
+        select: { id: true },
+      });
+      const sessionIds = sessions.map((s) => s.id);
+      sessionAnd.push({
+        OR: [
+          { targetType: 'Meeting', targetId: query.meetingRef },
+          ...(sessionIds.length > 0
+            ? [{ targetType: 'MediaSession', targetId: { in: sessionIds } }]
+            : []),
+        ],
+      });
+    }
+
+    return {
+      ...(query.action !== undefined && query.action.length > 0
+        ? { action: { in: query.action } }
+        : {}),
+      ...(query.actorAccountId !== undefined
+        ? { actorAccountId: query.actorAccountId }
+        : {}),
+      ...(query.actorGuestId !== undefined
+        ? { actorGuestId: query.actorGuestId }
+        : {}),
+      ...(query.targetType !== undefined ? { targetType: query.targetType } : {}),
+      ...(query.targetId !== undefined ? { targetId: query.targetId } : {}),
+      ...(targetOr !== null ? { OR: targetOr } : {}),
+      ...(sessionAnd.length > 0 ? { AND: sessionAnd } : {}),
+      ...(query.from !== undefined || query.to !== undefined
+        ? {
+            createdAt: {
+              ...(query.from !== undefined ? { gte: new Date(query.from) } : {}),
+              ...(query.to !== undefined ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+
+  // --- Identity-events subset (001 — public URL preserved) -------------------
+
+  @OrgScoped()
+  @RequirePermission('audit:read')
+  @Get('identity-events')
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Identity/access event history (newest first; org-scoped)' })
+  @ApiOkResponse({ type: AuditEventListResponseDto })
+  async listIdentity(
+    @Req() request: ActorRequest,
+    @Query() query: ListAuditEventsQueryDto,
+  ): Promise<AuditEventListResponseDto> {
+    return this.listEvents(request, query);
+  }
+
+  @OrgScoped()
+  @RequirePermission('audit:read')
+  @Get('identity-events/:eventId')
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Single identity/access event (404 unknown/foreign)' })
+  @ApiOkResponse({ type: AuditEventViewDto })
+  async getIdentityOne(
+    @Req() request: ActorRequest,
+    @Param('eventId') eventId: string,
+    @Query() viewQuery: AuditViewQueryDto,
+  ): Promise<AuditEventViewDto> {
+    return this.getEvent(request, eventId, viewQuery);
+  }
+
+  // --- Cross-feature explorer (US4/US6) --------------------------------------
+
+  @OrgScoped()
+  @RequirePermission('audit:read')
+  @Get('events')
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Cross-feature audit explorer (newest first; redacted by role; org-scoped)' })
+  @ApiOkResponse({ type: AuditEventListResponseDto })
+  async listEvents(
+    @Req() request: ActorRequest,
+    @Query() query: ListAuditEventsQueryDto,
+  ): Promise<AuditEventListResponseDto> {
+    const limit = pageLimit(query.limit);
+    const where = await this.buildWhere(query);
     const rows = await this.tenantPrisma.tenant.auditEvent.findMany({
-      where: {
-        ...(query.action !== undefined && query.action.length > 0
-          ? { action: { in: query.action } }
-          : {}),
-        ...(query.actorAccountId !== undefined
-          ? { actorAccountId: query.actorAccountId }
-          : {}),
-        ...(query.targetType !== undefined
-          ? { targetType: query.targetType }
-          : {}),
-        ...(query.targetId !== undefined ? { targetId: query.targetId } : {}),
-        ...(targetOr !== null ? { OR: targetOr } : {}),
-        ...(query.from !== undefined || query.to !== undefined
-          ? {
-              createdAt: {
-                ...(query.from !== undefined
-                  ? { gte: new Date(query.from) }
-                  : {}),
-                ...(query.to !== undefined ? { lte: new Date(query.to) } : {}),
-              },
-            }
-          : {}),
-      },
+      where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(query.cursor !== undefined
@@ -250,7 +208,10 @@ export class AuditEventsController {
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    const items = await this.enrich(page);
+    const profile = resolveRedactionProfile(request, query.view);
+    const items = (await this.enricher.enrich(page)).map((item) =>
+      redactEventForViewer(item, profile),
+    );
     const last = page[page.length - 1];
     return {
       items,
@@ -260,32 +221,90 @@ export class AuditEventsController {
 
   @OrgScoped()
   @RequirePermission('audit:read')
-  @Get(':eventId')
+  @Get('events/export')
+  @Header('Content-Disposition', 'attachment; filename="audit-events.json"')
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Faithful filtered export anchored to the chain-verification result (a READ)' })
+  @ApiOkResponse({ type: AuditExportResponseDto })
+  async exportEvents(
+    @Req() request: ActorRequest,
+    @Query() query: ListAuditEventsQueryDto,
+  ): Promise<AuditExportResponseDto> {
+    const where = await this.buildWhere(query);
+    const profile = resolveRedactionProfile(request, query.view);
+
+    // Bounded internal paging — stream the full filtered set (no cursor param).
+    const PAGE = 500;
+    const all: AuditEvent[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const rows = await this.tenantPrisma.tenant.auditEvent.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: PAGE,
+        ...(cursor !== undefined ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (rows.length === 0) break;
+      all.push(...rows);
+      const last = rows[rows.length - 1];
+      if (rows.length < PAGE || last === undefined) break;
+      cursor = last.id;
+    }
+
+    const events = (await this.enricher.enrich(all)).map((item) =>
+      redactEventForViewer(item, profile),
+    );
+    const verification = await this.chain.verify(
+      this.tenantPrisma.organizationId,
+    );
+
+    return {
+      exportedAt: new Date().toISOString(),
+      organizationId: this.tenantPrisma.organizationId,
+      filter: this.filterEcho(query),
+      verification,
+      events,
+    };
+  }
+
+  @OrgScoped()
+  @RequirePermission('audit:read')
+  @Get('events/:eventId')
   @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
-  @ApiOperation({ summary: 'Single event (404 unknown/foreign)' })
+  @ApiOperation({ summary: 'Single cross-feature event (redacted; 404 unknown/foreign)' })
   @ApiOkResponse({ type: AuditEventViewDto })
-  async getOne(
+  async getEvent(
+    @Req() request: ActorRequest,
     @Param('eventId') eventId: string,
+    @Query() viewQuery: AuditViewQueryDto,
   ): Promise<AuditEventViewDto> {
     const event = await this.tenantPrisma.tenant.auditEvent.findUnique({
       where: { id: eventId },
     });
     if (event === null) {
-      throw new AppException(
-        HttpStatus.NOT_FOUND,
-        'NOT_FOUND',
-        'Resource not found',
-      );
+      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Resource not found');
     }
-    const [view] = await this.enrich([event]);
-    if (view === undefined) {
-      throw new AppException(
-        HttpStatus.NOT_FOUND,
-        'NOT_FOUND',
-        'Resource not found',
-      );
+    const [view0] = await this.enricher.enrich([event]);
+    if (view0 === undefined) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Resource not found');
     }
-    return view;
+    return redactEventForViewer(view0, resolveRedactionProfile(request, viewQuery.view));
+  }
+
+  /** Echoes the applied filter into the export envelope (metadata only). */
+  private filterEcho(query: ListAuditEventsQueryDto): Record<string, unknown> {
+    const echo: Record<string, unknown> = {};
+    if (query.action !== undefined) echo['action'] = query.action;
+    if (query.actorAccountId !== undefined) echo['actorAccountId'] = query.actorAccountId;
+    if (query.actorGuestId !== undefined) echo['actorGuestId'] = query.actorGuestId;
+    if (query.sessionRef !== undefined) echo['sessionRef'] = query.sessionRef;
+    if (query.meetingRef !== undefined) echo['meetingRef'] = query.meetingRef;
+    if (query.targetType !== undefined) echo['targetType'] = query.targetType;
+    if (query.targetId !== undefined) echo['targetId'] = query.targetId;
+    if (query.targetAccountId !== undefined) echo['targetAccountId'] = query.targetAccountId;
+    if (query.from !== undefined) echo['from'] = query.from;
+    if (query.to !== undefined) echo['to'] = query.to;
+    return echo;
   }
 }

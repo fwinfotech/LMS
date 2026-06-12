@@ -11,8 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Identity/access event history (newest first; org-scoped by construction) */
-        get: operations["AuditEventsController_list"];
+        /** Identity/access event history (newest first; org-scoped) */
+        get: operations["AuditEventsController_listIdentity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28,8 +28,110 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Single event (404 unknown/foreign) */
-        get: operations["AuditEventsController_getOne"];
+        /** Single identity/access event (404 unknown/foreign) */
+        get: operations["AuditEventsController_getIdentityOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cross-feature audit explorer (newest first; redacted by role; org-scoped) */
+        get: operations["AuditEventsController_listEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faithful filtered export anchored to the chain-verification result (a READ) */
+        get: operations["AuditEventsController_exportEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Single cross-feature event (redacted; 404 unknown/foreign) */
+        get: operations["AuditEventsController_getEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify the org chain (200 intact, or 200 broken-at-N — the integrity status is the evidence) */
+        get: operations["AuditVerifyController_verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/sessions/{sessionRef}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A session timeline (chronological single narrative; redacted by role) */
+        get: operations["AuditTimelineController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/audit/sessions/{sessionRef}/evidence-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One-click session evidence pack (timeline + recording + seams + verification) */
+        get: operations["EvidencePackController_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2228,6 +2330,8 @@ export interface components {
         AuditEventViewDto: {
             /** Format: uuid */
             id: string;
+            /** @description The per-organization chain position (anchors the event to the verifiable chain). */
+            sequence: number;
             action: string;
             actor: components["schemas"]["AuditActorViewDto"];
             target: components["schemas"]["AuditTargetViewDto"] | null;
@@ -2244,6 +2348,90 @@ export interface components {
         AuditEventListResponseDto: {
             items: components["schemas"]["AuditEventViewDto"][];
             nextCursor: string | null;
+        };
+        AuditChainVerificationResultDto: {
+            /** @enum {string} */
+            chainScope: "ORGANIZATION";
+            organizationId: string | null;
+            intact: boolean;
+            /** @description The FIRST broken sequence (when not intact). */
+            brokenAtSequence?: number;
+            /** @enum {string} */
+            reason?: "HASH_MISMATCH" | "PREV_HASH_MISMATCH" | "SEQUENCE_GAP";
+            lastVerifiedSequence: number;
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        AuditExportResponseDto: {
+            /** Format: date-time */
+            exportedAt: string;
+            organizationId: string;
+            filter: {
+                [key: string]: unknown;
+            };
+            verification: components["schemas"]["AuditChainVerificationResultDto"];
+            events: components["schemas"]["AuditEventViewDto"][];
+        };
+        SessionRefDto: {
+            sessionRef: string;
+            meetingRef?: string;
+        };
+        SessionTimelineResponseDto: {
+            session: components["schemas"]["SessionRefDto"];
+            items: components["schemas"]["AuditEventViewDto"][];
+            nextCursor: string | null;
+        };
+        RecordingAccessTrailDto: {
+            eventType: string;
+            actor: components["schemas"]["AuditActorViewDto"];
+            capability?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RecordingEvidenceDto: {
+            recordingId: string;
+            status: string;
+            startedBy: components["schemas"]["AuditActorViewDto"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            stopReason: string | null;
+            contentHash: string | null;
+            /** Format: date-time */
+            integrityVerifiedAt: string | null;
+            integrityMismatch: boolean;
+            accessTrail: components["schemas"]["RecordingAccessTrailDto"][];
+        };
+        RecordingEvidenceSectionDto: {
+            items: components["schemas"]["RecordingEvidenceDto"][];
+        };
+        FileAccessEvidenceDto: {
+            fileRef: string;
+            action: string;
+            actor: components["schemas"]["AuditActorViewDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConsentEvidenceDto: {
+            consentRef: string;
+            outcome: string;
+            actor: components["schemas"]["AuditActorViewDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        EvidencePackResponseDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            organizationId: string;
+            session: components["schemas"]["SessionRefDto"];
+            timeline: components["schemas"]["AuditEventViewDto"][];
+            recording: components["schemas"]["RecordingEvidenceSectionDto"];
+            /** @description Seam (feature 010) — empty until 010 lands. */
+            fileAccess: components["schemas"]["FileAccessEvidenceDto"][];
+            /** @description Seam (feature 012) — empty until 012 lands. */
+            consent: components["schemas"]["ConsentEvidenceDto"][];
+            verification: components["schemas"]["AuditChainVerificationResultDto"];
         };
         SignupRequestDto: {
             /** Format: email */
@@ -3917,14 +4105,21 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    AuditEventsController_list: {
+    AuditEventsController_listIdentity: {
         parameters: {
             query?: {
                 limit?: number;
                 cursor?: string;
+                view?: "support";
                 /** @description Catalog action(s), e.g. invitation.accepted (repeatable) */
                 action?: string[];
                 actorAccountId?: string;
+                /** @description The acting guest */
+                actorGuestId?: string;
+                /** @description A session/room reference (mediaSessionId) — events for one session */
+                sessionRef?: string;
+                /** @description A meeting reference — events for one meeting */
+                meetingRef?: string;
                 targetType?: string;
                 targetId?: string;
                 /** @description Convenience: events whose target resolves to this account — powers the per-member access history (SC-010) */
@@ -3950,9 +4145,11 @@ export interface operations {
             };
         };
     };
-    AuditEventsController_getOne: {
+    AuditEventsController_getIdentityOne: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "support";
+            };
             header?: never;
             path: {
                 eventId: string;
@@ -3968,6 +4165,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEventViewDto"];
+                };
+            };
+        };
+    };
+    AuditEventsController_listEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                view?: "support";
+                /** @description Catalog action(s), e.g. invitation.accepted (repeatable) */
+                action?: string[];
+                actorAccountId?: string;
+                /** @description The acting guest */
+                actorGuestId?: string;
+                /** @description A session/room reference (mediaSessionId) — events for one session */
+                sessionRef?: string;
+                /** @description A meeting reference — events for one meeting */
+                meetingRef?: string;
+                targetType?: string;
+                targetId?: string;
+                /** @description Convenience: events whose target resolves to this account — powers the per-member access history (SC-010) */
+                targetAccountId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventListResponseDto"];
+                };
+            };
+        };
+    };
+    AuditEventsController_exportEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                view?: "support";
+                /** @description Catalog action(s), e.g. invitation.accepted (repeatable) */
+                action?: string[];
+                actorAccountId?: string;
+                /** @description The acting guest */
+                actorGuestId?: string;
+                /** @description A session/room reference (mediaSessionId) — events for one session */
+                sessionRef?: string;
+                /** @description A meeting reference — events for one meeting */
+                meetingRef?: string;
+                targetType?: string;
+                targetId?: string;
+                /** @description Convenience: events whose target resolves to this account — powers the per-member access history (SC-010) */
+                targetAccountId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditExportResponseDto"];
+                };
+            };
+        };
+    };
+    AuditEventsController_getEvent: {
+        parameters: {
+            query?: {
+                view?: "support";
+            };
+            header?: never;
+            path: {
+                eventId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventViewDto"];
+                };
+            };
+        };
+    };
+    AuditVerifyController_verify: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditChainVerificationResultDto"];
+                };
+            };
+        };
+    };
+    AuditTimelineController_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                view?: "support";
+            };
+            header?: never;
+            path: {
+                sessionRef: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTimelineResponseDto"];
+                };
+            };
+        };
+    };
+    EvidencePackController_get: {
+        parameters: {
+            query?: {
+                view?: "support";
+            };
+            header?: never;
+            path: {
+                sessionRef: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidencePackResponseDto"];
                 };
             };
         };

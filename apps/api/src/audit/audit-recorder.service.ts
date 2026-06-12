@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import {
+  AUDIT_SYSTEM_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
@@ -27,6 +28,9 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   ...CHAT_ACTIONS,
   ...BREAKOUT_ACTIONS,
   ...RECORDING_ACTIONS,
+  // Feature 009 — the audit backbone's own system-emitted actions (the
+  // verification finding records itself through this recorder, FR-011).
+  ...AUDIT_SYSTEM_ACTIONS,
 ]);
 
 /**
@@ -52,9 +56,15 @@ function scrub(
 }
 
 /**
- * T018 — the single audit recording port (research R10, implements the
- * shared {@link AuditPort}). Joins the caller's transaction when one is
- * passed so the event commits atomically with the state change it records.
+ * T018 / feature 009 T013 — the single audit recording port (research R10,
+ * implements the shared {@link AuditPort}). Joins the caller's transaction when
+ * one is passed so the event commits atomically with the state change it
+ * records. The forbidden-key scrub runs BEFORE the repository computes the chain
+ * hash, so the immutable log never contains a secret and the hash is over the
+ * post-scrub content (data-model §3; SC-010). The repository assigns the
+ * per-organization hash-chain fields under a per-chain advisory lock (T012) —
+ * this AUTOMATICALLY makes every event features 001–008 emit hash-chained
+ * WITHOUT the emitter changing (the AuditPort contract is frozen; SC-005/FR-017).
  *
  * Org-stamping rule (data-model.md): when `organizationId` is undefined the
  * recorder resolves the actor's ACTIVE membership so member identity events

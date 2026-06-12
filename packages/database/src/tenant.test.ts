@@ -21,6 +21,26 @@ import {
 
 const run = randomUUID().slice(0, 8);
 
+/**
+ * Feature 009 added DB-enforced append-only triggers to AuditEvent + the
+ * recording event tables. Production never deletes those rows; this test-only
+ * teardown helper bypasses the BEFORE-DELETE trigger via a txn-local
+ * `session_replication_role='replica'` so the suite can clean up after itself.
+ */
+async function forceDeleteAppendOnly(
+  prisma: PrismaClient,
+  table: string,
+  orgIds: string[],
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`);
+    await tx.$executeRawUnsafe(
+      `DELETE FROM "${table}" WHERE "organizationId" = ANY($1::text[])`,
+      orgIds,
+    );
+  });
+}
+
 describe('createTenantClient', () => {
   let prisma: PrismaClient;
   let tenantA: TenantClient;
@@ -175,9 +195,7 @@ describe('createTenantClient', () => {
 
   afterAll(async () => {
     // FK-safe cleanup of everything this suite created.
-    await prisma.auditEvent.deleteMany({
-      where: { organizationId: { in: [orgAId, orgBId] } },
-    });
+    await forceDeleteAppendOnly(prisma, 'AuditEvent', [orgAId, orgBId]);
     await prisma.guestIdentity.deleteMany({
       where: { organizationId: { in: [orgAId, orgBId] } },
     });
@@ -1417,10 +1435,12 @@ describe('createTenantClient — feature 008 recording models (T007)', () => {
   });
 
   afterAll(async () => {
-    await prisma.recordingLifecycleEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
-    await prisma.recordingAccessEvent.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    // Recording event tables + Recording are append-only (feature 009 triggers);
+    // bypass the BEFORE-DELETE trigger for test teardown only.
+    await forceDeleteAppendOnly(prisma, 'RecordingLifecycleEvent', [orgAId, orgBId]);
+    await forceDeleteAppendOnly(prisma, 'RecordingAccessEvent', [orgAId, orgBId]);
     await prisma.recordingAccessGrant.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
-    await prisma.recording.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await forceDeleteAppendOnly(prisma, 'Recording', [orgAId, orgBId]);
     await prisma.mediaSession.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
     await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
     await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
