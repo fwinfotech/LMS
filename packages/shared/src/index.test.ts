@@ -3,6 +3,7 @@ import {
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   correlationId,
+  FILE_ACTIONS,
   RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   toUserId,
@@ -10,6 +11,7 @@ import {
   type AuditEventInput,
   type BreakoutAction,
   type ChatAction,
+  type FileAction,
   type RecordingAction,
   type ScreenShareAction,
 } from './index.js';
@@ -220,6 +222,69 @@ describe('RECORDING_ACTIONS (feature 008, T010)', () => {
   it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
     for (const action of RECORDING_ACTIONS) {
       const a: RecordingAction = action;
+      const event: AuditEventInput = {
+        actorType: 'SYSTEM',
+        action: a,
+        correlationId: correlationId(),
+      };
+      expect(event.action).toBe(action);
+    }
+  });
+});
+
+describe('FILE_ACTIONS (feature 010, T010)', () => {
+  it('contains exactly the 12 expected file action strings + no duplicates', () => {
+    expect([...FILE_ACTIONS]).toEqual([
+      'file.uploaded',
+      'file.version_added',
+      'file.viewed',
+      'file.downloaded',
+      'file.access_granted',
+      'file.access_revoked',
+      'file.quarantined',
+      'file.expired',
+      'file.deleted',
+      'file.access_denied',
+      'file.integrity_mismatch',
+      'file.upload_rejected',
+    ]);
+    expect(FILE_ACTIONS.length).toBe(12);
+    expect(new Set(FILE_ACTIONS).size).toBe(FILE_ACTIONS.length);
+  });
+
+  it('does NOT contain file.read / file.listed (a list / library / access-log read is not audited)', () => {
+    expect([...FILE_ACTIONS]).not.toContain('file.read');
+    expect([...FILE_ACTIONS]).not.toContain('file.listed');
+  });
+
+  it('does NOT contain any co-edit/annotation action (V2 — no co-edit/intake/annotation surface)', () => {
+    for (const action of FILE_ACTIONS) {
+      expect(action).not.toMatch(/edit|annotat|intake|collab/);
+    }
+  });
+
+  it('contains the SYSTEM/denial actions (expired, deleted, quarantined, *_denied, *_mismatch, *_rejected)', () => {
+    for (const action of [
+      'file.expired',
+      'file.deleted',
+      'file.quarantined',
+      'file.access_denied',
+      'file.integrity_mismatch',
+      'file.upload_rejected',
+    ] as const) {
+      expect([...FILE_ACTIONS]).toContain(action);
+    }
+  });
+
+  it('contains the access actions (viewed, downloaded)', () => {
+    for (const action of ['file.viewed', 'file.downloaded'] as const) {
+      expect([...FILE_ACTIONS]).toContain(action);
+    }
+  });
+
+  it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
+    for (const action of FILE_ACTIONS) {
+      const a: FileAction = action;
       const event: AuditEventInput = {
         actorType: 'SYSTEM',
         action: a,

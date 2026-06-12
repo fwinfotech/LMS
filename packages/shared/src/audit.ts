@@ -281,6 +281,43 @@ export const RECORDING_ACTIONS = [
 export type RecordingAction = (typeof RECORDING_ACTIONS)[number];
 
 /**
+ * Feature 010 — the file & document-workflow audit actions (data-model.md
+ * FileAccessEventType / contracts/README.md "Audit linkage"). Mirrors the
+ * RECORDING_ACTIONS block: the typed constructors (api/src/audit/file-events.ts)
+ * structurally EXCLUDE tokens/secrets, store NO file content, and NO signed-URL /
+ * storage credential (only ids, capability, versionSequence, reason,
+ * deletionReason — FR-027). Every file.* event flows through the UNCHANGED
+ * AuditRecorder (the live 009 hash-chained store) and is hash-chained there.
+ *
+ * SYSTEM/denial/access-always-audited semantics: file.expired / file.deleted are
+ * SYSTEM → file (the server-authoritative sweep, FR-020); file.quarantined is the
+ * scan-FAILED quarantine (SYSTEM/uploader, FR-008); file.access_denied is the
+ * default-deny denial (FR-014); file.viewed / file.downloaded are access events
+ * (access ALWAYS has evidentiary value — a preview is audited like a download,
+ * FR-015/FR-024). NOTE: a LIST of permitted files and the admin library/access-log
+ * READS are NOT audit actions (a self-listing / a read is not trust-relevant — the
+ * 004/006/008 convention), so there is deliberately NO `file.read`/`file.listed`
+ * entry. The API recorder's runtime allowlist must include these (see
+ * audit-recorder.service.ts).
+ */
+export const FILE_ACTIONS = [
+  'file.uploaded',
+  'file.version_added',
+  'file.viewed',
+  'file.downloaded',
+  'file.access_granted',
+  'file.access_revoked',
+  'file.quarantined',
+  'file.expired',
+  'file.deleted',
+  'file.access_denied',
+  'file.integrity_mismatch',
+  'file.upload_rejected',
+] as const;
+
+export type FileAction = (typeof FILE_ACTIONS)[number];
+
+/**
  * Feature 009 — the audit backbone's OWN system-emitted actions. The
  * chain-verification routine records its outcome through the same
  * {@link AuditPort} (the one place the SYSTEM writes as a side effect of a
@@ -321,6 +358,7 @@ export interface AuditEventInput {
     | ChatAction
     | BreakoutAction
     | RecordingAction
+    | FileAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

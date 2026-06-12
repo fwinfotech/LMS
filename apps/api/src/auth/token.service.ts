@@ -16,7 +16,9 @@ export type TokenPurpose =
   | 'guest_session'
   | 'meeting_host'
   | 'meeting_participant'
-  | 'recording_access';
+  | 'recording_access'
+  | 'file_upload'
+  | 'file_access';
 
 export interface AccessTokenPayload {
   sub: string; // accountId
@@ -64,6 +66,38 @@ export interface RecordingAccessPayload {
   rid: string; // recordingId (single-recording scope)
   org: string; // organizationId (tenant scope, re-checked server-side)
   cap: 'VIEW' | 'DOWNLOAD'; // the granted capability
+}
+
+/**
+ * Feature 010 (FR-002) — a signed, scoped, single-use, expiring UPLOAD-TARGET token.
+ * Minted with the EXISTING jose HS256 key (no new crypto scheme, the 002/004/008
+ * pattern). The PUT re-verifies the signature + the fileId + the org claim + the
+ * expiry on every call, and the FileUploadAuthorization (keyed by the token hash) is
+ * re-checked unconsumed + unexpired. The raw token lives only in the issued URL.
+ */
+export interface FileUploadPayload {
+  fid: string; // fileId (single-file scope)
+  uaid: string; // uploadAuthorizationId
+  org: string; // organizationId (tenant scope, re-checked server-side)
+}
+
+/**
+ * Feature 010 (FR-012) — a signed, expiring, SINGLE-FILE access token. The serve
+ * endpoint re-verifies the signature + the fileId + the versionId + the org claim +
+ * the capability + the expiry on every fetch, so a forged / expired / cross-file /
+ * cross-org token presented directly is refused. The raw token lives only in the URL.
+ */
+export interface FileAccessPayload {
+  fid: string; // fileId (single-file scope)
+  vid: string; // fileVersionId
+  org: string; // organizationId (tenant scope, re-checked server-side)
+  cap: 'VIEW' | 'DOWNLOAD'; // the granted capability
+  // The subject the URL was issued to (so the serve re-checks THIS viewer's live
+  // grant — a revoked grant makes the in-flight URL stop working, FR-012 — and
+  // attributes the use correctly). Exactly one of sub/gst is set.
+  sub?: string | undefined; // grantee accountId
+  gst?: string | undefined; // grantee guestIdentityId
+  rk: string; // the grantee's resolvedIdentityKey
 }
 
 // T015 (feature 004): the media-access path CONSUMES the `meeting_host` and
@@ -171,6 +205,86 @@ export class TokenService {
       rid: payload['rid'],
       org: payload['org'],
       cap: payload['cap'],
+    };
+  }
+
+  /**
+   * Feature 010 — sign a single-file-scoped UPLOAD-TARGET token expiring at
+   * `expiresAt` (issuedAt + FILE_UPLOAD_URL_TTL_SEC). The claims (fileId, the
+   * authorization id, org) + the `purpose` discipline mean it can never be replayed
+   * on another flow / file / org (FR-002).
+   */
+  async signFileUploadToken(
+    payload: FileUploadPayload,
+    expiresAt: Date,
+  ): Promise<string> {
+    return this.sign(
+      'file_upload',
+      { fid: payload.fid, uaid: payload.uaid, org: payload.org },
+      expiresAt,
+    );
+  }
+
+  /** Verify a file upload token; null on a forged / wrong-purpose / malformed / EXPIRED token. */
+  async verifyFileUploadToken(token: string): Promise<FileUploadPayload | null> {
+    const payload = await this.verify(token, 'file_upload');
+    if (
+      payload === null ||
+      typeof payload['fid'] !== 'string' ||
+      typeof payload['uaid'] !== 'string' ||
+      typeof payload['org'] !== 'string'
+    ) {
+      return null;
+    }
+    return { fid: payload['fid'], uaid: payload['uaid'], org: payload['org'] };
+  }
+
+  /**
+   * Feature 010 — sign a single-file-scoped ACCESS token expiring at `expiresAt`
+   * (issuedAt + FILE_ACCESS_URL_TTL_SEC). The claims (fileId, versionId, org,
+   * capability) + the `purpose` discipline mean it can never be replayed on another
+   * flow / file / version / org (FR-012).
+   */
+  async signFileAccessToken(
+    payload: FileAccessPayload,
+    expiresAt: Date,
+  ): Promise<string> {
+    return this.sign(
+      'file_access',
+      {
+        fid: payload.fid,
+        vid: payload.vid,
+        org: payload.org,
+        cap: payload.cap,
+        rk: payload.rk,
+        ...(payload.sub !== undefined ? { sub: payload.sub } : {}),
+        ...(payload.gst !== undefined ? { gst: payload.gst } : {}),
+      },
+      expiresAt,
+    );
+  }
+
+  /** Verify a file access token; null on a forged / wrong-purpose / malformed / EXPIRED token. */
+  async verifyFileAccessToken(token: string): Promise<FileAccessPayload | null> {
+    const payload = await this.verify(token, 'file_access');
+    if (
+      payload === null ||
+      typeof payload['fid'] !== 'string' ||
+      typeof payload['vid'] !== 'string' ||
+      typeof payload['org'] !== 'string' ||
+      typeof payload['rk'] !== 'string' ||
+      (payload['cap'] !== 'VIEW' && payload['cap'] !== 'DOWNLOAD')
+    ) {
+      return null;
+    }
+    return {
+      fid: payload['fid'],
+      vid: payload['vid'],
+      org: payload['org'],
+      cap: payload['cap'],
+      rk: payload['rk'],
+      sub: typeof payload['sub'] === 'string' ? payload['sub'] : undefined,
+      gst: typeof payload['gst'] === 'string' ? payload['gst'] : undefined,
     };
   }
 

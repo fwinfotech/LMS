@@ -191,6 +191,39 @@ const envSchema = z.object({
    * (consumed via the AuditRetentionPort seam) without reshaping this feature.
    */
   AUDIT_RETENTION_DEFAULT: z.enum(['retain']).default('retain'),
+  // --- Files & document workflow (feature 010, FR-002/FR-003/FR-004/FR-020) ---
+  /** The filesystem-fallback object-store root for dev/tests (S3 is the prod binding). Gitignored. */
+  FILE_STORAGE_DIR: z.string().min(1).default('.files'),
+  /**
+   * AES-256-GCM key for encrypt-at-rest (the MFA_ENC_KEY shape: base64, exactly 32
+   * bytes). A dev default (32 zero bytes) keeps dev/test runnable; prod overrides.
+   */
+  FILE_ENC_KEY: base64Bytes(32, true).default(Buffer.alloc(32, 0).toString('base64')),
+  /** The signed upload-target URL lifetime (seconds); single-use + expiring (FR-002). */
+  FILE_UPLOAD_URL_TTL_SEC: z.coerce.number().int().min(30).default(300),
+  /** The signed preview/download URL lifetime (seconds) (FR-012). */
+  FILE_ACCESS_URL_TTL_SEC: z.coerce.number().int().min(30).default(300),
+  /** The org-configurable max upload size ceiling — 25 MiB safe default (FR-004). */
+  FILE_MAX_SIZE_BYTES: z.coerce.number().int().min(1).default(26214400),
+  /** The org-configurable allow-list (comma-separated MIME types → readonly string[]) (FR-004). */
+  FILE_ALLOWED_MIME_TYPES: z
+    .string()
+    .default(
+      'application/pdf,image/png,image/jpeg,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )
+    .transform((value) =>
+      value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0),
+    ),
+  /** Safe-default expiry/retention window = createdAt + N days when 014 supplies none (FR-020). */
+  FILE_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(30),
+  /** Mount the retention @Cron sweeper? false ⇒ tests invoke sweepDueFiles() (Article X). */
+  FILE_RETENTION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -232,6 +265,14 @@ export interface ApiEnv {
   readonly recordingStorageDir: string;
   readonly recordingEncKey: Uint8Array;
   readonly auditRetentionDefault: 'retain';
+  readonly fileStorageDir: string;
+  readonly fileEncKey: Uint8Array;
+  readonly fileUploadUrlTtlSec: number;
+  readonly fileAccessUrlTtlSec: number;
+  readonly fileMaxSizeBytes: number;
+  readonly fileAllowedMimeTypes: readonly string[];
+  readonly fileRetentionDefaultDays: number;
+  readonly fileRetentionSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -303,6 +344,14 @@ export function loadApiEnv(): ApiEnv {
     recordingStorageDir: env.RECORDING_STORAGE_DIR,
     recordingEncKey: new Uint8Array(Buffer.from(env.RECORDING_ENC_KEY, 'base64')),
     auditRetentionDefault: env.AUDIT_RETENTION_DEFAULT,
+    fileStorageDir: env.FILE_STORAGE_DIR,
+    fileEncKey: new Uint8Array(Buffer.from(env.FILE_ENC_KEY, 'base64')),
+    fileUploadUrlTtlSec: env.FILE_UPLOAD_URL_TTL_SEC,
+    fileAccessUrlTtlSec: env.FILE_ACCESS_URL_TTL_SEC,
+    fileMaxSizeBytes: env.FILE_MAX_SIZE_BYTES,
+    fileAllowedMimeTypes: env.FILE_ALLOWED_MIME_TYPES,
+    fileRetentionDefaultDays: env.FILE_RETENTION_DEFAULT_DAYS,
+    fileRetentionSweepEnabled: env.FILE_RETENTION_SWEEP_ENABLED,
   };
   return cached;
 }

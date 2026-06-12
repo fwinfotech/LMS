@@ -63,6 +63,8 @@ export const PERMISSIONS = [
   'chat:export', // compliance export of a session's chat — a READ, mapped to Owner/Admin/Auditor
   // Feature 008 — recording & playback (contracts/recording-access.md, FR-014).
   'recording:read', // admin recording library / access-log / integrity-verify read — Owner/Admin/Auditor
+  // Feature 010 — files & document workflow (contracts/files-admin.md, FR-014).
+  'file:read', // admin file library / access-log read — Owner/Admin/Auditor; non-mutating
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -109,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'session:read',
     'chat:export',
     'recording:read',
+    'file:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -139,6 +142,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'session:read',
     'chat:export',
     'recording:read',
+    'file:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -191,6 +195,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // recording:read is a READ (the recording library / access-log / verify) —
     // the AUDITOR holds it read-only; NOT a mutating permission (FR-014 invariant).
     'recording:read',
+    // file:read is a READ (the file library / access-log) — the AUDITOR holds it
+    // read-only; NOT a mutating permission (FR-014 invariant).
+    'file:read',
   ]),
 };
 

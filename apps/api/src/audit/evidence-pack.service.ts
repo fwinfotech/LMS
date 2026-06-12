@@ -63,6 +63,12 @@ export class EvidencePackService {
     // (2) Recording metadata for this session (facts only, never media).
     const recordingItems = await this.composeRecording(sessionRef);
 
+    // (3) File-access facts for this session (feature 010) — composed from the
+    // append-only FileAccessEvent rows for the session's meeting. The pack SHAPE is
+    // unchanged (the fileAccess field already existed); only its population is added
+    // (FR-026). Facts only — never file content.
+    const fileAccess = await this.composeFileAccess(keys.meetingRef);
+
     // (4) The chain-verification result for the org's chain (a break is
     // surfaced here, not swallowed — FR-027).
     const verification = await this.chain.verify(
@@ -78,12 +84,34 @@ export class EvidencePackService {
       },
       timeline: timelineItems,
       recording: { items: recordingItems },
-      // (3) The 010 / 012 seams — present-but-empty now; populate automatically
-      // when those features land, with NO pack reshape (FR-026).
-      fileAccess: [],
+      fileAccess,
+      // (5) The 012 consent seam — present-but-empty until 012 lands (FR-026).
       consent: [],
       verification,
     };
+  }
+
+  /**
+   * Composes feature 010's FileAccessEvent rows for the session's meeting into the
+   * pack's fileAccess section (facts only — fileRef + action + actor + timestamp,
+   * never file content; FR-027). Reads the rows directly via the tenant client (the
+   * 008 precedent — the pack already reaches into feature tables). An empty meeting
+   * (no files exchanged) yields []. Tenant-scoped (another org's rows never appear).
+   */
+  private async composeFileAccess(
+    meetingRef: string | null,
+  ): Promise<EvidencePackResponseDto['fileAccess']> {
+    if (meetingRef === null) return [];
+    const events = await this.tenantPrisma.tenant.fileAccessEvent.findMany({
+      where: { meetingId: meetingRef },
+      orderBy: { createdAt: 'asc' },
+    });
+    return events.map((ev) => ({
+      fileRef: ev.fileId,
+      action: ev.eventType,
+      actor: this.recordingActor(ev.actorType, ev.actorAccountId, ev.actorGuestId),
+      createdAt: ev.createdAt.toISOString(),
+    }));
   }
 
   /** Composes 008's Recording lifecycle facts + access trail for the session. */

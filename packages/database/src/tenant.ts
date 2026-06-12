@@ -52,6 +52,12 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'RecordingAccessGrant',
   'RecordingAccessEvent',
   'RecordingLifecycleEvent',
+  // Feature 010 — files & document workflow (Article VII).
+  'File',
+  'FileVersion',
+  'FileAccessGrant',
+  'FileUploadAuthorization',
+  'FileAccessEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

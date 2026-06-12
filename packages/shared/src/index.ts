@@ -37,6 +37,7 @@ export {
 export {
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
+  FILE_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
@@ -44,6 +45,7 @@ export {
   SCREEN_SHARE_ACTIONS,
   type BreakoutAction,
   type ChatAction,
+  type FileAction,
   type LobbyAction,
   type MediaAction,
   type MeetingAction,

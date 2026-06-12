@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -263,6 +263,12 @@ describe('createTenantClient', () => {
       'RecordingAccessGrant',
       'RecordingAccessEvent',
       'RecordingLifecycleEvent',
+      // Feature 010.
+      'File',
+      'FileVersion',
+      'FileAccessGrant',
+      'FileUploadAuthorization',
+      'FileAccessEvent',
     ].sort());
   });
 
@@ -1487,6 +1493,193 @@ describe('createTenantClient — feature 008 recording models (T007)', () => {
   it('updateMany cannot touch foreign recording rows', async () => {
     const updated = await tenantA.recording.updateMany({
       where: { id: recordingBId },
+      data: { legalHold: true },
+    });
+    expect(updated.count).toBe(0);
+  });
+});
+
+describe('createTenantClient — feature 010 file models (T007)', () => {
+  const run10 = randomUUID().slice(0, 8);
+  let prisma: PrismaClient;
+  let tenantA: TenantClient;
+  let orgAId: string;
+  let orgBId: string;
+  let acctAId: string;
+  let acctBId: string;
+  let fileAId: string;
+  let fileBId: string;
+  let versionBId: string;
+  let grantBId: string;
+  let authBId: string;
+  let accessEventBId: string;
+
+  beforeAll(async () => {
+    prisma = createPrismaClient();
+    const acctA = await prisma.account.create({
+      data: { email: `c10-a-${run10}@test.invalid`, displayName: 'A', passwordHash: 'x' },
+    });
+    const acctB = await prisma.account.create({
+      data: { email: `c10-b-${run10}@test.invalid`, displayName: 'B', passwordHash: 'x' },
+    });
+    acctAId = acctA.id;
+    acctBId = acctB.id;
+    const orgA = await prisma.organization.create({
+      data: { name: `C10 Org A ${run10}`, createdByAccountId: acctAId },
+    });
+    const orgB = await prisma.organization.create({
+      data: { name: `C10 Org B ${run10}`, createdByAccountId: acctBId },
+    });
+    orgAId = orgA.id;
+    orgBId = orgB.id;
+
+    for (const [orgId, acctId, ref] of [
+      [orgAId, acctAId, 'A'],
+      [orgBId, acctBId, 'B'],
+    ] as const) {
+      const meeting = await prisma.meeting.create({
+        data: {
+          organizationId: orgId,
+          type: 'SCHEDULED',
+          title: `C10 Meeting ${ref}`,
+          timezone: 'Asia/Kolkata',
+          durationMinutes: 30,
+          hostAccountId: acctId,
+          createdByAccountId: acctId,
+        },
+      });
+      const file = await prisma.file.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          ownerActorType: 'ACCOUNT',
+          ownerAccountId: acctId,
+          displayName: `doc-${ref}.pdf`,
+          declaredType: 'application/pdf',
+          lifecycleState: 'ACTIVE',
+          correlationId: `c10-file-${ref}`,
+        },
+      });
+      const version = await prisma.fileVersion.create({
+        data: {
+          organizationId: orgId,
+          fileId: file.id,
+          versionSequence: 1,
+          createdByActorType: 'ACCOUNT',
+          createdByAccountId: acctId,
+          declaredType: 'application/pdf',
+          contentHash: `hash-${ref}`,
+          scanStatus: 'PASSED',
+          correlationId: `c10-ver-${ref}`,
+        },
+      });
+      const grant = await prisma.fileAccessGrant.create({
+        data: {
+          organizationId: orgId,
+          fileId: file.id,
+          subjectType: 'USER',
+          subjectAccountId: acctId,
+          capability: 'VIEW',
+          grantedByActorType: 'ACCOUNT',
+          grantedByAccountId: acctId,
+          correlationId: `c10-grant-${ref}`,
+        },
+      });
+      const auth = await prisma.fileUploadAuthorization.create({
+        data: {
+          organizationId: orgId,
+          meetingId: meeting.id,
+          fileId: file.id,
+          versionSequence: 1,
+          requestedByActorType: 'ACCOUNT',
+          requestedByAccountId: acctId,
+          declaredType: 'application/pdf',
+          tokenHash: `uptokhash-${ref}-${run10}`,
+          expiresAt: new Date(Date.now() + 60_000),
+          correlationId: `c10-auth-${ref}`,
+        },
+      });
+      const accessEvent = await prisma.fileAccessEvent.create({
+        data: {
+          organizationId: orgId,
+          fileId: file.id,
+          fileVersionId: version.id,
+          meetingId: meeting.id,
+          eventType: 'UPLOADED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctId,
+          correlationId: `c10-acc-${ref}`,
+        },
+      });
+      if (ref === 'A') {
+        fileAId = file.id;
+      } else {
+        fileBId = file.id;
+        versionBId = version.id;
+        grantBId = grant.id;
+        authBId = auth.id;
+        accessEventBId = accessEvent.id;
+      }
+    }
+
+    tenantA = createTenantClient(prisma, orgAId);
+  });
+
+  afterAll(async () => {
+    // FileAccessEvent + FileVersion (with a contentHash) are append-only (feature
+    // 010 triggers); bypass the BEFORE-DELETE trigger for test teardown only.
+    await forceDeleteAppendOnly(prisma, 'FileAccessEvent', [orgAId, orgBId]);
+    await prisma.fileUploadAuthorization.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.fileAccessGrant.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await forceDeleteAppendOnly(prisma, 'FileVersion', [orgAId, orgBId]);
+    await prisma.file.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.meeting.deleteMany({ where: { organizationId: { in: [orgAId, orgBId] } } });
+    await prisma.organization.deleteMany({ where: { id: { in: [orgAId, orgBId] } } });
+    await prisma.account.deleteMany({ where: { id: { in: [acctAId, acctBId] } } });
+    await prisma.$disconnect();
+  });
+
+  it('injects organizationId on reads for each file model', async () => {
+    expect((await tenantA.file.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.fileVersion.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.fileAccessGrant.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.fileUploadAuthorization.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.fileAccessEvent.findMany()).every((r) => r.organizationId === orgAId)).toBe(true);
+    expect((await tenantA.file.findMany()).length).toBeGreaterThan(0);
+  });
+
+  it('makes foreign file rows invisible (404-shaped)', async () => {
+    expect(await tenantA.file.findUnique({ where: { id: fileBId } })).toBeNull();
+    expect(await tenantA.fileVersion.findUnique({ where: { id: versionBId } })).toBeNull();
+    expect(await tenantA.fileAccessGrant.findUnique({ where: { id: grantBId } })).toBeNull();
+    expect(await tenantA.fileUploadAuthorization.findUnique({ where: { id: authBId } })).toBeNull();
+    expect(await tenantA.fileAccessEvent.findUnique({ where: { id: accessEventBId } })).toBeNull();
+    expect(fileAId).not.toBe(fileBId);
+  });
+
+  it('throws TenantIsolationError on explicit cross-org addressing of a file model', async () => {
+    await expect(
+      tenantA.file.findMany({ where: { organizationId: orgBId } }),
+    ).rejects.toThrow(TenantIsolationError);
+    await expect(
+      tenantA.fileAccessEvent.create({
+        data: {
+          organizationId: orgBId,
+          fileId: fileBId,
+          meetingId: `sneaky-${run10}`,
+          eventType: 'ACCESS_DENIED',
+          actorType: 'ACCOUNT',
+          actorAccountId: acctBId,
+          reason: 'not_permitted',
+          correlationId: `c10-sneaky-${run10}`,
+        },
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
+
+  it('updateMany cannot touch foreign file rows', async () => {
+    const updated = await tenantA.file.updateMany({
+      where: { id: fileBId },
       data: { legalHold: true },
     });
     expect(updated.count).toBe(0);

@@ -119,3 +119,56 @@ CREATE TRIGGER recording_lifecycle_event_no_mutation BEFORE UPDATE OR DELETE ON 
 DROP TRIGGER IF EXISTS recording_access_event_no_mutation ON "RecordingAccessEvent";
 CREATE TRIGGER recording_access_event_no_mutation BEFORE UPDATE OR DELETE ON "RecordingAccessEvent"
   FOR EACH ROW EXECUTE FUNCTION recording_event_append_only();
+
+-- =============================================================================
+-- Feature 010 — files & document workflow (live statements below). The SOURCE OF
+-- TRUTH; pasted into the generated 20260612040000_files/migration.sql tail so
+-- `prisma migrate deploy` reproduces them everywhere (Article XVI, the 009
+-- precedent). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+
+-- "FileAccessEvent" — append-only: the file-access trail is immutable evidence
+-- (FR-024/FR-025); refuse ANY UPDATE/DELETE.
+CREATE OR REPLACE FUNCTION file_event_append_only() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION '% is append-only (feature 010): % refused', TG_TABLE_NAME, TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS file_access_event_no_mutation ON "FileAccessEvent";
+CREATE TRIGGER file_access_event_no_mutation BEFORE UPDATE OR DELETE ON "FileAccessEvent"
+  FOR EACH ROW EXECUTE FUNCTION file_event_append_only();
+
+-- "FileVersion" — the integrity proof is immutable once set (FR-018): contentHash
+-- never re-written to a DIFFERENT value once set; integrityVerifiedAt never
+-- CLEARED; integrityMismatch never RESET true→false. The retention sweep
+-- legitimately NULLs storageKey/sizeBytes on the ACTIVE→deleted transition
+-- (FR-020/FR-022) and the verify flow advances integrityVerifiedAt + may flip
+-- integrityMismatch false→true — both still succeed. A never-finalized version
+-- (no contentHash) may be cleaned up (DELETE allowed).
+CREATE OR REPLACE FUNCTION file_version_immutable_integrity() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD."contentHash" IS NOT NULL THEN
+      RAISE EXCEPTION 'FileVersion with a contentHash is append-only (feature 010): DELETE refused';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD."contentHash" IS NOT NULL
+     AND NEW."contentHash" IS DISTINCT FROM OLD."contentHash" THEN
+    RAISE EXCEPTION 'FileVersion contentHash is immutable (feature 010): UPDATE refused';
+  END IF;
+  IF OLD."integrityVerifiedAt" IS NOT NULL
+     AND NEW."integrityVerifiedAt" IS NULL THEN
+    RAISE EXCEPTION 'FileVersion integrityVerifiedAt cannot be cleared (feature 010): UPDATE refused';
+  END IF;
+  IF OLD."integrityMismatch" = TRUE AND NEW."integrityMismatch" = FALSE THEN
+    RAISE EXCEPTION 'FileVersion integrityMismatch cannot be reset (feature 010): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS file_version_no_integrity_change ON "FileVersion";
+CREATE TRIGGER file_version_no_integrity_change BEFORE UPDATE OR DELETE ON "FileVersion"
+  FOR EACH ROW EXECUTE FUNCTION file_version_immutable_integrity();
