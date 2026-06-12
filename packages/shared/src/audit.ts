@@ -233,6 +233,53 @@ export const BREAKOUT_ACTIONS = [
 
 export type BreakoutAction = (typeof BREAKOUT_ACTIONS)[number];
 
+/**
+ * Feature 008 — recording & playback (data-model.md RecordingLifecycleEventType +
+ * RecordingAccessEventType, contracts/errors.md "Audit linkage"). Every
+ * TRUST-RELEVANT recording action is audited: the lifecycle (started/stopped/
+ * finalized/failed), the consent-gate decision, the default-deny denials
+ * (start/stop/access), the FULL access trail (issuance + each use view|download —
+ * access ALWAYS has evidentiary value, unlike the 004–007 per-viewer telemetry,
+ * so there is NO telemetry analogue), the tamper-evidence (integrity verified/
+ * mismatch — the contentHash rides recording.finalized), and the
+ * server-authoritative retention/legal-hold custody (retention_deleted,
+ * legal_hold_applied/suppressed/lifted — actorType=SYSTEM for the scheduled sweep).
+ *
+ * SYSTEM/denial semantics (made explicit for the recorder + the audit-coverage
+ * suite): recording.retention_deleted / legal_hold_suppressed are SYSTEM → recording
+ * (the server, not a participant); recording.start_denied / stop_denied /
+ * access_denied are default-deny denials (FR-001/FR-011/FR-023). NOTE: a
+ * recording-state self-read (GET …/recording) is NOT an audit action (a self-read
+ * of the not-secret indicator is not trust-relevant — the 004/006/007 convention),
+ * and the admin library/access-log READS are NOT audited (reads are not audited
+ * here; issuance/use/denial are) — so there is deliberately NO `recording.read`
+ * entry. Records facts/ids/capability/stopReason/contentHash/policy label only —
+ * NEVER media content and NEVER a signed-URL/storage credential (FR-018/FR-026).
+ * Emitted through the same {@link AuditPort}; the API recorder's runtime allowlist
+ * must include these (see audit-recorder.service.ts).
+ */
+export const RECORDING_ACTIONS = [
+  'recording.started',
+  'recording.stopped',
+  'recording.finalized',
+  'recording.failed',
+  'recording.consent_decision',
+  'recording.start_denied',
+  'recording.stop_denied',
+  'recording.access_url_issued',
+  'recording.viewed',
+  'recording.downloaded',
+  'recording.access_denied',
+  'recording.integrity_verified',
+  'recording.integrity_mismatch',
+  'recording.retention_deleted',
+  'recording.legal_hold_applied',
+  'recording.legal_hold_suppressed',
+  'recording.legal_hold_lifted',
+] as const;
+
+export type RecordingAction = (typeof RECORDING_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -256,7 +303,8 @@ export interface AuditEventInput {
     | MediaAction
     | ScreenShareAction
     | ChatAction
-    | BreakoutAction;
+    | BreakoutAction
+    | RecordingAction;
   targetType?: string | null;
   targetId?: string | null;
   oldValue?: Readonly<Record<string, unknown>> | null;

@@ -8,6 +8,7 @@ import type {
   ChatMessagePayload,
   ChatStateDelta,
   ParticipantStateDelta,
+  RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
   ShareStateDelta,
@@ -21,6 +22,10 @@ import type { SessionRealtimePort } from '../src/media/session-realtime.port.js'
 import type {
   MintTokenInput,
   MintedToken,
+  StartEgressInput,
+  StartEgressResult,
+  StopEgressInput,
+  StopEgressResult,
 } from '../src/media/media-server.port.js';
 import { grantForRole } from '../src/media/media-server.port.js';
 import { api, type Harness, type TestOrg } from './helpers.js';
@@ -92,6 +97,8 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
     identityKeys: readonly string[] | null;
     payload: BreakoutReturnedPayload;
   }[] = [];
+  // Feature 008 — recording-indicator captures (every recordingState broadcast).
+  readonly recordingStates: { meetingId: string; delta: RecordingStateDelta }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -173,12 +180,19 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   ): void {
     this.breakoutReturns.push({ meetingId, identityKeys, payload });
   }
+  recordingState(meetingId: string, delta: RecordingStateDelta): void {
+    this.recordingStates.push({ meetingId, delta });
+  }
 }
 
 /**
- * Recording mock {@link MediaServerPort} — never runs token crypto / SDK. Returns
- * a deterministic fake token and records every mint so tests can assert the
- * grant + room scope without an SFU.
+ * Recording mock {@link MediaServerPort} — never runs token crypto / SDK and never
+ * opens an SFU connection. Returns a deterministic fake token + egress result and
+ * records every mint/egress call so tests can assert the grant + room scope and the
+ * record→store→hash flow without an SFU. The egress knobs (set via
+ * {@link configureRecordingEgress}) let a test force a finalize FAILURE or return a
+ * SPECIFIC byte buffer (so the integrity suite can compute the expected contentHash
+ * and later mutate the stored file to force a mismatch).
  */
 @Injectable()
 export class RecordingMediaServerAdapter {
@@ -193,9 +207,52 @@ export class RecordingMediaServerAdapter {
     };
   }
 
+  async startEgress(input: StartEgressInput): Promise<StartEgressResult> {
+    recordingEgressCalls.starts.push(input);
+    if (recordingEgressConfig.failStart) {
+      throw new Error('egress start forced failure (test knob)');
+    }
+    return { egressHandle: `egress_${input.recordingId}` };
+  }
+
+  async stopEgress(input: StopEgressInput): Promise<StopEgressResult> {
+    recordingEgressCalls.stops.push(input);
+    if (recordingEgressConfig.failStop) {
+      throw new Error('egress stop forced failure (test knob)');
+    }
+    const bytes =
+      recordingEgressConfig.bytes ??
+      new TextEncoder().encode(`videomeet-recording:${input.egressHandle}`);
+    return { mediaBytes: bytes, contentType: 'video/webm', durationMs: 1000 };
+  }
+
   grantFor(input: MintTokenInput) {
     return grantForRole(input.participantRole);
   }
+}
+
+/** Module-level egress knobs for the recording media adapter (per-suite config). */
+export const recordingEgressConfig: {
+  failStart: boolean;
+  failStop: boolean;
+  bytes: Uint8Array | null;
+} = { failStart: false, failStop: false, bytes: null };
+
+/** Recorded egress calls (so a test can assert startEgress was NOT called on a denied/blocked start). */
+export const recordingEgressCalls: {
+  starts: StartEgressInput[];
+  stops: StopEgressInput[];
+} = { starts: [], stops: [] };
+
+/** Configure + reset the egress knobs/captures for a test. */
+export function configureRecordingEgress(
+  config: Partial<{ failStart: boolean; failStop: boolean; bytes: Uint8Array | null }> = {},
+): void {
+  recordingEgressConfig.failStart = config.failStart ?? false;
+  recordingEgressConfig.failStop = config.failStop ?? false;
+  recordingEgressConfig.bytes = config.bytes ?? null;
+  recordingEgressCalls.starts.length = 0;
+  recordingEgressCalls.stops.length = 0;
 }
 
 /** A capacity adapter returning a fixed cap (SC-013). */

@@ -47,6 +47,11 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'BreakoutRoom',
   'BreakoutMembership',
   'BreakoutEvent',
+  // Feature 008 — recording & playback (Article VII).
+  'Recording',
+  'RecordingAccessGrant',
+  'RecordingAccessEvent',
+  'RecordingLifecycleEvent',
 ]);
 
 /**

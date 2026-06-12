@@ -48,8 +48,43 @@ export interface MintedToken {
   readonly expiresAt: Date;
 }
 
+/**
+ * Feature 008 — the SFU egress sub-capability (the recording is PRODUCED by the
+ * SFU's egress/capture plane in prod; the heavy media work happens in the SFU, not
+ * the application). `startEgress` begins capturing the room's media into a stored
+ * file and returns an opaque handle; `stopEgress` finalizes it and returns the
+ * captured bytes + duration. The default {@link LocalLiveKitAdapter} implements a
+ * NON-CONNECTING stand-in (a deterministic small buffer) so dev/tests exercise the
+ * full record→store→hash flow without a live SFU (FR-009/C5). The boundary result
+ * is validated by the caller before use (Article XVII).
+ */
+export interface StartEgressInput {
+  readonly roomName: string;
+  readonly recordingId: string;
+  readonly organizationId: string;
+}
+
+export interface StartEgressResult {
+  readonly egressHandle: string;
+}
+
+export interface StopEgressInput {
+  readonly egressHandle: string;
+}
+
+export interface StopEgressResult {
+  /** The captured media bytes (the dev/test stand-in; the heavy media is the SFU's in prod). */
+  readonly mediaBytes: Uint8Array | null;
+  readonly contentType: string;
+  readonly durationMs: number;
+}
+
 export interface MediaServerPort {
   mintToken(input: MintTokenInput): Promise<MintedToken>;
+  /** Feature 008 — begin capturing the room's media (egress). Returns an opaque handle. */
+  startEgress(input: StartEgressInput): Promise<StartEgressResult>;
+  /** Feature 008 — finalize the capture. Returns the captured bytes + duration. */
+  stopEgress(input: StopEgressInput): Promise<StopEgressResult>;
 }
 
 export const MEDIA_SERVER_PORT = Symbol('MEDIA_SERVER_PORT');
@@ -142,5 +177,29 @@ export class LocalLiveKitAdapter implements MediaServerPort {
       serverUrl: this.env.livekitUrl !== '' ? this.env.livekitUrl : null,
       expiresAt,
     };
+  }
+
+  /**
+   * Feature 008 — NON-CONNECTING egress start. In prod this instructs the SFU's
+   * egress plane to begin recording the room; locally it returns a deterministic
+   * opaque handle and NEVER opens a connection (LIVEKIT_URL empty ⇒ no live SFU).
+   */
+  async startEgress(input: StartEgressInput): Promise<StartEgressResult> {
+    return { egressHandle: `egress_${input.recordingId}` };
+  }
+
+  /**
+   * Feature 008 — NON-CONNECTING egress stop. In prod this finalizes the SFU
+   * capture and returns the stored media; locally it returns a deterministic small
+   * byte buffer (the dev/test stand-in for the captured media — the heavy media is
+   * the SFU's in prod), a content type, and a duration.
+   */
+  async stopEgress(input: StopEgressInput): Promise<StopEgressResult> {
+    // Deterministic stand-in bytes derived from the handle so the contentHash is
+    // stable for a given recording (the suite can recompute + tamper-check it).
+    const mediaBytes = new TextEncoder().encode(
+      `videomeet-recording:${input.egressHandle}`,
+    );
+    return { mediaBytes, contentType: 'video/webm', durationMs: 1000 };
   }
 }

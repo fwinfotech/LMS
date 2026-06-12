@@ -15,3 +15,19 @@
 -- the relevant block from this file), so that `prisma migrate deploy` keeps
 -- working in CI/production.
 -- =============================================================================
+--
+-- Feature 008 — recording & playback (NOTE ONLY; trigger authored by 009):
+--   The recording tamper-evidence relies on append-only semantics that are
+--   enforced by SERVICE CONVENTION today (no code path mutates a finalized
+--   Recording's contentHash/integrity fields, and no code path edits or deletes
+--   a RecordingLifecycleEvent / RecordingAccessEvent row — exactly as the 005
+--   ScreenShareEvent / 006 ChatModerationEvent / 007 BreakoutEvent precedent).
+--   Feature 009 will DB-harden them with BEFORE UPDATE / BEFORE DELETE triggers
+--   that RAISE EXCEPTION on:
+--     * "Recording"            — UPDATE of contentHash / integrityVerifiedAt /
+--                                integrityMismatch once contentHash is set, and
+--                                any DELETE (retention nulls storageKey, never
+--                                deletes the row — FR-022).
+--     * "RecordingLifecycleEvent" / "RecordingAccessEvent" — any UPDATE/DELETE.
+--   Do NOT author these triggers here — they land with 009 alongside the audit
+--   hash-chain. This comment is the forward marker only.

@@ -6,6 +6,7 @@ import { sessionQueryKeys } from './use-session-room';
 import { shareQueryKeys } from './use-screen-share';
 import { chatQueryKeys } from './use-chat';
 import { breakoutQueryKeys } from './use-breakouts';
+import { recordingQueryKeys } from './use-recording';
 
 /**
  * T077/T053 — session real-time push hook (R8/R12, US1–US4). A thin
@@ -76,6 +77,16 @@ const BREAKOUT_DELTA_EVENTS = [
   'session:breakout_returned',
 ] as const;
 
+/**
+ * The one recording push event (feature 008, push-only — not in the OpenAPI
+ * contract). It invalidates the recording-state query so the always-visible
+ * recording INDICATOR flips for ALL participants; the full room snapshot on
+ * (re)subscribe carries `recordingActive` so a participant who joins mid-recording
+ * immediately shows the indicator (FR-003). No client owns recording truth — the
+ * socket is a hint; `GET /session/:meetingId/recording` is authoritative.
+ */
+const RECORDING_DELTA_EVENTS = ['recording_state'] as const;
+
 export interface SessionSocketOptions {
   meetingId: string | null;
   /** The session/access token for the handshake. */
@@ -120,6 +131,11 @@ export function useSessionSocket({
       void queryClient.invalidateQueries({ queryKey: [breakoutQueryKeys.state] });
       void queryClient.invalidateQueries({ queryKey: [breakoutQueryKeys.me] });
     };
+    // A recording delta reconciles the recording-state query (the always-visible
+    // indicator flips for ALL participants — start/stop/resolve).
+    const invalidateRecording = (): void => {
+      void queryClient.invalidateQueries({ queryKey: [recordingQueryKeys.state] });
+    };
 
     socket.on('connect', () => {
       socket.emit('session:subscribe', { meetingId });
@@ -135,6 +151,9 @@ export function useSessionSocket({
     }
     for (const event of BREAKOUT_DELTA_EVENTS) {
       socket.on(event, invalidateBreakout);
+    }
+    for (const event of RECORDING_DELTA_EVENTS) {
+      socket.on(event, invalidateRecording);
     }
 
     const heartbeat = setInterval(() => {

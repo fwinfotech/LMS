@@ -81,6 +81,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // READ, mapped to the compliance roles (mirrors audit:read); the AUDITOR holds
   // it and stays read-only.
   'chat:export': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Feature 008 — recording & playback (FR-014). The recording library /
+  // access-log / integrity-verify read is mapped to the compliance roles; the
+  // AUDITOR holds it read-only.
+  'recording:read': ['OWNER', 'ADMIN', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -291,6 +295,29 @@ describe('Chat permissions (feature 006, FR-022)', () => {
     expect(MUTATING_PERMISSIONS.has('chat:export')).toBe(false);
     expect(PRIVILEGED_PERMISSIONS.has('chat:export')).toBe(false);
     // The existing AUDITOR ∩ MUTATING_PERMISSIONS = ∅ invariant still holds.
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+});
+
+describe('Recording permissions (feature 008, FR-014)', () => {
+  it('recording:read is present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('recording:read');
+  });
+
+  it('recording:read is held by exactly {OWNER, ADMIN, AUDITOR} — default-deny', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'recording:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'recording:read')).toBe(false);
+    }
+  });
+
+  it('recording:read is a READ — absent from MUTATING and PRIVILEGED (AUDITOR stays read-only)', () => {
+    expect(MUTATING_PERMISSIONS.has('recording:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('recording:read')).toBe(false);
     for (const permission of ROLE_PERMISSIONS.AUDITOR) {
       expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
     }

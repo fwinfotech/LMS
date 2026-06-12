@@ -146,6 +146,21 @@ export type {
   BreakoutMembership,
   BreakoutEvent,
 } from './generated/prisma/client.js';
+
+// Feature 008 — recording & playback.
+export {
+  RecordingStatus,
+  RecordingStopReason,
+  RecordingAccessCapability,
+  RecordingAccessEventType,
+  RecordingLifecycleEventType,
+} from './generated/prisma/client.js';
+export type {
+  Recording,
+  RecordingAccessGrant,
+  RecordingAccessEvent,
+  RecordingLifecycleEvent,
+} from './generated/prisma/client.js';
 export {
   createTenantClient,
   TenantIsolationError,

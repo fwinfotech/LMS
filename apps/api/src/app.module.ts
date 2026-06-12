@@ -32,6 +32,7 @@ import { MfaModule } from './mfa/mfa.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PermissionsGuard } from './rbac/permissions.guard.js';
 import { RbacModule } from './rbac/rbac.module.js';
+import { RecordingModule } from './recording/recording.module.js';
 
 @Module({
   imports: [
@@ -124,6 +125,7 @@ import { RbacModule } from './rbac/rbac.module.js';
     MediaModule,
     ChatModule,
     BreakoutModule,
+    RecordingModule,
     HealthModule,
   ],
   providers: [

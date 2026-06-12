@@ -61,6 +61,8 @@ export const PERMISSIONS = [
   'session:moderate', // RESERVED future host-moderation seam — granted to NO role tonight (C9/R5)
   // Feature 006 — chat & message history (contracts/chat-export.md, FR-022).
   'chat:export', // compliance export of a session's chat — a READ, mapped to Owner/Admin/Auditor
+  // Feature 008 — recording & playback (contracts/recording-access.md, FR-014).
+  'recording:read', // admin recording library / access-log / integrity-verify read — Owner/Admin/Auditor
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -106,6 +108,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:policy:manage',
     'session:read',
     'chat:export',
+    'recording:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -135,6 +138,7 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:policy:manage',
     'session:read',
     'chat:export',
+    'recording:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -184,6 +188,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // chat:export is a READ (a compliance export) — the AUDITOR holds it and
     // stays read-only; NOT added to MUTATING_PERMISSIONS (FR-014 invariant).
     'chat:export',
+    // recording:read is a READ (the recording library / access-log / verify) —
+    // the AUDITOR holds it read-only; NOT a mutating permission (FR-014 invariant).
+    'recording:read',
   ]),
 };
 

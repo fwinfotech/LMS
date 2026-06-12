@@ -8,6 +8,7 @@ import type {
   ChatMessagePayload,
   ChatStateDelta,
   ParticipantStateDelta,
+  RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
   ShareStateDelta,
@@ -131,5 +132,9 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
     void meetingId;
     void identityKeys;
     void payload;
+  }
+  recordingState(meetingId: string, delta: RecordingStateDelta): void {
+    void meetingId;
+    void delta;
   }
 }

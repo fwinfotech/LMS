@@ -15,7 +15,8 @@ export type TokenPurpose =
   | 'guest_join'
   | 'guest_session'
   | 'meeting_host'
-  | 'meeting_participant';
+  | 'meeting_participant'
+  | 'recording_access';
 
 export interface AccessTokenPayload {
   sub: string; // accountId
@@ -49,6 +50,20 @@ export interface MeetingJoinPayload {
   oid?: string | undefined; // occurrenceId (per-occurrence scope) or undefined
   org: string;
   role: 'HOST' | 'PARTICIPANT';
+}
+
+/**
+ * Feature 008 (FR-012) — a signed, expiring, SINGLE-RECORDING-scoped access token.
+ * Minted with the EXISTING jose HS256 key (no new crypto scheme, the 002/004
+ * pattern). The serve endpoint re-verifies the signature + the recordingId + the
+ * org claim + the capability + the expiry on EVERY fetch, so a forged / expired /
+ * cross-recording / cross-org token presented directly is refused. The raw token
+ * lives only in the issued URL; the DB stores only its sha256 hash.
+ */
+export interface RecordingAccessPayload {
+  rid: string; // recordingId (single-recording scope)
+  org: string; // organizationId (tenant scope, re-checked server-side)
+  cap: 'VIEW' | 'DOWNLOAD'; // the granted capability
 }
 
 // T015 (feature 004): the media-access path CONSUMES the `meeting_host` and
@@ -116,6 +131,47 @@ export class TokenService {
   async signMfaChallengeToken(accountId: string): Promise<string> {
     const expiresAt = new Date(Date.now() + MFA_CHALLENGE_TTL_SECONDS * 1000);
     return this.sign('mfa_challenge', { sub: accountId }, expiresAt);
+  }
+
+  /**
+   * Feature 008 — sign a single-recording-scoped access token expiring at
+   * `expiresAt` (issuedAt + RECORDING_ACCESS_URL_TTL_SEC). The claims (recordingId,
+   * org, capability) + the `purpose` discipline mean it can never be replayed on
+   * another flow / recording / org (FR-012).
+   */
+  async signRecordingAccessToken(
+    payload: RecordingAccessPayload,
+    expiresAt: Date,
+  ): Promise<string> {
+    return this.sign(
+      'recording_access',
+      { rid: payload.rid, org: payload.org, cap: payload.cap },
+      expiresAt,
+    );
+  }
+
+  /**
+   * Feature 008 — verify a recording access token: the signature (existing key),
+   * the `purpose`, and the claim shape. Returns the claims, or null on a forged /
+   * wrong-purpose / malformed / EXPIRED token (jwtVerify rejects an elapsed exp).
+   */
+  async verifyRecordingAccessToken(
+    token: string,
+  ): Promise<RecordingAccessPayload | null> {
+    const payload = await this.verify(token, 'recording_access');
+    if (
+      payload === null ||
+      typeof payload['rid'] !== 'string' ||
+      typeof payload['org'] !== 'string' ||
+      (payload['cap'] !== 'VIEW' && payload['cap'] !== 'DOWNLOAD')
+    ) {
+      return null;
+    }
+    return {
+      rid: payload['rid'],
+      org: payload['org'],
+      cap: payload['cap'],
+    };
   }
 
   async verifyMfaChallengeToken(

@@ -86,6 +86,16 @@ export const ERROR_CODES = [
   'BREAKOUT_TOO_FEW_ROOMS', // 409 — opening breakouts with fewer than 2 rooms (FR-001)
   'BREAKOUT_CLOSED', // 409 — a move/assign/observe targeting a CLOSED breakout room (FR-009)
   'BREAKOUT_NO_TIMER', // 409 — extend-timer when no timer is set on the session
+  // Feature 008 — recording & playback (contracts/errors.md).
+  'RECORDING_NOT_PERMITTED', // 403 — non-host (or non-permitted role) start/stop (default-deny); recorded recording.start_denied/stop_denied
+  'CONSENT_NOT_SATISFIED', // 403 — the consent gate is not satisfied; recording does not start; recorded recording.consent_decision(BLOCKED)+start_denied
+  'RECORDING_ACCESS_DENIED', // 403 — non-permitted access / cross-recording / cross-org token (default-deny); recorded recording.access_denied
+  'ACCESS_URL_EXPIRED', // 403 — an issued access URL used after expiry; recorded recording.access_denied(expired)
+  'RECORDING_ALREADY_ACTIVE', // 409 — a start while a recording is already ACTIVE for this session segment (one-active guard)
+  'RECORDING_NOT_ACTIVE', // 409 — a stop when no ACTIVE recording exists (a duplicate stop is an idempotent no-op)
+  'RECORDING_NOT_FINALIZED', // 409 — access/verify on a recording with no finalized media (still ACTIVE/FAILED)
+  'RECORDING_DELETED_BY_RETENTION', // 409 — access to a recording whose media was deleted by retention (still recorded)
+  'RECORDING_INTEGRITY_FAILED', // 409 — serve/verify detected a contentHash mismatch (tamper/corruption); not silently served
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

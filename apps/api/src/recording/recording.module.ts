@@ -1,0 +1,80 @@
+import { Module, forwardRef } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { MediaModule } from '../media/media.module.js';
+import { RECORDING_RESOLVE_PORT } from '../media/recording-resolve.port.js';
+import { RbacModule } from '../rbac/rbac.module.js';
+import { RecordingAccessController } from './recording-access.controller.js';
+import { RecordingAccessService } from './recording-access.service.js';
+import { RecordingAdminController } from './recording-admin.controller.js';
+import { RecordingAdminService } from './recording-admin.service.js';
+import { RecordingController } from './recording.controller.js';
+import { RecordingIntegrityService } from './recording-integrity.service.js';
+import { RecordingResolveAdapter } from './recording-resolve.adapter.js';
+import { RecordingRetentionSweeper } from './recording-retention.sweeper.js';
+import { RecordingService } from './recording.service.js';
+import { RecordingStateReader } from './recording-state.reader.js';
+import {
+  CONSENT_GATE_PORT,
+  AllowAfterNoticeConsentGateAdapter,
+} from './consent-gate.port.js';
+import {
+  OBJECT_STORAGE_PORT,
+  FilesystemObjectStorageAdapter,
+} from './object-storage.port.js';
+import {
+  RECORDING_RETENTION_POLICY_PORT,
+  DefaultRecordingRetentionPolicyAdapter,
+} from './recording-retention-policy.port.js';
+import {
+  RECORDING_TEMPLATE_POLICY_PORT,
+  DefaultRecordingTemplatePolicyAdapter,
+} from './recording-template-policy.port.js';
+
+/**
+ * RecordingModule (feature 008), a 004 SIBLING module (NOT an extension of
+ * MediaModule, the feature-006 ChatModule / feature-007 BreakoutModule pattern).
+ * Imports MediaModule (via forwardRef — MediaModule's reconcile sweeper consumes
+ * this module's RECORDING_RESOLVE_PORT, so the dependency is bidirectional) so it
+ * injects the SAME MEDIA_SERVER_PORT (extended with the egress sub-capability — no
+ * second SFU adapter) + SESSION_REALTIME_PORT (the push-only /session gateway, +1
+ * recordingState push event — no second gateway). Reuses the AuditRecorder
+ * (AuditModule), the public token-in-handler pattern (AuthModule/TokenService), and
+ * the @OrgScoped/TenantPrismaService pattern (RbacModule) for the admin
+ * recording-library/access-log read. The cross-feature seams (012 consent, 014
+ * retention value/hold, 011 niche defaults) are bound to safe NON-WEAKENING default
+ * adapters here; the object store is the filesystem-fallback encrypt-at-rest
+ * default. The retention sweeper is gated by RECORDING_RETENTION_SWEEP_ENABLED
+ * (tests invoke sweepDueRecordings() directly). Exports RECORDING_RESOLVE_PORT so
+ * MediaModule's reconcile path resolves recordings server-authoritatively (T060).
+ */
+@Module({
+  imports: [AuthModule, RbacModule, AuditModule, forwardRef(() => MediaModule)],
+  controllers: [
+    RecordingController,
+    RecordingAccessController,
+    RecordingAdminController,
+  ],
+  providers: [
+    RecordingService,
+    RecordingAccessService,
+    RecordingIntegrityService,
+    RecordingAdminService,
+    RecordingRetentionSweeper,
+    RecordingStateReader,
+    RecordingResolveAdapter,
+    { provide: RECORDING_RESOLVE_PORT, useClass: RecordingResolveAdapter },
+    { provide: OBJECT_STORAGE_PORT, useClass: FilesystemObjectStorageAdapter },
+    { provide: CONSENT_GATE_PORT, useClass: AllowAfterNoticeConsentGateAdapter },
+    {
+      provide: RECORDING_RETENTION_POLICY_PORT,
+      useClass: DefaultRecordingRetentionPolicyAdapter,
+    },
+    {
+      provide: RECORDING_TEMPLATE_POLICY_PORT,
+      useClass: DefaultRecordingTemplatePolicyAdapter,
+    },
+  ],
+  exports: [RECORDING_RESOLVE_PORT, RecordingService, RecordingStateReader],
+})
+export class RecordingModule {}

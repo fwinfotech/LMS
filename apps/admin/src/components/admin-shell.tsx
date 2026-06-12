@@ -40,6 +40,9 @@ export function AdminNav() {
           <Link to="/meetings">{t('nav.meetings_admin')}</Link>
         </li>
         <li>
+          <Link to="/recordings">{t('nav.recordings')}</Link>
+        </li>
+        <li>
           <Link to="/delegations">{t('nav.delegations')}</Link>
         </li>
         <li>

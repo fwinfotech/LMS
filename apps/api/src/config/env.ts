@@ -140,6 +140,49 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // --- Recording & playback (feature 008, FR-009/FR-012/FR-019/Article X) ------
+  /** Safe-default retention window: meeting-end + N days when 014 supplies none (FR-019). */
+  RECORDING_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(30),
+  /**
+   * Optional per-vertical retention override map (JSON string → record). Shorter
+   * for therapy, longer for education (FR-019/SC-015). A malformed/absent value is
+   * the safe empty map (the default-days applies) — the boundary-validation rule
+   * (Article XVII): never throw on a bad override, fall back to {}.
+   */
+  RECORDING_RETENTION_DEFAULT_BY_VERTICAL: z
+    .string()
+    .default('{}')
+    .transform((value) => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return {} as Record<string, number>;
+        }
+        const out: Record<string, number> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
+        }
+        return out;
+      } catch {
+        return {} as Record<string, number>;
+      }
+    }),
+  /** The signed access URL lifetime (seconds); after expiry a fresh request is required (FR-012). */
+  RECORDING_ACCESS_URL_TTL_SEC: z.coerce.number().int().min(30).default(300),
+  /** Mount the retention @Cron sweeper? false ⇒ tests invoke sweepDueRecordings() (Article X). */
+  RECORDING_RETENTION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  /** The filesystem-fallback object-store root for dev/tests (S3 is the prod binding). */
+  RECORDING_STORAGE_DIR: z.string().min(1).default('.recordings'),
+  /**
+   * AES-256-GCM key for encrypt-at-rest (the MFA_ENC_KEY shape: base64, exactly 32
+   * bytes). A dev default (32 zero bytes) keeps dev/test runnable; prod overrides.
+   */
+  RECORDING_ENC_KEY: base64Bytes(32, true).default(
+    Buffer.alloc(32, 0).toString('base64'),
+  ),
 });
 
 export interface ApiEnv {
@@ -174,6 +217,12 @@ export interface ApiEnv {
   readonly chatRetentionSweepEnabled: boolean;
   readonly breakoutClosingWarningSec: number;
   readonly breakoutTimerSweepEnabled: boolean;
+  readonly recordingRetentionDefaultDays: number;
+  readonly recordingRetentionDefaultByVertical: Readonly<Record<string, number>>;
+  readonly recordingAccessUrlTtlSec: number;
+  readonly recordingRetentionSweepEnabled: boolean;
+  readonly recordingStorageDir: string;
+  readonly recordingEncKey: Uint8Array;
 }
 
 /** Injection token for the validated environment. */
@@ -238,6 +287,12 @@ export function loadApiEnv(): ApiEnv {
     chatRetentionSweepEnabled: env.CHAT_RETENTION_SWEEP_ENABLED,
     breakoutClosingWarningSec: env.BREAKOUT_CLOSING_WARNING_SEC,
     breakoutTimerSweepEnabled: env.BREAKOUT_TIMER_SWEEP_ENABLED,
+    recordingRetentionDefaultDays: env.RECORDING_RETENTION_DEFAULT_DAYS,
+    recordingRetentionDefaultByVertical: env.RECORDING_RETENTION_DEFAULT_BY_VERTICAL,
+    recordingAccessUrlTtlSec: env.RECORDING_ACCESS_URL_TTL_SEC,
+    recordingRetentionSweepEnabled: env.RECORDING_RETENTION_SWEEP_ENABLED,
+    recordingStorageDir: env.RECORDING_STORAGE_DIR,
+    recordingEncKey: new Uint8Array(Buffer.from(env.RECORDING_ENC_KEY, 'base64')),
   };
   return cached;
 }

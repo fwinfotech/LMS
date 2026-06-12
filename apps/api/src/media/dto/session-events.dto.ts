@@ -159,3 +159,20 @@ export interface BreakoutReturnedPayload {
   readonly breakoutSessionId: string;
   readonly reason: 'host_return_all' | 'timer_expired' | 'parent_ended';
 }
+
+/**
+ * Feature 008 — the recording-indicator delta shared by the
+ * {@link SessionRealtimePort} and the socket.io gateway
+ * (contracts/recording-realtime.md). The room-level truth (matches
+ * RecordingStateDto from the REST read), carrying NO media, NO content, NO token.
+ * Broadcast on start, on stop, on a server-authoritative resolve, and as part of
+ * the full room snapshot on (re)subscribe so a LATE JOINER reflects current state
+ * (FR-002/FR-003) — the indicator is never suppressed while recording is active.
+ */
+export interface RecordingStateDelta {
+  readonly meetingId: string;
+  readonly recordingActive: boolean;
+  readonly activeRecordingId: string | null;
+  readonly consentNoticeKey: string | null;
+  readonly at: string;
+}

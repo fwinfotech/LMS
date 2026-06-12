@@ -1,7 +1,8 @@
-import { Module, type Provider } from '@nestjs/common';
+import { Module, forwardRef, type Provider } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { loadApiEnv } from '../config/env.js';
 import { RbacModule } from '../rbac/rbac.module.js';
+import { RecordingModule } from '../recording/recording.module.js';
 import { MediaController } from './media.controller.js';
 import { MediaGateway } from './media.gateway.js';
 import { MediaModeController } from './media-mode.controller.js';
@@ -25,10 +26,11 @@ import {
 } from './media-server.port.js';
 import { NoopSessionRealtimeAdapter } from './session-realtime.noop.js';
 import { SESSION_REALTIME_PORT } from './session-realtime.port.js';
+import { SHARE_RECORDING_PORT } from './share-recording.port.js';
 import {
-  SHARE_RECORDING_PORT,
-  NoRecordingShareAdapter,
-} from './share-recording.port.js';
+  LiveRecordingShareAdapter,
+  RecordingStateReader,
+} from '../recording/recording-state.reader.js';
 import {
   TEMPLATE_SHARE_POLICY_PORT,
   HostOnlySharePolicyAdapter,
@@ -72,7 +74,7 @@ function realtimeProviders(): Provider[] {
  * default adapter computes tokens locally and NEVER connects to a live SFU.
  */
 @Module({
-  imports: [RbacModule, AuthModule],
+  imports: [RbacModule, AuthModule, forwardRef(() => RecordingModule)],
   controllers: [
     MediaController,
     MediaModeController,
@@ -92,7 +94,12 @@ function realtimeProviders(): Provider[] {
     { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
     { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
     { provide: TEMPLATE_SHARE_POLICY_PORT, useClass: HostOnlySharePolicyAdapter },
-    { provide: SHARE_RECORDING_PORT, useClass: NoRecordingShareAdapter },
+    // Feature 008 (T062) — the 004→008 stub→real replacement: the share-recording
+    // read now observes the REAL live recordingActive (the consent half stays 012's).
+    // RecordingStateReader needs only the global PRISMA, so no RecordingModule
+    // import is required (avoids a MediaModule↔RecordingModule cycle).
+    RecordingStateReader,
+    { provide: SHARE_RECORDING_PORT, useClass: LiveRecordingShareAdapter },
     ...realtimeProviders(),
   ],
   // Export the shared realtime port so the feature-006 ChatModule publishes chat

@@ -22,10 +22,11 @@ import {
   CONSENT_INHERITANCE_PORT,
   NoConsentInheritanceAdapter,
 } from './consent-inheritance.port.js';
+import { RECORDING_INHERITANCE_PORT } from './recording-inheritance.port.js';
 import {
-  RECORDING_INHERITANCE_PORT,
-  NoRecordingInheritanceAdapter,
-} from './recording-inheritance.port.js';
+  LiveRecordingInheritanceAdapter,
+  RecordingStateReader,
+} from '../recording/recording-state.reader.js';
 
 /**
  * T031 — BreakoutModule (feature 007), a 004 SIBLING module (NOT an extension of
@@ -58,7 +59,11 @@ import {
     BreakoutTimerSweeper,
     BreakoutPolicyReader,
     { provide: BREAKOUT_CHAT_SCOPE_PORT, useClass: UnavailableBreakoutChatAdapter },
-    { provide: RECORDING_INHERITANCE_PORT, useClass: NoRecordingInheritanceAdapter },
+    // Feature 008 (T062) — a breakout now inherits the REAL parent recording posture
+    // (the live recordingActive); the consent inheritance half stays 012's.
+    // RecordingStateReader needs only the global PRISMA — no RecordingModule import.
+    RecordingStateReader,
+    { provide: RECORDING_INHERITANCE_PORT, useClass: LiveRecordingInheritanceAdapter },
     { provide: CONSENT_INHERITANCE_PORT, useClass: NoConsentInheritanceAdapter },
   ],
 })

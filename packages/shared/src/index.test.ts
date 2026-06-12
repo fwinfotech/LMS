@@ -3,12 +3,14 @@ import {
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   correlationId,
+  RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   toUserId,
   z,
   type AuditEventInput,
   type BreakoutAction,
   type ChatAction,
+  type RecordingAction,
   type ScreenShareAction,
 } from './index.js';
 
@@ -148,6 +150,76 @@ describe('BREAKOUT_ACTIONS (feature 007, T011)', () => {
   it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
     for (const action of BREAKOUT_ACTIONS) {
       const a: BreakoutAction = action;
+      const event: AuditEventInput = {
+        actorType: 'SYSTEM',
+        action: a,
+        correlationId: correlationId(),
+      };
+      expect(event.action).toBe(action);
+    }
+  });
+});
+
+describe('RECORDING_ACTIONS (feature 008, T010)', () => {
+  it('contains exactly the 17 expected recording action strings', () => {
+    expect([...RECORDING_ACTIONS]).toEqual([
+      'recording.started',
+      'recording.stopped',
+      'recording.finalized',
+      'recording.failed',
+      'recording.consent_decision',
+      'recording.start_denied',
+      'recording.stop_denied',
+      'recording.access_url_issued',
+      'recording.viewed',
+      'recording.downloaded',
+      'recording.access_denied',
+      'recording.integrity_verified',
+      'recording.integrity_mismatch',
+      'recording.retention_deleted',
+      'recording.legal_hold_applied',
+      'recording.legal_hold_suppressed',
+      'recording.legal_hold_lifted',
+    ]);
+    expect(RECORDING_ACTIONS.length).toBe(17);
+    expect(new Set(RECORDING_ACTIONS).size).toBe(RECORDING_ACTIONS.length);
+  });
+
+  it('does NOT contain recording.read (a self-read / library / access-log read is not audited)', () => {
+    expect([...RECORDING_ACTIONS]).not.toContain('recording.read');
+  });
+
+  it('does NOT contain any transcript/clip action (V2 — no transcript/search/clip surface, SC-016)', () => {
+    for (const action of RECORDING_ACTIONS) {
+      expect(action).not.toMatch(/transcript|clip/);
+    }
+  });
+
+  it('contains the SYSTEM-or-denial actions (retention_deleted, legal_hold_suppressed, *_denied)', () => {
+    for (const action of [
+      'recording.retention_deleted',
+      'recording.legal_hold_suppressed',
+      'recording.start_denied',
+      'recording.stop_denied',
+      'recording.access_denied',
+    ] as const) {
+      expect([...RECORDING_ACTIONS]).toContain(action);
+    }
+  });
+
+  it('contains the access actions (access_url_issued, viewed, downloaded)', () => {
+    for (const action of [
+      'recording.access_url_issued',
+      'recording.viewed',
+      'recording.downloaded',
+    ] as const) {
+      expect([...RECORDING_ACTIONS]).toContain(action);
+    }
+  });
+
+  it('every action is assignable into the shared AuditEventInput.action union (compile-time guard)', () => {
+    for (const action of RECORDING_ACTIONS) {
+      const a: RecordingAction = action;
       const event: AuditEventInput = {
         actorType: 'SYSTEM',
         action: a,

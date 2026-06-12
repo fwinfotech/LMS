@@ -26,6 +26,11 @@ packages/database/src/generated/
 # installed PG binaries on port 5434 when the Docker dev DB is down. Never committed.
 .tmp-pg/
 
+# Feature 008 — recording media blobs (the filesystem-fallback ObjectStoragePort
+# root, RECORDING_STORAGE_DIR; encrypted-at-rest dev/test bytes). NEVER committed.
+.recordings/
+**/.recordings/
+
 # OS / editor
 .DS_Store
 Thumbs.db
