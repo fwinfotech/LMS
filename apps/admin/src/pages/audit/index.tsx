@@ -1,74 +1,56 @@
 import { useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { apiClient } from '../../hooks/use-auth';
-import { unwrap } from '../../lib/api-error';
 import { ApiErrorAlert } from '../../components/api-error-alert';
 import { AuditEventItems } from '../../components/audit-event-list';
 import { AdminNav, SignInGate, useOrgContext } from '../../components/admin-shell';
+import {
+  downloadJson,
+  useAuditEvents,
+  useAuditExport,
+  type AuditFilters,
+} from '../../hooks/use-audit';
 
-interface AuditFilters {
-  action: string;
-  actorAccountId: string;
-  targetAccountId: string;
-  from: string;
-  to: string;
-}
-
-const EMPTY_FILTERS: AuditFilters = {
+const EMPTY: AuditFilters = {
   action: '',
   actorAccountId: '',
-  targetAccountId: '',
+  actorGuestId: '',
+  sessionRef: '',
+  meetingRef: '',
   from: '',
   to: '',
 };
 
 /**
- * T100 — org-scoped identity/access event review (US7): filterable by
- * action, actor, target account and date range; old/new value rendering;
- * member/guest/erased actor badges; cursor pagination (newest first).
+ * Feature 009 — the cross-feature audit explorer (the in-place upgrade of the
+ * identity-only page): filterable by action / actor / guest / session / meeting /
+ * date; each item shows the chain `sequence`; one-click filtered Export. Reads via
+ * the generated client only (Article XIX); redaction is server-enforced.
  */
 export function AuditPage() {
   const { t } = useTranslation();
   const org = useOrgContext();
-  const [draft, setDraft] = useState<AuditFilters>(EMPTY_FILTERS);
-  const [filters, setFilters] = useState<AuditFilters>(EMPTY_FILTERS);
+  const [draft, setDraft] = useState<AuditFilters>(EMPTY);
+  const [filters, setFilters] = useState<AuditFilters>(EMPTY);
+  const [exportEnabled, setExportEnabled] = useState(false);
 
-  const events = useInfiniteQuery({
-    queryKey: ['audit-events', org?.orgId, filters],
-    enabled: org !== null,
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) =>
-      unwrap(
-        await apiClient.GET('/orgs/{orgId}/audit/identity-events', {
-          params: {
-            path: { orgId: org?.orgId ?? '' },
-            query: {
-              ...(filters.action === '' ? {} : { action: [filters.action] }),
-              ...(filters.actorAccountId === ''
-                ? {}
-                : { actorAccountId: filters.actorAccountId }),
-              ...(filters.targetAccountId === ''
-                ? {}
-                : { targetAccountId: filters.targetAccountId }),
-              ...(filters.from === '' ? {} : { from: filters.from }),
-              ...(filters.to === '' ? {} : { to: filters.to }),
-              ...(pageParam === undefined ? {} : { cursor: pageParam }),
-            },
-          },
-        }),
-      ),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  const events = useAuditEvents(org?.orgId ?? null, filters);
+  const exportQuery = useAuditExport(org?.orgId ?? null, filters, {
+    enabled: exportEnabled,
   });
 
   if (org === null) return <SignInGate />;
 
   const items = events.data?.pages.flatMap((page) => page.items) ?? [];
 
+  if (exportEnabled && exportQuery.isSuccess && exportQuery.data !== undefined) {
+    downloadJson('audit-events.json', exportQuery.data);
+    setExportEnabled(false);
+  }
+
   return (
     <main>
       <AdminNav />
-      <h1>{t('audit.title')}</h1>
+      <h1>{t('audit.explorerTitle')}</h1>
 
       <form
         noValidate
@@ -84,10 +66,8 @@ export function AuditPage() {
             id="audit-action"
             type="text"
             aria-describedby="audit-action-hint"
-            value={draft.action}
-            onChange={(event) =>
-              setDraft({ ...draft, action: event.target.value })
-            }
+            value={draft.action ?? ''}
+            onChange={(e) => setDraft({ ...draft, action: e.target.value })}
           />
           <p id="audit-action-hint">{t('audit.actionHint')}</p>
         </div>
@@ -96,21 +76,35 @@ export function AuditPage() {
           <input
             id="audit-actor"
             type="text"
-            value={draft.actorAccountId}
-            onChange={(event) =>
-              setDraft({ ...draft, actorAccountId: event.target.value })
-            }
+            value={draft.actorAccountId ?? ''}
+            onChange={(e) => setDraft({ ...draft, actorAccountId: e.target.value })}
           />
         </div>
         <div>
-          <label htmlFor="audit-target">{t('audit.targetAccountId')}</label>
+          <label htmlFor="audit-guest">{t('audit.actorGuestId')}</label>
           <input
-            id="audit-target"
+            id="audit-guest"
             type="text"
-            value={draft.targetAccountId}
-            onChange={(event) =>
-              setDraft({ ...draft, targetAccountId: event.target.value })
-            }
+            value={draft.actorGuestId ?? ''}
+            onChange={(e) => setDraft({ ...draft, actorGuestId: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="audit-session">{t('audit.sessionRef')}</label>
+          <input
+            id="audit-session"
+            type="text"
+            value={draft.sessionRef ?? ''}
+            onChange={(e) => setDraft({ ...draft, sessionRef: e.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="audit-meeting">{t('audit.meetingRef')}</label>
+          <input
+            id="audit-meeting"
+            type="text"
+            value={draft.meetingRef ?? ''}
+            onChange={(e) => setDraft({ ...draft, meetingRef: e.target.value })}
           />
         </div>
         <div>
@@ -118,10 +112,8 @@ export function AuditPage() {
           <input
             id="audit-from"
             type="text"
-            value={draft.from}
-            onChange={(event) =>
-              setDraft({ ...draft, from: event.target.value })
-            }
+            value={draft.from ?? ''}
+            onChange={(e) => setDraft({ ...draft, from: e.target.value })}
           />
         </div>
         <div>
@@ -129,15 +121,25 @@ export function AuditPage() {
           <input
             id="audit-to"
             type="text"
-            value={draft.to}
-            onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+            value={draft.to ?? ''}
+            onChange={(e) => setDraft({ ...draft, to: e.target.value })}
           />
         </div>
         <button type="submit">{t('audit.apply')}</button>
+        <button
+          type="button"
+          disabled={exportEnabled && exportQuery.isFetching}
+          onClick={() => setExportEnabled(true)}
+        >
+          {exportEnabled && exportQuery.isFetching
+            ? t('audit.exporting')
+            : t('audit.export')}
+        </button>
       </form>
 
       {events.isPending ? <p>{t('common.loading')}</p> : null}
       <ApiErrorAlert error={events.error} />
+      <ApiErrorAlert error={exportQuery.error} />
       {events.isSuccess && items.length === 0 ? (
         <p>{t('audit.empty')}</p>
       ) : null}

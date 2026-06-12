@@ -321,11 +321,46 @@ model AuditEvent {
   correlationId  String // Article XIII; flows from x-correlation-id
   createdAt      DateTime       @default(now())
 
+  // --- Feature 009: per-organization append-only hash chain (FR-001..FR-005) ---
+  /// Strictly-monotonic position within this event's chain (the org, or the
+  /// '__account__' partition for org-less account events). Assigned under a
+  /// per-chain advisory lock (no fork, no gap).
+  sequence Int @default(0)
+
+  /// The previous event's hash in this chain; the genesis sentinel
+  /// (AUDIT_CHAIN_GENESIS) for sequence 1. NOT NULL (no null branch in hashing).
+  prevHash String @default("")
+
+  /// sha256(canonical(content) || prevHash) — hex. The link that makes the log
+  /// tamper-evident: any edit/insert/delete/reorder breaks it at/after this point.
+  hash String @default("")
+
   organization Organization? @relation(fields: [organizationId], references: [id])
 
+  @@unique([organizationId, sequence]) // structural anti-fork guard (org chains)
   @@index([organizationId, createdAt(sort: Desc)])
+  @@index([organizationId, sequence]) // per-chain ordered re-walk + timeline tiebreak
   @@index([actorAccountId])
   @@index([targetType, targetId])
+}
+
+/// Feature 009 — the tail of each append-only audit chain, for O(1) lookup of
+/// the next sequence + the prevHash at append time (read + advanced under the
+/// per-chain advisory lock INSIDE the caller's transaction). One row per chain:
+/// an Organization id, or the literal '__account__' for org-less account events.
+/// Infrastructure — never exposed on a read surface, never read cross-tenant.
+model AuditChainHead {
+  /// The chain key: an Organization id, or '__account__'. PK.
+  chainKey String @id
+
+  /// The last assigned sequence in this chain (next = lastSequence + 1).
+  lastSequence Int @default(0)
+
+  /// The last event's hash (becomes the next event's prevHash); the genesis
+  /// sentinel until the first event is appended.
+  lastHash String
+
+  updatedAt DateTime @updatedAt
 }
 
 // =============================================================================

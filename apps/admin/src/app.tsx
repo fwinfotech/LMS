@@ -10,6 +10,8 @@ import { AccessHistoryPage } from './pages/members/access-history';
 import { SettingsPage } from './pages/settings';
 import { AutoAdmitPage } from './pages/settings/auto-admit';
 import { AuditPage } from './pages/audit';
+import { AuditTimelinePage } from './pages/audit/timeline';
+import { AuditEvidencePackPage } from './pages/audit/evidence-pack';
 import { AdminMeetingsPage } from './pages/meetings';
 import { DelegationsPage } from './pages/delegations';
 import { AdminSessionsPage } from './pages/sessions';
@@ -41,6 +43,8 @@ export function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/auto-admit" element={<AutoAdmitPage />} />
           <Route path="/audit" element={<AuditPage />} />
+          <Route path="/audit/timeline" element={<AuditTimelinePage />} />
+          <Route path="/audit/evidence-pack" element={<AuditEvidencePackPage />} />
           <Route path="/meetings" element={<AdminMeetingsPage />} />
           <Route path="/meetings/:meetingId/session" element={<AdminSessionsPage />} />
           <Route path="/recordings" element={<AdminRecordingsPage />} />

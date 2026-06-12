@@ -183,6 +183,14 @@ const envSchema = z.object({
   RECORDING_ENC_KEY: base64Bytes(32, true).default(
     Buffer.alloc(32, 0).toString('base64'),
   ),
+  // --- Audit logs & compliance evidence (feature 009, FR-032) -----------------
+  /**
+   * The audit log's OWN retention default. The audit trail is the
+   * longest-retained data class and is NOT auto-deleted by default — the safe
+   * long "retain" default. A one-value enum today; feature 014 widens it
+   * (consumed via the AuditRetentionPort seam) without reshaping this feature.
+   */
+  AUDIT_RETENTION_DEFAULT: z.enum(['retain']).default('retain'),
 });
 
 export interface ApiEnv {
@@ -223,6 +231,7 @@ export interface ApiEnv {
   readonly recordingRetentionSweepEnabled: boolean;
   readonly recordingStorageDir: string;
   readonly recordingEncKey: Uint8Array;
+  readonly auditRetentionDefault: 'retain';
 }
 
 /** Injection token for the validated environment. */
@@ -293,6 +302,7 @@ export function loadApiEnv(): ApiEnv {
     recordingRetentionSweepEnabled: env.RECORDING_RETENTION_SWEEP_ENABLED,
     recordingStorageDir: env.RECORDING_STORAGE_DIR,
     recordingEncKey: new Uint8Array(Buffer.from(env.RECORDING_ENC_KEY, 'base64')),
+    auditRetentionDefault: env.AUDIT_RETENTION_DEFAULT,
   };
   return cached;
 }

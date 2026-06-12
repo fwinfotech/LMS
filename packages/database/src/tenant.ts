@@ -52,6 +52,12 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'RecordingAccessGrant',
   'RecordingAccessEvent',
   'RecordingLifecycleEvent',
+  // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
+  // (001) — its new chain columns ride that registration. `AuditChainHead` is
+  // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by
+  // `chainKey` under the per-chain advisory lock and is NEVER read through a
+  // tenant client (data-model §2). Do NOT add it here — it has no organizationId
+  // and is keyed by the event's own chain, so it cannot be tenant-scoped.
 ]);
 
 /**
