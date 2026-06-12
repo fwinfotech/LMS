@@ -929,6 +929,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attendance report (per-session + date-range) — attendance:read */
+        get: operations["AttendanceAdminController_getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/attendance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export attendance (CSV/PDF) — attendance:read, audited */
+        get: operations["AttendanceAdminController_exportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/attendance/{recordId}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Host-verified verdict override — attendance:manage */
+        post: operations["AttendanceAdminController_overrideVerdict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sessions/{mediaSessionId}/attendance{finalize}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize a session attendance (derive + evaluate) — attendance:manage */
+        post: operations["AttendanceAdminController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sessions/{mediaSessionId}/certificates{issue}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue certificates for present subjects (idempotent) — attendance:manage */
+        post: operations["AttendanceAdminController_issueCertificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List certificates — attendance:read */
+        get: operations["AttendanceAdminController_listCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/certificates/{certificateId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a certificate (idempotent) — attendance:manage */
+        post: operations["AttendanceAdminController_revokeCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{mediaSessionId}/attendance{finalize}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize a session attendance — host token in-handler */
+        post: operations["AttendanceController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{mediaSessionId}/attendance/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My own attendance for a session — token in-handler, own only */
+        get: operations["AttendanceController_myAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/verify/certificates/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify a certificate by token (public, always 200) */
+        get: operations["CertificateVerifyController_verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -3523,6 +3693,162 @@ export interface components {
              */
             policyId: string;
             correlationId?: string;
+        };
+        AttendanceSubjectDto: {
+            /** @enum {string} */
+            type: "ACCOUNT" | "GUEST";
+            accountId?: string | null;
+            guestId?: string | null;
+            displayName: string;
+        };
+        AttendanceOverrideDto: {
+            byAccountId: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            priorDerivedVerdict: "PRESENT" | "PARTIAL" | "ABSENT";
+            reason?: string | null;
+        };
+        AttendanceCertificateRefDto: {
+            id: string;
+            /** @enum {string} */
+            status: "ISSUED" | "REVOKED";
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        AttendanceRecordItemDto: {
+            recordId: string;
+            meetingId: string;
+            mediaSessionId: string;
+            occurrenceId?: string | null;
+            subject: components["schemas"]["AttendanceSubjectDto"];
+            /** @description segment-sum (NOT wall-clock) */
+            creditedMinutes: number;
+            breakoutMinutes: number;
+            /** Format: date-time */
+            firstJoinAt?: string | null;
+            /** Format: date-time */
+            lastLeaveAt?: string | null;
+            lateJoin: boolean;
+            earlyLeave: boolean;
+            effectiveLengthMinutes: number;
+            /** @description 'ACTUAL' | 'SCHEDULED' */
+            effectiveLengthBasis: string;
+            /** @enum {string} */
+            derivedVerdict: "PRESENT" | "PARTIAL" | "ABSENT";
+            /**
+             * @description override ?? derived (R4)
+             * @enum {string}
+             */
+            effectiveVerdict: "PRESENT" | "PARTIAL" | "ABSENT";
+            overridden: boolean;
+            override?: components["schemas"]["AttendanceOverrideDto"] | null;
+            /** @description 0..100 bounded */
+            participationScore?: number | null;
+            /** @description PII-free score inputs */
+            scoreInputs?: Record<string, never> | null;
+            certificate?: components["schemas"]["AttendanceCertificateRefDto"] | null;
+        };
+        AttendanceReportDto: {
+            items: components["schemas"]["AttendanceRecordItemDto"][];
+            nextCursor?: string | null;
+        };
+        OverrideAttendanceDto: {
+            /**
+             * @description the new effective verdict
+             * @enum {string}
+             */
+            verdict: "PRESENT" | "PARTIAL" | "ABSENT";
+            /** @description optional PII-light reason */
+            reason?: string;
+            correlationId?: string;
+        };
+        FinalizeAttendanceDto: {
+            /** @description correlation id (generated if absent) */
+            correlationId?: string;
+            /** @description when true, also run idempotent issuance for a CERTIFICATE-step session */
+            issueCertificates?: boolean;
+        };
+        AttendanceFinalizeResultDto: {
+            mediaSessionId: string;
+            meetingId: string;
+            /** Format: date-time */
+            finalizedAt: string;
+            recordCount: number;
+            presentCount: number;
+            partialCount: number;
+            absentCount: number;
+            certificatesIssued: number;
+            effectiveLengthSec: number;
+            effectiveLengthBasis: string;
+        };
+        IssueCertificatesDto: {
+            correlationId?: string;
+        };
+        CertificateDto: {
+            certificateId: string;
+            mediaSessionId: string;
+            meetingId: string;
+            subject: components["schemas"]["AttendanceSubjectDto"];
+            /** @description PII-free criteria snapshot */
+            criteriaMet: Record<string, never>;
+            /** Format: date-time */
+            issuedAt: string;
+            /** @enum {string} */
+            status: "ISSUED" | "REVOKED";
+            /** Format: date-time */
+            revokedAt?: string | null;
+            revokedByAccountId?: string | null;
+            revokeReason?: string | null;
+            /** @description the verify link; present ONLY for items newly created on this run */
+            verifyUrl?: string | null;
+            /** @description a dependency-free QR SVG of verifyUrl; present only for newly created */
+            qrSvg?: string | null;
+        };
+        CertificateIssuanceResultDto: {
+            mediaSessionId: string;
+            /** @description certificates that exist after this run for qualifiers */
+            issued: number;
+            /** @description newly created on THIS run (0 on a pure re-run) */
+            created: number;
+            /** @description subjects not effective-PRESENT (no certificate) */
+            skippedNotPresent: number;
+            items: components["schemas"]["CertificateDto"][];
+        };
+        CertificateListDto: {
+            items: components["schemas"]["CertificateDto"][];
+            nextCursor?: string | null;
+        };
+        RevokeCertificateDto: {
+            /** @description optional revoke reason */
+            reason?: string;
+            correlationId?: string;
+        };
+        FinalizeAttendanceWithTokenDto: {
+            /** @description correlation id (generated if absent) */
+            correlationId?: string;
+            /** @description when true, also run idempotent issuance for a CERTIFICATE-step session */
+            issueCertificates?: boolean;
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        CertificateVerifySessionDto: {
+            meetingTitle: string;
+            /** @description YYYY-MM-DD */
+            sessionDate: string;
+        };
+        CertificateVerificationDto: {
+            valid: boolean;
+            /** @description 'VALID' | 'NOT_VALID_UNKNOWN' | 'NOT_VALID_REVOKED' */
+            status: string;
+            /** @description name AS ISSUED */
+            subjectDisplayName?: string | null;
+            session?: components["schemas"]["CertificateVerifySessionDto"] | null;
+            criteriaMet?: Record<string, never> | null;
+            /** Format: date-time */
+            issuedAt?: string | null;
+            /** Format: date-time */
+            revokedAt?: string | null;
         };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
@@ -6613,6 +6939,286 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConsentDecisionResultDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_getReport: {
+        parameters: {
+            query?: {
+                /** @description single meeting/series */
+                meetingId?: string;
+                /** @description single session */
+                mediaSessionId?: string;
+                /** @description acct:<id> | guest:<id> */
+                participantKey?: string;
+                /** @description range start (inclusive) */
+                from?: string;
+                /** @description range end (inclusive) */
+                to?: string;
+                verdict?: "PRESENT" | "PARTIAL" | "ABSENT";
+                /** @description keyset cursor (the last recordId) */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReportDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_exportReport: {
+        parameters: {
+            query: {
+                /** @description single meeting/series */
+                meetingId?: string;
+                /** @description single session */
+                mediaSessionId?: string;
+                /** @description acct:<id> | guest:<id> */
+                participantKey?: string;
+                /** @description range start (inclusive) */
+                from?: string;
+                /** @description range end (inclusive) */
+                to?: string;
+                verdict?: "PRESENT" | "PARTIAL" | "ABSENT";
+                /** @description keyset cursor (the last recordId) */
+                cursor?: string;
+                limit?: number;
+                /** @description required */
+                format: "csv" | "pdf";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV string or PDF bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AttendanceAdminController_overrideVerdict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRecordItemDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaSessionId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFinalizeResultDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_issueCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaSessionId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCertificatesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateIssuanceResultDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_listCertificates: {
+        parameters: {
+            query?: {
+                /** @description single meeting/series */
+                meetingId?: string;
+                /** @description single session */
+                mediaSessionId?: string;
+                /** @description acct:<id> | guest:<id> */
+                participantKey?: string;
+                /** @description range start (inclusive) */
+                from?: string;
+                /** @description range end (inclusive) */
+                to?: string;
+                verdict?: "PRESENT" | "PARTIAL" | "ABSENT";
+                /** @description keyset cursor (the last recordId) */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateListDto"];
+                };
+            };
+        };
+    };
+    AttendanceAdminController_revokeCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeCertificateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaSessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeAttendanceWithTokenDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceFinalizeResultDto"];
+                };
+            };
+        };
+    };
+    AttendanceController_myAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaSessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRecordItemDto"];
+                };
+            };
+        };
+    };
+    CertificateVerifyController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateVerificationDto"];
                 };
             };
         };

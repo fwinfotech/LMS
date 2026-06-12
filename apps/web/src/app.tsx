@@ -23,6 +23,8 @@ import { PasswordPage } from './pages/account/password';
 import { SessionsPage } from './pages/account/sessions';
 import { MfaPage } from './pages/account/mfa';
 import { PrivacyPage } from './pages/account/privacy';
+import { MyAttendancePage } from './pages/attendance/me';
+import { CertificateVerifyPage } from './pages/attendance/verify';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -69,6 +71,11 @@ export function App() {
           <Route path="/account/sessions" element={<SessionsPage />} />
           <Route path="/account/mfa" element={<MfaPage />} />
           <Route path="/account/privacy" element={<PrivacyPage />} />
+          <Route
+            path="/sessions/:mediaSessionId/attendance/me"
+            element={<MyAttendancePage />}
+          />
+          <Route path="/verify/certificates/:token" element={<CertificateVerifyPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

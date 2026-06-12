@@ -22,6 +22,8 @@ import { TemplateEditorPage } from './pages/templates/editor';
 import { ConsentPoliciesPage } from './pages/consent';
 import { ConsentPolicyEditorPage } from './pages/consent/editor';
 import { ConsentAcceptancesPage } from './pages/consent/acceptances';
+import { AttendanceReportPage } from './pages/attendance/report';
+import { AttendanceCertificatesPage } from './pages/attendance/certificates';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -65,6 +67,8 @@ export function App() {
             element={<ConsentAcceptancesPage />}
           />
           <Route path="/delegations" element={<DelegationsPage />} />
+          <Route path="/attendance" element={<AttendanceReportPage />} />
+          <Route path="/attendance/certificates" element={<AttendanceCertificatesPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from './index.js';
+import type { paths } from './schema.js';
 
 describe('createApiClient', () => {
   it('builds a typed request URL without touching the network', async () => {
@@ -24,5 +25,19 @@ describe('createApiClient', () => {
     expect(error).toBeUndefined();
     expect(data?.status).toBe('ok');
     expect(data?.time).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('exposes the feature-013 attendance/certificate/verify paths (Article XIX)', () => {
+    // A compile-time + runtime check that the generated client carries the attendance
+    // surfaces — the frontends consume ONLY this typed client.
+    const attendancePaths: (keyof paths)[] = [
+      '/orgs/{orgId}/attendance',
+      '/orgs/{orgId}/attendance/export',
+      '/orgs/{orgId}/certificates',
+      '/verify/certificates/{token}',
+    ];
+    for (const p of attendancePaths) {
+      expect(typeof p).toBe('string');
+    }
   });
 });

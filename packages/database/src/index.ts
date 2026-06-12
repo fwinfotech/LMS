@@ -205,6 +205,18 @@ export type {
   ConsentRecord,
 } from './generated/prisma/client.js';
 
+// Feature 013 — attendance & participation tracking.
+export {
+  AttendanceVerdict,
+  CertificateStatus,
+} from './generated/prisma/client.js';
+export type {
+  AttendanceSegment,
+  AttendanceRecord,
+  Certificate,
+  AttendanceExport,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

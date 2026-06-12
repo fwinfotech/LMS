@@ -172,3 +172,58 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS file_version_no_integrity_change ON "FileVersion";
 CREATE TRIGGER file_version_no_integrity_change BEFORE UPDATE OR DELETE ON "FileVersion"
   FOR EACH ROW EXECUTE FUNCTION file_version_immutable_integrity();
+
+-- =============================================================================
+-- Feature 013 — attendance & participation tracking (live statements below). The
+-- SOURCE OF TRUTH; pasted into the generated 20260612070000_013_attendance/migration.sql
+-- tail so `prisma migrate deploy` reproduces them everywhere (Article XVI, the
+-- 009/010/012 precedent). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+
+-- "AttendanceSegment" — append-only present-interval ledger (FR-002/FR-003,
+-- data-model.md "Append-only enforcement"). A segment is OPENED (endedAt NULL) then
+-- CLOSED exactly once (endedAt set while OLD.endedAt IS NULL). Reject any UPDATE that
+-- touches a row already CLOSED (OLD.endedAt IS NOT NULL); reject ALL DELETE. A
+-- reconnect creates a NEW row (never reopens), so the ledger is strictly append-only
+-- and the segment-sum is reconstructable/idempotent.
+CREATE OR REPLACE FUNCTION attendance_segment_append_only() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'AttendanceSegment is append-only (feature 013): DELETE refused';
+  END IF;
+  IF OLD."endedAt" IS NOT NULL THEN
+    RAISE EXCEPTION 'AttendanceSegment closed row is immutable (feature 013): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS attendance_segment_no_mutation ON "AttendanceSegment";
+CREATE TRIGGER attendance_segment_no_mutation BEFORE UPDATE OR DELETE ON "AttendanceSegment"
+  FOR EACH ROW EXECUTE FUNCTION attendance_segment_append_only();
+
+-- "Certificate" — the issuance facts are immutable (FR-026, data-model.md): forbid an
+-- UPDATE that changes mediaSessionId / subjectKey / verifyTokenHash / issuedAt /
+-- criteriaMet, and forbid DELETE; permit ONLY the revocation column transition
+-- (status -> REVOKED + revokedAt / revokedByAccountId / revokeReason). So a certificate
+-- identity can never be silently re-minted, and issued-then-revoked is retained (the
+-- trail shows both).
+CREATE OR REPLACE FUNCTION certificate_immutable_issuance() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Certificate is append-only (feature 013): DELETE refused';
+  END IF;
+  IF NEW."mediaSessionId" IS DISTINCT FROM OLD."mediaSessionId"
+     OR NEW."subjectKey" IS DISTINCT FROM OLD."subjectKey"
+     OR NEW."verifyTokenHash" IS DISTINCT FROM OLD."verifyTokenHash"
+     OR NEW."issuedAt" IS DISTINCT FROM OLD."issuedAt"
+     OR NEW."criteriaMet" IS DISTINCT FROM OLD."criteriaMet" THEN
+    RAISE EXCEPTION 'Certificate issuance facts are immutable (feature 013): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS certificate_no_issuance_change ON "Certificate";
+CREATE TRIGGER certificate_no_issuance_change BEFORE UPDATE OR DELETE ON "Certificate"
+  FOR EACH ROW EXECUTE FUNCTION certificate_immutable_issuance();

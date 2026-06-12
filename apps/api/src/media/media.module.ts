@@ -43,6 +43,12 @@ import {
   TELEMETRY_PORT,
   LoggingTelemetryAdapter,
 } from './telemetry.port.js';
+import {
+  PRESENCE_SEGMENT_PORT,
+  NoopPresenceSegmentAdapter,
+} from './presence-segment.port.js';
+import { AttendanceModule } from '../attendance/attendance.module.js';
+import { PresenceSegmentAdapter } from '../attendance/presence-segment.adapter.js';
 import { TemplatesModule } from '../templates/templates.module.js';
 import { TemplateBackedSharePolicyAdapter } from '../templates/template-backed-share-policy.adapter.js';
 import { ConsentModule } from '../consent/consent.module.js';
@@ -97,6 +103,11 @@ function realtimeProviders(): Provider[] {
     // REQUIRED_STEP_GATE_PORT additive precedent; the mintToken response shape is UNCHANGED).
     // ConsentModule imports no consumer, so this is acyclic.
     ConsentModule,
+    // Feature 013 (T019) — MediaModule imports AttendanceModule (via forwardRef — the
+    // RECORDING_RESOLVE_PORT precedent) to repoint the additive PRESENCE_SEGMENT_PORT
+    // binding to the attendance-owned PresenceSegmentAdapter (the real append-only segment
+    // capture). The adapter reads only the global PRISMA, so there is no hard cycle.
+    forwardRef(() => AttendanceModule),
   ],
   controllers: [
     MediaController,
@@ -134,6 +145,12 @@ function realtimeProviders(): Provider[] {
     // import is required (avoids a MediaModule↔RecordingModule cycle).
     RecordingStateReader,
     { provide: SHARE_RECORDING_PORT, useClass: LiveRecordingShareAdapter },
+    // Feature 013 (T019) — the presence-segment capture seam, repointed to the real
+    // attendance-owned PresenceSegmentAdapter (useExisting via the AttendanceModule
+    // forwardRef import). The 004 presence transitions now fill the append-only segment
+    // ledger. NoopPresenceSegmentAdapter is retained as the documented fallback.
+    { provide: PRESENCE_SEGMENT_PORT, useExisting: PresenceSegmentAdapter },
+    NoopPresenceSegmentAdapter,
     ...realtimeProviders(),
   ],
   // Export the shared realtime port so the feature-006 ChatModule publishes chat

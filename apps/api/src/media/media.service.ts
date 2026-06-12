@@ -52,6 +52,10 @@ import {
   TELEMETRY_PORT,
   type TelemetryPort,
 } from './telemetry.port.js';
+import {
+  PRESENCE_SEGMENT_PORT,
+  type PresenceSegmentPort,
+} from './presence-segment.port.js';
 
 /** A verified session principal resolved from a guest_session/meeting_host token (R6). */
 interface ResolvedPrincipal {
@@ -87,6 +91,8 @@ export class MediaService {
     @Inject(TELEMETRY_PORT) private readonly telemetry: TelemetryPort,
     @Inject(JOIN_CONSENT_GATE_PORT)
     private readonly joinConsentGate: JoinConsentGatePort,
+    @Inject(PRESENCE_SEGMENT_PORT)
+    private readonly presenceSegments: PresenceSegmentPort,
   ) {}
 
   /**
@@ -321,6 +327,20 @@ export class MediaService {
     // First CONNECTED ⇒ a new live roster member (participant_joined); a
     // reconnect-state flip ⇒ participant_state (FR-005/FR-007/FR-017).
     if (target === 'CONNECTED' && !wasConnected) {
+      // Feature 013 — open a present interval for the segment-sum ledger (idempotent:
+      // the recorder no-ops when an open segment already exists, so a transient
+      // RECONNECTING→CONNECTED flip with a still-open segment is not double-opened; a
+      // CONNECTED after a sweeper DROPPED close opens a fresh interval, the reconnect).
+      await this.presenceSegments.openSegment({
+        mediaSessionId: session.id,
+        meetingId,
+        organizationId: principal.organizationId,
+        resolvedIdentityKey: principal.resolvedIdentityKey,
+        accountId: updated.accountId,
+        guestIdentityId: updated.guestIdentityId,
+        participantId: updated.id,
+        startedAt: new Date(),
+      });
       this.realtime.participantJoined(meetingId, entry);
       this.telemetry.recordReconnect({
         meetingId,
@@ -423,19 +443,30 @@ export class MediaService {
     if (row === null || row.connectionState === 'DISCONNECTED') return;
 
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const transitioned = await this.prisma.$transaction(async (tx) => {
       const result = await tx.participantMediaState.updateMany({
         where: { id: row.id, connectionState: { not: 'DISCONNECTED' } },
         data: { connectionState: 'DISCONNECTED', leftAt: now, droppedAt: now },
       });
-      if (result.count !== 1) return;
+      if (result.count !== 1) return false;
       if (row.lobbyArrivalId !== null) {
         await tx.lobbyArrival.updateMany({
           where: { id: row.lobbyArrivalId, droppedAt: null, state: 'ADMITTED' },
           data: { droppedAt: now },
         });
       }
+      return true;
     });
+    // Feature 013 — close the participant's open present interval on a clean leave
+    // (the segment-sum ledger). No-op when no open segment exists (idempotent leave).
+    if (transitioned) {
+      await this.presenceSegments.closeSegment({
+        mediaSessionId: session.id,
+        resolvedIdentityKey: principal.resolvedIdentityKey,
+        endedAt: now,
+        closeReason: 'LEAVE',
+      });
+    }
     this.realtime.participantLeft(meetingId, row.id);
     this.telemetry.recordReconnect({
       meetingId,

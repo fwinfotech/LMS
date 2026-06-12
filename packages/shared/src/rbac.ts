@@ -71,6 +71,9 @@ export const PERMISSIONS = [
   // Feature 012 — consent, notices & acknowledgments (contracts/policies-admin.md).
   'consent:read', // policy catalog / acceptances view+export — Owner/Admin/Auditor; non-mutating
   'consent:manage', // author/version/retire / on-behalf withdrawal / erasure — Owner/Admin only; mutating + privileged
+  // Feature 013 — attendance & participation tracking (contracts/README.md).
+  'attendance:read', // report / export / certificate list — Owner/Admin/Auditor + Host own-scope; non-mutating
+  'attendance:manage', // finalize / override / issue / revoke — Owner/Admin + Host own-scope; mutating (NOT privileged: Host holds it own-scope, the lobby:admit precedent)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -122,6 +125,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'template:manage',
     'consent:read',
     'consent:manage',
+    'attendance:read',
+    'attendance:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -157,6 +162,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'template:manage',
     'consent:read',
     'consent:manage',
+    'attendance:read',
+    'attendance:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -176,6 +183,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:policy:manage',
     // HOST observes own meetings' live session (own-scope at the service layer, R5).
     'session:read',
+    // Feature 013 — HOST views + manages attendance for OWN sessions (own-scope at the
+    // service layer via Meeting.hostAccountId, like session:read; FR-016/FR-033).
+    'attendance:read',
+    'attendance:manage',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -221,6 +232,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // AUDITOR does NOT hold consent:manage (author/version/retire/withdraw are
     // Owner/Admin only — SC-007).
     'consent:read',
+    // attendance:read is a READ (the attendance report / export / certificate list) —
+    // the AUDITOR holds it read-only; NOT a mutating permission (the FR-016/Article VI
+    // read-only invariant). The AUDITOR does NOT hold attendance:manage (finalize /
+    // override / issue / revoke are Owner/Admin + Host own-scope only — SC-006/SC-014).
+    'attendance:read',
   ]),
 };
 
@@ -258,6 +274,10 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // Feature 012 — managing consent policies / on-behalf withdrawal / erasure mutates
   // org state. consent:read is intentionally ABSENT (the Auditor read-only invariant).
   'consent:manage',
+  // Feature 013 — finalize / override / issue / revoke mutate attendance evidence.
+  // NOT privileged (no MFA step-up): the Host holds it own-scope, the lobby:admit
+  // precedent. attendance:read is intentionally ABSENT (the Auditor read-only invariant).
+  'attendance:manage',
 ]);
 
 /**

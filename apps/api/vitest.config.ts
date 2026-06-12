@@ -8,7 +8,7 @@ import { defineConfig, type ViteUserConfig } from 'vitest/config';
  *  the one knob here keeps full type-checking everywhere else. (A dependency type-resolution
  *  gap, not a code issue.) */
 type VitestConfig = ViteUserConfig & {
-  poolOptions?: { forks?: { singleFork?: boolean } };
+  poolOptions?: { forks?: { singleFork?: boolean; execArgv?: readonly string[] } };
 };
 
 const config: VitestConfig = {
