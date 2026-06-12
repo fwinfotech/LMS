@@ -164,6 +164,24 @@ export type {
 
 // Feature 009 — audit hash chain (the tail-bookkeeping infra table).
 export type { AuditChainHead } from './generated/prisma/client.js';
+
+// Feature 010 — files & document workflow.
+export {
+  FileLifecycleState,
+  FileScanStatus,
+  FileAccessCapability,
+  FileGrantSubjectType,
+  FileAccessEventType,
+  FileDeletionReason,
+} from './generated/prisma/client.js';
+export type {
+  File,
+  FileVersion,
+  FileAccessGrant,
+  FileUploadAuthorization,
+  FileAccessEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

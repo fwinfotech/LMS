@@ -164,48 +164,54 @@ model Organization {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
-  memberships         Membership[]
-  invitations         Invitation[]
-  domains             OrganizationDomain[]
-  guestAuthorizations GuestJoinAuthorization[]
-  guestIdentities     GuestIdentity[]
-  auditEvents         AuditEvent[]
+  memberships              Membership[]
+  invitations              Invitation[]
+  domains                  OrganizationDomain[]
+  guestAuthorizations      GuestJoinAuthorization[]
+  guestIdentities          GuestIdentity[]
+  auditEvents              AuditEvent[]
   // Feature 002 back-relations (additive).
-  meetings           Meeting[]
-  recurrenceRules    RecurrenceRule[]
-  occurrences        MeetingOccurrence[]
-  joinLinks          JoinLink[]
-  reminderEntries    ReminderScheduleEntry[]
-  meetingDelegations MeetingDelegation[]
+  meetings                 Meeting[]
+  recurrenceRules          RecurrenceRule[]
+  occurrences              MeetingOccurrence[]
+  joinLinks                JoinLink[]
+  reminderEntries          ReminderScheduleEntry[]
+  meetingDelegations       MeetingDelegation[]
   // Feature 003 back-relations (additive).
-  lobbyRooms         LobbyRoom[]
-  lobbyArrivals      LobbyArrival[]
-  lobbyArrivalFlags  LobbyArrivalFlag[]
-  autoAdmitRules     AutoAdmitRule[]
-  preScreeningGrants PreScreeningGrant[]
+  lobbyRooms               LobbyRoom[]
+  lobbyArrivals            LobbyArrival[]
+  lobbyArrivalFlags        LobbyArrivalFlag[]
+  autoAdmitRules           AutoAdmitRule[]
+  preScreeningGrants       PreScreeningGrant[]
   // Feature 004 back-relations (additive).
-  mediaSessions          MediaSession[]
-  participantMediaStates ParticipantMediaState[]
+  mediaSessions            MediaSession[]
+  participantMediaStates   ParticipantMediaState[]
   // Feature 005 back-relations (additive).
-  screenShareStates ScreenShareState[]
-  screenShareGrants ScreenShareGrant[]
-  screenShareEvents ScreenShareEvent[]
+  screenShareStates        ScreenShareState[]
+  screenShareGrants        ScreenShareGrant[]
+  screenShareEvents        ScreenShareEvent[]
   // Feature 006 back-relations (additive).
-  chatChannels          ChatChannel[]
-  chatPolicies          ChatPolicy[]
-  chatMessages          ChatMessage[]
-  chatMessageRecipients ChatMessageRecipient[]
-  chatModerationEvents  ChatModerationEvent[]
+  chatChannels             ChatChannel[]
+  chatPolicies             ChatPolicy[]
+  chatMessages             ChatMessage[]
+  chatMessageRecipients    ChatMessageRecipient[]
+  chatModerationEvents     ChatModerationEvent[]
   // Feature 007 back-relations (additive).
-  breakoutSessions    BreakoutSession[]
-  breakoutRooms       BreakoutRoom[]
-  breakoutMemberships BreakoutMembership[]
-  breakoutEvents      BreakoutEvent[]
+  breakoutSessions         BreakoutSession[]
+  breakoutRooms            BreakoutRoom[]
+  breakoutMemberships      BreakoutMembership[]
+  breakoutEvents           BreakoutEvent[]
   // Feature 008 back-relations (additive).
   recordings               Recording[]
   recordingAccessGrants    RecordingAccessGrant[]
   recordingAccessEvents    RecordingAccessEvent[]
   recordingLifecycleEvents RecordingLifecycleEvent[]
+  // Feature 010 back-relations (additive).
+  files                    File[]
+  fileVersions             FileVersion[]
+  fileAccessGrants         FileAccessGrant[]
+  fileUploadAuthorizations FileUploadAuthorization[]
+  fileAccessEvents         FileAccessEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -296,10 +302,10 @@ model GuestIdentity {
   lastSeenAt          DateTime  @default(now())
   erasedAt            DateTime? // org-mediated erasure (FR-042)
 
-  organization      Organization           @relation(fields: [organizationId], references: [id])
-  joinAuthorization GuestJoinAuthorization @relation(fields: [joinAuthorizationId], references: [id])
-  lobbyArrivals     LobbyArrival[] // feature 003 (back-relation for guestIdentityId FK)
-  mediaStates       ParticipantMediaState[] // feature 004 (back-relation for guestIdentityId FK)
+  organization        Organization            @relation(fields: [organizationId], references: [id])
+  joinAuthorization   GuestJoinAuthorization  @relation(fields: [joinAuthorizationId], references: [id])
+  lobbyArrivals       LobbyArrival[] // feature 003 (back-relation for guestIdentityId FK)
+  mediaStates         ParticipantMediaState[] // feature 004 (back-relation for guestIdentityId FK)
   breakoutMemberships BreakoutMembership[] // feature 007 (back-relation for guestIdentityId FK)
 
   @@index([organizationId, meetingRef])
@@ -439,6 +445,7 @@ model Meeting {
   occurrences    MeetingOccurrence[]
   joinLinks      JoinLink[]
   lobbyRoom      LobbyRoom? // feature 003 (1:1, additive)
+  files          File[] // feature 010 — documents linked to this meeting (additive back-relation)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -679,17 +686,17 @@ model LobbyArrivalFlag {
 
 /// AutoAdmitRule — role/invite-status auto-admit or hold condition (FR-016..FR-018, C1).
 model AutoAdmitRule {
-  id                String           @id @default(uuid())
-  organizationId    String
-  meetingId         String? // null = org-wide default; set = meeting-specific
-  lobbyRoomId       String? // resolved binding when meeting-specific
-  matchRole         OrgRole? // e.g. ASSISTANT/HOST auto-admit (US3-AS1)
-  matchInviteStatus InviteStatus? // e.g. auto-admit INVITED (US3-AS2)
-  outcome           AutoAdmitOutcome // ADMIT or HOLD (HOLD wins over ADMIT, FR-018)
-  enabled           Boolean          @default(true)
+  id                 String           @id @default(uuid())
+  organizationId     String
+  meetingId          String? // null = org-wide default; set = meeting-specific
+  lobbyRoomId        String? // resolved binding when meeting-specific
+  matchRole          OrgRole? // e.g. ASSISTANT/HOST auto-admit (US3-AS1)
+  matchInviteStatus  InviteStatus? // e.g. auto-admit INVITED (US3-AS2)
+  outcome            AutoAdmitOutcome // ADMIT or HOLD (HOLD wins over ADMIT, FR-018)
+  enabled            Boolean          @default(true)
   createdByAccountId String
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id])
   lobbyRoom    LobbyRoom?   @relation(fields: [lobbyRoomId], references: [id], onDelete: Cascade)
@@ -768,8 +775,8 @@ model MediaSession {
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
-  organization Organization            @relation(fields: [organizationId], references: [id])
-  participants ParticipantMediaState[]
+  organization     Organization            @relation(fields: [organizationId], references: [id])
+  participants     ParticipantMediaState[]
   screenShareState ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
   chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
   breakoutSession  BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
@@ -1084,7 +1091,7 @@ model ChatPolicy {
   allowHostParticipantPrivate      Boolean          @default(false) // host↔participant private on/off (host policy, FR-011)
   allowAssistantParticipantPrivate Boolean          @default(false) // assistant↔participant private on/off (host policy, FR-011)
 
-  pinnedMessageId String?   @unique // the room-level pinned message (LWW, FR-014); null = none; cleared when target tombstoned
+  pinnedMessageId   String?   @unique // the room-level pinned message (LWW, FR-014); null = none; cleared when target tombstoned
   pinnedByAccountId String? // last host who pinned (LWW marker)
   pinnedAt          DateTime? // last pin change (LWW marker)
 
@@ -1122,15 +1129,15 @@ model ChatMessage {
   body    String? // the message text; CLEARED (null) on tombstone (FR-018). Max length enforced at the boundary (R11)
   fileRef String? // opaque reference to a file owned by 010 (R6); CLEARED on tombstone. Chat stores only the reference
 
-  state          ChatMessageState    @default(ACTIVE) // ACTIVE → TOMBSTONED (FR-018)
-  deletedAt      DateTime? // tombstone time; null = active. The sweeper claim reads this
-  deletionReason ChatDeletionReason? // RETENTION_EXPIRY | MODERATION | SELF | ADMIN_HARD (FR-018/20)
-  deletedByType  AuditActorType? // actor that deleted (SYSTEM for retention)
+  state              ChatMessageState    @default(ACTIVE) // ACTIVE → TOMBSTONED (FR-018)
+  deletedAt          DateTime? // tombstone time; null = active. The sweeper claim reads this
+  deletionReason     ChatDeletionReason? // RETENTION_EXPIRY | MODERATION | SELF | ADMIN_HARD (FR-018/20)
+  deletedByType      AuditActorType? // actor that deleted (SYSTEM for retention)
   deletedByAccountId String? // moderator account (FR-020)
   deletedByGuestId   String? // (rare) self-delete by a guest author
 
-  legalHold       Boolean   @default(false) // when true, retention deletion is suppressed (FR-019); set via the 014/009 seam
-  retentionDueAt  DateTime? // computed due-time = meeting endedAt + org window; null until meeting ends. The sweeper buckets by this (R3)
+  legalHold      Boolean   @default(false) // when true, retention deletion is suppressed (FR-019); set via the 014/009 seam
+  retentionDueAt DateTime? // computed due-time = meeting endedAt + org window; null until meeting ends. The sweeper buckets by this (R3)
 
   createdAt     DateTime @default(now()) // the authoritative send timestamp (FR-001)
   correlationId String // flows to logs + any emitted audit event (Article XIII)
@@ -1155,7 +1162,7 @@ model ChatMessageRecipient {
   chatMessageId  String // the private message
 
   recipientResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>' — a party to the private exchange (FR-008)
-  recipientRole                 String // resolved chat role of the recipient (for export + matrix audit)
+  recipientRole                String // resolved chat role of the recipient (for export + matrix audit)
 
   createdAt DateTime @default(now())
 
@@ -1276,8 +1283,8 @@ model BreakoutSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization        @relation(fields: [organizationId], references: [id])
-  mediaSession MediaSession        @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  organization Organization         @relation(fields: [organizationId], references: [id])
+  mediaSession MediaSession         @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
   rooms        BreakoutRoom[]
   memberships  BreakoutMembership[]
   events       BreakoutEvent[]
@@ -1307,8 +1314,8 @@ model BreakoutRoom {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization    Organization        @relation(fields: [organizationId], references: [id])
-  breakoutSession BreakoutSession     @relation(fields: [breakoutSessionId], references: [id], onDelete: Cascade)
+  organization    Organization         @relation(fields: [organizationId], references: [id])
+  breakoutSession BreakoutSession      @relation(fields: [breakoutSessionId], references: [id], onDelete: Cascade)
   memberships     BreakoutMembership[]
 
   @@index([organizationId, breakoutSessionId, status])
@@ -1631,4 +1638,253 @@ model RecordingLifecycleEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session recording timeline (013)
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([recordingId, eventType, createdAt]) // a recording's custody history view (US4/US6)
+}
+
+// =============================================================================
+// Feature 010 — files & document workflow
+// Additive only (no feature-001..009 model is altered; back-relations added to
+// Organization + Meeting above). The file blob BYTES live in the object store
+// (filesystem-fallback in dev/tests, S3 in prod), NEVER in Postgres; the DB holds
+// metadata + storage references + the grant/access records. AuditActorType (001)
+// is reused for actor/owner/grantee/grantor attribution (data-model.md).
+// =============================================================================
+
+/// The file's lifecycle state (FR-009/FR-020).
+enum FileLifecycleState {
+  PENDING_UPLOAD // authorize issued, not yet finalized — not openable
+  ACTIVE // current version scan-PASSED — openable per grants
+  QUARANTINED // a version's scan FAILED — never served (FR-008)
+  EXPIRED_DELETED // retention/expiry swept — blobs removed, not openable (FR-020)
+}
+
+/// The malware-scan gate state of ONE version (FR-006/FR-007/FR-008).
+enum FileScanStatus {
+  PENDING // not accessible to ANYONE incl. grant-holders (FR-007)
+  PASSED // accessible per the grant model (US6)
+  FAILED // quarantined — never served, overrides any grant (FR-008)
+}
+
+/// The capability a grant / signed access URL confers (FR-010/FR-012).
+enum FileAccessCapability {
+  VIEW // preview/stream only
+  DOWNLOAD // download (the bytes leave the system)
+}
+
+/// Whether a grant targets a ROLE or a specific USER/guest (FR-010).
+enum FileGrantSubjectType {
+  ROLE // e.g. "all HOSTs on this meeting"
+  USER // a specific account or guest identity
+}
+
+/// The append-only file-access event type (FR-024/FR-025). OPEN enum: a V2
+/// annotation/co-edit event type attaches additively WITHOUT a model reshape.
+enum FileAccessEventType {
+  UPLOADED // a file (version 1) was uploaded
+  VERSION_ADDED // a new version was uploaded (history preserved)
+  VIEWED // a preview/view was served (audited like a download)
+  DOWNLOADED // a download was served
+  ACCESS_GRANTED // a per-role/per-user grant was created
+  ACCESS_REVOKED // a grant was revoked (incl. post-session)
+  QUARANTINED // a version's scan failed → quarantine
+  EXPIRED // a file passed expiry/retention
+  DELETED // the encrypted blob(s) were removed
+  ACCESS_DENIED // a non-permitted/expired/quarantined/cross access was blocked
+  INTEGRITY_MISMATCH // a served version's bytes failed the integrity check
+  UPLOAD_REJECTED // a type/size-violating upload was refused
+}
+
+/// Why a file's blob was deleted (FR-020/FR-023).
+enum FileDeletionReason {
+  RETENTION_EXPIRY // passed retention boundary (value via the 014 seam)
+  FILE_EXPIRY // passed the file's own expiresAt (safe default)
+}
+
+/// A meeting-linked, organization-scoped document. The unit grants attach to and
+/// the audit / chat-link / evidence-pack surfaces reference (FR-001/FR-005).
+model File {
+  id             String @id @default(uuid()) // opaque identity (FR-005)
+  organizationId String // tenant boundary (FR-031)
+  meetingId      String // the 002 meeting this file is linked to (FR-001)
+
+  // Ownership / attribution (FR-005/FR-030) — the uploading host/assistant/admin.
+  ownerActorType AuditActorType // ACCOUNT | GUEST (uploader)
+  ownerAccountId String?
+  ownerGuestId   String?
+
+  displayName  String // the file's display name (may carry PII → redacted in logs)
+  declaredType String // declared MIME type (allow-list checked, FR-004)
+
+  lifecycleState   FileLifecycleState @default(PENDING_UPLOAD) // (FR-009/FR-020)
+  currentVersionId String? // soft pointer to the current FileVersion (NOT an FK); null until first finalize
+
+  // Lifecycle: expiry & legal hold (value via the 014 FileRetentionPolicyPort).
+  expiresAt              DateTime? // the file's own expiry (safe default = createdAt + window, FR-020)
+  retentionPolicyApplied String? // a label/id of the retention policy applied (FR-022/FR-023)
+  retentionDueAt         DateTime? // delete-after time; the sweeper buckets by this (Article X)
+  legalHold              Boolean             @default(false) // when true, retention/expiry deletion is suppressed (FR-022)
+  deletedAt              DateTime? // blob-deletion time; null = blobs present
+  deletionReason         FileDeletionReason? // RETENTION_EXPIRY | FILE_EXPIRY
+
+  // Consent-before-file (012 seam) — PII-free snapshot of the gate outcome, if any.
+  consentGateOutcome String? // 'ALLOWED' | 'BLOCKED' (null = no gate consulted, permissive default)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the upload correlation id (Article XIII)
+
+  organization   Organization              @relation(fields: [organizationId], references: [id])
+  meeting        Meeting                   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  versions       FileVersion[]
+  grants         FileAccessGrant[]
+  authorizations FileUploadAuthorization[]
+  accessEvents   FileAccessEvent[]
+
+  @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the meeting file list + admin library
+  @@index([organizationId, lifecycleState]) // active/quarantined filtering
+  @@index([lifecycleState, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
+  @@index([lifecycleState, expiresAt]) // expiry-driven sweep (Article X)
+}
+
+/// One IMMUTABLE revision of a File. Its own stored blob (encrypt-at-rest,
+/// org-namespaced key), its own integrity hash, its own malware-scan result.
+model FileVersion {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-031)
+  fileId         String // the parent File
+
+  versionSequence Int // 1-based revision index (FR-017)
+
+  // Created-by attribution (FR-017/FR-024).
+  createdByActorType AuditActorType // ACCOUNT | GUEST
+  createdByAccountId String?
+  createdByGuestId   String?
+
+  declaredType String // MIME type for this version
+  sizeBytes    Int? // stored size, set at finalize; null until stored
+
+  // Storage reference. The blob lives in the object store; the DB holds the
+  // org-namespaced key + backend. CLEARED on retention deletion (FR-020/FR-022).
+  storageBackend String? // 'filesystem' | 's3'
+  storageKey     String? // org/<orgId>/file/<fileId>/v<seq>; null until stored / after deletion
+
+  // Tamper-evidence. SHA-256 of the PLAINTEXT bytes, computed at finalize.
+  contentHash         String? // sha256 hex; null until stored; never re-written (DB-hardened)
+  integrityVerifiedAt DateTime? // last successful re-hash match on serve (FR-018)
+  integrityMismatch   Boolean   @default(false) // true once a re-hash mismatch is detected (FR-018)
+
+  // Malware-scan gate (FR-006/FR-007/FR-008) — the access decision consults this.
+  scanStatus      FileScanStatus @default(PENDING) // PENDING | PASSED | FAILED
+  scanCompletedAt DateTime? // when the scan resolved
+  scanBackend     String? // 'stub' | the prod scanner id (label only)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the version correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  file         File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionSequence]) // one row per file version (FR-017)
+  @@index([organizationId, fileId, versionSequence(sort: Desc)]) // version history view (FR-017/US4)
+  @@index([scanStatus]) // pending-scan housekeeping (FR-007)
+}
+
+/// An authorization for a ROLE or a specific USER/guest to access a File, carrying
+/// a capability (VIEW vs DOWNLOAD). Default-deny; revocable (incl. post-session).
+/// Attaches to the FILE, not a version, so it persists across versions (FR-019).
+model FileAccessGrant {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-031)
+  fileId         String // the file this grant authorizes
+
+  subjectType      FileGrantSubjectType // ROLE | USER (FR-010)
+  subjectRole      String? // for ROLE: the granted role
+  subjectAccountId String? // for USER: a granted account identity
+  subjectGuestId   String? // for USER: a granted guest identity
+
+  capability FileAccessCapability // VIEW | DOWNLOAD (FR-010)
+
+  // Grantor attribution (FR-025).
+  grantedByActorType AuditActorType // ACCOUNT | GUEST (host/admin)
+  grantedByAccountId String?
+  grantedByGuestId   String?
+
+  grantedAt          DateTime  @default(now())
+  revokedAt          DateTime? // set on revoke (incl. post-session, FR-011/FR-012); null = active
+  revokedByAccountId String?
+
+  createdAt     DateTime @default(now())
+  correlationId String // the grant correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  file         File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  // One active grant per (file, subject, capability) — re-granting is idempotent.
+  @@unique([fileId, subjectType, subjectRole, subjectAccountId, subjectGuestId, capability])
+  @@index([organizationId, fileId]) // a file's grants (access decision + access log)
+  @@index([organizationId, subjectAccountId]) // a user's grants (per-user resolution)
+}
+
+/// A signed, scoped, single-use, expiring upload target — the durable basis the
+/// signed PUT + the finalize re-check (FR-002). Only the token HASH is stored.
+model FileUploadAuthorization {
+  id              String @id @default(uuid())
+  organizationId  String // tenant boundary (FR-031)
+  meetingId       String // the meeting the upload is scoped to (FR-002)
+  fileId          String // the pending File this upload targets (new file or new version)
+  versionSequence Int // the version this authorization will finalize (FR-017)
+
+  // Requested-by attribution (FR-030).
+  requestedByActorType AuditActorType // ACCOUNT | GUEST (host/assistant/admin)
+  requestedByAccountId String?
+  requestedByGuestId   String?
+
+  declaredType String // the declared MIME type (allow-list checked, FR-004)
+  declaredSize Int? // the declared size (plan/size limit checked, FR-004)
+
+  tokenHash  String    @unique // SHA-256 of the signed upload token (FR-002)
+  issuedAt   DateTime  @default(now())
+  expiresAt  DateTime // issuedAt + FILE_UPLOAD_URL_TTL_SEC (FR-002)
+  consumed   Boolean   @default(false) // single-use: finalize consumes it (guarded CAS, FR-002/Article XII)
+  consumedAt DateTime?
+
+  createdAt     DateTime @default(now())
+  correlationId String // the authorize correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  file         File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId, issuedAt(sort: Desc)]) // a meeting's issued authorizations
+  @@index([expiresAt]) // expiry housekeeping
+}
+
+/// The APPEND-ONLY record of a single file interaction — the full file.* trail.
+/// Records FACTS, never file content (FR-027). Denormalized by meetingId for the
+/// per-session timeline (013) + the evidence-pack fileAccess population (009 seam).
+model FileAccessEvent {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-031)
+  fileId         String // the file this event concerns
+  fileVersionId  String? // the specific version (null for grant/revoke/file-level)
+  meetingId      String // denormalized for the session timeline + pack (013/009)
+
+  eventType FileAccessEventType // the trust-relevant action (FR-024/FR-025)
+
+  // Actor (FR-024/FR-030) — the resolved identity that acted, or SYSTEM.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+  actorRole      String? // resolved role at the action (for the access-log view, US6)
+
+  capability      FileAccessCapability? // VIEW|DOWNLOAD for view/download; null otherwise
+  reason          String? // denial/rejection/deletion reason (PII-free)
+  versionSequence Int? // the version number accessed (US4 — "which version", FR-024)
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  file         File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, fileId, createdAt]) // the per-file access log (US6/FR-014)
+  @@index([organizationId, meetingId, createdAt]) // the per-session timeline + evidence-pack fileAccess (013/009)
 }

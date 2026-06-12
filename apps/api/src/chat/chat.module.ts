@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { FilesModule } from '../files/files.module.js';
+import { FilesFileLinkAdapter } from '../files/files-file-link.adapter.js';
 import { MediaModule } from '../media/media.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
 import { ChatControlController } from './chat-control.controller.js';
@@ -12,10 +14,7 @@ import { ChatPrivateService } from './chat-private.service.js';
 import { ChatRetentionSweeper } from './chat-retention.sweeper.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
-import {
-  FILE_LINK_PORT,
-  UnavailableFileLinkAdapter,
-} from './file-link.port.js';
+import { FILE_LINK_PORT } from './file-link.port.js';
 import {
   RETENTION_POLICY_PORT,
   DefaultRetentionPolicyAdapter,
@@ -37,7 +36,7 @@ import {
  * SESSION_REALTIME_ENABLED=false (no-op-safe): MediaModule provides it.
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule, MediaModule],
+  imports: [AuthModule, RbacModule, AuditModule, MediaModule, FilesModule],
   controllers: [
     ChatController,
     ChatControlController,
@@ -52,7 +51,11 @@ import {
     ChatRetentionSweeper,
     { provide: TEMPLATE_CHAT_POLICY_PORT, useClass: DefaultChatPolicyAdapter },
     { provide: RETENTION_POLICY_PORT, useClass: DefaultRetentionPolicyAdapter },
-    { provide: FILE_LINK_PORT, useClass: UnavailableFileLinkAdapter },
+    // Feature 010 owns files — the FILE_LINK_PORT binding is repointed from 006's
+    // UnavailableFileLinkAdapter to the files-owned FilesFileLinkAdapter (the
+    // interface is UNCHANGED, chat.service.ts is UNCHANGED, Article XI). A chat
+    // fileRef now resolves to REAL per-viewer access decided by the file owner.
+    { provide: FILE_LINK_PORT, useClass: FilesFileLinkAdapter },
   ],
 })
 export class ChatModule {}

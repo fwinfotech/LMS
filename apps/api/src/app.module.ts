@@ -21,6 +21,7 @@ import {
 } from './correlation-id.middleware.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
+import { FilesModule } from './files/files.module.js';
 import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
@@ -126,6 +127,7 @@ import { RecordingModule } from './recording/recording.module.js';
     ChatModule,
     BreakoutModule,
     RecordingModule,
+    FilesModule,
     HealthModule,
   ],
   providers: [

@@ -16,6 +16,7 @@ import { AdminMeetingsPage } from './pages/meetings';
 import { DelegationsPage } from './pages/delegations';
 import { AdminSessionsPage } from './pages/sessions';
 import { AdminRecordingsPage } from './pages/recordings';
+import { AdminFilesPage } from './pages/files';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/meetings" element={<AdminMeetingsPage />} />
           <Route path="/meetings/:meetingId/session" element={<AdminSessionsPage />} />
           <Route path="/recordings" element={<AdminRecordingsPage />} />
+          <Route path="/files" element={<AdminFilesPage />} />
           <Route path="/delegations" element={<DelegationsPage />} />
         </Routes>
       </BrowserRouter>

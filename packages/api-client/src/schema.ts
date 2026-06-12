@@ -2145,6 +2145,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/files/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a signed, scoped, single-use, expiring upload authorization (FR-002) — host/assistant/admin only */
+        post: operations["FilesController_authorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/files/{fileId}/versions/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue an upload authorization for a NEW VERSION of an existing file (FR-017) */
+        post: operations["FilesController_authorizeVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/files/{fileId}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize an upload (idempotently consume the authorization + run the scan gate) */
+        post: operations["FilesController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the files the caller may see (role-gated, default-deny — a non-granted file is absent, FR-009) */
+        get: operations["FilesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{fileId}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Store the uploaded bytes (encrypt-at-rest) — re-verifies the signed upload token (FR-002/FR-003) */
+        put: operations["FilesAccessController_upload"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{fileId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a signed, expiring, single-file access URL — default-deny (FR-010/FR-012) */
+        post: operations["FilesAccessController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{fileId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve the file content — re-verifies the signed token + the live grant/scan/expiry (FR-012/SC-004) */
+        get: operations["FilesAccessController_serveContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/files/{fileId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a file's grants — host/admin only */
+        get: operations["FilesGrantsController_list"];
+        put?: never;
+        /** Grant a role/user access at a capability — host/admin only (FR-010) */
+        post: operations["FilesGrantsController_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/files/{fileId}/grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a grant — host/admin only, allowed AFTER the meeting ends (FR-011/FR-012) */
+        delete: operations["FilesGrantsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org files (lifecycle facts + status) — file:read (FR-014) */
+        get: operations["FilesAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/files/{fileId}/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a file access log (version history + every file.* event) — file:read (FR-014) */
+        get: operations["FilesAdminController_accessLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/breakouts": {
         parameters: {
             query?: never;
@@ -3911,6 +4099,223 @@ export interface components {
             messageCount: number;
             /** @description every message ordered by createdAt incl. tombstoned */
             messages: components["schemas"]["ChatExportMessageDto"][];
+        };
+        AuthorizeUploadDto: {
+            /** @description the meeting_host | guest_session JWT */
+            sessionToken: string;
+            /** @description the file's display name */
+            displayName: string;
+            /** @description the declared MIME type (allow-list checked) */
+            declaredType: string;
+            /** @description declared size in bytes (size ceiling checked) */
+            declaredSize: number;
+        };
+        UploadAuthorizationDto: {
+            /** Format: uuid */
+            fileId: string;
+            /**
+             * Format: uuid
+             * @description the authorization id the finalize re-checks
+             */
+            uploadAuthorizationId: string;
+            versionSequence: number;
+            /** @description the signed single-use expiring upload target URL */
+            uploadUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        FinalizeUploadDto: {
+            /** @description the meeting_host | guest_session JWT */
+            sessionToken: string;
+            /** Format: uuid */
+            uploadAuthorizationId: string;
+        };
+        FileVersionSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            versionSequence: number;
+            sizeBytes: number | null;
+            /** @enum {string} */
+            scanStatus: "PENDING" | "PASSED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OrgFileDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            displayName: string;
+            declaredType: string;
+            /** @enum {string} */
+            lifecycleState: "PENDING_UPLOAD" | "ACTIVE" | "QUARANTINED" | "EXPIRED_DELETED";
+            currentVersion: components["schemas"]["FileVersionSummaryDto"] | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FileListItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            displayName: string;
+            declaredType: string;
+            /** @enum {string} */
+            lifecycleState: "PENDING_UPLOAD" | "ACTIVE" | "QUARANTINED" | "EXPIRED_DELETED";
+            currentVersion: components["schemas"]["FileVersionSummaryDto"] | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description the caller's max capability (for the UI; never authorizes)
+             * @enum {string}
+             */
+            effectiveCapability: "VIEW" | "DOWNLOAD";
+        };
+        FileListPageDto: {
+            items: components["schemas"]["FileListItemDto"][];
+            nextCursor: string | null;
+        };
+        UploadResultDto: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: uuid */
+            versionId: string;
+            sizeBytes: number;
+            /** @description sha256 hex of the plaintext bytes */
+            contentHash: string;
+        };
+        IssueFileAccessDto: {
+            /** @description the meeting_host | guest_session JWT */
+            sessionToken: string;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+            /**
+             * Format: uuid
+             * @description defaults to the current version
+             */
+            versionId?: string;
+        };
+        FileAccessUrlDto: {
+            /** Format: uuid */
+            fileId: string;
+            /** Format: uuid */
+            versionId: string;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+            /** @description the signed expiring content URL */
+            accessUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CreateFileGrantDto: {
+            /** @description the meeting_host | guest_session JWT */
+            sessionToken: string;
+            /** @enum {string} */
+            subjectType: "ROLE" | "USER";
+            /** @description for subjectType=ROLE */
+            subjectRole?: string;
+            /**
+             * Format: uuid
+             * @description for subjectType=USER (account)
+             */
+            subjectAccountId?: string;
+            /**
+             * Format: uuid
+             * @description for subjectType=USER (guest)
+             */
+            subjectGuestId?: string;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+        };
+        FileGrantDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fileId: string;
+            /** @enum {string} */
+            subjectType: "ROLE" | "USER";
+            subjectRole: string | null;
+            subjectAccountId: string | null;
+            subjectGuestId: string | null;
+            /** @enum {string} */
+            capability: "VIEW" | "DOWNLOAD";
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        RevokeFileGrantDto: {
+            /** @description the meeting_host | guest_session JWT */
+            sessionToken: string;
+        };
+        FileGrantListDto: {
+            items: components["schemas"]["FileGrantDto"][];
+        };
+        FileActorViewDto: {
+            /** @enum {string} */
+            type: "ACCOUNT" | "GUEST" | "SYSTEM";
+            /** Format: uuid */
+            accountId: string | null;
+            /** Format: uuid */
+            guestId: string | null;
+        };
+        FileLibraryItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            displayName: string;
+            declaredType: string;
+            /** @enum {string} */
+            lifecycleState: "PENDING_UPLOAD" | "ACTIVE" | "QUARANTINED" | "EXPIRED_DELETED";
+            owner: components["schemas"]["FileActorViewDto"];
+            currentVersionSequence: number | null;
+            versionCount: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+            legalHold: boolean;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** @enum {string|null} */
+            deletionReason: "RETENTION_EXPIRY" | "FILE_EXPIRY" | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FileLibraryPageDto: {
+            items: components["schemas"]["FileLibraryItemDto"][];
+            nextCursor: string | null;
+        };
+        FileVersionDto: {
+            /** Format: uuid */
+            id: string;
+            versionSequence: number;
+            sizeBytes: number | null;
+            /** @enum {string} */
+            scanStatus: "PENDING" | "PASSED" | "FAILED";
+            contentHash: string | null;
+            integrityMismatch: boolean;
+            createdBy: components["schemas"]["FileActorViewDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FileAccessEventDto: {
+            eventType: string;
+            actor: components["schemas"]["FileActorViewDto"];
+            /** @enum {string|null} */
+            capability: "VIEW" | "DOWNLOAD" | null;
+            versionSequence: number | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FileAccessLogDto: {
+            file: components["schemas"]["FileLibraryItemDto"];
+            versions: components["schemas"]["FileVersionDto"][];
+            events: components["schemas"]["FileAccessEventDto"][];
         };
         OpenRoomInput: {
             name: string;
@@ -7430,6 +7835,306 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatExportDto"];
+                };
+            };
+        };
+    };
+    FilesController_authorize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadAuthorizationDto"];
+                };
+            };
+        };
+    };
+    FilesController_authorizeVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadAuthorizationDto"];
+                };
+            };
+        };
+    };
+    FilesController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgFileDto"];
+                };
+            };
+        };
+    };
+    FilesController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileListPageDto"];
+                };
+            };
+        };
+    };
+    FilesAccessController_upload: {
+        parameters: {
+            query: {
+                /** @description the signed upload token (NOT the session token) */
+                token: string;
+            };
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /** @description the raw file bytes */
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResultDto"];
+                };
+            };
+        };
+    };
+    FilesAccessController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueFileAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileAccessUrlDto"];
+                };
+            };
+        };
+    };
+    FilesAccessController_serveContent: {
+        parameters: {
+            query: {
+                /** @description the signed access token (NOT the session token) */
+                token: string;
+            };
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FilesGrantsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileGrantListDto"];
+                };
+            };
+        };
+    };
+    FilesGrantsController_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFileGrantDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileGrantDto"];
+                };
+            };
+        };
+    };
+    FilesGrantsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                fileId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeFileGrantDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileGrantDto"];
+                };
+            };
+        };
+    };
+    FilesAdminController_list: {
+        parameters: {
+            query?: {
+                meetingId?: string;
+                status?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLibraryPageDto"];
+                };
+            };
+        };
+    };
+    FilesAdminController_accessLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileAccessLogDto"];
                 };
             };
         };

@@ -16,6 +16,7 @@ import {
 } from '../../hooks/use-session-room';
 import { useSessionSocket } from '../../hooks/use-session-socket';
 import { ChatPanel } from './chat-panel';
+import { FilesPanel } from './files-panel';
 import { BreakoutPanel } from './breakout-panel';
 import { BreakoutBanner } from './breakout-banner';
 import { RecordingIndicator } from './recording-indicator';
@@ -287,6 +288,16 @@ export function SessionRoomPage() {
 
       {/* Chat & message history (feature 006, US1–US7). */}
       <ChatPanel meetingId={mid} sessionToken={sessionToken} enabled={credential !== null} />
+
+      {/* Files & document workflow (feature 010, US1/US2). The upload control shows
+          for hosts (default-deny — the server re-checks); the role-gated list +
+          preview/download render for everyone (only the files they may see). */}
+      <FilesPanel
+        meetingId={mid}
+        sessionToken={sessionToken}
+        canUpload={isHost}
+        enabled={credential !== null}
+      />
 
       {/* Breakout rooms & session segmentation (feature 007, US1–US8). The host
           panel (create/assign/move/auto-assign/return-all/timer/observe/inherited

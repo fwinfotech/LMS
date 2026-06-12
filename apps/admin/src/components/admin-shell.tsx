@@ -43,6 +43,9 @@ export function AdminNav() {
           <Link to="/recordings">{t('nav.recordings')}</Link>
         </li>
         <li>
+          <Link to="/files">{t('nav.files')}</Link>
+        </li>
+        <li>
           <Link to="/delegations">{t('nav.delegations')}</Link>
         </li>
         <li>

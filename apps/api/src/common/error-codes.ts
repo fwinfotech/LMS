@@ -96,6 +96,19 @@ export const ERROR_CODES = [
   'RECORDING_NOT_FINALIZED', // 409 — access/verify on a recording with no finalized media (still ACTIVE/FAILED)
   'RECORDING_DELETED_BY_RETENTION', // 409 — access to a recording whose media was deleted by retention (still recorded)
   'RECORDING_INTEGRITY_FAILED', // 409 — serve/verify detected a contentHash mismatch (tamper/corruption); not silently served
+  // Feature 010 — files & document workflow (contracts/errors.md).
+  'FILE_NOT_PERMITTED', // 403 — default-deny: not permitted to upload/grant/revoke / not granted to preview-download; recorded file.access_denied
+  'FILE_SCAN_PENDING', // 403 — the malware scan is PENDING; not accessible to anyone incl. a grant-holder (FR-007)
+  'FILE_QUARANTINED', // 403 — the scan FAILED; quarantined, never served, overrides any grant (FR-008)
+  'FILE_ACCESS_TOKEN_INVALID', // 403 — a forged/expired/cross-file/cross-org signed access token (default-deny)
+  'UPLOAD_TOKEN_INVALID', // 403 — a forged/cross-org signed upload-target token (default-deny)
+  'FILE_EXPIRED', // 409 — access to an expired/retention-deleted file (still recorded)
+  'UPLOAD_AUTHORIZATION_EXPIRED', // 409 — PUT/finalize on an expired upload authorization (no stale write credential)
+  'UPLOAD_AUTHORIZATION_CONSUMED', // 409 — a second PUT on an already-consumed (single-use) authorization
+  'FILE_TYPE_NOT_ALLOWED', // 422 — declared/stored MIME type outside the org allow-list; nothing stored (FR-004)
+  'FILE_TOO_LARGE', // 422 — declared/stored size exceeds the org/plan ceiling; nothing stored (FR-004)
+  'FILE_UNREADABLE', // 422 — a stored-bytes/contentHash mismatch on serve; treated as unreadable, not corrupt bytes (FR-018)
+  'INVALID_GRANT_SUBJECT', // 422 — a grant without exactly one subject form / an unknown role (FR-010)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

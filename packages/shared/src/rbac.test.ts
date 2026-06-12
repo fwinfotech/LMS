@@ -85,6 +85,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // access-log / integrity-verify read is mapped to the compliance roles; the
   // AUDITOR holds it read-only.
   'recording:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Feature 010 — files & document workflow (FR-014). The file library /
+  // access-log read is mapped to the compliance roles; the AUDITOR holds it
+  // read-only.
+  'file:read': ['OWNER', 'ADMIN', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -321,5 +325,25 @@ describe('Recording permissions (feature 008, FR-014)', () => {
     for (const permission of ROLE_PERMISSIONS.AUDITOR) {
       expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
     }
+  });
+});
+
+describe('File permissions (feature 010, FR-014)', () => {
+  it('file:read is present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('file:read');
+  });
+
+  it('file:read is held by exactly {OWNER, ADMIN, AUDITOR} — default-deny', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'file:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'file:read')).toBe(false);
+    }
+  });
+
+  it('file:read is a READ — absent from MUTATING and PRIVILEGED (AUDITOR stays read-only)', () => {
+    expect(MUTATING_PERMISSIONS.has('file:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('file:read')).toBe(false);
   });
 });

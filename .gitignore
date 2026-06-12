@@ -31,6 +31,11 @@ packages/database/src/generated/
 .recordings/
 **/.recordings/
 
+# Feature 010 — file blobs (the filesystem-fallback FileObjectStoragePort root,
+# FILE_STORAGE_DIR; encrypted-at-rest dev/test bytes). NEVER committed (SC-014).
+.files/
+**/.files/
+
 # OS / editor
 .DS_Store
 Thumbs.db

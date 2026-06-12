@@ -4,6 +4,7 @@ import {
   AUDIT_SYSTEM_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
+  FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
@@ -28,6 +29,9 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   ...CHAT_ACTIONS,
   ...BREAKOUT_ACTIONS,
   ...RECORDING_ACTIONS,
+  // Feature 010 — file & document-workflow actions (file.*) emit through the
+  // unchanged recorder and are hash-chained by 009 (T015).
+  ...FILE_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,
