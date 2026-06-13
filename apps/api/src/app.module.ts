@@ -34,6 +34,7 @@ import { MediaModule } from './media/media.module.js';
 import { MeetingsModule } from './meetings/meetings.module.js';
 import { MembershipsModule } from './memberships/memberships.module.js';
 import { MfaModule } from './mfa/mfa.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PermissionsGuard } from './rbac/permissions.guard.js';
 import { RbacModule } from './rbac/rbac.module.js';
@@ -154,6 +155,12 @@ import { TemplatesModule } from './templates/templates.module.js';
     // idempotent webhooks); fills the four plan-limit seams (002/003/004/010) + the 014
     // billing-settings console seam.
     BillingModule,
+    // Feature 016 — notifications & reminders. Owns notification DELIVERY: rebinds the
+    // 002/003/015 delivery-port stubs + adds the 008/013 delivery seams to the real
+    // exactly-once EmailNotificationAdapter (NO-LIVE-SEND); template/lead-time admin +
+    // delivery-log read + provider webhook. Registered directly so its controllers +
+    // (eventually) any global providers mount; the seam-owning modules import it to rebind.
+    NotificationsModule,
     HealthModule,
   ],
   providers: [

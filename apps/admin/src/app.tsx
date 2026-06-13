@@ -31,6 +31,9 @@ import { DiagnosticsPage } from './pages/diagnostics';
 import { CompliancePage } from './pages/compliance';
 import { BillingPage } from './pages/billing';
 import { BrandingPage } from './pages/branding';
+import { NotificationTemplatesPage } from './pages/notifications/notification-templates';
+import { NotificationLeadTimesPage } from './pages/notifications/notification-lead-times';
+import { NotificationLogPage } from './pages/notifications/notification-log';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +67,15 @@ export function App() {
           <Route path="/compliance" element={<CompliancePage />} />
           <Route path="/billing" element={<BillingPage />} />
           <Route path="/branding" element={<BrandingPage />} />
+          <Route
+            path="/notifications/templates"
+            element={<NotificationTemplatesPage />}
+          />
+          <Route
+            path="/notifications/lead-times"
+            element={<NotificationLeadTimesPage />}
+          />
+          <Route path="/notifications/log" element={<NotificationLogPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/audit/timeline" element={<AuditTimelinePage />} />
           <Route path="/audit/evidence-pack" element={<AuditEvidencePackPage />} />

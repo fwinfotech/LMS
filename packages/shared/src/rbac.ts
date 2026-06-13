@@ -84,6 +84,9 @@ export const PERMISSIONS = [
   // billing:manage ALREADY present above (Owner-only; mutating + privileged + MFA-gated).
   // billing:read is the read companion (Owner/Admin/Auditor) — never mutating, never privileged.
   'billing:read', // subscription/seats/add-ons/invoices/entitlements/plans GET — Owner/Admin/Auditor; non-mutating
+  // Feature 016 — notifications & reminders (data-model.md §7).
+  'notification:read', // template GET + lead-time GET + delivery-log GET — Owner/Admin/Auditor; non-mutating
+  'notification:manage', // template author/edit + lead-time PUT — Owner/Admin only; mutating + privileged (MFA-gated)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -145,6 +148,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'compliance:read',
     // Feature 015 — billing read (Owner holds billing:manage above + the read).
     'billing:read',
+    // Feature 016 — notifications: Owner holds both the read and the manage.
+    'notification:read',
+    'notification:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -191,6 +197,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 015 — billing read (Admin is the finance admin; billing:manage is an
     // access-policy choice not granted here, Owner-only — contracts/README.md note).
     'billing:read',
+    // Feature 016 — notifications: Admin holds both the read and the manage.
+    'notification:read',
+    'notification:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -275,6 +284,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // matrix test automatically proves the Auditor cannot perform any billing write
     // (SC-011). The AUDITOR does NOT hold billing:manage (Owner-only mutating).
     'billing:read',
+    // Feature 016 — notification:read is a READ (template/lead-time/delivery-log GET) —
+    // the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the matrix test
+    // proves the Auditor can view the log but never author/trigger/resend (SC-008). The
+    // AUDITOR does NOT hold notification:manage (Owner/Admin-only mutating + privileged).
+    'notification:read',
   ]),
 };
 
@@ -321,6 +335,9 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // compliance:read are intentionally ABSENT (the Auditor read-only invariant, SC-012).
   'retention:manage',
   'legalhold:manage',
+  // Feature 016 — authoring templates / setting the org lead-time set mutates org config.
+  // notification:read is intentionally ABSENT (the Auditor read-only invariant, SC-008).
+  'notification:manage',
 ]);
 
 /**
@@ -353,6 +370,9 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Owner/Admin-only org compliance mutations, MFA-gated like the privileged rows.
     'retention:manage',
     'legalhold:manage',
+    // Feature 016 — authoring templates / setting the org lead-time set is an Owner/
+    // Admin-only org config mutation, MFA-gated like the other privileged rows.
+    'notification:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

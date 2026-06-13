@@ -271,6 +271,20 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Notifications & reminders (feature 016, research env table) -------------
+  /** Master NO-LIVE-SEND switch. false everywhere tonight: render + record, never transmit. */
+  NOTIFICATION_LIVE_SEND: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** A reminder offset ≤ this (minutes) renders the JOIN_NOW state, else STARTING_SOON. */
+  JOIN_NOW_THRESHOLD_MIN: z.coerce.number().int().min(0).default(15),
+  /** The someone-waiting coalescing bucket size (seconds): arrivals in one bucket → one alert. */
+  WAITING_COALESCE_WINDOW_SEC: z.coerce.number().int().min(1).default(120),
+  /** HMAC secret for the provider webhook signature (a dev default; redacted in logs). */
+  NOTIFICATION_WEBHOOK_SECRET: z.string().min(1).default('notification-webhook-secret-dev'),
+  /** Safe-default retention window (days) for the delivery log when 014 supplies none. */
+  NOTIFICATION_LOG_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(365),
 });
 
 export interface ApiEnv {
@@ -341,6 +355,12 @@ export interface ApiEnv {
   readonly gstRatePercent: number;
   readonly billingCurrency: string;
   readonly billingTrialSweepEnabled: boolean;
+  // Feature 016 — notifications & reminders.
+  readonly notificationLiveSend: boolean;
+  readonly joinNowThresholdMin: number;
+  readonly waitingCoalesceWindowSec: number;
+  readonly notificationWebhookSecret: string;
+  readonly notificationLogRetentionDefaultDays: number;
 }
 
 /** Injection token for the validated environment. */
@@ -439,6 +459,11 @@ export function loadApiEnv(): ApiEnv {
     gstRatePercent: env.GST_RATE_PERCENT,
     billingCurrency: env.BILLING_CURRENCY,
     billingTrialSweepEnabled: env.BILLING_TRIAL_SWEEP_ENABLED,
+    notificationLiveSend: env.NOTIFICATION_LIVE_SEND,
+    joinNowThresholdMin: env.JOIN_NOW_THRESHOLD_MIN,
+    waitingCoalesceWindowSec: env.WAITING_COALESCE_WINDOW_SEC,
+    notificationWebhookSecret: env.NOTIFICATION_WEBHOOK_SECRET,
+    notificationLogRetentionDefaultDays: env.NOTIFICATION_LOG_RETENTION_DEFAULT_DAYS,
   };
   return cached;
 }

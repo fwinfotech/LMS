@@ -9,6 +9,10 @@ import { AppException } from '../common/app.exception.js';
 import { buildPage, pageLimit } from '../common/pagination.js';
 import { PRISMA } from '../database/database.module.js';
 import { effectiveVerdict, toCertificateDto } from './attendance.mappers.js';
+import {
+  CERTIFICATE_NOTIFICATION_PORT,
+  type CertificateNotificationPort,
+} from './certificate-notification.port.js';
 import { qrSvg } from './certificate-qr.js';
 import type {
   CertificateDto,
@@ -38,6 +42,8 @@ export class CertificateService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly audit: AuditRecorder,
+    @Inject(CERTIFICATE_NOTIFICATION_PORT)
+    private readonly certificateNotifications: CertificateNotificationPort,
   ) {}
 
   /** Issue certificates for all effective-PRESENT subjects of a session (idempotent). */
@@ -53,6 +59,7 @@ export class CertificateService {
     });
 
     const items: CertificateDto[] = [];
+    const newlyCreated: Certificate[] = [];
     let created = 0;
     let issued = 0;
     let skippedNotPresent = 0;
@@ -117,6 +124,7 @@ export class CertificateService {
       }
 
       created += 1;
+      newlyCreated.push(cert);
       await this.audit.record(
         AttendanceEvents.certificateIssued({
           organizationId: session.organizationId,
@@ -140,6 +148,21 @@ export class CertificateService {
           qrSvg: qrSvg(verifyUrlFor(rawToken)),
         }),
       );
+    }
+
+    // Feature 016 (T057): fire one certificate-ready delivery intent per NEWLY-created
+    // certificate, after issuance committed. Idempotent (deduped per subject+certificate)
+    // so a re-run that mints no new cert fires nothing. Certificate issuance is untouched.
+    for (const cert of newlyCreated) {
+      await this.certificateNotifications.certificateReady({
+        organizationId: cert.organizationId,
+        certificateId: cert.id,
+        sessionId: cert.mediaSessionId,
+        meetingId: cert.meetingId,
+        subjectAccountId: cert.subjectAccountId,
+        subjectGuestId: cert.subjectGuestId,
+        correlationId: corr,
+      });
     }
 
     return { mediaSessionId: session.id, issued, created, skippedNotPresent, items };

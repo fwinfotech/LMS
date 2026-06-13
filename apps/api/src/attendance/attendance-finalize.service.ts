@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { MediaSession } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/shared';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -7,6 +7,10 @@ import {
   type AttendanceActor,
 } from '../audit/attendance-events.js';
 import { AttendanceService } from './attendance.service.js';
+import {
+  CERTIFICATE_NOTIFICATION_PORT,
+  type CertificateNotificationPort,
+} from './certificate-notification.port.js';
 import { CertificateService } from './certificate.service.js';
 import { effectiveVerdict } from './attendance.mappers.js';
 import type { AttendanceFinalizeResultDto } from './dto/attendance-finalize.dto.js';
@@ -25,6 +29,8 @@ export class AttendanceFinalizeService {
     private readonly attendance: AttendanceService,
     private readonly certificates: CertificateService,
     private readonly audit: AuditRecorder,
+    @Inject(CERTIFICATE_NOTIFICATION_PORT)
+    private readonly certificateNotifications: CertificateNotificationPort,
   ) {}
 
   async finalize(input: {
@@ -74,6 +80,23 @@ export class AttendanceFinalizeService {
         correlationId: corr,
       }),
     );
+
+    // Feature 016 (T048): per-recipient, verdict-aware follow-up AFTER the committed
+    // finalize. An ABSENT (no-show) subject gets a NO_SHOW_FOLLOW_UP; a PRESENT subject
+    // gets a FEEDBACK_REQUEST. Each is dedupe-keyed per (session, recipient, kind) so a
+    // re-run does not double-send. The finalize path is otherwise untouched.
+    for (const r of records) {
+      const verdict = effectiveVerdict(r) === 'ABSENT' ? 'ABSENT' : 'PRESENT';
+      await this.certificateNotifications.sessionFollowUp({
+        organizationId: input.session.organizationId,
+        sessionId: input.session.id,
+        meetingId: input.session.meetingId,
+        verdict,
+        recipientAccountId: r.accountId,
+        recipientGuestId: r.guestIdentityId,
+        correlationId: corr,
+      });
+    }
 
     return {
       mediaSessionId: input.session.id,

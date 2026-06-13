@@ -13,6 +13,7 @@ import {
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
+  NOTIFICATION_ACTIONS,
   RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   TEMPLATE_ACTIONS,
@@ -60,6 +61,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // so the in-tx audit write (and therefore the commercial write it guards) fails — the
   // no-unaudited-path guarantee (FR-027/SC-010).
   ...BILLING_ACTIONS,
+  // Feature 016 — notification actions (notification.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every notification.* emission
+  // throws "Unknown audit action" at runtime, so the in-tx audit write (and the config
+  // write it guards) fails — the notable-send / no-unaudited-path guarantee.
+  ...NOTIFICATION_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

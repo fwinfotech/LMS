@@ -24,8 +24,35 @@ export interface ReminderDueIntent {
   correlationId: string;
 }
 
+/**
+ * T015 (feature 016, ADDITIVE) — the cancel/reschedule NOTICE intents. The
+ * SCHEDULE invalidation (cancelling the pending reminder rows) is already 002's
+ * (`reminders.cancelPendingForMeeting` / `reminders.recompute`); these intents
+ * deliver only the corresponding NOTICE. Backward-compatible: the default
+ * LoggingNotificationAdapter implements them as no-ops, so the existing binding is
+ * unaffected until feature 016 rebinds to the real EmailNotificationAdapter.
+ */
+export interface MeetingCancelledIntent {
+  organizationId: string;
+  meetingId: string;
+  occurrenceId: string;
+  startsAt: Date;
+  correlationId: string;
+}
+
+export interface MeetingRescheduledIntent {
+  organizationId: string;
+  meetingId: string;
+  occurrenceId: string;
+  oldStartsAt: Date;
+  newStartsAt: Date;
+  correlationId: string;
+}
+
 export interface NotificationPort {
   reminderDue(intent: ReminderDueIntent): Promise<void>;
+  meetingCancelled(intent: MeetingCancelledIntent): Promise<void>;
+  meetingRescheduled(intent: MeetingRescheduledIntent): Promise<void>;
 }
 
 export const NOTIFICATION_PORT = Symbol('NOTIFICATION_PORT');
@@ -50,6 +77,32 @@ export class LoggingNotificationAdapter implements NotificationPort {
         correlationId: intent.correlationId,
       },
       'reminder delivery intent (no send — feature 016 seam)',
+    );
+  }
+
+  async meetingCancelled(intent: MeetingCancelledIntent): Promise<void> {
+    this.logger.log(
+      {
+        notification: 'meeting_cancelled_intent',
+        organizationId: intent.organizationId,
+        meetingId: intent.meetingId,
+        occurrenceId: intent.occurrenceId,
+        correlationId: intent.correlationId,
+      },
+      'meeting cancelled notice intent (no send — feature 016 seam)',
+    );
+  }
+
+  async meetingRescheduled(intent: MeetingRescheduledIntent): Promise<void> {
+    this.logger.log(
+      {
+        notification: 'meeting_rescheduled_intent',
+        organizationId: intent.organizationId,
+        meetingId: intent.meetingId,
+        occurrenceId: intent.occurrenceId,
+        correlationId: intent.correlationId,
+      },
+      'meeting rescheduled notice intent (no send — feature 016 seam)',
     );
   }
 }

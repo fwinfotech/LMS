@@ -471,6 +471,33 @@ export const BILLING_ACTIONS = [
 
 export type BillingAction = (typeof BILLING_ACTIONS)[number];
 
+/**
+ * Feature 016 — notifications & reminders (data-model.md §6). This feature OWNS
+ * notification DELIVERY. Mirrors the BILLING_ACTIONS / ADMIN_ACTIONS blocks: the
+ * typed constructors (api/src/notifications/notification-events.ts) carry
+ * ids/kind/reason/before-after ONLY — NEVER the recipient address or the rendered
+ * body (PII-minimized, the file/recording-events precedent). Every notification.*
+ * event flows through the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Notable (audited) = cancellation/reschedule notices, billing dunning,
+ * certificate-ready, recording-started, and all suppressions/invalidations/bounces +
+ * template/lead-time config writes. NOT audited individually = each ordinary reminder
+ * send (delivery-log evidence, the chat-history-vs-audit convention) and the
+ * `reminder.fired` transition (already 002's sweeper, exactly-once, adapter-independent).
+ * The API recorder's runtime allowlist must include these (see audit-recorder.service.ts)
+ * or an in-tx notification.* write throws "Unknown audit action".
+ */
+export const NOTIFICATION_ACTIONS = [
+  'notification.sent',
+  'notification.suppressed',
+  'notification.invalidated',
+  'notification.bounced',
+  'notification.template_updated',
+  'notification.lead_time_updated',
+] as const;
+
+export type NotificationAction = (typeof NOTIFICATION_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -502,6 +529,7 @@ export interface AuditEventInput {
     | AttendanceAction
     | AdminAction
     | BillingAction
+    | NotificationAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

@@ -10,6 +10,7 @@ import { PRISMA } from '../database/database.module.js';
 import {
   NOTIFICATION_PORT,
   type NotificationPort,
+  type ReminderDueIntent,
 } from './notification.port.js';
 
 /**
@@ -38,6 +39,13 @@ export class ReminderSweeper {
   async sweep(): Promise<number> {
     const ranAt = new Date();
     const runCorrelationId = correlationId();
+
+    // Feature 016: collect the due-reminder DELIVERY intents during the tx and fire
+    // them AFTER it commits. The `reminder.fired` audit + the PENDING→FIRED transition
+    // stay IN-tx (002's exactly-once guarantee, unchanged). Delivering inside the tx
+    // would deadlock — the bound EmailNotificationAdapter writes the NotificationLog +
+    // resolves recipients on a fresh connection while this tx holds row + advisory locks.
+    const dueIntents: ReminderDueIntent[] = [];
 
     const { fired, skipped } = await this.prisma.$transaction(async (tx) => {
       const due = await tx.$queryRaw<{ id: string }[]>(
@@ -91,7 +99,9 @@ export class ReminderSweeper {
           data: { state: 'FIRED', firedAt: ranAt, stale },
         });
         if (result.count !== 1) continue; // someone else fired it
-        await this.notifications.reminderDue({
+        // The delivery intent is queued and fired AFTER commit (below); the audit of
+        // the firing stays in-tx so it is exactly-once regardless of the bound adapter.
+        dueIntents.push({
           organizationId: row.organizationId,
           meetingId: row.meetingId,
           occurrenceId: row.occurrenceId,
@@ -116,6 +126,13 @@ export class ReminderSweeper {
       }
       return { fired: firedCount, skipped: skippedCount };
     });
+
+    // Post-commit delivery (NO-LIVE-SEND): the schedule transition is durable + the
+    // `reminder.fired` audit committed; now deliver each fired reminder exactly-once
+    // (the dedupe-key unique guard handles a re-fired tick / restart).
+    for (const intent of dueIntents) {
+      await this.notifications.reminderDue(intent);
+    }
 
     this.logger.log(
       {

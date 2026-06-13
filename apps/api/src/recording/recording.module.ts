@@ -31,6 +31,12 @@ import {
   REQUIRED_STEP_GATE_PORT,
   NoRequiredStepGateAdapter,
 } from './required-step-gate.port.js';
+import {
+  RECORDING_NOTIFICATION_PORT,
+  LoggingRecordingNotificationAdapter,
+} from './recording-notification.port.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { RecordingNotificationAdapter } from '../notifications/adapters/recording-notification.adapter.js';
 import { TemplatesModule } from '../templates/templates.module.js';
 import { TemplateBackedRecordingPolicyAdapter } from '../templates/template-backed-recording-policy.adapter.js';
 import { TemplateRequiredStepGateAdapter } from '../templates/required-step-gate.adapter.js';
@@ -75,6 +81,10 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     // RECORDING_RETENTION_POLICY_PORT binding to the org-backed RecordingRetentionAdapter
     // (the useExisting/cross-module pattern; the interface + the sweeper are UNCHANGED).
     AdminRetentionModule,
+    // Feature 016 (T047) — RecordingModule imports NotificationsModule to bind the NEW
+    // RECORDING_NOTIFICATION_PORT to the real RecordingNotificationAdapter. The recording
+    // lifecycle is UNCHANGED; only the new delivery seam is wired.
+    NotificationsModule,
   ],
   controllers: [
     RecordingController,
@@ -112,6 +122,11 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     // The safe defaults are retained as documented no-template fallbacks.
     DefaultRecordingTemplatePolicyAdapter,
     NoRequiredStepGateAdapter,
+    // Feature 016 (T047) — RECORDING_NOTIFICATION_PORT bound to the real adapter (provided
+    // by the imported NotificationsModule). LoggingRecordingNotificationAdapter stays as
+    // the documented no-op default.
+    LoggingRecordingNotificationAdapter,
+    { provide: RECORDING_NOTIFICATION_PORT, useExisting: RecordingNotificationAdapter },
   ],
   exports: [RECORDING_RESOLVE_PORT, RecordingService, RecordingStateReader],
 })

@@ -30,6 +30,8 @@ import { RoomController } from './room.controller.js';
 import { RoomService } from './room.service.js';
 import { UnlimitedRoomCapacityAdapter } from './room-capacity.port.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { LobbyNotificationAdapter } from '../notifications/adapters/lobby-notification.adapter.js';
 
 /**
  * T030/T034 — LobbyModule (feature 003). Mirrors the feature-002 MeetingsModule
@@ -51,7 +53,7 @@ import { BillingModule } from '../billing/billing.module.js';
  * imports only Rbac/Auth/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule, BillingModule],
+  imports: [RbacModule, AuthModule, BillingModule, NotificationsModule],
   controllers: [
     LobbyController,
     AdmissionController,
@@ -68,7 +70,12 @@ import { BillingModule } from '../billing/billing.module.js';
     LobbyIdleSweeper,
     LobbyGateway,
     { provide: INTAKE_SUMMARY_PORT, useClass: NullIntakeSummaryAdapter },
-    { provide: LOBBY_NOTIFICATION_PORT, useClass: LoggingLobbyNotificationAdapter },
+    // Feature 016 (T032): LOBBY_NOTIFICATION_PORT is rebound from the default
+    // LoggingLobbyNotificationAdapter to the real LobbyNotificationAdapter (provided by
+    // the imported NotificationsModule). The someoneWaiting interface + the in-app
+    // real-time queue are UNCHANGED. LoggingLobbyNotificationAdapter stays as the no-op default.
+    LoggingLobbyNotificationAdapter,
+    { provide: LOBBY_NOTIFICATION_PORT, useExisting: LobbyNotificationAdapter },
     { provide: INVITE_DIRECTORY_PORT, useClass: DefaultInviteDirectoryAdapter },
     // Feature 015 (T037): ROOM_CAPACITY_PORT is provided by the imported BillingModule
     // (bound to RoomCapacityAdapter) — no local binding. UnlimitedRoomCapacityAdapter
