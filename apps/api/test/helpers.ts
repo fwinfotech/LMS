@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { AuditEvent, Prisma, PrismaClient } from '@repo/database';
 import type { OrgRole } from '@repo/shared';
 import { AppModule } from '../src/app.module.js';
+import { API_JSON_BODY_LIMIT } from '../src/config/body-limit.js';
 import { PRISMA } from '../src/database/database.module.js';
 import { DevMailboxAdapter } from '../src/email/dev-mailbox.adapter.js';
 
@@ -49,7 +51,13 @@ export async function createHarness(
   }
   const moduleRef = await builder.compile();
 
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    logger: false,
+  });
+  // Match main.ts — raise the JSON body limit so brand-asset logo uploads (base64 image
+  // bodies near the 2 MiB ceiling) reach the handler (the service enforces the limit).
+  app.useBodyParser('json', { limit: API_JSON_BODY_LIMIT });
+  app.useBodyParser('urlencoded', { limit: API_JSON_BODY_LIMIT, extended: true });
   await app.init();
   await app.listen(0);
   const baseUrl = await app.getUrl();

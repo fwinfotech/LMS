@@ -1,6 +1,11 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { apiError, http, server } from '../../test/msw';
+import {
+  apiError,
+  http,
+  server,
+  testPublicBranding,
+} from '../../test/msw';
 import { renderPage } from '../../test/render';
 import { JoinPage } from './index';
 
@@ -167,4 +172,67 @@ it('requires a display name before any request (client-side)', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Join meeting' }));
 
   expect(await screen.findByText('Enter a name')).toBeInTheDocument();
+});
+
+it('applies the org logo + AA-applied theme tokens for a configured org (US1-AS2/FR-009)', async () => {
+  server.use(
+    resolveAs('PARTICIPANT', 'OPEN'),
+    http.post('/branding/join/resolve', ({ response }) =>
+      response(200).json(
+        testPublicBranding({
+          organizationName: 'Acme Clinic',
+          logoUrl: 'http://localhost:3000/branding/assets/asset-1',
+          appliedTheme: {
+            tokens: {
+              primary: '#0f766e',
+              onPrimary: '#ffffff',
+              surface: '#ffffff',
+              onSurface: '#1a1a1a',
+              accent: '#155e63',
+              onAccent: '#ffffff',
+              focus: '#0f766e',
+            },
+          },
+        }),
+      ),
+    ),
+  );
+
+  renderPage(<JoinPage />, ROUTE);
+
+  const logo = await screen.findByTestId('join-brand-logo');
+  expect(logo).toHaveAttribute(
+    'src',
+    'http://localhost:3000/branding/assets/asset-1',
+  );
+  expect(logo).toHaveAttribute('alt', 'Acme Clinic logo');
+
+  // The applied theme tokens are set as --brand-* CSS variables on the wrapper.
+  const wrapper = document.querySelector('[data-brand-theme="org"]');
+  expect(wrapper).not.toBeNull();
+  expect((wrapper as HTMLElement).style.getPropertyValue('--brand-primary')).toBe(
+    '#0f766e',
+  );
+  expect((wrapper as HTMLElement).style.getPropertyValue('--brand-focus')).toBe(
+    '#0f766e',
+  );
+});
+
+it('falls back to the safe default (no logo, no token override) when branding is absent (FR-017)', async () => {
+  server.use(
+    resolveAs('PARTICIPANT', 'OPEN'),
+    http.post('/branding/join/resolve', ({ response }) =>
+      response(200).json(testPublicBranding({ logoUrl: null })),
+    ),
+  );
+
+  renderPage(<JoinPage />, ROUTE);
+
+  // The join form still renders (branding never blocks the flow — Article III).
+  await screen.findByLabelText('Your display name');
+  expect(screen.queryByTestId('join-brand-logo')).not.toBeInTheDocument();
+  // Default branding still applies the safe-default token wrapper (org tokens present).
+  expect(
+    document.querySelector('[data-brand-theme="org"]'),
+  ).not.toBeNull();
 });

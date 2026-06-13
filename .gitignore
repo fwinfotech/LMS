@@ -36,6 +36,11 @@ packages/database/src/generated/
 .files/
 **/.files/
 
+# Feature 017 — brand assets (the filesystem-fallback BrandAssetStoragePort root,
+# BRAND_ASSET_STORAGE_DIR; encrypted-at-rest dev/test bytes). NEVER committed (FR-003).
+.branding/
+**/.branding/
+
 # OS / editor
 .DS_Store
 Thumbs.db

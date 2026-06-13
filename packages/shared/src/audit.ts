@@ -498,6 +498,27 @@ export const NOTIFICATION_ACTIONS = [
 
 export type NotificationAction = (typeof NOTIFICATION_ACTIONS)[number];
 
+/**
+ * Feature 017 — branding & white-labeling (data-model.md / research R15). The owned
+ * branding config-write actions. Mirrors the ADMIN_ACTIONS / NOTIFICATION_ACTIONS
+ * blocks: the typed constructors (api/src/branding/branding-events.ts) carry FACTS /
+ * ids / before-after (changed fields only) — NEVER a config body's secrets (FR-018).
+ * Every branding.* event flows through the UNCHANGED AuditRecorder (the live 009
+ * hash-chained store) in the SAME transaction as the config write — no parallel store,
+ * no unaudited path. The API recorder's runtime allow-list must include these (see
+ * audit-recorder.service.ts) or the in-tx audit write (and the config write it guards)
+ * throws "Unknown audit action".
+ */
+export const BRANDING_ACTIONS = [
+  'branding.settings.updated',
+  'branding.logo.uploaded',
+  'branding.starter_theme.adopted',
+  'branding.white_label.toggled',
+  'branding.palette.clamped',
+] as const;
+
+export type BrandingAction = (typeof BRANDING_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -530,6 +551,7 @@ export interface AuditEventInput {
     | AdminAction
     | BillingAction
     | NotificationAction
+    | BrandingAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

@@ -22,6 +22,12 @@ import {
   CERTIFICATE_NOTIFICATION_PORT,
   LoggingCertificateNotificationAdapter,
 } from './certificate-notification.port.js';
+import {
+  CERTIFICATE_BRANDING_PORT,
+  DefaultCertificateBrandingAdapter,
+} from './certificate-branding.port.js';
+import { BrandingSeamModule } from '../branding/branding-seam.module.js';
+import { OrgCertificateBrandingAdapter } from '../branding/adapters/org-certificate-branding.adapter.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { CertificateNotificationAdapter } from '../notifications/adapters/certificate-notification.adapter.js';
 import { AttendanceAdminController } from './attendance-admin.controller.js';
@@ -57,6 +63,10 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
     // CERTIFICATE_NOTIFICATION_PORT to the real CertificateNotificationAdapter. Certificate
     // issuance + finalize are UNCHANGED; only the new delivery seams are wired.
     NotificationsModule,
+    // Feature 017 (T048) — import the dependency-light BrandingSeamModule and rebind
+    // CERTIFICATE_BRANDING_PORT to the org-backed adapter at THIS (the consumer's)
+    // declaration site so CertificateService's injector resolves the org branding.
+    BrandingSeamModule,
   ],
   controllers: [
     AttendanceAdminController,
@@ -91,6 +101,13 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
     // stays as the documented no-op default.
     LoggingCertificateNotificationAdapter,
     { provide: CERTIFICATE_NOTIFICATION_PORT, useExisting: CertificateNotificationAdapter },
+    // Feature 017 (T016/T048) — the CERTIFICATE_BRANDING_PORT seam. The safe-default
+    // adapter (org name only, no logo) stays provided as the parity baseline, but the
+    // port is REBOUND to the org-backed adapter (from BrandingSeamModule) so configured
+    // orgs get name+logo on the certificate. The rebind lives at THIS (the consumer's)
+    // declaration site so CertificateService's injector resolves the org adapter.
+    DefaultCertificateBrandingAdapter,
+    { provide: CERTIFICATE_BRANDING_PORT, useExisting: OrgCertificateBrandingAdapter },
     // ATTENDANCE_RETENTION_PORT is now bound to the org-backed AttendanceRetentionAdapter
     // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement
     // (the no-row path stays the never-due evidence default).
@@ -103,6 +120,11 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
     AttendanceDerivationService,
     AttendanceVerdictAdapter,
     ATTENDANCE_VERDICT_PORT,
+    // Feature 017 (T016) — export the certificate-branding seam (symbol + default
+    // adapter) so BrandingModule can import AttendanceModule and rebind the port via
+    // useExisting to the OrgCertificateBrandingAdapter (T048). The interface is unchanged.
+    CERTIFICATE_BRANDING_PORT,
+    DefaultCertificateBrandingAdapter,
   ],
 })
 export class AttendanceModule {}

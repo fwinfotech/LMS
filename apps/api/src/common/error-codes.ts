@@ -134,6 +134,12 @@ export const ERROR_CODES = [
   'NOTIFICATION_TEMPLATE_INVALID', // 422 — a malformed template on upsert (unknown placeholder / bad state-for-kind / locale)
   'NOTIFICATION_NOT_FOUND', // 404 — unknown template/log id OR another org's (indistinguishable — tenant isolation)
   'INVALID_LEAD_TIME', // 422 — a lead-time set outside bounds / duplicated / over the max count; nothing saved
+  // Feature 017 — branding & white-labeling (contracts/errors.md).
+  'BRANDING_NOT_ENTITLED', // 403 — whiteLabel:true without the 015 branding.whiteLabel entitlement; base branding still saves (FR-015/US5-AS2)
+  'BRANDING_PALETTE_UNSAFE', // 422 — a saved palette has NO AA-accessible derivation for a required pair; nothing saved (FR-005)
+  'BRANDING_PATTERN_INVALID', // 422 — empty/malformed/unknown-token room-name pattern; prior pattern retained (FR-008)
+  'BRAND_ASSET_TYPE_NOT_ALLOWED', // 422 — upload content type outside the allow-list; existing branding unchanged (FR-004)
+  'BRAND_ASSET_TOO_LARGE', // 422 — upload exceeds BRAND_ASSET_MAX_SIZE_BYTES; existing branding unchanged (FR-004)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

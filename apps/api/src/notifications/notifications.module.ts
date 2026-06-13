@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { OrgBrandingNotificationAdapter } from '../branding/adapters/org-branding-notification.adapter.js';
+import { BrandingSeamModule } from '../branding/branding-seam.module.js';
 import { EmailModule } from '../email/email.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
 import { BillingNotificationAdapter } from './adapters/billing-notification.adapter.js';
@@ -48,7 +50,11 @@ import {
  * feature's enforcement is UNCHANGED.
  */
 @Module({
-  imports: [RbacModule, AuthModule, AuditModule, EmailModule],
+  // Feature 017 (T048) — import the dependency-light BrandingSeamModule and rebind
+  // NOTIFICATION_BRANDING_PORT to the org-backed adapter at THIS (the consumer's)
+  // declaration site so NotificationRenderService's injector resolves the org branding.
+  // BrandingSeamModule is a leaf (PRISMA + API_ENV only) — no cycle.
+  imports: [RbacModule, AuthModule, AuditModule, EmailModule, BrandingSeamModule],
   controllers: [
     NotificationTemplateController,
     NotificationLeadTimeController,
@@ -78,10 +84,13 @@ import {
       provide: COMMUNICATION_PREFERENCE_PORT,
       useExisting: DefaultCommunicationPreferenceAdapter,
     },
+    // Feature 017 (T048) — the default plain-shell adapter stays provided (the safe
+    // default / parity baseline), but the port is now REBOUND to the org-backed adapter
+    // (from BrandingSeamModule) so configured orgs get logo/colors/footer in the shell.
     DefaultNotificationBrandingAdapter,
     {
       provide: NOTIFICATION_BRANDING_PORT,
-      useExisting: DefaultNotificationBrandingAdapter,
+      useExisting: OrgBrandingNotificationAdapter,
     },
   ],
   exports: [
@@ -90,6 +99,10 @@ import {
     RecordingNotificationAdapter,
     CertificateNotificationAdapter,
     BillingNotificationAdapter,
+    // Feature 017 (T015) — export the branding-port symbol so BrandingModule (the
+    // consumer) can rebind it via useExisting to the OrgBrandingNotificationAdapter.
+    // The default binding stays the plain-shell adapter until BrandingModule overrides.
+    NOTIFICATION_BRANDING_PORT,
   ],
 })
 export class NotificationsModule {}

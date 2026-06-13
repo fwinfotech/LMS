@@ -3434,6 +3434,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/admin/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org branding settings + derived applied theme + effective white-label */
+        get: operations["BrandingController_get"];
+        /** Upsert the org branding settings (audited, MFA-gated, white-label entitlement-gated) */
+        put: operations["BrandingController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/branding/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the applied theme + contrast adjustments for a candidate palette (no save) */
+        post: operations["BrandingController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a logo asset (validated type/size, SVG sanitized, MFA-gated) */
+        post: operations["BrandingAssetController_uploadLogo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve a brand asset — public, resolves org from the opaque asset id only (R7) */
+        get: operations["BrandingAssetController_serveAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/join/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve a join token to the effective public branding for its org (no org id from client) */
+        post: operations["BrandingPublicController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -4269,6 +4355,10 @@ export interface components {
             verifyUrl?: string | null;
             /** @description a dependency-free QR SVG of verifyUrl; present only for newly created */
             qrSvg?: string | null;
+            /** @description the issuing org name (branding) */
+            brandOrganizationName?: string | null;
+            /** @description the org logo URL (branding) */
+            brandLogoUrl?: string | null;
         };
         CertificateIssuanceResultDto: {
             mediaSessionId: string;
@@ -6354,6 +6444,122 @@ export interface components {
         ComplianceDto: {
             health: components["schemas"]["HealthDetailDto"];
             checklist: components["schemas"]["ChecklistDto"];
+        };
+        BrandingLogoDto: {
+            assetId: string;
+            url: string;
+            contentType: string;
+        };
+        BrandPaletteDto: {
+            /** @description sRGB hex, e.g. #1f5fbf */
+            primary: string;
+            /** @description sRGB hex */
+            accent?: string;
+            /** @description sRGB hex page background */
+            surface?: string;
+        };
+        EmailBrandingDto: {
+            brandName?: string;
+            footerText?: string;
+            /** @enum {string} */
+            logoPlacement?: "left" | "center";
+            useThemeColors?: boolean;
+        };
+        JoinPageConfigDto: {
+            headline?: string;
+            subtext?: string;
+            showLogo?: boolean;
+        };
+        ThemeTokensDto: {
+            primary: string;
+            onPrimary: string;
+            surface: string;
+            onSurface: string;
+            accent: string;
+            onAccent: string;
+            focus: string;
+        };
+        ThemeAdjustmentDto: {
+            token: string;
+            from: string;
+            to: string;
+            reason: string;
+            ratioBefore: number;
+            ratioAfter: number;
+        };
+        AppliedThemeDto: {
+            tokens: components["schemas"]["ThemeTokensDto"];
+            adjustments: components["schemas"]["ThemeAdjustmentDto"][];
+        };
+        BrandingSettingsDto: {
+            /** @enum {string} */
+            source: "DEFAULT" | "ORG";
+            logo?: components["schemas"]["BrandingLogoDto"] | null;
+            palette: components["schemas"]["BrandPaletteDto"];
+            roomNamePattern?: string | null;
+            emailBranding: components["schemas"]["EmailBrandingDto"];
+            joinPageConfig: components["schemas"]["JoinPageConfigDto"];
+            /** @enum {string} */
+            starterTheme: "NONE" | "CLINIC" | "FIRM" | "SCHOOL" | "STUDIO";
+            whiteLabel: boolean;
+            effectiveWhiteLabel: boolean;
+            appliedTheme: components["schemas"]["AppliedThemeDto"];
+            version: number;
+            updatedByAccountId?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        UpdateBrandingDto: {
+            /** @description an owned BrandAsset id, or null to clear */
+            logoAssetId?: string | null;
+            palette?: components["schemas"]["BrandPaletteDto"];
+            /** @description bounded {{token}} template */
+            roomNamePattern?: string | null;
+            emailBranding?: components["schemas"]["EmailBrandingDto"];
+            joinPageConfig?: components["schemas"]["JoinPageConfigDto"];
+            /** @enum {string} */
+            starterTheme?: "NONE" | "CLINIC" | "FIRM" | "SCHOOL" | "STUDIO";
+            whiteLabel?: boolean;
+        };
+        BrandingPreviewDto: {
+            palette?: components["schemas"]["BrandPaletteDto"];
+            /** @enum {string} */
+            starterTheme?: "NONE" | "CLINIC" | "FIRM" | "SCHOOL" | "STUDIO";
+        };
+        BrandingPreviewResultDto: {
+            appliedTheme: components["schemas"]["AppliedThemeDto"];
+            safe: boolean;
+            /** @description the token with no AA derivation */
+            unsafeToken?: string | null;
+        };
+        LogoUploadDto: {
+            /** @description base64-encoded image bytes */
+            bytes: string;
+            /** @description the image content type */
+            contentType: string;
+        };
+        LogoUploadResultDto: {
+            assetId: string;
+            url: string;
+            contentType: string;
+            sizeBytes: number;
+            /** @enum {string} */
+            kind: "LOGO" | "BACKGROUND";
+        };
+        PublicBrandingResolveDto: {
+            /** @description the join token from the link */
+            token: string;
+        };
+        PublicAppliedThemeDto: {
+            tokens: components["schemas"]["ThemeTokensDto"];
+        };
+        PublicBrandingDto: {
+            organizationName: string;
+            logoUrl?: string | null;
+            appliedTheme: components["schemas"]["PublicAppliedThemeDto"];
+            joinPageConfig: components["schemas"]["JoinPageConfigDto"];
+            roomNameLabel: string;
+            whiteLabel: boolean;
         };
         HealthResponseDto: {
             /**
@@ -11877,6 +12083,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComplianceDto"];
+                };
+            };
+        };
+    };
+    BrandingController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettingsDto"];
+                };
+            };
+        };
+    };
+    BrandingController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBrandingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettingsDto"];
+                };
+            };
+        };
+    };
+    BrandingController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingPreviewDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingPreviewResultDto"];
+                };
+            };
+        };
+    };
+    BrandingAssetController_uploadLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoUploadDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoUploadResultDto"];
+                };
+            };
+        };
+    };
+    BrandingAssetController_serveAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BrandingPublicController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicBrandingResolveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBrandingDto"];
                 };
             };
         };

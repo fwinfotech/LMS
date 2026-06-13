@@ -14,6 +14,19 @@ export interface BrandingQuery {
 export interface NotificationBranding {
   /** The org name shown in the shell (plain default = the org's name). */
   readonly organizationName: string;
+  // Feature 017 (R13) — additive optional brand fields. 016's default adapter and
+  // existing render path stay valid (all optional); the OrgBrandingNotificationAdapter
+  // (BrandingModule) fills them from BrandingSettings + applied theme + effective WL.
+  /** The public logo URL (the asset-serve route), or undefined = no logo. */
+  readonly logoUrl?: string;
+  /** The applied brand primary token (AA-safe). */
+  readonly primaryColor?: string;
+  /** The applied on-primary text token (AA-safe). */
+  readonly onPrimaryColor?: string;
+  /** A brand footer line for the email shell. */
+  readonly footerText?: string;
+  /** The effective white-label state (stored && entitled) — removes default marks where true. */
+  readonly whiteLabel?: boolean;
 }
 
 export interface NotificationBrandingPort {

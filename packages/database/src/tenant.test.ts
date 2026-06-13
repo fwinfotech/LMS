@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -298,6 +298,11 @@ describe('createTenantClient', () => {
       // the public webhook reconciles by providerMessageId → row → its org.
       'NotificationTemplate',
       'NotificationLog',
+      // Feature 017 — branding & white-labeling. Both models are organizationId-scoped;
+      // the public serve/resolve paths use the raw client and resolve the org from the
+      // opaque asset id / join token (never from a client-supplied org id).
+      'BrandingSettings',
+      'BrandAsset',
     ].sort());
   });
 

@@ -1,3 +1,4 @@
+import type { ReactElement, ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams } from 'react-router';
@@ -8,9 +9,11 @@ import {
   useParticipantJoin,
   useResolveJoin,
 } from '../../hooks/use-join';
+import { usePublicBranding } from '../../hooks/use-branding';
 import { formatDateTimeLocal } from '../../lib/app-config';
 import { apiErrorCode } from '../../lib/api-error';
 import { ApiErrorAlert, FieldError } from '../../components/api-error-alert';
+import { BrandThemeProvider } from '../../components/brand-theme-provider';
 
 const joinSchema = z.object({
   displayName: z.string().min(1, { message: 'name_required' }),
@@ -34,6 +37,25 @@ export function JoinPage() {
   const resolved = useResolveJoin(token);
   const participant = useParticipantJoin();
   const host = useHostJoin();
+  // Resolve the org's effective public branding (logo + AA-applied tokens) for this
+  // token. The server returns the safe default when an org has no branding (FR-017).
+  const branding = usePublicBranding(token);
+  const brand = branding.data ?? null;
+  const brandTokens = brand?.appliedTheme.tokens ?? null;
+  const showLogo =
+    brand !== null &&
+    brand.logoUrl != null &&
+    (brand.joinPageConfig.showLogo ?? true);
+
+  const brandedLogo =
+    showLogo && brand?.logoUrl != null ? (
+      <img
+        src={brand.logoUrl}
+        alt={t('branding.logoAlt', { org: brand.organizationName })}
+        data-testid="join-brand-logo"
+        width={120}
+      />
+    ) : null;
 
   const {
     register,
@@ -44,57 +66,70 @@ export function JoinPage() {
     defaultValues: { displayName: '' },
   });
 
-  if (token === null || token === '') {
-    return (
+  // The branded surface wraps every state of the join page: the org logo + the
+  // AA-applied theme tokens as `--brand-*` CSS variables (the safe default when the
+  // org has no branding — FR-009/FR-017/SC-001). Branding never changes the join
+  // flow itself (Article III) — it only restyles the chrome.
+  const wrap = (children: ReactNode): ReactElement => (
+    <BrandThemeProvider tokens={brandTokens}>
       <main>
+        {brandedLogo}
+        {children}
+      </main>
+    </BrandThemeProvider>
+  );
+
+  if (token === null || token === '') {
+    return wrap(
+      <>
         <h1>{t('join.title')}</h1>
         <p role="alert">{t('join.tokenMissing')}</p>
-      </main>
+      </>,
     );
   }
 
   // Successful participant identity (reuses the 001 guest model).
   if (participant.isSuccess) {
-    return (
-      <main>
+    return wrap(
+      <>
         <h1>{t('join.title')}</h1>
         <p role="status">
           {t('join.welcome', { name: participant.data.guest.displayName })}
         </p>
-      </main>
+      </>,
     );
   }
 
   // Successful host exchange.
   if (host.isSuccess) {
-    return (
-      <main>
+    return wrap(
+      <>
         <h1>{t('join.hostTitle')}</h1>
         <p role="status">{t('join.hostReady')}</p>
-      </main>
+      </>,
     );
   }
 
   if (resolved.isPending) {
-    return (
-      <main>
+    return wrap(
+      <>
         <h1>{t('join.title')}</h1>
         <p role="status">{t('join.resolving')}</p>
-      </main>
+      </>,
     );
   }
 
   // A failed resolve (bad/revoked/expired/scope-mismatch token, or a state
   // returned as an error envelope) is shown as a typed, announced refusal.
   if (resolved.isError || resolved.data === undefined) {
-    return (
-      <main>
+    return wrap(
+      <>
         <h1>{t('join.title')}</h1>
         <ApiErrorAlert error={resolved.error} />
         {apiErrorCode(resolved.error) === null ? (
           <p role="alert">{t('errors.UNKNOWN')}</p>
         ) : null}
-      </main>
+      </>,
     );
   }
 
@@ -107,8 +142,8 @@ export function JoinPage() {
 
   // Host link → continue to a host-scoped session.
   if (role === 'HOST') {
-    return (
-      <main>
+    return wrap(
+      <>
         <h1>{t('join.hostTitle')}</h1>
         <JoinStateNote joinState={joinState} localStart={localStart} />
         <p>{t('join.hostIntro')}</p>
@@ -120,13 +155,13 @@ export function JoinPage() {
         >
           {t('join.hostContinue')}
         </button>
-      </main>
+      </>,
     );
   }
 
   // Participant link → display-name-only join.
-  return (
-    <main>
+  return wrap(
+    <>
       <h1>{t('join.title')}</h1>
       <JoinStateNote joinState={joinState} localStart={localStart} />
       {admittable ? (
@@ -163,7 +198,7 @@ export function JoinPage() {
           </form>
         </>
       ) : null}
-    </main>
+    </>,
   );
 }
 

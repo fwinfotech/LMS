@@ -87,6 +87,9 @@ export const PERMISSIONS = [
   // Feature 016 — notifications & reminders (data-model.md §7).
   'notification:read', // template GET + lead-time GET + delivery-log GET — Owner/Admin/Auditor; non-mutating
   'notification:manage', // template author/edit + lead-time PUT — Owner/Admin only; mutating + privileged (MFA-gated)
+  // Feature 017 — branding & white-labeling (contracts/branding-settings.md, research R9).
+  'branding:read', // branding GET + preview — Owner/Admin/Auditor; non-mutating
+  'branding:manage', // branding PUT + logo upload — Owner/Admin only; mutating + privileged (MFA-gated)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -151,6 +154,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 016 — notifications: Owner holds both the read and the manage.
     'notification:read',
     'notification:manage',
+    // Feature 017 — branding: Owner holds both the read and the manage.
+    'branding:read',
+    'branding:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -200,6 +206,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 016 — notifications: Admin holds both the read and the manage.
     'notification:read',
     'notification:manage',
+    // Feature 017 — branding: Admin holds both the read and the manage.
+    'branding:read',
+    'branding:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -289,6 +298,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // proves the Auditor can view the log but never author/trigger/resend (SC-008). The
     // AUDITOR does NOT hold notification:manage (Owner/Admin-only mutating + privileged).
     'notification:read',
+    // Feature 017 — branding:read is a READ (branding GET + preview) — the AUDITOR holds
+    // it read-only; NOT in MUTATING_PERMISSIONS so the matrix test proves the Auditor can
+    // view branding but never edit it (FR-020/US1-AS5). The AUDITOR does NOT hold
+    // branding:manage (Owner/Admin-only mutating + privileged).
+    'branding:read',
   ]),
 };
 
@@ -338,6 +352,9 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // Feature 016 — authoring templates / setting the org lead-time set mutates org config.
   // notification:read is intentionally ABSENT (the Auditor read-only invariant, SC-008).
   'notification:manage',
+  // Feature 017 — branding PUT / logo upload mutates org branding config. branding:read
+  // is intentionally ABSENT (the Auditor read-only invariant, FR-020/US1-AS5).
+  'branding:manage',
 ]);
 
 /**
@@ -373,6 +390,9 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Feature 016 — authoring templates / setting the org lead-time set is an Owner/
     // Admin-only org config mutation, MFA-gated like the other privileged rows.
     'notification:manage',
+    // Feature 017 — branding management is an Owner/Admin-only org config mutation
+    // (a trust-relevant brand/posture change), MFA-gated like the other privileged rows.
+    'branding:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

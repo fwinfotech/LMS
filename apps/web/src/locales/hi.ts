@@ -232,6 +232,9 @@ export const hi = {
     hostContinue: 'प्रैक्टिशनर के रूप में जारी रखें',
     hostReady: 'आप इस सत्र को होस्ट करने के लिए तैयार हैं।',
   },
+  branding: {
+    logoAlt: '{{org}} लोगो',
+  },
   meetings: {
     title: 'मीटिंग्स',
     navLabel: 'मीटिंग नेविगेशन',

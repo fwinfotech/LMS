@@ -13,7 +13,46 @@ export const http = createOpenApiHttp<paths>({
   baseUrl: 'http://localhost:3000',
 });
 
-export const server = setupServer();
+/** A contract-shaped PublicBrandingDto for tests (feature 017). */
+export function testPublicBranding(
+  overrides: Partial<components['schemas']['PublicBrandingDto']> = {},
+): components['schemas']['PublicBrandingDto'] {
+  return {
+    organizationName: 'Acme Clinic',
+    logoUrl: null,
+    appliedTheme: {
+      tokens: {
+        primary: '#1f5fbf',
+        onPrimary: '#ffffff',
+        surface: '#ffffff',
+        onSurface: '#1a1a1a',
+        accent: '#1f5fbf',
+        onAccent: '#ffffff',
+        focus: '#1f5fbf',
+      },
+    },
+    joinPageConfig: { showLogo: true },
+    roomNameLabel: 'Acme Clinic',
+    whiteLabel: false,
+    ...overrides,
+  };
+}
+
+/**
+ * The DEFAULT public-branding resolve handler — registered on the server so the
+ * branded join page AND the themed in-call chrome (which both call
+ * `/branding/join/resolve` on mount, feature 017) always get the safe-default
+ * branding unless a test overrides it. It survives `server.resetHandlers()`
+ * (it is part of the server's initial handler set), so the existing 002–013
+ * session/join tests do not see an unhandled-request error.
+ */
+export function defaultBrandingResolveHandler() {
+  return http.post('/branding/join/resolve', ({ response }) =>
+    response(200).json(testPublicBranding()),
+  );
+}
+
+export const server = setupServer(defaultBrandingResolveHandler());
 
 /** Binding error envelope from contracts/README.md. */
 export function apiError(

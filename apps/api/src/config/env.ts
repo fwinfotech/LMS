@@ -285,6 +285,18 @@ const envSchema = z.object({
   NOTIFICATION_WEBHOOK_SECRET: z.string().min(1).default('notification-webhook-secret-dev'),
   /** Safe-default retention window (days) for the delivery log when 014 supplies none. */
   NOTIFICATION_LOG_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(365),
+  // --- Branding & white-labeling (feature 017, research R6/R16) ----------------
+  /** The filesystem-fallback brand-asset store root for dev/tests (S3 is the prod binding). Gitignored. */
+  BRAND_ASSET_STORAGE_DIR: z.string().min(1).default('.branding'),
+  /**
+   * AES-256-GCM key for encrypt-at-rest (the MFA_ENC_KEY shape: base64, exactly 32
+   * bytes). A dev default (32 zero bytes) keeps dev/test runnable; prod overrides.
+   */
+  BRAND_ASSET_ENC_KEY: base64Bytes(32, true).default(
+    Buffer.alloc(32, 0).toString('base64'),
+  ),
+  /** Max brand-asset upload size — 2 MiB safe default (FR-004/R16). */
+  BRAND_ASSET_MAX_SIZE_BYTES: z.coerce.number().int().min(1).default(2097152),
 });
 
 export interface ApiEnv {
@@ -361,6 +373,10 @@ export interface ApiEnv {
   readonly waitingCoalesceWindowSec: number;
   readonly notificationWebhookSecret: string;
   readonly notificationLogRetentionDefaultDays: number;
+  // Feature 017 — branding & white-labeling.
+  readonly brandAssetStorageDir: string;
+  readonly brandAssetEncKey: Uint8Array;
+  readonly brandAssetMaxSizeBytes: number;
 }
 
 /** Injection token for the validated environment. */
@@ -464,6 +480,9 @@ export function loadApiEnv(): ApiEnv {
     waitingCoalesceWindowSec: env.WAITING_COALESCE_WINDOW_SEC,
     notificationWebhookSecret: env.NOTIFICATION_WEBHOOK_SECRET,
     notificationLogRetentionDefaultDays: env.NOTIFICATION_LOG_RETENTION_DEFAULT_DAYS,
+    brandAssetStorageDir: env.BRAND_ASSET_STORAGE_DIR,
+    brandAssetEncKey: new Uint8Array(Buffer.from(env.BRAND_ASSET_ENC_KEY, 'base64')),
+    brandAssetMaxSizeBytes: env.BRAND_ASSET_MAX_SIZE_BYTES,
   };
   return cached;
 }

@@ -8,6 +8,11 @@ import {
   DEFAULT_STATE,
   type NotificationLocale,
 } from './builtin-templates.js';
+import {
+  NOTIFICATION_BRANDING_PORT,
+  type NotificationBranding,
+  type NotificationBrandingPort,
+} from './ports/notification-branding.port.js';
 
 /**
  * T023 — template resolution + bounded-placeholder fill + reminder-state selection.
@@ -35,6 +40,12 @@ export interface RenderedNotification {
   readonly locale: NotificationLocale;
   /** Where the chosen template came from (for the admin "source" column). */
   readonly source: 'ORG' | 'DEFAULT';
+  /**
+   * Feature 017 (R13) — the org's brand fields rendered into the email shell, resolved
+   * through NOTIFICATION_BRANDING_PORT. The default adapter returns the plain shell
+   * (org name only); BrandingModule rebinds it to supply logo/colors/footer.
+   */
+  readonly branding: NotificationBranding;
 }
 
 @Injectable()
@@ -42,7 +53,21 @@ export class NotificationRenderService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    @Inject(NOTIFICATION_BRANDING_PORT)
+    private readonly branding: NotificationBrandingPort,
   ) {}
+
+  /** Resolve the org's brand fields for the email shell (R13; safe default = org name). */
+  async resolveBranding(organizationId: string): Promise<NotificationBranding> {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { name: true },
+    });
+    return this.branding.resolve({
+      organizationId,
+      organizationName: org?.name ?? '',
+    });
+  }
 
   /** The reminder state for an offset (≤ threshold ⇒ JOIN_NOW, else STARTING_SOON). */
   reminderState(offsetMinutes: number): 'STARTING_SOON' | 'JOIN_NOW' {
@@ -61,6 +86,7 @@ export class NotificationRenderService {
 
   async render(request: RenderRequest): Promise<RenderedNotification> {
     const state = this.stateFor(request.kind, request.offsetMinutes);
+    const branding = await this.resolveBranding(request.organizationId);
 
     // 1) Org override for the recipient locale (raw client — org from the intent).
     const orgRow = await this.prisma.notificationTemplate.findUnique({
@@ -81,6 +107,7 @@ export class NotificationRenderService {
         state,
         locale: request.locale,
         source: 'ORG',
+        branding,
       };
     }
 
@@ -104,6 +131,7 @@ export class NotificationRenderService {
       state,
       locale: usedLocale,
       source: 'DEFAULT',
+      branding,
     };
   }
 

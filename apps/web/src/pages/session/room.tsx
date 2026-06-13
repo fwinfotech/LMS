@@ -25,6 +25,8 @@ import { RequiredStepsChecklist } from './required-steps-checklist';
 import { ConsentDialog } from './consent-dialog';
 import { ConsentWithdraw } from './consent-withdraw';
 import { useRequiredConsent } from '../../hooks/use-consent';
+import { usePublicBranding } from '../../hooks/use-branding';
+import { BrandThemeProvider } from '../../components/brand-theme-provider';
 import { useLiveKitRoom, SHARE_PIN_SENTINEL } from '../../hooks/use-livekit-room';
 import {
   useShareState,
@@ -70,6 +72,13 @@ export function SessionRoomPage() {
   const [searchParams] = useSearchParams();
   const sessionToken = getStoredGuestToken() ?? searchParams.get('token');
   const mid = meetingId ?? '';
+
+  // Themed in-call chrome (feature 017, FR-002/FR-009/SC-001) — the SAME branding
+  // resolve as the join page (no token drift). When the org has no branding (or the
+  // token does not resolve), the safe-default tokens apply (FR-017). Branding only
+  // restyles the chrome; the 004 media flow is unchanged.
+  const branding = usePublicBranding(sessionToken);
+  const brandTokens = branding.data?.appliedTheme.tokens ?? null;
 
   const mint = useMintMediaToken();
   const [credential, setCredential] = useState<MediaTokenResponseDto | null>(null);
@@ -185,19 +194,23 @@ export function SessionRoomPage() {
 
   if (sessionToken === null || sessionToken === '') {
     return (
-      <main>
-        <h1>{t('session.room.title')}</h1>
-        <p role="alert">{t('session.room.notAdmitted')}</p>
-      </main>
+      <BrandThemeProvider tokens={brandTokens}>
+        <main>
+          <h1>{t('session.room.title')}</h1>
+          <p role="alert">{t('session.room.notAdmitted')}</p>
+        </main>
+      </BrandThemeProvider>
     );
   }
 
   if (mintCode === 'NOT_ADMITTED') {
     return (
-      <main>
-        <h1>{t('session.room.title')}</h1>
-        <p role="alert" aria-live="assertive">{t('session.room.notAdmitted')}</p>
-      </main>
+      <BrandThemeProvider tokens={brandTokens}>
+        <main>
+          <h1>{t('session.room.title')}</h1>
+          <p role="alert" aria-live="assertive">{t('session.room.notAdmitted')}</p>
+        </main>
+      </BrandThemeProvider>
     );
   }
 
@@ -206,14 +219,16 @@ export function SessionRoomPage() {
   // non-dismissable pre-join consent dialog before any media is requested.
   if (consentBlocked && credential === null) {
     return (
-      <main>
-        <h1>{t('session.room.title')}</h1>
-        <ConsentDialog
-          meetingId={mid}
-          sessionToken={sessionToken}
-          onAllSatisfied={() => void consent.refetch()}
-        />
-      </main>
+      <BrandThemeProvider tokens={brandTokens}>
+        <main>
+          <h1>{t('session.room.title')}</h1>
+          <ConsentDialog
+            meetingId={mid}
+            sessionToken={sessionToken}
+            onAllSatisfied={() => void consent.refetch()}
+          />
+        </main>
+      </BrandThemeProvider>
     );
   }
 
@@ -223,6 +238,7 @@ export function SessionRoomPage() {
   const roster = data?.roster ?? [];
 
   return (
+    <BrandThemeProvider tokens={brandTokens}>
     <main>
       <h1>{t('session.room.title')}</h1>
 
@@ -403,6 +419,7 @@ export function SessionRoomPage() {
         {t('session.room.leave')}
       </button>
     </main>
+    </BrandThemeProvider>
   );
 }
 

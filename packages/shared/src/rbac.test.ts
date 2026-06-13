@@ -127,6 +127,12 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // (template/lead-time authoring) is Owner/Admin-only mutating + privileged (MFA-gated).
   'notification:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'notification:manage': ['OWNER', 'ADMIN'],
+  // Feature 017 — branding & white-labeling. branding:read (GET + preview) is a READ
+  // mapped to the compliance roles (mirrors audit:read); the AUDITOR holds it read-only.
+  // branding:manage (PUT + logo upload) is Owner/Admin-only mutating + privileged
+  // (MFA-gated, like notification:manage) — NOT the Auditor (read-only, FR-020).
+  'branding:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'branding:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {

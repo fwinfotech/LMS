@@ -15,6 +15,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
 import { BillingModule } from './billing/billing.module.js';
+import { BrandingModule } from './branding/branding.module.js';
 import { BreakoutModule } from './breakout/breakout.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { AppExceptionFilter } from './common/http-exception.filter.js';
@@ -161,6 +162,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // delivery-log read + provider webhook. Registered directly so its controllers +
     // (eventually) any global providers mount; the seam-owning modules import it to rebind.
     NotificationsModule,
+    // Feature 017 — branding & white-labeling. Owns the org branding record + the
+    // admin/public branding API surface; the 013/016 seams are rebound at their owning
+    // modules' declaration sites (BrandingSeamModule) so each consumer resolves the org
+    // adapter. Registered after Notifications/Attendance (whose seams it fills).
+    BrandingModule,
     HealthModule,
   ],
   providers: [
