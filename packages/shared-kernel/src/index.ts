@@ -1,2 +1,6 @@
-// @repo/shared-kernel — placeholder. Base value objects, Result/Either, domain-event base, guards/decorators.
-export {};
+export * from './entity';
+export * from './errors';
+export * from './pagination';
+export * from './ports';
+export * from './result';
+export * from './value-object';

@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+/** Validated-at-boot environment (Art. I fail-fast; no secrets in code). */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  LOG_PRETTY: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  REDIS_URL: z.string().url().optional(),
+  SENTRY_DSN: z.string().url().optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+  MIN_SUPPORTED_CLIENT_VERSION: z.string().default('1.0.0'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** ConfigModule `validate` hook — throws (fails boot) on invalid env. */
+export const validateEnv = (raw: Record<string, unknown>): Env => {
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${issues}`);
+  }
+  return parsed.data;
+};

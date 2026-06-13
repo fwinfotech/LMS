@@ -1,0 +1,17 @@
+{
+  "//": "Art-XVII deviation (recorded): verbatimModuleSyntax + exactOptionalPropertyTypes relaxed in the framework/adapter layer for NestJS decorators + 3rd-party config interop. All other strict flags (no-any, noUncheckedIndexedAccess, noImplicitOverride, useUnknownInCatchVariables) remain on; domain packages keep full strictness via base.json.",
+  "extends": "@repo/config-typescript/base.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "verbatimModuleSyntax": false,
+    "exactOptionalPropertyTypes": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "esModuleInterop": true,
+    "types": ["node"],
+    "outDir": "dist",
+    "baseUrl": "."
+  },
+  "include": ["src", "scripts"]
+}
