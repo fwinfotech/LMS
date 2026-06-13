@@ -80,6 +80,10 @@ export const PERMISSIONS = [
   'legalhold:manage', // legal-hold place/lift — Owner/Admin only; mutating + privileged (MFA-gated)
   'diagnostics:read', // support diagnostics (health + redacted timeline) — Owner/Admin/Auditor; non-mutating
   'compliance:read', // org health score + compliance checklist — Owner/Admin/Auditor; non-mutating
+  // Feature 015 — billing & subscriptions (contracts/README.md "Permissions used / added").
+  // billing:manage ALREADY present above (Owner-only; mutating + privileged + MFA-gated).
+  // billing:read is the read companion (Owner/Admin/Auditor) — never mutating, never privileged.
+  'billing:read', // subscription/seats/add-ons/invoices/entitlements/plans GET — Owner/Admin/Auditor; non-mutating
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -139,6 +143,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'legalhold:manage',
     'diagnostics:read',
     'compliance:read',
+    // Feature 015 — billing read (Owner holds billing:manage above + the read).
+    'billing:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -182,6 +188,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'legalhold:manage',
     'diagnostics:read',
     'compliance:read',
+    // Feature 015 — billing read (Admin is the finance admin; billing:manage is an
+    // access-policy choice not granted here, Owner-only — contracts/README.md note).
+    'billing:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -261,6 +270,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'retention:read',
     'diagnostics:read',
     'compliance:read',
+    // Feature 015 — billing:read is a READ (subscription/seats/invoices/entitlements
+    // catalog) — the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the
+    // matrix test automatically proves the Auditor cannot perform any billing write
+    // (SC-011). The AUDITOR does NOT hold billing:manage (Owner-only mutating).
+    'billing:read',
   ]),
 };
 

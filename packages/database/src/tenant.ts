@@ -88,6 +88,21 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'OrgMeetingDefaults',
   'RetentionPolicy',
   'LegalHold',
+  // Feature 015 — billing & subscriptions (Article VII). Each owned commercial model
+  // is organizationId-scoped so every read/write through TenantPrismaService is tenant-
+  // bounded and another org is NOT_FOUND by construction. `Plan` and `AddOn` are
+  // platform-level reference catalogs (no organizationId) and are INTENTIONALLY EXCLUDED.
+  // `ProcessedWebhookEvent` has a NULLABLE organizationId (an unmappable event is
+  // recorded org-less) and is written via the org-claim-scoped raw client on the public
+  // webhook path (the 004/006/008 split), so it too is excluded here.
+  'Subscription',
+  'SeatGrant',
+  'SubscriptionAddOn',
+  'Invoice',
+  // `InvoiceLineItem` has NO organizationId (keyed by invoiceId) — it is written with
+  // its Invoice in the issuing transaction and read via the Invoice relation, so it is
+  // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).
+  'PaymentMethodRef',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

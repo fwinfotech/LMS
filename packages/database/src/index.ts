@@ -230,6 +230,28 @@ export type {
   LegalHold,
 } from './generated/prisma/client.js';
 
+// Feature 015 — billing & subscriptions.
+export {
+  SubscriptionStatus,
+  BillingInterval,
+  SeatGrantType,
+  SeatGrantStatus,
+  AddOnStatus,
+  InvoiceStatus,
+  PaymentEventType,
+} from './generated/prisma/client.js';
+export type {
+  Plan,
+  AddOn,
+  Subscription,
+  SeatGrant,
+  SubscriptionAddOn,
+  Invoice,
+  InvoiceLineItem,
+  PaymentMethodRef,
+  ProcessedWebhookEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

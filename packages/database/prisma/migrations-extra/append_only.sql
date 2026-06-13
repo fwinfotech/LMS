@@ -227,3 +227,34 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS certificate_no_issuance_change ON "Certificate";
 CREATE TRIGGER certificate_no_issuance_change BEFORE UPDATE OR DELETE ON "Certificate"
   FOR EACH ROW EXECUTE FUNCTION certificate_immutable_issuance();
+
+-- =============================================================================
+-- Feature 015 — billing & subscriptions (live statements below). The SOURCE OF
+-- TRUTH; pasted into the generated 20260612090000_billing/migration.sql tail so
+-- `prisma migrate deploy` reproduces them everywhere (Article XVI, the
+-- 009/010/012/013 precedent). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+
+-- "Invoice" — an ISSUED/PAID/VOID invoice is an immutable financial record
+-- (FR-023, data-model.md section 5). DRAFT assembly is allowed pre-finalize; once
+-- an invoice leaves DRAFT it can never be UPDATEd or DELETEd. A later commercial
+-- change produces a NEW invoice; the past one is byte-stable. Mirrors the
+-- audit_log / consent_record / attendance_segment append-only triggers.
+CREATE OR REPLACE FUNCTION invoice_append_only() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD."status" <> 'DRAFT' THEN
+      RAISE EXCEPTION 'Invoice is append-only once finalized (feature 015): DELETE refused';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD."status" <> 'DRAFT' THEN
+    RAISE EXCEPTION 'Invoice is immutable once finalized (feature 015): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS invoice_no_mutation_when_finalized ON "Invoice";
+CREATE TRIGGER invoice_no_mutation_when_finalized BEFORE UPDATE OR DELETE ON "Invoice"
+  FOR EACH ROW EXECUTE FUNCTION invoice_append_only();

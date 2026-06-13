@@ -11,10 +11,8 @@ import {
   FILE_OBJECT_STORAGE_PORT,
   FilesystemObjectStorageAdapter,
 } from './file-object-storage.port.js';
-import {
-  FILE_PLAN_LIMITS_PORT,
-  DefaultFilePlanLimitsAdapter,
-} from './file-plan-limits.port.js';
+import { DefaultFilePlanLimitsAdapter } from './file-plan-limits.port.js';
+import { BillingModule } from '../billing/billing.module.js';
 import {
   MALWARE_SCAN_PORT,
   PassThroughMalwareScanAdapter,
@@ -52,7 +50,18 @@ import { FileConsentGateAdapter } from '../consent/file-consent-gate.adapter.js'
   // Feature 014 (T029) — FilesModule imports AdminRetentionModule to repoint the
   // FILE_RETENTION_POLICY_PORT binding to the org-backed FileRetentionAdapter (the
   // useExisting/cross-module pattern; the interface + the sweeper are UNCHANGED).
-  imports: [AuthModule, RbacModule, AuditModule, ConsentModule, AdminRetentionModule],
+  // Feature 015 (T037) — FilesModule imports BillingModule to repoint the
+  // FILE_PLAN_LIMITS_PORT binding to the billing-owned FilePlanLimitsAdapter (the
+  // useExisting/cross-module pattern; the FilePlanLimitsPort interface + files.service.ts
+  // are UNCHANGED). DefaultFilePlanLimitsAdapter stays as the documented no-plan fallback.
+  imports: [
+    AuthModule,
+    RbacModule,
+    AuditModule,
+    ConsentModule,
+    AdminRetentionModule,
+    BillingModule,
+  ],
   controllers: [
     FilesController,
     FilesAccessController,
@@ -76,7 +85,10 @@ import { FileConsentGateAdapter } from '../consent/file-consent-gate.adapter.js'
     PermissiveConsentGateAdapter,
     // FILE_RETENTION_POLICY_PORT is now bound to the org-backed FileRetentionAdapter
     // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement.
-    { provide: FILE_PLAN_LIMITS_PORT, useClass: DefaultFilePlanLimitsAdapter },
+    // Feature 015 (T037): FILE_PLAN_LIMITS_PORT is provided by the imported BillingModule
+    // (bound to FilePlanLimitsAdapter) — no local binding. DefaultFilePlanLimitsAdapter
+    // stays as the documented no-plan fallback the billing adapter delegates to.
+    DefaultFilePlanLimitsAdapter,
   ],
   exports: [FilesFileLinkAdapter, FilesAccessAuthorizer],
 })

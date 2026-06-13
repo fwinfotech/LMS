@@ -1734,6 +1734,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the active plan + add-on catalog (quote inputs) */
+        get: operations["PlansController_getCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org subscription (status, period, trial, seats) */
+        get: operations["SubscriptionController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/subscription/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the org plan (audited, MFA-gated) */
+        put: operations["SubscriptionController_changePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the seat count, allowance, active members & grants */
+        get: operations["SeatsController_get"];
+        /** Set the base seat count (seat-floor validated, audited) */
+        put: operations["SeatsController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/seats/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place a temporary/seasonal seat grant (audited) */
+        post: operations["SeatsController_placeGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/seats/grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an active seat grant early (seat-floor respected) */
+        delete: operations["SeatsController_revokeGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/add-ons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the add-on catalog with the org enablement state */
+        get: operations["AddOnsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/add-ons/{addOnKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable or disable one add-on (audited, MFA-gated) */
+        put: operations["AddOnsController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List invoices (newest first, GST fields, cursor-paged) */
+        get: operations["InvoicesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the full invoice document (line items + GST + totals) */
+        get: operations["InvoicesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the resolved org entitlements (limits + feature gates) */
+        get: operations["EntitlementsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/webhooks/{processor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inbound payment-processor webhook (signed, idempotent) */
+        post: operations["WebhooksController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lobby/arrivals": {
         parameters: {
             query?: never;
@@ -4453,6 +4658,198 @@ export interface components {
         ReminderListResponseDto: {
             items: components["schemas"]["ReminderDto"][];
             nextCursor: string | null;
+        };
+        PlanCatalogItemDto: {
+            key: string;
+            name: string;
+            description?: string | null;
+            vertical?: string | null;
+            /** @example MONTH */
+            interval: string;
+            perSeatPriceMinor: number;
+            flatPriceMinor: number;
+            baseSeats: number;
+            entitlements: {
+                [key: string]: unknown;
+            };
+        };
+        AddOnCatalogItemDto: {
+            key: string;
+            name: string;
+            description?: string | null;
+            priceMinor: number;
+            entitlements: {
+                [key: string]: unknown;
+            };
+        };
+        PlanCatalogDto: {
+            /** @example INR */
+            currency: string;
+            plans: components["schemas"]["PlanCatalogItemDto"][];
+            addOns: components["schemas"]["AddOnCatalogItemDto"][];
+        };
+        PaymentMethodHintDto: {
+            brand?: string | null;
+            last4?: string | null;
+        };
+        DowngradeNoticeDto: {
+            exceeds: string[];
+            /** @example clamp_forward */
+            policy: string;
+        };
+        SubscriptionViewDto: {
+            planKey?: string | null;
+            /** @example TRIALING */
+            status: string;
+            seats: number;
+            seatAllowance: number;
+            activeMembers: number;
+            /** Format: date-time */
+            trialEndsAt?: string | null;
+            /** Format: date-time */
+            currentPeriodStart?: string | null;
+            /** Format: date-time */
+            currentPeriodEnd?: string | null;
+            /** Format: date-time */
+            pastDueSince?: string | null;
+            hasPaymentMethod: boolean;
+            paymentMethodHint?: components["schemas"]["PaymentMethodHintDto"] | null;
+            downgradeNotice?: components["schemas"]["DowngradeNoticeDto"] | null;
+        };
+        ChangePlanDto: {
+            /** @example therapy_pro */
+            planKey: string;
+        };
+        SeatGrantViewDto: {
+            id: string;
+            /** @example TEMPORARY */
+            type: string;
+            /** @example ACTIVE */
+            status: string;
+            seats: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            reason?: string | null;
+        };
+        SeatsViewDto: {
+            baseSeats: number;
+            seatAllowance: number;
+            activeMembers: number;
+            grants: components["schemas"]["SeatGrantViewDto"][];
+        };
+        UpdateSeatsDto: {
+            /** @example 8 */
+            seats: number;
+        };
+        CreateSeatGrantDto: {
+            /** @example 2 */
+            seats: number;
+            /**
+             * Format: date-time
+             * @example 2026-09-13T00:00:00.000Z
+             */
+            expiresAt: string;
+            /** @example Summer intern cohort */
+            reason?: string;
+        };
+        SeatGrantRevokedDto: {
+            id: string;
+            /** @example REVOKED */
+            status: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+        };
+        AddOnItemDto: {
+            key: string;
+            name: string;
+            priceMinor: number;
+            /** @example ENABLED */
+            status: string;
+            features: string[];
+        };
+        AddOnsListDto: {
+            items: components["schemas"]["AddOnItemDto"][];
+        };
+        UpdateAddOnDto: {
+            /**
+             * @example ENABLED
+             * @enum {string}
+             */
+            status: "ENABLED" | "DISABLED";
+        };
+        InvoiceSummaryDto: {
+            id: string;
+            invoiceNumber: string;
+            /** @example ISSUED */
+            status: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** @example INR */
+            currency: string;
+            subtotalMinor: number;
+            taxRatePercent: number;
+            taxAmountMinor: number;
+            totalMinor: number;
+            gstin?: string | null;
+            placeOfSupply?: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        InvoiceListDto: {
+            items: components["schemas"]["InvoiceSummaryDto"][];
+            nextCursor?: string | null;
+        };
+        InvoiceLineItemDto: {
+            description: string;
+            quantity: number;
+            unitPriceMinor: number;
+            amountMinor: number;
+        };
+        InvoiceDocumentDto: {
+            id: string;
+            invoiceNumber: string;
+            /** @example ISSUED */
+            status: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** @example INR */
+            currency: string;
+            subtotalMinor: number;
+            taxRatePercent: number;
+            taxAmountMinor: number;
+            totalMinor: number;
+            gstin?: string | null;
+            placeOfSupply?: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            lineItems: components["schemas"]["InvoiceLineItemDto"][];
+        };
+        EntitlementLimitsDto: {
+            maxDurationMinutes?: number | null;
+            maxConcurrentActiveMeetings?: number | null;
+            maxRoomParticipants?: number | null;
+            maxMediaParticipants?: number | null;
+            fileMaxSizeBytes?: number | null;
+            fileAllowedMimeTypes?: string[] | null;
+            maxSeats?: number | null;
+        };
+        EntitlementsViewDto: {
+            /** @example ACTIVE */
+            status: string;
+            seatAllowance: number;
+            limits: components["schemas"]["EntitlementLimitsDto"];
+            features: string[];
+        };
+        WebhookAckDto: {
+            received: boolean;
+            applied: boolean;
+            eventId: string;
         };
         BeginArrivalDto: {
             /** @description guest_session or meeting_host JWT */
@@ -8528,6 +8925,299 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+        };
+    };
+    PlansController_getCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCatalogDto"];
+                };
+            };
+        };
+    };
+    SubscriptionController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionViewDto"];
+                };
+            };
+        };
+    };
+    SubscriptionController_changePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePlanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionViewDto"];
+                };
+            };
+        };
+    };
+    SeatsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatsViewDto"];
+                };
+            };
+        };
+    };
+    SeatsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSeatsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatsViewDto"];
+                };
+            };
+        };
+    };
+    SeatsController_placeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSeatGrantDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatGrantViewDto"];
+                };
+            };
+        };
+    };
+    SeatsController_revokeGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatGrantRevokedDto"];
+                };
+            };
+        };
+    };
+    AddOnsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnsListDto"];
+                };
+            };
+        };
+    };
+    AddOnsController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                addOnKey: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAddOnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnItemDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceListDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDocumentDto"];
+                };
+            };
+        };
+    };
+    EntitlementsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementsViewDto"];
+                };
+            };
+        };
+    };
+    WebhooksController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processor: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAckDto"];
                 };
             };
         };

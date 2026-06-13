@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -285,6 +285,14 @@ describe('createTenantClient', () => {
       'OrgMeetingDefaults',
       'RetentionPolicy',
       'LegalHold',
+      // Feature 015. Plan/AddOn are platform-level catalogs (excluded); InvoiceLineItem
+      // has no organizationId (written via its Invoice); ProcessedWebhookEvent has a
+      // nullable orgId and uses the raw client on the public webhook path (all excluded).
+      'Subscription',
+      'SeatGrant',
+      'SubscriptionAddOn',
+      'Invoice',
+      'PaymentMethodRef',
     ].sort());
   });
 

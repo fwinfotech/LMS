@@ -228,6 +228,12 @@ model Organization {
   orgMeetingDefaults       OrgMeetingDefaults? // 1:1 org defaults (bottom of precedence)
   retentionPolicies        RetentionPolicy[] // per-data-class retention values
   legalHolds               LegalHold[] // legal-hold administration state
+  // Feature 015 back-relations (additive) — billing & subscriptions.
+  subscription             Subscription? // 1:1 org commercial state
+  seatGrants               SeatGrant[]
+  subscriptionAddOns       SubscriptionAddOn[]
+  invoices                 Invoice[]
+  paymentMethods           PaymentMethodRef[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2476,4 +2482,286 @@ model LegalHold {
   @@unique([organizationId, dataClass, scopeType, scopeId, status])
   @@index([organizationId, dataClass, status])
   @@index([organizationId, scopeType, scopeId])
+}
+
+// =============================================================================
+// Feature 015 — billing & subscriptions (data-model.md sections 1-7). ADDITIVE:
+// nine models + seven enums. The Plan/AddOn catalogs are platform-level
+// reference (no organizationId); an org's selection is org-scoped via
+// Subscription / SubscriptionAddOn. Amounts are integer minor units (paise).
+// =============================================================================
+
+/// Subscription lifecycle status (FR-002, FR-016).
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  LAPSED
+}
+
+/// Billing interval for a plan / period (MVP: MONTH; YEAR allowed).
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+/// A seat grant's nature (FR-009). PERMANENT = base/paid block; TEMPORARY = seasonal.
+enum SeatGrantType {
+  PERMANENT
+  TEMPORARY
+}
+
+/// A seat grant's lifecycle (FR-009). ACTIVE counts; EXPIRED = server-driven; REVOKED = owner.
+enum SeatGrantStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+/// A subscription's add-on enablement (FR-011).
+enum AddOnStatus {
+  ENABLED
+  DISABLED
+}
+
+/// Invoice state (FR-022). An ISSUED invoice never changes (append-only trigger).
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+/// The processor-agnostic applied-event kind (FR-021).
+enum PaymentEventType {
+  PAYMENT_SUCCEEDED
+  PAYMENT_FAILED
+  SUBSCRIPTION_UPDATED
+  SUBSCRIPTION_CANCELLED
+}
+
+/// Plan — a catalog entry defining a tier's ENTITLEMENTS (FR-001). Platform-level
+/// reference data (NOT org-scoped); an org's selection is the Subscription.
+model Plan {
+  id          String  @id @default(uuid())
+  key         String  @unique
+  name        String
+  description String?
+  vertical    String?
+
+  interval          BillingInterval @default(MONTH)
+  perSeatPriceMinor Int             @default(0)
+  flatPriceMinor    Int             @default(0)
+  currency          String          @default("INR")
+  baseSeats         Int             @default(1)
+
+  /// The entitlement blob the resolution reads ({ limits, features }).
+  entitlements Json
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([isActive])
+}
+
+/// AddOn — a catalog entry for an enable-able package that EXTENDS entitlements (FR-011).
+model AddOn {
+  id          String  @id @default(uuid())
+  key         String  @unique
+  name        String
+  description String?
+  priceMinor  Int     @default(0)
+  currency    String  @default("INR")
+
+  entitlements Json
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptionAddOns SubscriptionAddOn[]
+
+  @@index([isActive])
+}
+
+/// Subscription — an organization's commercial state (FR-002..FR-006). One row per org.
+model Subscription {
+  id             String  @id @default(uuid())
+  organizationId String  @unique
+  planId         String?
+
+  status SubscriptionStatus @default(TRIALING)
+  seats  Int                @default(1)
+
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  pastDueSince       DateTime?
+  cancelledAt        DateTime?
+
+  processorSubscriptionRef String?   @unique
+  lastAppliedEventAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan            Plan?                   @relation(fields: [planId], references: [id])
+  seatGrants      SeatGrant[]
+  addOns          SubscriptionAddOn[]
+  invoices        Invoice[]
+  paymentMethods  PaymentMethodRef[]
+  processedEvents ProcessedWebhookEvent[]
+
+  @@index([status, trialEndsAt])
+  @@index([status, currentPeriodEnd])
+  @@index([organizationId])
+}
+
+/// SeatGrant — a block of seats granted to a subscription (FR-008..FR-010).
+model SeatGrant {
+  id             String @id @default(uuid())
+  organizationId String
+  subscriptionId String
+
+  type   SeatGrantType   @default(TEMPORARY)
+  status SeatGrantStatus @default(ACTIVE)
+  seats  Int
+
+  startsAt  DateTime  @default(now())
+  expiresAt DateTime?
+  reason    String?
+
+  grantedByAccountId String
+  revokedByAccountId String?
+  revokedAt          DateTime?
+  correlationId      String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+  @@index([organizationId, status])
+  @@index([subscriptionId, status])
+}
+
+/// SubscriptionAddOn — an org's enablement of a catalog AddOn (FR-011).
+model SubscriptionAddOn {
+  id             String @id @default(uuid())
+  organizationId String
+  subscriptionId String
+  addOnId        String
+
+  status AddOnStatus @default(ENABLED)
+
+  enabledByAccountId  String
+  disabledByAccountId String?
+  enabledAt           DateTime  @default(now())
+  disabledAt          DateTime?
+  correlationId       String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  addOn        AddOn        @relation(fields: [addOnId], references: [id])
+
+  @@unique([subscriptionId, addOnId, status])
+  @@index([organizationId, status])
+}
+
+/// Invoice — an IMMUTABLE record of a billing event (FR-022, FR-023). ISSUED invoices
+/// never change — enforced by an append-only trigger in migrations-extra/append_only.sql.
+model Invoice {
+  id             String @id @default(uuid())
+  organizationId String
+  subscriptionId String
+  invoiceNumber  String @unique
+
+  status InvoiceStatus @default(ISSUED)
+
+  periodStart DateTime
+  periodEnd   DateTime
+
+  currency       String @default("INR")
+  subtotalMinor  Int
+  taxRatePercent Int    @default(18)
+  taxAmountMinor Int    @default(0)
+  totalMinor     Int
+
+  gstin         String?
+  placeOfSupply String?
+
+  issuedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription      @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  lineItems    InvoiceLineItem[]
+
+  @@index([organizationId, issuedAt])
+}
+
+/// InvoiceLineItem — one billed line on an invoice (plan / seat block / add-on).
+model InvoiceLineItem {
+  id        String @id @default(uuid())
+  invoiceId String
+
+  description    String
+  quantity       Int    @default(1)
+  unitPriceMinor Int
+  amountMinor    Int
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+/// PaymentMethodRef — a TOKEN/REFERENCE to a payment instrument (FR-018). NEVER raw card data.
+model PaymentMethodRef {
+  id             String @id @default(uuid())
+  organizationId String
+  subscriptionId String
+
+  processor String
+  token     String
+  brandHint String?
+  last4Hint String?
+  isDefault Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([subscriptionId, isDefault])
+}
+
+/// ProcessedWebhookEvent — the EXACTLY-ONCE ledger (FR-019). A unique (processor, eventId)
+/// makes a duplicate/replayed webhook a caught no-op (inserted in the same apply tx).
+model ProcessedWebhookEvent {
+  id             String           @id @default(uuid())
+  processor      String
+  eventId        String
+  eventType      PaymentEventType
+  eventTimestamp DateTime
+
+  organizationId String?
+  subscriptionId String?
+
+  appliedAt     DateTime @default(now())
+  correlationId String
+
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([processor, eventId])
+  @@index([organizationId])
 }

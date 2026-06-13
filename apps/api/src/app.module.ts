@@ -14,6 +14,7 @@ import { AttendanceModule } from './attendance/attendance.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
+import { BillingModule } from './billing/billing.module.js';
 import { BreakoutModule } from './breakout/breakout.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { AppExceptionFilter } from './common/http-exception.filter.js';
@@ -147,6 +148,12 @@ import { TemplatesModule } from './templates/templates.module.js';
     // checklist; fills the five retention seams (006/008/010/013/009) with org-backed
     // adapters + the org-default precedence bottom layer (011's resolver base).
     AdminModule,
+    // Feature 015 — billing & subscriptions. Owns the commercial state (plans, the
+    // per-org subscription + status/period/trial, seats + grants, add-ons, invoices,
+    // entitlement resolution, server-authoritative trial/period transitions, validated +
+    // idempotent webhooks); fills the four plan-limit seams (002/003/004/010) + the 014
+    // billing-settings console seam.
+    BillingModule,
     HealthModule,
   ],
   providers: [

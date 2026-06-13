@@ -394,3 +394,129 @@ export function testSessionRoster(
     ...overrides,
   };
 }
+
+/** Contract-shaped billing fixtures (feature 015, US1/US4/US6/US7). */
+export function testSubscriptionView(
+  overrides: Partial<components['schemas']['SubscriptionViewDto']> = {},
+): components['schemas']['SubscriptionViewDto'] {
+  return {
+    planKey: 'therapy_pro',
+    status: 'TRIALING',
+    seats: 5,
+    seatAllowance: 7,
+    activeMembers: 4,
+    trialEndsAt: '2026-06-27T00:00:00.000Z',
+    currentPeriodStart: null,
+    currentPeriodEnd: null,
+    pastDueSince: null,
+    hasPaymentMethod: true,
+    paymentMethodHint: { brand: 'visa', last4: '4242' },
+    ...overrides,
+  };
+}
+
+export function testSeatsView(
+  overrides: Partial<components['schemas']['SeatsViewDto']> = {},
+): components['schemas']['SeatsViewDto'] {
+  return {
+    baseSeats: 5,
+    seatAllowance: 7,
+    activeMembers: 4,
+    grants: [],
+    ...overrides,
+  };
+}
+
+export function testAddOnsList(
+  overrides: Partial<components['schemas']['AddOnsListDto']> = {},
+): components['schemas']['AddOnsListDto'] {
+  return {
+    items: [
+      {
+        key: 'compliance_pack',
+        name: 'billing.addon.compliance.name',
+        priceMinor: 49900,
+        status: 'DISABLED',
+        features: ['compliance_pack', 'legal_hold'],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function testInvoiceList(
+  overrides: Partial<components['schemas']['InvoiceListDto']> = {},
+): components['schemas']['InvoiceListDto'] {
+  return {
+    items: [
+      {
+        id: 'a1f054a0-0000-4000-8000-000000000099',
+        invoiceNumber: 'INV-2026-000123',
+        status: 'ISSUED',
+        periodStart: '2026-06-01T00:00:00.000Z',
+        periodEnd: '2026-06-30T23:59:59.999Z',
+        currency: 'INR',
+        subtotalMinor: 499500,
+        taxRatePercent: 18,
+        taxAmountMinor: 89910,
+        totalMinor: 589410,
+        gstin: null,
+        placeOfSupply: null,
+        issuedAt: '2026-06-01T00:05:00.000Z',
+      },
+    ],
+    nextCursor: null,
+    ...overrides,
+  };
+}
+
+export function testEntitlementsView(
+  overrides: Partial<components['schemas']['EntitlementsViewDto']> = {},
+): components['schemas']['EntitlementsViewDto'] {
+  return {
+    status: 'TRIALING',
+    seatAllowance: 7,
+    limits: {
+      maxDurationMinutes: null,
+      maxConcurrentActiveMeetings: 10,
+      maxRoomParticipants: 50,
+      maxMediaParticipants: 50,
+      fileMaxSizeBytes: 104857600,
+      fileAllowedMimeTypes: null,
+      maxSeats: 100,
+    },
+    features: ['recording', 'attendance_certificates'],
+    ...overrides,
+  };
+}
+
+export function testPlanCatalog(
+  overrides: Partial<components['schemas']['PlanCatalogDto']> = {},
+): components['schemas']['PlanCatalogDto'] {
+  return {
+    currency: 'INR',
+    plans: [
+      {
+        key: 'therapy_pro',
+        name: 'billing.plan.therapyPro.name',
+        description: null,
+        vertical: 'therapy',
+        interval: 'MONTH',
+        perSeatPriceMinor: 99900,
+        flatPriceMinor: 0,
+        baseSeats: 5,
+        entitlements: { limits: {}, features: ['recording'] },
+      },
+    ],
+    addOns: [
+      {
+        key: 'compliance_pack',
+        name: 'billing.addon.compliance.name',
+        description: null,
+        priceMinor: 49900,
+        entitlements: { limits: {}, features: ['compliance_pack'] },
+      },
+    ],
+    ...overrides,
+  };
+}

@@ -118,6 +118,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   'legalhold:manage': ['OWNER', 'ADMIN'],
   'diagnostics:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'compliance:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Feature 015 — billing & subscriptions. billing:read is a READ mapped to the
+  // compliance roles (mirrors audit:read); the AUDITOR holds it read-only. billing:manage
+  // (already above) is Owner-only mutating + privileged — NOT the Auditor (SC-011).
+  'billing:read': ['OWNER', 'ADMIN', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -540,5 +544,41 @@ describe('Admin-console permissions (feature 014, contracts/README.md)', () => {
       expect(MUTATING_PERMISSIONS.has(p)).toBe(true);
       expect(PRIVILEGED_PERMISSIONS.has(p)).toBe(true);
     }
+  });
+});
+
+describe('Billing permissions (feature 015, contracts/README.md)', () => {
+  it('billing:read + billing:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('billing:read');
+    expect(PERMISSIONS).toContain('billing:manage');
+  });
+
+  it('billing:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'billing:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'billing:read')).toBe(false);
+    }
+  });
+
+  it('billing:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-011)', () => {
+    expect(MUTATING_PERMISSIONS.has('billing:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('billing:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('billing:manage is held by {OWNER} only (Owner is the billing authority) — NOT Auditor/Admin', () => {
+    expect(roleHasPermission('OWNER', 'billing:manage')).toBe(true);
+    for (const role of ['ADMIN', 'AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'billing:manage')).toBe(false);
+    }
+  });
+
+  it('billing:manage is MUTATING + PRIVILEGED (Owner-only commercial mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('billing:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('billing:manage')).toBe(true);
   });
 });
