@@ -252,6 +252,17 @@ export type {
   ProcessedWebhookEvent,
 } from './generated/prisma/client.js';
 
+// Feature 016 — notifications & reminders.
+export {
+  NotificationChannel,
+  NotificationKind,
+  NotificationDeliveryStatus,
+} from './generated/prisma/client.js';
+export type {
+  NotificationTemplate,
+  NotificationLog,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

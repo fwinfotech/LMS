@@ -1,13 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, Min, ValidateIf } from 'class-validator';
 
-/** The five data classes (mirrors the Prisma RetentionDataClass enum). */
+/** The data classes (mirrors the Prisma RetentionDataClass enum). */
 export const RETENTION_DATA_CLASSES = [
   'CHAT',
   'RECORDING',
   'FILE',
   'ATTENDANCE',
   'AUDIT_LOG',
+  // Feature 016 — the delivery-log evidence class (no-premature-deletion safe default).
+  'NOTIFICATION_LOG',
 ] as const;
 
 export type RetentionDataClassValue = (typeof RETENTION_DATA_CLASSES)[number];

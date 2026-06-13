@@ -122,6 +122,11 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // compliance roles (mirrors audit:read); the AUDITOR holds it read-only. billing:manage
   // (already above) is Owner-only mutating + privileged — NOT the Auditor (SC-011).
   'billing:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  // Feature 016 — notifications. notification:read is a READ mapped to the compliance
+  // roles (mirrors audit:read); the AUDITOR holds it read-only. notification:manage
+  // (template/lead-time authoring) is Owner/Admin-only mutating + privileged (MFA-gated).
+  'notification:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'notification:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -580,5 +585,43 @@ describe('Billing permissions (feature 015, contracts/README.md)', () => {
   it('billing:manage is MUTATING + PRIVILEGED (Owner-only commercial mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('billing:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('billing:manage')).toBe(true);
+  });
+});
+
+describe('Notification permissions (feature 016, data-model.md §7)', () => {
+  it('notification:read + notification:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('notification:read');
+    expect(PERMISSIONS).toContain('notification:manage');
+  });
+
+  it('notification:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'notification:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'notification:read')).toBe(false);
+    }
+  });
+
+  it('notification:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-008)', () => {
+    expect(MUTATING_PERMISSIONS.has('notification:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('notification:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('notification:manage is held by {OWNER, ADMIN} only — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'notification:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'notification:manage')).toBe(false);
+    }
+  });
+
+  it('notification:manage is MUTATING + PRIVILEGED (Owner/Admin org config mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('notification:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('notification:manage')).toBe(true);
   });
 });

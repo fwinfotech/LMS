@@ -40,4 +40,9 @@ export class SmtpAdapter implements EmailPort {
   sendSecurityNotice(to: string): Promise<void> {
     return this.stub('security_notice', to);
   }
+
+  /** Feature 016 — no-live-send stub for a rendered notification email. */
+  sendRendered(to: string): Promise<void> {
+    return this.stub('notification', to);
+  }
 }

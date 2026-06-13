@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -293,6 +293,11 @@ describe('createTenantClient', () => {
       'SubscriptionAddOn',
       'Invoice',
       'PaymentMethodRef',
+      // Feature 016 — notifications & reminders. Templates + the delivery log are
+      // organizationId-scoped; the delivery adapters stamp orgId via the raw client and
+      // the public webhook reconciles by providerMessageId → row → its org.
+      'NotificationTemplate',
+      'NotificationLog',
     ].sort());
   });
 

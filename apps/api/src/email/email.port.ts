@@ -10,7 +10,9 @@ export type EmailTemplate =
   | 'verification'
   | 'password_reset'
   | 'lockout_notice'
-  | 'security_notice';
+  | 'security_notice'
+  // Feature 016 — a generic already-rendered notification email (subject+body+locale).
+  | 'notification';
 
 export interface EmailMessage {
   readonly template: EmailTemplate;
@@ -18,6 +20,19 @@ export interface EmailMessage {
   /** Template data — may carry raw tokens (the email IS the delivery channel); never logged (FR-043). */
   readonly data: Readonly<Record<string, string>>;
   readonly sentAt: string;
+}
+
+/**
+ * T018 (feature 016, ADDITIVE) — a single GENERIC method for already-rendered
+ * notification email (a subject+body pair in a resolved locale). Notifications
+ * render their own subject/body, so a generic method fits without contorting the
+ * identity templates above. NO-LIVE-SEND: the dev adapter captures metadata only;
+ * the SMTP adapter is a no-live-send stub.
+ */
+export interface RenderedEmail {
+  readonly subject: string;
+  readonly body: string;
+  readonly locale: string;
 }
 
 export interface EmailPort {
@@ -29,6 +44,7 @@ export interface EmailPort {
   sendPasswordReset(to: string, data: { token: string }): Promise<void>;
   sendLockoutNotice(to: string, data: { lockedUntil: string }): Promise<void>;
   sendSecurityNotice(to: string, data: { notice: string }): Promise<void>;
+  sendRendered(to: string, rendered: RenderedEmail): Promise<void>;
 }
 
 export const EMAIL_PORT = Symbol('EMAIL_PORT');

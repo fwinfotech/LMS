@@ -90,6 +90,15 @@ export function AdminNav() {
         <li>
           <Link to="/branding">{t('nav.branding')}</Link>
         </li>
+        <li>
+          <Link to="/notifications/templates">{t('nav.notificationTemplates')}</Link>
+        </li>
+        <li>
+          <Link to="/notifications/lead-times">{t('nav.notificationLeadTimes')}</Link>
+        </li>
+        <li>
+          <Link to="/notifications/log">{t('nav.notificationLog')}</Link>
+        </li>
       </ul>
     </nav>
   );

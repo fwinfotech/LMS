@@ -99,6 +99,13 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'SeatGrant',
   'SubscriptionAddOn',
   'Invoice',
+  // Feature 016 — notifications & reminders (Article VII). Templates + the delivery log
+  // are organizationId-scoped so admin reads/writes go through TenantPrismaService and
+  // another org is NOT_FOUND by construction. The delivery adapters stamp organizationId
+  // from the intent via the org-claim-scoped raw client (the 004/006/008 split); the
+  // public webhook reconciles by providerMessageId → row → its org (never cross-tenant).
+  'NotificationTemplate',
+  'NotificationLog',
   // `InvoiceLineItem` has NO organizationId (keyed by invoiceId) — it is written with
   // its Invoice in the issuing transaction and read via the Invoice relation, so it is
   // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).

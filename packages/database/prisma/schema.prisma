@@ -234,6 +234,9 @@ model Organization {
   subscriptionAddOns       SubscriptionAddOn[]
   invoices                 Invoice[]
   paymentMethods           PaymentMethodRef[]
+  // Feature 016 back-relations (additive) — notifications & reminders.
+  notificationTemplates    NotificationTemplate[]
+  notificationLogs         NotificationLog[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2376,13 +2379,16 @@ model AttendanceExport {
 // participating in the TenantPrismaService tenant boundary (Article VII).
 // ============================================================================
 
-/// The five data classes with an organization-configurable retention value (FR-007, Article IX).
+/// The data classes with an organization-configurable retention value (FR-007, Article IX).
+/// NOTIFICATION_LOG added by feature 016 (the delivery-log evidence class; 014 honors it
+/// via the retention port with a no-premature-deletion safe default).
 enum RetentionDataClass {
   CHAT
   RECORDING
   FILE
   ATTENDANCE
   AUDIT_LOG
+  NOTIFICATION_LOG
 }
 
 /// How a retention value is expressed (FR-009). DAYS = a bounded window; RETAIN = keep
@@ -2764,4 +2770,132 @@ model ProcessedWebhookEvent {
 
   @@unique([processor, eventId])
   @@index([organizationId])
+}
+
+// ============================================================================
+// Feature 016 — notifications & reminders (data-model.md). Channel-agnostic
+// delivery: EMAIL is the only channel populated at MVP/V1 (SMS/PUSH designed-for
+// V2). Additive only — no existing model is rewritten.
+// ============================================================================
+
+/// The delivery channel dimension (FR-001/FR-031). Only EMAIL is populated now;
+/// SMS/PUSH are declared so the column + index need no later migration (V2).
+enum NotificationChannel {
+  EMAIL
+  SMS // V2 — designed-for (India DLT compliance is a V2 requirement)
+  PUSH // V2 — designed-for
+}
+
+/// The enumerated notification kinds this feature delivers. Reminder STATES
+/// (STARTING_SOON | JOIN_NOW) are a `state` discriminator on the template/log,
+/// NOT separate kinds — the kind is MEETING_REMINDER and the renderer picks the
+/// state from the lead-time offset.
+enum NotificationKind {
+  MEETING_REMINDER
+  MEETING_CANCELLED
+  MEETING_RESCHEDULED
+  SOMEONE_WAITING
+  RECORDING_STARTED
+  NO_SHOW_FOLLOW_UP
+  FEEDBACK_REQUEST
+  CERTIFICATE_READY
+  BILLING_TRIAL_CONVERTED
+  BILLING_TRIAL_LAPSED
+  BILLING_PAYMENT_FAILED
+  BILLING_PAYMENT_RECEIPT
+  BILLING_SUBSCRIPTION_CANCELLED
+}
+
+/// The lifecycle of one delivery-log row. RENDERED is the NO-LIVE-SEND
+/// terminal-success state; SENT is the live-transport prod path; DEDUPED marks a
+/// duplicate no-op; SUPPRESSED is not-sent-with-reason; DELIVERED/BOUNCED/FAILED
+/// are provider-webhook reconciled.
+enum NotificationDeliveryStatus {
+  RENDERED
+  SENT
+  DEDUPED
+  SUPPRESSED
+  DELIVERED
+  BOUNCED
+  FAILED
+}
+
+/// NotificationTemplate (feature 016) — an org-owned, tenant-scoped override of a
+/// notification's subject+body for one (kind, reminder state, locale). The built-in
+/// defaults (en+hi) live in code; a row here OVERRIDES the default for that locale.
+/// Selected at render time by kind + state + recipient locale; bounded placeholders
+/// are filled by the renderer.
+model NotificationTemplate {
+  id             String           @id @default(uuid())
+  organizationId String // tenant boundary (FR-017)
+  kind           NotificationKind
+  /// Reminder state discriminator: "STARTING_SOON" | "JOIN_NOW" for MEETING_REMINDER;
+  /// "DEFAULT" for every single-state kind. A String (not an enum) so adding a state
+  /// is a code change, not a migration.
+  state          String           @default("DEFAULT")
+  locale         String // "en" | "hi" (the product's two i18n locales)
+
+  subject String // may contain bounded placeholders ({{meetingTitle}}, …)
+  body    String // may contain bounded placeholders; plain text at MVP (rich/HTML = V2)
+
+  updatedByAccountId String // the Admin who last authored it (audit/explainability)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, kind, state, locale]) // one override per (kind,state,locale) per org
+  @@index([organizationId, kind]) // admin list + render lookup
+}
+
+/// NotificationLog (feature 016) — the exactly-once delivery ledger + evidence trail.
+/// One row per logical notification per recipient; `dedupeKey` is UNIQUE so a re-fired
+/// tick / restart / duplicate event / retried webhook never double-sends
+/// (FR-003/SC-002). Recipient PII is minimized: `recipientRef` is a non-reversible hash,
+/// never the raw address (FR-006). Retention honored via the NOTIFICATION_LOG class
+/// (014); legal-hold-aware.
+model NotificationLog {
+  id             String                     @id @default(uuid())
+  organizationId String // tenant boundary (FR-017/SC-011)
+  kind           NotificationKind
+  channel        NotificationChannel        @default(EMAIL)
+  state          String                     @default("DEFAULT") // the rendered reminder state (or DEFAULT)
+  locale         String // the resolved recipient locale the body was rendered in
+
+  /// Deterministic exactly-once key: {org}:{kind}:{sourceRef}:{recipientRef}[:{offset}].
+  dedupeKey String @unique // THE idempotency guard
+
+  /// What produced this notification (occurrence/recording/certificate/billing-event/arrival).
+  sourceRef String
+
+  /// PII-minimized recipient identity. `recipientRef` = sha256(lowercased email) truncated;
+  /// `recipientDisplayName` is the already-non-secret display name shown in the admin log.
+  recipientRef         String
+  recipientDisplayName String?
+  recipientAccountId   String?
+  recipientGuestId     String?
+
+  status NotificationDeliveryStatus @default(RENDERED)
+  /// A reference to the rendered content for the admin "what was sent" view; NEVER copied
+  /// into audit payloads, NEVER logged in clear.
+  renderedSubject String?
+  renderedBody    String?
+
+  /// Provider reconciliation: the transport message id (when a live provider is wired) and
+  /// the last applied webhook marker for idempotent, monotonic status updates.
+  providerMessageId String?
+  lastWebhookAt     DateTime?
+
+  /// Why a SUPPRESSED/BOUNCED/FAILED row ended where it did (PII-light reason string).
+  reason String?
+
+  correlationId String // the originating intent's correlation id (Article XIII)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, kind, createdAt]) // admin log list (newest first, filter by kind)
+  @@index([organizationId, status]) // filter by status (bounced/suppressed views)
+  @@index([providerMessageId]) // webhook match by provider id (O(1))
 }

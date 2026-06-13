@@ -38,6 +38,10 @@ import {
   REQUIRED_STEP_GATE_PORT,
   type RequiredStepGatePort,
 } from './required-step-gate.port.js';
+import {
+  RECORDING_NOTIFICATION_PORT,
+  type RecordingNotificationPort,
+} from './recording-notification.port.js';
 import type { RecordingDto, RecordingStateDto } from './dto/recording.dto.js';
 import {
   toRecordingDto,
@@ -88,6 +92,8 @@ export class RecordingService {
     private readonly retentionPolicy: RecordingRetentionPolicyPort,
     @Inject(REQUIRED_STEP_GATE_PORT)
     private readonly requiredStepGate: RequiredStepGatePort,
+    @Inject(RECORDING_NOTIFICATION_PORT)
+    private readonly recordingNotifications: RecordingNotificationPort,
   ) {}
 
   /**
@@ -283,6 +289,17 @@ export class RecordingService {
       recordingId: recording.id,
       eventType: 'STARTED',
       newValue: { segmentSequence },
+      correlationId: input.correlationId,
+    });
+
+    // Feature 016: fire the recording-started delivery intent AFTER the committed
+    // start transition. The recording lifecycle is untouched; delivery is its own
+    // concern (dedupe-keyed per recording start → a re-fired start does not double-send).
+    await this.recordingNotifications.recordingStarted({
+      organizationId: principal.organizationId,
+      meetingId: principal.meetingId,
+      recordingId: recording.id,
+      mediaSessionId: session.id,
       correlationId: input.correlationId,
     });
 

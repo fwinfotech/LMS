@@ -9,6 +9,7 @@ import { PRISMA } from '../database/database.module.js';
 import { BillingEvents } from './billing-events.js';
 import {
   BILLING_NOTIFICATION_PORT,
+  type BillingNotificationIntent,
   type BillingNotificationPort,
 } from './billing-notification.port.js';
 import { InvoiceIssuer } from './invoice-issuer.service.js';
@@ -60,6 +61,15 @@ export class BillingTrialSweeper {
     const rolledOver = await this.sweepPeriods(ranAt, runCid);
     const grantsExpired = await this.sweepGrants(ranAt, runCid);
 
+    // Feature 016: fire the billing-notice intents AFTER the trial transaction has
+    // committed (the audit row for the transition is in-tx; the NOTICE delivery is a
+    // post-commit side effect). Delivering inside the tx would deadlock — the bound
+    // delivery adapter writes + audits on a fresh connection while this tx still holds
+    // the per-org audit-chain advisory lock for the same org.
+    for (const intent of trials.notifications) {
+      await this.notifications.notify(intent);
+    }
+
     const result = {
       converted: trials.converted,
       lapsed: trials.lapsed,
@@ -80,8 +90,13 @@ export class BillingTrialSweeper {
   private async sweepTrials(
     ranAt: Date,
     runCid: string,
-  ): Promise<{ converted: number; lapsed: number }> {
-    return this.prisma.$transaction(async (tx) => {
+  ): Promise<{
+    converted: number;
+    lapsed: number;
+    notifications: BillingNotificationIntent[];
+  }> {
+    const notifications: BillingNotificationIntent[] = [];
+    const counts = await this.prisma.$transaction(async (tx) => {
       const due = await tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT "id" FROM "Subscription"
           WHERE "status" = 'TRIALING' AND "trialEndsAt" IS NOT NULL AND "trialEndsAt" <= ${ranAt}
@@ -126,7 +141,7 @@ export class BillingTrialSweeper {
             }),
             tx,
           );
-          await this.notifications.notify({
+          notifications.push({
             organizationId: sub.organizationId,
             kind: 'trial_converted',
             correlationId: runCid,
@@ -145,7 +160,7 @@ export class BillingTrialSweeper {
             }),
             tx,
           );
-          await this.notifications.notify({
+          notifications.push({
             organizationId: sub.organizationId,
             kind: 'trial_lapsed',
             correlationId: runCid,
@@ -155,6 +170,7 @@ export class BillingTrialSweeper {
       }
       return { converted, lapsed };
     });
+    return { ...counts, notifications };
   }
 
   private async sweepPeriods(ranAt: Date, runCid: string): Promise<number> {

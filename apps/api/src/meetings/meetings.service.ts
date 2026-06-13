@@ -39,6 +39,10 @@ import {
 } from './meetings.mappers.js';
 import { JoinLinksService } from './join-links.service.js';
 import {
+  NOTIFICATION_PORT,
+  type NotificationPort,
+} from './notification.port.js';
+import {
   PLAN_LIMITS_PORT,
   type PlanLimitsPort,
 } from './plan-limits.port.js';
@@ -72,6 +76,8 @@ export class MeetingsService {
     @Inject(PLAN_LIMITS_PORT) private readonly planLimits: PlanLimitsPort,
     @Inject(MEETING_TEMPLATE_PORT)
     private readonly templates: MeetingTemplatePort,
+    @Inject(NOTIFICATION_PORT)
+    private readonly notifications: NotificationPort,
   ) {}
 
   // --- Create ---------------------------------------------------------------
@@ -627,6 +633,19 @@ export class MeetingsService {
     const fresh = await this.prisma.meeting.findUniqueOrThrow({
       where: { id: meeting.id },
     });
+
+    // Feature 016: deliver the reschedule NOTICE (the schedule invalidation is 002's,
+    // already done above). Delivery is its own concern, fired after the committed tx;
+    // idempotent (dedupe-keyed) so a retried request does not double-send.
+    await this.notifications.meetingRescheduled({
+      organizationId: meeting.organizationId,
+      meetingId: meeting.id,
+      occurrenceId: updated.id,
+      oldStartsAt: oldStart,
+      newStartsAt: newStart,
+      correlationId: actor.correlationId,
+    });
+
     return {
       meeting: toMeetingDto(fresh, null),
       occurrence: toOccurrenceDto(updated),
@@ -710,6 +729,25 @@ export class MeetingsService {
       );
       return m;
     });
+
+    // Feature 016: deliver the cancellation NOTICE (the pending-reminder invalidation
+    // is 002's, done in-tx above). One notice per meeting cancellation, dedupe-keyed —
+    // cancel twice → one notice. An already-FIRED reminder is not unsent (it left), but
+    // the cancellation notice still goes out (SC-004). Fired after the committed tx.
+    const earliest = await this.prisma.meetingOccurrence.findFirst({
+      where: { meetingId: meeting.id },
+      orderBy: { sequence: 'asc' },
+    });
+    if (earliest !== null) {
+      await this.notifications.meetingCancelled({
+        organizationId: meeting.organizationId,
+        meetingId: meeting.id,
+        occurrenceId: earliest.id,
+        startsAt: earliest.startsAt,
+        correlationId: actor.correlationId,
+      });
+    }
+
     return { meeting: toMeetingDto(updated, null) };
   }
 

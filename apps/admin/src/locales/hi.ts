@@ -45,6 +45,9 @@ export const hi = {
     compliance: 'अनुपालन',
     billing: 'बिलिंग',
     branding: 'ब्रांडिंग',
+    notificationTemplates: 'सूचना टेम्पलेट',
+    notificationLeadTimes: 'अनुस्मारक लीड समय',
+    notificationLog: 'डिलीवरी लॉग',
     signin: 'साइन इन करें',
   },
   form: {
@@ -821,6 +824,7 @@ export const hi = {
       FILE: 'साझा फ़ाइलें',
       ATTENDANCE: 'उपस्थिति अभिलेख',
       AUDIT_LOG: 'ऑडिट लॉग',
+      NOTIFICATION_LOG: 'सूचना डिलीवरी लॉग',
     },
     mode: {
       DAYS: 'कुछ दिनों तक रखें',
@@ -1036,5 +1040,63 @@ export const hi = {
   branding: {
     title: 'ब्रांडिंग',
     placeholder: 'ब्रांडिंग सुविधा आने पर ब्रांडिंग सेटिंग्स उपलब्ध होंगी।',
+  },
+  notification: {
+    templates: {
+      title: 'सूचना टेम्पलेट',
+      intro:
+        'प्रत्येक सूचना के लिए विषय और मुख्य भाग अनुकूलित करें (अंग्रेज़ी और हिंदी)। डिफ़ॉल्ट उपयोग करने के लिए पंक्ति को अनछुआ छोड़ें।',
+      columns: {
+        kind: 'सूचना',
+        state: 'स्थिति',
+        locale: 'भाषा',
+        source: 'स्रोत',
+        actions: 'क्रियाएँ',
+      },
+      source: { ORG: 'कस्टम', DEFAULT: 'डिफ़ॉल्ट' },
+      subject: 'विषय',
+      body: 'मुख्य भाग',
+      edit: 'संपादित करें',
+      save: 'सहेजें',
+      cancel: 'रद्द करें',
+      revert: 'डिफ़ॉल्ट पर लौटें',
+      saved: 'टेम्पलेट सहेजा गया',
+      placeholdersHint:
+        'आप इन प्लेसहोल्डर्स का उपयोग कर सकते हैं: {{participantName}}, {{meetingTitle}}, {{startTime}}, {{joinUrl}}, {{organizationName}}, {{newStartTime}}, {{hostName}}, {{certificateUrl}}',
+      invalid: 'यह टेम्पलेट अमान्य है — प्लेसहोल्डर्स जाँचें।',
+    },
+    leadTimes: {
+      title: 'अनुस्मारक लीड समय',
+      intro:
+        'मीटिंग से कितने मिनट पहले प्रत्येक अनुस्मारक भेजा जाता है। आपके वर्टिकल के लिए अनुशंसित सेट संकेत के रूप में दिखाया गया है।',
+      label: 'लीड समय (शुरू होने से पहले के मिनट, अल्पविराम से अलग)',
+      verticalDefault: 'अनुशंसित: {{values}}',
+      bounds: 'प्रत्येक मान {{min}}–{{max}} मिनट होना चाहिए; {{count}} मान तक।',
+      save: 'लीड समय सहेजें',
+      saved: 'लीड समय सहेजा गया',
+      invalid: 'अमान्य लीड समय — सुनिश्चित करें कि मान अद्वितीय और सीमा के भीतर हैं।',
+    },
+    log: {
+      title: 'डिलीवरी लॉग',
+      intro:
+        'प्रत्येक सूचना प्रस्तुत और रिकॉर्ड की गई। प्राप्तकर्ता पते एक संदर्भ तक न्यूनतम किए गए हैं।',
+      columns: {
+        kind: 'सूचना',
+        channel: 'चैनल',
+        locale: 'भाषा',
+        status: 'स्थिति',
+        recipient: 'प्राप्तकर्ता',
+        dedupeKey: 'डीड्यूप कुंजी',
+        time: 'रिकॉर्ड किया गया',
+        view: 'देखें',
+      },
+      empty: 'अभी तक कोई डिलीवरी रिकॉर्ड नहीं की गई।',
+      next: 'अगला पृष्ठ',
+      filterKind: 'सूचना द्वारा फ़िल्टर करें',
+      filterStatus: 'स्थिति द्वारा फ़िल्टर करें',
+      allKinds: 'सभी सूचनाएँ',
+      allStatuses: 'सभी स्थितियाँ',
+      detail: { subject: 'विषय', body: 'मुख्य भाग', reason: 'कारण', close: 'बंद करें' },
+    },
   },
 } as const;

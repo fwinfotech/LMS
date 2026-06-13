@@ -1099,6 +1099,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/notifications/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notification templates (org overrides + built-in defaults) */
+        get: operations["NotificationTemplateController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notifications/templates/{kind}/{state}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one resolved notification template */
+        get: operations["NotificationTemplateController_getOne"];
+        /** Author/edit a notification template (audited, MFA-gated) */
+        put: operations["NotificationTemplateController_upsert"];
+        post?: never;
+        /** Revert a notification template to the built-in default (audited) */
+        delete: operations["NotificationTemplateController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notifications/lead-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org reminder lead-time set (+ vertical default + bounds) */
+        get: operations["NotificationLeadTimeController_get"];
+        /** Set the org reminder lead-time set (audited, MFA-gated) */
+        put: operations["NotificationLeadTimeController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notifications/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List delivery-log entries (newest first, filterable) */
+        get: operations["NotificationLogController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notifications/log/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one delivery-log entry (with rendered content) */
+        get: operations["NotificationLogController_getOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/webhooks/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inbound provider delivery/bounce webhook (signed, idempotent) */
+        post: operations["NotificationWebhookController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -4210,6 +4315,91 @@ export interface components {
             /** Format: date-time */
             revokedAt?: string | null;
         };
+        NotificationTemplateDto: {
+            /** @enum {string} */
+            kind: "MEETING_REMINDER" | "MEETING_CANCELLED" | "MEETING_RESCHEDULED" | "SOMEONE_WAITING" | "RECORDING_STARTED" | "NO_SHOW_FOLLOW_UP" | "FEEDBACK_REQUEST" | "CERTIFICATE_READY" | "BILLING_TRIAL_CONVERTED" | "BILLING_TRIAL_LAPSED" | "BILLING_PAYMENT_FAILED" | "BILLING_PAYMENT_RECEIPT" | "BILLING_SUBSCRIPTION_CANCELLED";
+            /** @example DEFAULT */
+            state: string;
+            /** @enum {string} */
+            locale: "en" | "hi";
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            source: "ORG" | "DEFAULT";
+        };
+        NotificationTemplateListDto: {
+            items: components["schemas"]["NotificationTemplateDto"][];
+        };
+        UpdateNotificationTemplateDto: {
+            subject: string;
+            body: string;
+        };
+        ReminderLeadTimeDto: {
+            offsetsMinutes: number[];
+            /** @enum {string} */
+            source: "ORG" | "DEFAULT";
+            verticalDefaultMinutes: number[];
+            minMinutes: number;
+            maxMinutes: number;
+            maxCount: number;
+        };
+        UpdateReminderLeadTimeDto: {
+            /** @description Minutes before start; each 1…43200; deduped; max 8. */
+            offsetsMinutes: number[];
+        };
+        NotificationLogItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "MEETING_REMINDER" | "MEETING_CANCELLED" | "MEETING_RESCHEDULED" | "SOMEONE_WAITING" | "RECORDING_STARTED" | "NO_SHOW_FOLLOW_UP" | "FEEDBACK_REQUEST" | "CERTIFICATE_READY" | "BILLING_TRIAL_CONVERTED" | "BILLING_TRIAL_LAPSED" | "BILLING_PAYMENT_FAILED" | "BILLING_PAYMENT_RECEIPT" | "BILLING_SUBSCRIPTION_CANCELLED";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PUSH";
+            state: string;
+            locale: string;
+            /** @enum {string} */
+            status: "RENDERED" | "SENT" | "DEDUPED" | "SUPPRESSED" | "DELIVERED" | "BOUNCED" | "FAILED";
+            dedupeKey: string;
+            sourceRef: string;
+            recipientRef: string;
+            recipientDisplayName: string | null;
+            reason: string | null;
+            correlationId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NotificationLogListDto: {
+            items: components["schemas"]["NotificationLogItemDto"][];
+            nextCursor: string | null;
+        };
+        NotificationLogEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "MEETING_REMINDER" | "MEETING_CANCELLED" | "MEETING_RESCHEDULED" | "SOMEONE_WAITING" | "RECORDING_STARTED" | "NO_SHOW_FOLLOW_UP" | "FEEDBACK_REQUEST" | "CERTIFICATE_READY" | "BILLING_TRIAL_CONVERTED" | "BILLING_TRIAL_LAPSED" | "BILLING_PAYMENT_FAILED" | "BILLING_PAYMENT_RECEIPT" | "BILLING_SUBSCRIPTION_CANCELLED";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PUSH";
+            state: string;
+            locale: string;
+            /** @enum {string} */
+            status: "RENDERED" | "SENT" | "DEDUPED" | "SUPPRESSED" | "DELIVERED" | "BOUNCED" | "FAILED";
+            dedupeKey: string;
+            sourceRef: string;
+            recipientRef: string;
+            recipientDisplayName: string | null;
+            reason: string | null;
+            correlationId: string;
+            /** Format: date-time */
+            createdAt: string;
+            renderedSubject: string | null;
+            renderedBody: string | null;
+            providerMessageId: string | null;
+            /** Format: date-time */
+            lastWebhookAt: string | null;
+        };
+        NotificationWebhookAckDto: {
+            /** @enum {string} */
+            status: "applied" | "noop" | "ignored";
+        };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
             nextCursor: string | null;
@@ -6052,7 +6242,7 @@ export interface components {
         };
         RetentionItemDto: {
             /** @enum {string} */
-            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG" | "NOTIFICATION_LOG";
             /** @enum {string} */
             mode: "DAYS" | "RETAIN";
             retentionDays: number | null;
@@ -6073,7 +6263,7 @@ export interface components {
         LegalHoldDto: {
             id: string;
             /** @enum {string} */
-            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG" | "NOTIFICATION_LOG";
             /** @enum {string} */
             scopeType: "SESSION" | "FILE";
             scopeId: string;
@@ -6093,7 +6283,7 @@ export interface components {
         };
         PlaceLegalHoldDto: {
             /** @enum {string} */
-            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG" | "NOTIFICATION_LOG";
             /** @enum {string} */
             scopeType: "SESSION" | "FILE";
             scopeId: string;
@@ -7914,6 +8104,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateVerificationDto"];
+                };
+            };
+        };
+    };
+    NotificationTemplateController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateListDto"];
+                };
+            };
+        };
+    };
+    NotificationTemplateController_getOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                state: string;
+                locale: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateDto"];
+                };
+            };
+        };
+    };
+    NotificationTemplateController_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                state: string;
+                locale: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateDto"];
+                };
+            };
+        };
+    };
+    NotificationTemplateController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                state: string;
+                locale: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateDto"];
+                };
+            };
+        };
+    };
+    NotificationLeadTimeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLeadTimeDto"];
+                };
+            };
+        };
+    };
+    NotificationLeadTimeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReminderLeadTimeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLeadTimeDto"];
+                };
+            };
+        };
+    };
+    NotificationLogController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                kind?: string;
+                status?: string;
+                channel?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationLogListDto"];
+                };
+            };
+        };
+    };
+    NotificationLogController_getOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationLogEntryDto"];
+                };
+            };
+        };
+    };
+    NotificationWebhookController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationWebhookAckDto"];
                 };
             };
         };
@@ -11290,7 +11693,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+                dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG" | "NOTIFICATION_LOG";
                 orgId: string;
             };
             cookie?: never;
@@ -11316,7 +11719,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
-                dataClass?: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+                dataClass?: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG" | "NOTIFICATION_LOG";
                 status?: "ACTIVE" | "LIFTED";
                 scopeType?: "SESSION" | "FILE";
                 scopeId?: string;

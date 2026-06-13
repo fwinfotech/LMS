@@ -45,6 +45,9 @@ export const en = {
     compliance: 'Compliance',
     billing: 'Billing',
     branding: 'Branding',
+    notificationTemplates: 'Notification templates',
+    notificationLeadTimes: 'Reminder lead times',
+    notificationLog: 'Delivery log',
     signin: 'Sign in',
   },
   form: {
@@ -823,6 +826,7 @@ export const en = {
       FILE: 'Shared files',
       ATTENDANCE: 'Attendance records',
       AUDIT_LOG: 'Audit log',
+      NOTIFICATION_LOG: 'Notification delivery log',
     },
     mode: {
       DAYS: 'Keep for a number of days',
@@ -1038,5 +1042,63 @@ export const en = {
   branding: {
     title: 'Branding',
     placeholder: 'Branding settings will be available when the branding feature ships.',
+  },
+  notification: {
+    templates: {
+      title: 'Notification templates',
+      intro:
+        'Customize the subject and body for each notification (English and Hindi). Leave a row unedited to use the built-in default.',
+      columns: {
+        kind: 'Notification',
+        state: 'State',
+        locale: 'Language',
+        source: 'Source',
+        actions: 'Actions',
+      },
+      source: { ORG: 'Custom', DEFAULT: 'Default' },
+      subject: 'Subject',
+      body: 'Body',
+      edit: 'Edit',
+      save: 'Save',
+      cancel: 'Cancel',
+      revert: 'Revert to default',
+      saved: 'Template saved',
+      placeholdersHint:
+        'You may use these placeholders: {{participantName}}, {{meetingTitle}}, {{startTime}}, {{joinUrl}}, {{organizationName}}, {{newStartTime}}, {{hostName}}, {{certificateUrl}}',
+      invalid: 'This template is invalid — check the placeholders.',
+    },
+    leadTimes: {
+      title: 'Reminder lead times',
+      intro:
+        'How many minutes before a meeting each reminder is sent. The recommended set for your vertical is shown as a hint.',
+      label: 'Lead times (minutes before start, comma-separated)',
+      verticalDefault: 'Recommended: {{values}}',
+      bounds: 'Each value must be {{min}}–{{max}} minutes; up to {{count}} values.',
+      save: 'Save lead times',
+      saved: 'Lead times saved',
+      invalid: 'Invalid lead times — check the values are unique and within bounds.',
+    },
+    log: {
+      title: 'Delivery log',
+      intro:
+        'Every notification rendered and recorded. Recipient addresses are minimized to a reference.',
+      columns: {
+        kind: 'Notification',
+        channel: 'Channel',
+        locale: 'Language',
+        status: 'Status',
+        recipient: 'Recipient',
+        dedupeKey: 'Dedupe key',
+        time: 'Recorded',
+        view: 'View',
+      },
+      empty: 'No deliveries recorded yet.',
+      next: 'Next page',
+      filterKind: 'Filter by notification',
+      filterStatus: 'Filter by status',
+      allKinds: 'All notifications',
+      allStatuses: 'All statuses',
+      detail: { subject: 'Subject', body: 'Body', reason: 'Reason', close: 'Close' },
+    },
   },
 } as const;

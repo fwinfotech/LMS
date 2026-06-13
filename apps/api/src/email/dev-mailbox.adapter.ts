@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
-import type { EmailMessage, EmailPort, EmailTemplate } from './email.port.js';
+import type {
+  EmailMessage,
+  EmailPort,
+  EmailTemplate,
+  RenderedEmail,
+} from './email.port.js';
 
 /**
  * T019 — in-memory mailbox for dev/tests (research R11). Logs ONLY
@@ -70,5 +75,29 @@ export class DevMailboxAdapter implements EmailPort {
 
   sendSecurityNotice(to: string, data: { notice: string }): Promise<void> {
     return this.capture('security_notice', to, data);
+  }
+
+  /**
+   * Feature 016 — capture an already-rendered notification email. The body IS
+   * data (a rendered notice), so only `{ template, to, locale }` reach the logs
+   * (FR-006/SC-006) — never the subject/body in clear.
+   */
+  sendRendered(to: string, rendered: RenderedEmail): Promise<void> {
+    this.mailbox.push({
+      template: 'notification',
+      to: to.toLowerCase(),
+      data: {
+        subject: rendered.subject,
+        body: rendered.body,
+        locale: rendered.locale,
+      },
+      sentAt: new Date().toISOString(),
+    });
+    // Metadata only — never the subject/body (FR-006).
+    this.logger.debug(
+      { template: 'notification', to: to.toLowerCase(), locale: rendered.locale },
+      'dev mailbox captured rendered notification',
+    );
+    return Promise.resolve();
   }
 }

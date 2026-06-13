@@ -37,6 +37,8 @@ import { PLAN_LIMITS_PORT } from '../meetings/plan-limits.port.js';
 import { ROOM_CAPACITY_PORT } from '../lobby/room-capacity.port.js';
 import { MEDIA_CAPACITY_PORT } from '../media/media-capacity.port.js';
 import { FILE_PLAN_LIMITS_PORT } from '../files/file-plan-limits.port.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { BillingNotificationAdapter } from '../notifications/adapters/billing-notification.adapter.js';
 
 /**
  * T018/T035 — BillingModule (feature 015), the owned commercial module (a 009/014
@@ -57,7 +59,7 @@ import { FILE_PLAN_LIMITS_PORT } from '../files/file-plan-limits.port.js';
  * precedent); each port INTERFACE and each consuming feature's enforcement is UNCHANGED.
  */
 @Module({
-  imports: [RbacModule, AuthModule, AuditModule],
+  imports: [RbacModule, AuthModule, AuditModule, NotificationsModule],
   controllers: [
     PlansController,
     SubscriptionController,
@@ -79,7 +81,13 @@ import { FILE_PLAN_LIMITS_PORT } from '../files/file-plan-limits.port.js';
     BillingTrialSweeper,
     MockRazorpayAdapter,
     { provide: PAYMENT_PROCESSOR_PORT, useExisting: MockRazorpayAdapter },
-    { provide: BILLING_NOTIFICATION_PORT, useClass: LoggingBillingNotificationAdapter },
+    // Feature 016 (T059): BILLING_NOTIFICATION_PORT is rebound from the default
+    // LoggingBillingNotificationAdapter to the real BillingNotificationAdapter (provided by
+    // the imported NotificationsModule). The notify interface is UNCHANGED; the intent
+    // carries only org+kind+correlationId (already finance/PII-free — no card data path).
+    // LoggingBillingNotificationAdapter stays as the documented no-op default.
+    LoggingBillingNotificationAdapter,
+    { provide: BILLING_NOTIFICATION_PORT, useExisting: BillingNotificationAdapter },
     // The four real org-backed plan-limit adapters + bindings to the FROZEN port symbols.
     PlanLimitsAdapter,
     RoomCapacityAdapter,

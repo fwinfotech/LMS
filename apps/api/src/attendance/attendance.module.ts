@@ -18,6 +18,12 @@ import { AttendanceSessionService } from './attendance-session.service.js';
 import { CertificateService } from './certificate.service.js';
 import { CertificateVerifyService } from './certificate-verify.service.js';
 import { AttendanceVerdictAdapter } from './attendance-verdict.adapter.js';
+import {
+  CERTIFICATE_NOTIFICATION_PORT,
+  LoggingCertificateNotificationAdapter,
+} from './certificate-notification.port.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { CertificateNotificationAdapter } from '../notifications/adapters/certificate-notification.adapter.js';
 import { AttendanceAdminController } from './attendance-admin.controller.js';
 import { AttendanceController } from './attendance.controller.js';
 import { CertificateVerifyController } from './certificate-verify.controller.js';
@@ -42,7 +48,16 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
   // ATTENDANCE_RETENTION_PORT binding to the org-backed AttendanceRetentionAdapter (the
   // useExisting/cross-module pattern; the interface is UNCHANGED — the no-row path stays
   // the never-due evidence default, an org DAYS value makes attendance due after it).
-  imports: [AuthModule, RbacModule, AuditModule, AdminRetentionModule],
+  imports: [
+    AuthModule,
+    RbacModule,
+    AuditModule,
+    AdminRetentionModule,
+    // Feature 016 (T047) — AttendanceModule imports NotificationsModule to bind the NEW
+    // CERTIFICATE_NOTIFICATION_PORT to the real CertificateNotificationAdapter. Certificate
+    // issuance + finalize are UNCHANGED; only the new delivery seams are wired.
+    NotificationsModule,
+  ],
   controllers: [
     AttendanceAdminController,
     AttendanceController,
@@ -71,6 +86,11 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
     CertificateVerifyService,
     // The session/self token-in-handler surface.
     AttendanceSessionService,
+    // Feature 016 (T047) — CERTIFICATE_NOTIFICATION_PORT bound to the real adapter
+    // (provided by the imported NotificationsModule). LoggingCertificateNotificationAdapter
+    // stays as the documented no-op default.
+    LoggingCertificateNotificationAdapter,
+    { provide: CERTIFICATE_NOTIFICATION_PORT, useExisting: CertificateNotificationAdapter },
     // ATTENDANCE_RETENTION_PORT is now bound to the org-backed AttendanceRetentionAdapter
     // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement
     // (the no-row path stays the never-due evidence default).

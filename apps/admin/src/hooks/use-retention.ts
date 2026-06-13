@@ -19,7 +19,9 @@ export type RetentionDataClass =
   | 'RECORDING'
   | 'FILE'
   | 'ATTENDANCE'
-  | 'AUDIT_LOG';
+  | 'AUDIT_LOG'
+  // Feature 016 — the delivery-log evidence class (now a configurable retention class).
+  | 'NOTIFICATION_LOG';
 
 const KEY = 'admin-retention';
 

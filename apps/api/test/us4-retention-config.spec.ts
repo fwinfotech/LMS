@@ -43,7 +43,8 @@ describe('US4 — retention config (T021, CRITICAL PATH b)', () => {
     const res = await getRetention(h, org.orgId, org.owner.accessToken);
     expect(res.status).toBe(200);
     const items = res.body['items'] as RetentionItem[];
-    expect(items.length).toBe(5);
+    // Six classes since feature 016 added NOTIFICATION_LOG to the configurable set.
+    expect(items.length).toBe(6);
     const byClass = new Map(items.map((i) => [i.dataClass, i]));
 
     expect(byClass.get('CHAT')?.source).toBe('DEFAULT');

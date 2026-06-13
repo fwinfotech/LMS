@@ -96,6 +96,17 @@ export class RetentionService {
           defaultDays: null,
           retainAllowed: true,
         };
+      case 'NOTIFICATION_LOG':
+        // Feature 016 — the delivery log is exactly-once ledger + compliance evidence.
+        // Safe default: a configured window (NOTIFICATION_LOG_RETENTION_DEFAULT_DAYS) but
+        // the actual sweep is a no-premature-deletion follow-up (the attendance precedent).
+        return {
+          minDays: 1,
+          maxDays: null,
+          defaultMode: 'DAYS',
+          defaultDays: this.env.notificationLogRetentionDefaultDays,
+          retainAllowed: true,
+        };
     }
   }
 

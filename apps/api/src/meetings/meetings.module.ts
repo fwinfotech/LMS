@@ -24,6 +24,8 @@ import { RemindersController } from './reminders.controller.js';
 import { RemindersService } from './reminders.service.js';
 import { TemplatesModule } from '../templates/templates.module.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { EmailNotificationAdapter } from '../notifications/adapters/email-notification.adapter.js';
 
 /**
  * T024 — MeetingsModule (feature 002). Controllers thin; request-scoped
@@ -51,7 +53,7 @@ import { BillingModule } from '../billing/billing.module.js';
  * Rbac/Auth/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule, TemplatesModule, BillingModule],
+  imports: [RbacModule, AuthModule, TemplatesModule, BillingModule, NotificationsModule],
   controllers: [
     MeetingsController,
     OccurrencesController,
@@ -71,7 +73,13 @@ import { BillingModule } from '../billing/billing.module.js';
     CalendarService,
     MaterializationSweeper,
     ReminderSweeper,
-    { provide: NOTIFICATION_PORT, useClass: LoggingNotificationAdapter },
+    // Feature 016 (T027): NOTIFICATION_PORT is rebound from the default
+    // LoggingNotificationAdapter to the real EmailNotificationAdapter (provided by the
+    // imported NotificationsModule). The reminderDue / meetingCancelled / meetingRescheduled
+    // interface is UNCHANGED; the `reminder.fired` audit stays in 002's sweeper.
+    // LoggingNotificationAdapter stays as the documented no-op default.
+    LoggingNotificationAdapter,
+    { provide: NOTIFICATION_PORT, useExisting: EmailNotificationAdapter },
     // Feature 015 (T036): PLAN_LIMITS_PORT is provided by the imported BillingModule
     // (bound to PlanLimitsAdapter) — no local binding. UnlimitedPlanLimitsAdapter stays
     // in the codebase as the documented no-plan fallback the billing adapter delegates to.
