@@ -1,0 +1,49 @@
+{
+  "name": "lumen-lms",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.5.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint -- --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest --project unit",
+    "test:integration": "vitest run --project integration --passWithNoTests",
+    "test:invariants:gate": "vitest run --project invariants --passWithNoTests",
+    "gate": "turbo run typecheck lint build && pnpm test && pnpm test:integration && pnpm test:invariants:gate",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@repo/config-eslint": "workspace:*",
+    "@repo/config-typescript": "workspace:*",
+    "@repo/config-vitest": "workspace:*",
+    "eslint": "^9.20.0",
+    "lint-staged": "^16.0.0",
+    "prettier": "^3.5.0",
+    "simple-git-hooks": "^2.11.0",
+    "tsx": "^4.19.0",
+    "turbo": "^2.5.0",
+    "typescript": "~5.9.0",
+    "vitest": "^4.0.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{js,cjs,mjs,json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  }
+}

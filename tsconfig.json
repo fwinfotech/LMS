@@ -1,0 +1,9 @@
+{
+  "//": "Root config for editor tooling + repo-wide typecheck of loose files. Each workspace extends @repo/config-typescript.",
+  "extends": "@repo/config-typescript/base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [],
+  "files": []
+}
