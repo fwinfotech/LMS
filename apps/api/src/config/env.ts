@@ -249,6 +249,28 @@ const envSchema = z.object({
   ATTENDANCE_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(30),
   ATTENDANCE_RETENTION_MAX_DAYS: z.coerce.number().int().min(0).default(3650),
   AUDIT_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(365),
+  // --- Billing & subscriptions (feature 015, FR-017/FR-018/Article X/XII) -------
+  /**
+   * The payment processor mode. `mock` (the only value tonight) is the deterministic
+   * MockRazorpayAdapter — NO live calls; live-mode is a later operational swap with no
+   * interface change.
+   */
+  RAZORPAY_MODE: z.enum(['mock']).default('mock'),
+  /** HMAC secret for the mock webhook signature (a dev default; redacted in logs). */
+  WEBHOOK_SIGNING_SECRET: z.string().min(1).default('mock-webhook-secret-dev'),
+  /** Default trial length (days) for a new subscription (Article X transition input). */
+  TRIAL_DEFAULT_DAYS: z.coerce.number().int().min(0).default(14),
+  /** PAST_DUE grace window (days): within it entitlements are retained, beyond it withdrawn. */
+  PAST_DUE_GRACE_DAYS: z.coerce.number().int().min(0).default(7),
+  /** India GST rate (percent) — a documented flat-rate simplification (FR-022). */
+  GST_RATE_PERCENT: z.coerce.number().int().min(0).max(100).default(18),
+  /** The billing currency (INR). */
+  BILLING_CURRENCY: z.string().min(1).default('INR'),
+  /** Mount the trial/period/grant @Cron sweeper? false ⇒ tests invoke sweep() (Article X). */
+  BILLING_TRIAL_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -311,6 +333,14 @@ export interface ApiEnv {
   readonly attendanceRetentionMinDays: number;
   readonly attendanceRetentionMaxDays: number;
   readonly auditRetentionMinDays: number;
+  // Feature 015 — billing & subscriptions.
+  readonly razorpayMode: 'mock';
+  readonly webhookSigningSecret: string;
+  readonly trialDefaultDays: number;
+  readonly pastDueGraceDays: number;
+  readonly gstRatePercent: number;
+  readonly billingCurrency: string;
+  readonly billingTrialSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -402,6 +432,13 @@ export function loadApiEnv(): ApiEnv {
     attendanceRetentionMinDays: env.ATTENDANCE_RETENTION_MIN_DAYS,
     attendanceRetentionMaxDays: env.ATTENDANCE_RETENTION_MAX_DAYS,
     auditRetentionMinDays: env.AUDIT_RETENTION_MIN_DAYS,
+    razorpayMode: env.RAZORPAY_MODE,
+    webhookSigningSecret: env.WEBHOOK_SIGNING_SECRET,
+    trialDefaultDays: env.TRIAL_DEFAULT_DAYS,
+    pastDueGraceDays: env.PAST_DUE_GRACE_DAYS,
+    gstRatePercent: env.GST_RATE_PERCENT,
+    billingCurrency: env.BILLING_CURRENCY,
+    billingTrialSweepEnabled: env.BILLING_TRIAL_SWEEP_ENABLED,
   };
   return cached;
 }

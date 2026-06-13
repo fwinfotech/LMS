@@ -439,6 +439,38 @@ export const ADMIN_ACTIONS = [
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
+/**
+ * Feature 015 — billing & subscriptions (data-model.md §8 / plan §Project Structure).
+ * Mirrors the ADMIN_ACTIONS / TEMPLATE_ACTIONS blocks: the typed constructors
+ * (api/src/billing/billing-events.ts) carry FACTS / ids / before-after (changed
+ * fields only) — NEVER a card number, payment-method token, or processor secret
+ * (FR-018/SC-007). Every billing.* / subscription.* / seat.* / addon.* / payment.* /
+ * period.* event flows through the UNCHANGED AuditRecorder (the live 009 hash-chained
+ * store) in the SAME transaction as the commercial write — no parallel store, no
+ * unaudited path (FR-027/SC-010).
+ *
+ * Server-driven transitions (the BillingTrialSweeper convert/lapse/rollover/expire, and
+ * webhook-applied effects) record a "system" actor (actorType: 'SYSTEM'). The API
+ * recorder's runtime allow-list must include these (see audit-recorder.service.ts) or
+ * the in-tx audit write (and therefore the commercial write it guards) throws "Unknown
+ * audit action".
+ */
+export const BILLING_ACTIONS = [
+  'subscription.plan_changed',
+  'subscription.trial_converted',
+  'subscription.trial_lapsed',
+  'period.rolled_over',
+  'seat.count_changed',
+  'seat.grant_placed',
+  'seat.grant_expired',
+  'addon.enabled',
+  'addon.disabled',
+  'payment.event_applied',
+  'payment.event_rejected',
+] as const;
+
+export type BillingAction = (typeof BILLING_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -469,6 +501,7 @@ export interface AuditEventInput {
     | ConsentAction
     | AttendanceAction
     | AdminAction
+    | BillingAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

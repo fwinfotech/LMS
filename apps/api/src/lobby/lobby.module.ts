@@ -28,10 +28,8 @@ import {
 import { PolicyService } from './policy.service.js';
 import { RoomController } from './room.controller.js';
 import { RoomService } from './room.service.js';
-import {
-  ROOM_CAPACITY_PORT,
-  UnlimitedRoomCapacityAdapter,
-} from './room-capacity.port.js';
+import { UnlimitedRoomCapacityAdapter } from './room-capacity.port.js';
+import { BillingModule } from '../billing/billing.module.js';
 
 /**
  * T030/T034 — LobbyModule (feature 003). Mirrors the feature-002 MeetingsModule
@@ -44,9 +42,16 @@ import {
  * The realtime port defaults to a no-op adapter (REST plane is authoritative);
  * the socket.io gateway replaces this binding in Phase 10 without reshaping the
  * module (R1/R2). When `LOBBY_REALTIME_ENABLED=false` the no-op stays bound.
+ *
+ * Feature 015 (T037) — the ROOM_CAPACITY_PORT binding is repointed from 003's
+ * UnlimitedRoomCapacityAdapter to the billing-owned RoomCapacityAdapter by importing
+ * BillingModule (which exports the bound ROOM_CAPACITY_PORT). The RoomCapacityPort
+ * interface + the lobby admission enforcement are UNCHANGED; the binding swaps only.
+ * UnlimitedRoomCapacityAdapter stays as the documented no-plan fallback. BillingModule
+ * imports only Rbac/Auth/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule],
+  imports: [RbacModule, AuthModule, BillingModule],
   controllers: [
     LobbyController,
     AdmissionController,
@@ -65,7 +70,10 @@ import {
     { provide: INTAKE_SUMMARY_PORT, useClass: NullIntakeSummaryAdapter },
     { provide: LOBBY_NOTIFICATION_PORT, useClass: LoggingLobbyNotificationAdapter },
     { provide: INVITE_DIRECTORY_PORT, useClass: DefaultInviteDirectoryAdapter },
-    { provide: ROOM_CAPACITY_PORT, useClass: UnlimitedRoomCapacityAdapter },
+    // Feature 015 (T037): ROOM_CAPACITY_PORT is provided by the imported BillingModule
+    // (bound to RoomCapacityAdapter) — no local binding. UnlimitedRoomCapacityAdapter
+    // stays as the documented no-plan fallback the billing adapter delegates to.
+    UnlimitedRoomCapacityAdapter,
     // The gateway IS the default realtime adapter (push-only). It self-disables
     // when LOBBY_REALTIME_ENABLED=false (disconnects sockets); the REST plane
     // stays authoritative. Tests override LOBBY_REALTIME_PORT with a recording

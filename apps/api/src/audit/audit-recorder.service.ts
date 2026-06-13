@@ -4,6 +4,7 @@ import {
   ADMIN_ACTIONS,
   ATTENDANCE_ACTIONS,
   AUDIT_SYSTEM_ACTIONS,
+  BILLING_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
@@ -53,6 +54,12 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // emission throws "Unknown audit action" at runtime, so the in-tx audit write
   // (and therefore the config write it guards) fails.
   ...ADMIN_ACTIONS,
+  // Feature 015 — billing & subscription actions (subscription.* / seat.* / addon.* /
+  // payment.* / period.*) emit through the unchanged recorder and are hash-chained by
+  // 009. WITHOUT this every billing.* emission throws "Unknown audit action" at runtime,
+  // so the in-tx audit write (and therefore the commercial write it guards) fails — the
+  // no-unaudited-path guarantee (FR-027/SC-010).
+  ...BILLING_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

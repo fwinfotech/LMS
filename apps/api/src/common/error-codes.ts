@@ -122,6 +122,14 @@ export const ERROR_CODES = [
   // Feature 014 — admin console (org settings, retention, legal hold, diagnostics).
   'RETENTION_OUT_OF_BOUNDS', // 400 — a retention value outside the per-class min…max bounds; nothing saved (FR-010)
   'LEGAL_HOLD_CONFLICT', // 409 — lifting an already-LIFTED hold (an invalid state transition, Article XII)
+  // Feature 015 — billing & subscriptions (contracts/errors.md).
+  'WEBHOOK_VALIDATION_FAILED', // 400 — bad signature OR malformed payload; rejected before billing logic (FR-019)
+  'PLAN_NOT_SELECTABLE', // 409 — a retired (isActive=false) plan was selected (FR-003)
+  'SEAT_FLOOR_BREACH', // 409 — a seat reduction/revocation below the active-member count; nothing changes (FR-010)
+  'INVALID_SUBSCRIPTION_STATE', // 409 — an action incompatible with the subscription's current state (Article XII)
+  'ADDON_STATE_CONFLICT', // 409 — an add-on transition rejected as a conflict (FR-011; default is idempotent)
+  'SEAT_GRANT_STATE_CONFLICT', // 409 — revoke/lift of a non-ACTIVE grant (invalid transition, Article XII)
+  'WEBHOOK_STALE_EVENT', // 409 — an event older than the last applied; newer state not overwritten (FR-020)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

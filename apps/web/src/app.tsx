@@ -25,6 +25,7 @@ import { MfaPage } from './pages/account/mfa';
 import { PrivacyPage } from './pages/account/privacy';
 import { MyAttendancePage } from './pages/attendance/me';
 import { CertificateVerifyPage } from './pages/attendance/verify';
+import { BillingPage } from './pages/billing';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -76,6 +77,7 @@ export function App() {
             element={<MyAttendancePage />}
           />
           <Route path="/verify/certificates/:token" element={<CertificateVerifyPage />} />
+          <Route path="/billing" element={<BillingPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

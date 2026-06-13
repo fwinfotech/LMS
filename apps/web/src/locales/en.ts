@@ -979,4 +979,53 @@ export const en = {
       statusLabel: 'Status',
     },
   },
+  billing: {
+    title: 'Billing & subscription',
+    signInRequired: 'Sign in to manage billing.',
+    loading: 'Loading…',
+    error: 'Something went wrong. Please try again.',
+    status: {
+      heading: 'Subscription status',
+      plan: 'Plan',
+      noPlan: 'No plan configured',
+      state: 'State',
+      seatAllowance: 'Seat allowance',
+    },
+    plan: {
+      heading: 'Plan management',
+      select: 'Select plan',
+      downgradeNotice:
+        'This plan is below your current usage ({{fields}}). New limits apply going forward; existing data is unchanged.',
+      free: { name: 'Free', desc: 'Starter plan for individuals.' },
+      teamStandard: { name: 'Team Standard', desc: 'For small teams.' },
+      therapyPro: { name: 'Therapy Pro', desc: 'For tele-therapy practices.' },
+      retired: { name: 'Retired plan' },
+    },
+    seats: {
+      heading: 'Seats',
+      base: '{{base}} base seats · {{members}} active members',
+      label: 'New base seat count',
+      save: 'Update seats',
+      invalid: 'Enter a seat count of 1 or more.',
+      floorBreach: 'Cannot reduce below the active member count. Free a seat first.',
+    },
+    addOns: {
+      heading: 'Add-ons',
+      enable: 'Enable',
+      disable: 'Disable',
+    },
+    addon: {
+      compliance: { name: 'Compliance pack', desc: 'Legal holds + compliance tooling.' },
+      recordingStorage: { name: 'Recording storage', desc: 'Extended recording/file storage.' },
+    },
+    invoices: {
+      heading: 'Invoices',
+      number: 'Invoice number',
+      total: 'Total',
+      gst: 'GST',
+      gstLine: 'GST {{rate}}% ({{amount}})',
+      issued: 'Issued',
+      none: 'No invoices yet.',
+    },
+  },
 } as const;

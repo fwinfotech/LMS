@@ -20,10 +20,8 @@ import {
   JOIN_CONSENT_GATE_PORT,
   AllowAllJoinConsentGateAdapter,
 } from './join-consent-gate.port.js';
-import {
-  MEDIA_CAPACITY_PORT,
-  UnlimitedMediaCapacityAdapter,
-} from './media-capacity.port.js';
+import { UnlimitedMediaCapacityAdapter } from './media-capacity.port.js';
+import { BillingModule } from '../billing/billing.module.js';
 import {
   MEDIA_SERVER_PORT,
   LocalLiveKitAdapter,
@@ -108,6 +106,12 @@ function realtimeProviders(): Provider[] {
     // binding to the attendance-owned PresenceSegmentAdapter (the real append-only segment
     // capture). The adapter reads only the global PRISMA, so there is no hard cycle.
     forwardRef(() => AttendanceModule),
+    // Feature 015 (T037) — MediaModule imports BillingModule to repoint the
+    // MEDIA_CAPACITY_PORT binding to the billing-owned MediaCapacityAdapter (the
+    // exporter-sub-module pattern; the MediaCapacityPort interface + the media join
+    // enforcement are UNCHANGED). BillingModule imports only Rbac/Auth/Audit, so this is
+    // acyclic. UnlimitedMediaCapacityAdapter stays as the documented no-plan fallback.
+    BillingModule,
   ],
   controllers: [
     MediaController,
@@ -125,7 +129,10 @@ function realtimeProviders(): Provider[] {
     ScreenShareRequestService,
     ScreenShareSpotlightService,
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
-    { provide: MEDIA_CAPACITY_PORT, useClass: UnlimitedMediaCapacityAdapter },
+    // Feature 015 (T037): MEDIA_CAPACITY_PORT is provided by the imported BillingModule
+    // (bound to MediaCapacityAdapter) — no local binding. UnlimitedMediaCapacityAdapter
+    // stays as the documented no-plan fallback the billing adapter delegates to.
+    UnlimitedMediaCapacityAdapter,
     { provide: TELEMETRY_PORT, useClass: LoggingTelemetryAdapter },
     // Feature 012 (T024) — the additive JOIN consent seam, repointed to the consent-owned
     // JoinConsentGateAdapter (real per-participant versioned consent). The no-policy path

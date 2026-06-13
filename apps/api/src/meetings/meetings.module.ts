@@ -17,15 +17,13 @@ import {
 } from './notification.port.js';
 import { OccurrencesController } from './occurrences.controller.js';
 import { OccurrencesService } from './occurrences.service.js';
-import {
-  PLAN_LIMITS_PORT,
-  UnlimitedPlanLimitsAdapter,
-} from './plan-limits.port.js';
+import { UnlimitedPlanLimitsAdapter } from './plan-limits.port.js';
 import { RecurrenceService } from './recurrence.service.js';
 import { ReminderSweeper } from './reminder.sweeper.js';
 import { RemindersController } from './reminders.controller.js';
 import { RemindersService } from './reminders.service.js';
 import { TemplatesModule } from '../templates/templates.module.js';
+import { BillingModule } from '../billing/billing.module.js';
 
 /**
  * T024 — MeetingsModule (feature 002). Controllers thin; request-scoped
@@ -43,9 +41,17 @@ import { TemplatesModule } from '../templates/templates.module.js';
  * the documented safe default (the resolver's null path returns PLAIN_ORG_DEFAULTS);
  * the binding simply no longer points at it. TemplatesModule imports only
  * Auth/Rbac/Audit, so this is acyclic.
+ *
+ * Feature 015 (T036) — the PLAN_LIMITS_PORT binding is repointed from 002's
+ * UnlimitedPlanLimitsAdapter to the billing-owned PlanLimitsAdapter by importing
+ * BillingModule (which exports the bound PLAN_LIMITS_PORT). The PlanLimitsPort
+ * interface + meetings.service.ts are UNCHANGED (it already calls getLimits() —
+ * the seam binding swaps only). UnlimitedPlanLimitsAdapter stays as the documented
+ * no-plan fallback the billing adapter delegates to. BillingModule imports only
+ * Rbac/Auth/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule, TemplatesModule],
+  imports: [RbacModule, AuthModule, TemplatesModule, BillingModule],
   controllers: [
     MeetingsController,
     OccurrencesController,
@@ -65,8 +71,11 @@ import { TemplatesModule } from '../templates/templates.module.js';
     CalendarService,
     MaterializationSweeper,
     ReminderSweeper,
-    { provide: PLAN_LIMITS_PORT, useClass: UnlimitedPlanLimitsAdapter },
     { provide: NOTIFICATION_PORT, useClass: LoggingNotificationAdapter },
+    // Feature 015 (T036): PLAN_LIMITS_PORT is provided by the imported BillingModule
+    // (bound to PlanLimitsAdapter) — no local binding. UnlimitedPlanLimitsAdapter stays
+    // in the codebase as the documented no-plan fallback the billing adapter delegates to.
+    UnlimitedPlanLimitsAdapter,
     // Feature 011 (T025): MEETING_TEMPLATE_PORT is provided by the imported
     // TemplatesModule (bound to MeetingTemplateResolver) — no local binding.
   ],

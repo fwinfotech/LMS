@@ -37,6 +37,7 @@ export {
 export {
   ADMIN_ACTIONS,
   ATTENDANCE_ACTIONS,
+  BILLING_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
@@ -49,6 +50,7 @@ export {
   TEMPLATE_ACTIONS,
   type AdminAction,
   type AttendanceAction,
+  type BillingAction,
   type BreakoutAction,
   type ChatAction,
   type ConsentAction,
@@ -60,6 +62,18 @@ export {
   type ScreenShareAction,
   type TemplateAction,
 } from './audit.js';
+export {
+  ENTITLEMENT_FEATURE_KEYS,
+  PAYMENT_EVENT_TYPES,
+  webhookEventSchema,
+  type EntitlementFeatureKey,
+  type OrgEntitlements,
+  type OrgNumericLimits,
+  type PaymentEventTypeValue,
+  type PlanEntitlements,
+  type SubscriptionStatusValue,
+  type WebhookEvent,
+} from './billing.js';
 export {
   MeetingTemplateConfigSchema,
   ResolvedSnapshotConfigSchema,

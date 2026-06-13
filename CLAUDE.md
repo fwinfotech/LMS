@@ -1,7 +1,7 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-specs/014-admin-console/plan.md
+specs/015-billing/plan.md
 <!-- SPECKIT END -->
 
 # VideoMeet — repo conventions (read me first)
