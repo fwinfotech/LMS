@@ -18,10 +18,38 @@ import {
   COMMUNICATION_PREFERENCE_PORT,
   type CommunicationPreferencePort,
 } from './ports/communication-preference.port.js';
+import type { NotificationBranding } from './ports/notification-branding.port.js';
 import {
   RECIPIENT_LOCALE_PORT,
   type RecipientLocalePort,
 } from './ports/recipient-locale.port.js';
+
+/**
+ * Feature 017 (R13) — wrap the rendered body in the org's brand shell. The plain shell
+ * (no brand fields) returns the body unchanged so 016's existing render is unaffected.
+ * White-label removes the VideoMeet footer mark where licensed; the brand footer is
+ * appended when configured. A logo line + a brand color marker are prepended when set.
+ */
+export function applyBrandShell(body: string, branding: NotificationBranding): string {
+  const parts: string[] = [];
+  if (branding.logoUrl !== undefined && branding.logoUrl !== '') {
+    parts.push(`[logo:${branding.logoUrl}]`);
+  }
+  if (branding.organizationName !== '') {
+    parts.push(branding.organizationName);
+  }
+  const header = parts.length > 0 ? `${parts.join(' ')}\n\n` : '';
+  const footerLines: string[] = [];
+  if (branding.footerText !== undefined && branding.footerText !== '') {
+    footerLines.push(branding.footerText);
+  }
+  // The default VideoMeet mark is appended UNLESS white-label is in effect (FR-015).
+  if (branding.whiteLabel !== true) {
+    footerLines.push('Powered by VideoMeet');
+  }
+  const footer = footerLines.length > 0 ? `\n\n${footerLines.join('\n')}` : '';
+  return `${header}${body}${footer}`;
+}
 
 /** One concrete recipient resolved by an adapter (the address is used transiently). */
 export interface DeliveryRecipient {
@@ -205,9 +233,11 @@ export class NotificationDeliveryService {
     }
 
     // NO-LIVE-SEND: the dev mailbox captures metadata; nothing is transmitted.
+    // Feature 017 (T046) — render the org's brand fields into the email-shell body
+    // (logo/colors/footer) when branding is configured; the plain shell otherwise.
     await this.email.sendRendered(recipient.email, {
       subject: rendered.subject,
-      body: rendered.body,
+      body: applyBrandShell(rendered.body, rendered.branding),
       locale: rendered.locale,
     });
 

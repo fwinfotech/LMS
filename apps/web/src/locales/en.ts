@@ -233,6 +233,9 @@ export const en = {
     hostContinue: 'Continue as practitioner',
     hostReady: 'You are ready to host this session.',
   },
+  branding: {
+    logoAlt: '{{org}} logo',
+  },
   meetings: {
     title: 'Meetings',
     navLabel: 'Meetings navigation',

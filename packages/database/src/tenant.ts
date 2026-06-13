@@ -106,6 +106,14 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // public webhook reconciles by providerMessageId → row → its org (never cross-tenant).
   'NotificationTemplate',
   'NotificationLog',
+  // Feature 017 — branding & white-labeling (Article VII). Both models are
+  // organizationId-scoped so every authenticated admin read/write goes through
+  // TenantPrismaService and another org is NOT_FOUND by construction. The PUBLIC
+  // serve/resolve paths (GET /branding/assets/:assetId, POST /branding/join/resolve)
+  // use the raw global client and resolve the org from the opaque asset id / join
+  // token (the 008/013 public-path split) — never from a client-supplied org id.
+  'BrandingSettings',
+  'BrandAsset',
   // `InvoiceLineItem` has NO organizationId (keyed by invoiceId) — it is written with
   // its Invoice in the issuing transaction and read via the Invoice relation, so it is
   // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).

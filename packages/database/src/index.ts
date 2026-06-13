@@ -263,6 +263,16 @@ export type {
   NotificationLog,
 } from './generated/prisma/client.js';
 
+// Feature 017 — branding & white-labeling.
+export {
+  BrandStarterTheme,
+  BrandAssetKind,
+} from './generated/prisma/client.js';
+export type {
+  BrandingSettings,
+  BrandAsset,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

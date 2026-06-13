@@ -96,7 +96,11 @@ export const SEED_PLANS: readonly PlanSeed[] = [
         fileMaxSizeBytes: 104857600,
         maxSeats: 100,
       },
-      features: ['recording', 'attendance_certificates'],
+      // Feature 017 — branding.whiteLabel is a higher-tier branding capability granted
+      // by this premium plan (free-form string keys; no 015 schema change). Base branding
+      // (logo/colors/etc.) is always available per plan and has NO entitlement key.
+      // branding.customDomain is RESERVED for V2 (custom-domain provisioning not built).
+      features: ['recording', 'attendance_certificates', 'branding.whiteLabel'],
     },
     isActive: true,
   },
@@ -117,6 +121,16 @@ export const SEED_ADD_ONS: readonly AddOnSeed[] = [
     description: 'billing.addon.recordingStorage.desc',
     priceMinor: 29900,
     entitlements: { limits: { fileMaxSizeBytes: 524288000 }, features: [] },
+    isActive: true,
+  },
+  {
+    // Feature 017 — the white-label add-on grants branding.whiteLabel to any plan
+    // (the reseller/premium capability). Read-only consumption by 017; 015 owns pricing.
+    key: 'white_label',
+    name: 'billing.addon.whiteLabel.name',
+    description: 'billing.addon.whiteLabel.desc',
+    priceMinor: 99900,
+    entitlements: { limits: {}, features: ['branding.whiteLabel'] },
     isActive: true,
   },
 ] as const;

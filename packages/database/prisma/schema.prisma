@@ -237,6 +237,9 @@ model Organization {
   // Feature 016 back-relations (additive) — notifications & reminders.
   notificationTemplates    NotificationTemplate[]
   notificationLogs         NotificationLog[]
+  // Feature 017 back-relations (additive) — branding & white-labeling.
+  brandingSettings         BrandingSettings? // 1:1 org branding record
+  brandAssets              BrandAsset[] // uploaded brand assets
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2898,4 +2901,66 @@ model NotificationLog {
   @@index([organizationId, kind, createdAt]) // admin log list (newest first, filter by kind)
   @@index([organizationId, status]) // filter by status (bounced/suppressed views)
   @@index([providerMessageId]) // webhook match by provider id (O(1))
+}
+
+// =============================================================================
+// Feature 017 — Branding & white-labeling (additive)
+// Source of truth: specs/017-branding/data-model.md
+// =============================================================================
+
+/// Feature 017 — the adopted per-vertical starter theme (research R10). Reuses the
+/// four product verticals (TemplateVertical) plus NONE (no starter / fully custom).
+enum BrandStarterTheme {
+  NONE // no starter adopted (raw palette / VideoMeet default)
+  CLINIC // THERAPY vertical
+  FIRM // LEGAL vertical
+  SCHOOL // EDUCATION vertical
+  STUDIO // FITNESS vertical
+}
+
+/// Feature 017 — brand asset role.
+enum BrandAssetKind {
+  LOGO
+  BACKGROUND
+}
+
+/// BrandingSettings — the single per-org branding record (FR-001). The applied
+/// theme + effective white-label are DERIVED on resolve (research R3/R4), never
+/// stored as truth. One row per org (the OrgMeetingDefaults/Subscription 1:1 shape).
+model BrandingSettings {
+  id                 String            @id @default(uuid())
+  organizationId     String            @unique // 1:1 with Organization; the tenant key
+  logoAssetId        String? // FK → BrandAsset.id (the current logo); null = no logo (safe default)
+  palette            Json // chosen brand colors (intent), sRGB hex; validated on write (R4)
+  roomNamePattern    String? // bounded {{token}} template (R11); null = safe default
+  emailBranding      Json // email-shell brand fields supplied to 016 (R13)
+  joinPageConfig     Json // branded join-page elements (R8); bounded/validated
+  starterTheme       BrandStarterTheme @default(NONE) // adopted per-vertical starter (R10)
+  whiteLabel         Boolean           @default(false) // INTENT flag (R3); effective = whiteLabel && isEntitled
+  updatedByAccountId String? // provenance (last configurer)
+  version            Int               @default(1) // optimistic/audit version; bumped on each save
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  logo         BrandAsset?  @relation("BrandingLogo", fields: [logoAssetId], references: [id])
+}
+
+/// BrandAsset — an uploaded brand asset (logo + future imagery) (FR-003). Bytes
+/// live in object storage via BrandAssetStoragePort (R6); the row holds only the
+/// storage key + metadata. Never committed; tenant-scoped on access.
+model BrandAsset {
+  id                  String         @id @default(uuid()) // opaque; the public serve path resolves org from this id (R7)
+  organizationId      String // tenant key
+  storageKey          String // org-namespaced: org/<organizationId>/branding/<assetId>
+  contentType         String // one of the allowed web-safe image types (R16)
+  sizeBytes           Int // stored size; <= BRAND_ASSET_MAX_SIZE_BYTES
+  kind                BrandAssetKind @default(LOGO) // LOGO | BACKGROUND
+  uploadedByAccountId String? // provenance
+  createdAt           DateTime       @default(now())
+
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brandingLogos BrandingSettings[] @relation("BrandingLogo")
+
+  @@index([organizationId])
 }

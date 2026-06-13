@@ -80,6 +80,15 @@ export class CertificateDto {
     description: 'a dependency-free QR SVG of verifyUrl; present only for newly created',
   })
   qrSvg!: string | null;
+
+  // Feature 017 (T049) — the org's certificate branding, supplied by 017 via the
+  // CERTIFICATE_BRANDING_PORT. The certificate identity/issuance/verification are
+  // UNCHANGED — these are presentation values only (safe default = org name, no logo).
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'the issuing org name (branding)' })
+  brandOrganizationName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'the org logo URL (branding)' })
+  brandLogoUrl?: string | null;
 }
 
 export class CertificateIssuanceResultDto {

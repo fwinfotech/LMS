@@ -5,6 +5,7 @@ import {
   ATTENDANCE_ACTIONS,
   AUDIT_SYSTEM_ACTIONS,
   BILLING_ACTIONS,
+  BRANDING_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
@@ -66,6 +67,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // throws "Unknown audit action" at runtime, so the in-tx audit write (and the config
   // write it guards) fails — the notable-send / no-unaudited-path guarantee.
   ...NOTIFICATION_ACTIONS,
+  // Feature 017 — branding config-write actions (branding.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every branding.* emission throws
+  // "Unknown audit action" at runtime, so the in-tx audit write (and the config write it
+  // guards) fails — the no-unaudited-path guarantee (FR-018).
+  ...BRANDING_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

@@ -520,3 +520,64 @@ export function testPlanCatalog(
     ...overrides,
   };
 }
+
+/** A contract-shaped BrandingSettingsDto for tests (feature 017). */
+export function testBrandingSettings(
+  overrides: Partial<components['schemas']['BrandingSettingsDto']> = {},
+): components['schemas']['BrandingSettingsDto'] {
+  return {
+    source: 'DEFAULT',
+    logo: null,
+    palette: { primary: '#1f5fbf', accent: '#1f5fbf', surface: '#ffffff' },
+    roomNamePattern: null,
+    emailBranding: {
+      brandName: '',
+      footerText: '',
+      logoPlacement: 'left',
+      useThemeColors: false,
+    },
+    joinPageConfig: { headline: '', subtext: '', showLogo: true },
+    starterTheme: 'NONE',
+    whiteLabel: false,
+    effectiveWhiteLabel: false,
+    appliedTheme: {
+      tokens: {
+        primary: '#1f5fbf',
+        onPrimary: '#ffffff',
+        surface: '#ffffff',
+        onSurface: '#1a1a1a',
+        accent: '#1f5fbf',
+        onAccent: '#ffffff',
+        focus: '#1f5fbf',
+      },
+      adjustments: [],
+    },
+    version: 1,
+    updatedByAccountId: null,
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped BrandingPreviewResultDto for tests (feature 017). */
+export function testBrandingPreview(
+  overrides: Partial<components['schemas']['BrandingPreviewResultDto']> = {},
+): components['schemas']['BrandingPreviewResultDto'] {
+  return {
+    appliedTheme: {
+      tokens: {
+        primary: '#1f5fbf',
+        onPrimary: '#ffffff',
+        surface: '#ffffff',
+        onSurface: '#1a1a1a',
+        accent: '#1f5fbf',
+        onAccent: '#ffffff',
+        focus: '#1f5fbf',
+      },
+      adjustments: [],
+    },
+    safe: true,
+    unsafeToken: null,
+    ...overrides,
+  };
+}

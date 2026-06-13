@@ -88,6 +88,13 @@ export const en = {
     TOKEN_ALREADY_USED: 'This link has already been used.',
     TOKEN_EXPIRED: 'This link has expired.',
     PERMISSION_DENIED: 'You are not permitted to do this.',
+    BRANDING_PALETTE_UNSAFE:
+      'This palette cannot meet accessibility contrast — adjust the colors and try again.',
+    BRANDING_PATTERN_INVALID: 'The room name pattern uses an unsupported token.',
+    BRAND_ASSET_TYPE_NOT_ALLOWED:
+      'That file type is not allowed — use PNG, JPEG, or SVG.',
+    BRAND_ASSET_TOO_LARGE: 'That file is too large — the limit is 2 MiB.',
+    BRANDING_NOT_ENTITLED: 'White-label is not included in your plan.',
     MFA_ENROLLMENT_REQUIRED:
       'Enroll in two-factor authentication before performing privileged actions.',
     MFA_REQUIRED_FOR_ROLE:
@@ -1042,6 +1049,97 @@ export const en = {
   branding: {
     title: 'Branding',
     placeholder: 'Branding settings will be available when the branding feature ships.',
+    intro:
+      'Customize your organization’s logo, theme colors, join page, and email branding. Contrast is always kept accessible (WCAG 2.2 AA) regardless of the colors you choose.',
+    loading: 'Loading branding settings…',
+    readOnly: 'Read-only — you do not have permission to change branding.',
+    saved: 'Branding saved and recorded in the audit log.',
+    save: 'Save branding',
+    source: {
+      label: 'Source',
+      DEFAULT: 'Safe platform default (no custom branding yet)',
+      ORG: 'Your organization’s branding',
+    },
+    logo: {
+      title: 'Logo',
+      current: 'Current logo',
+      none: 'No logo uploaded yet.',
+      upload: 'Upload a logo',
+      uploading: 'Uploading…',
+      remove: 'Remove logo',
+      hint: 'PNG, JPEG, or SVG up to 2 MiB. SVGs are sanitized before display.',
+    },
+    palette: {
+      title: 'Theme colors',
+      primary: 'Primary color',
+      accent: 'Accent color',
+      surface: 'Page background',
+      hexInvalid: 'Enter a valid color, e.g. #1f5fbf.',
+    },
+    starter: {
+      title: 'Starter theme',
+      hint: 'Adopt an accessible per-vertical starter, then customize.',
+      NONE: 'None (custom)',
+      CLINIC: 'Clinic (tele-therapy)',
+      FIRM: 'Firm (tele-law)',
+      SCHOOL: 'School (education)',
+      STUDIO: 'Studio (fitness)',
+    },
+    roomName: {
+      title: 'Room name pattern',
+      label: 'Pattern',
+      hint: 'Use {{orgName}}, {{meetingTitle}}, {{hostName}}, {{date}}.',
+    },
+    email: {
+      title: 'Email branding',
+      brandName: 'Brand name',
+      footerText: 'Footer text',
+      logoPlacement: 'Logo placement',
+      placementLeft: 'Left',
+      placementCenter: 'Center',
+      useThemeColors: 'Use theme colors in emails',
+    },
+    joinPage: {
+      title: 'Join page',
+      headline: 'Headline',
+      subtext: 'Subtext',
+      showLogo: 'Show logo on the join page',
+    },
+    whiteLabel: {
+      title: 'White-label',
+      label: 'Remove platform branding (white-label)',
+      hint: 'White-label requires an entitled plan. Base branding is always available.',
+      notEntitled:
+        'White-label is not included in your plan — base branding was saved.',
+      effectiveOff:
+        'White-label is configured but not currently honored (entitlement inactive).',
+    },
+    preview: {
+      title: 'Live preview',
+      headingFallback: 'Your branded surface',
+      sampleButton: 'Primary action',
+      sampleLink: 'A themed link',
+      safe: 'This palette meets accessibility contrast.',
+      unsafe:
+        'This palette cannot be made accessible — saving is blocked until you adjust {{token}}.',
+    },
+    adjustments: {
+      title: 'Accessibility adjustments',
+      intro:
+        'To meet WCAG 2.2 AA contrast, the applied colors were adjusted from your chosen values:',
+      item: '{{token}}: {{from}} → {{to}} (contrast {{ratioBefore}} → {{ratioAfter}})',
+    },
+    errors: {
+      BRANDING_PALETTE_UNSAFE:
+        'This palette cannot meet accessibility contrast — adjust the colors and try again.',
+      BRANDING_PATTERN_INVALID:
+        'The room name pattern uses an unsupported token.',
+      BRAND_ASSET_TYPE_NOT_ALLOWED:
+        'That file type is not allowed — use PNG, JPEG, or SVG.',
+      BRAND_ASSET_TOO_LARGE: 'That file is too large — the limit is 2 MiB.',
+      BRANDING_NOT_ENTITLED:
+        'White-label is not included in your plan.',
+    },
   },
   notification: {
     templates: {

@@ -38,6 +38,7 @@ export {
   ADMIN_ACTIONS,
   ATTENDANCE_ACTIONS,
   BILLING_ACTIONS,
+  BRANDING_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
@@ -52,6 +53,7 @@ export {
   type AdminAction,
   type AttendanceAction,
   type BillingAction,
+  type BrandingAction,
   type BreakoutAction,
   type ChatAction,
   type ConsentAction,
@@ -108,6 +110,22 @@ export {
   passwordPolicySchema,
   type PasswordPolicyViolation,
 } from './password-policy.js';
+export {
+  contrastRatio,
+  deriveAppliedTheme,
+  normalizeHex,
+  type AppliedTheme,
+  type BrandPalette,
+  type StarterThemeKey,
+  type ThemeAdjustment,
+  type ThemeTokens,
+} from './theme-engine.js';
+export {
+  STARTER_THEMES,
+  starterThemeFor,
+  type StarterTheme,
+  type StarterThemeLayout,
+} from './starter-themes.js';
 export {
   ACCOUNT_CHAIN_KEY,
   AUDIT_CHAIN_GENESIS,

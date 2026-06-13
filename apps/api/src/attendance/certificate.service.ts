@@ -13,6 +13,11 @@ import {
   CERTIFICATE_NOTIFICATION_PORT,
   type CertificateNotificationPort,
 } from './certificate-notification.port.js';
+import {
+  CERTIFICATE_BRANDING_PORT,
+  type CertificateBranding,
+  type CertificateBrandingPort,
+} from './certificate-branding.port.js';
 import { qrSvg } from './certificate-qr.js';
 import type {
   CertificateDto,
@@ -44,6 +49,8 @@ export class CertificateService {
     private readonly audit: AuditRecorder,
     @Inject(CERTIFICATE_NOTIFICATION_PORT)
     private readonly certificateNotifications: CertificateNotificationPort,
+    @Inject(CERTIFICATE_BRANDING_PORT)
+    private readonly certificateBranding: CertificateBrandingPort,
   ) {}
 
   /** Issue certificates for all effective-PRESENT subjects of a session (idempotent). */
@@ -165,7 +172,17 @@ export class CertificateService {
       });
     }
 
-    return { mediaSessionId: session.id, issued, created, skippedNotPresent, items };
+    const branding = await this.certificateBranding.resolve({
+      organizationId: session.organizationId,
+    });
+    const brandedItems = items.map((item) => stampBranding(item, branding));
+    return {
+      mediaSessionId: session.id,
+      issued,
+      created,
+      skippedNotPresent,
+      items: brandedItems,
+    };
   }
 
   /** List a session's / meeting's certificates (read; tenant + host own-scope upstream). */
@@ -192,7 +209,13 @@ export class CertificateService {
       ...(input.cursor !== undefined ? { cursor: { id: input.cursor }, skip: 1 } : {}),
     });
     const page = buildPage(rows, limit, (row) => toCertificateDto(row));
-    return { items: page.items, nextCursor: page.nextCursor };
+    const branding = await this.certificateBranding.resolve({
+      organizationId: input.organizationId,
+    });
+    return {
+      items: page.items.map((item) => stampBranding(item, branding)),
+      nextCursor: page.nextCursor,
+    };
   }
 
   /** Revoke a certificate (idempotent no-op if already revoked); attributed + audited. */
@@ -252,4 +275,20 @@ export class CertificateService {
 
 function notFound(): AppException {
   return new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Certificate not found');
+}
+
+/**
+ * Feature 017 (T049) — stamp the org's certificate branding (name + logo) onto a
+ * certificate presentation DTO. The certificate identity/verification fields are
+ * untouched; these are presentation values only (safe default = org name, no logo).
+ */
+function stampBranding(
+  item: CertificateDto,
+  branding: CertificateBranding,
+): CertificateDto {
+  return {
+    ...item,
+    brandOrganizationName: branding.organizationName,
+    brandLogoUrl: branding.logoUrl,
+  };
 }
