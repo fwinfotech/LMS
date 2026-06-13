@@ -108,6 +108,16 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // Auditor (read-only). Host own-scope is a service-layer gate, not a guard cell.
   'attendance:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
   'attendance:manage': ['OWNER', 'ADMIN', 'HOST'],
+  // Feature 014 — admin console (org settings, retention, legal hold, diagnostics).
+  // retention:read / diagnostics:read / compliance:read are READS mapped to the
+  // compliance roles (mirrors audit:read); the AUDITOR holds them read-only.
+  // retention:manage / legalhold:manage are Owner/Admin-only mutating + privileged
+  // (MFA-gated, like consent:manage) — NOT the Auditor (read-only, SC-012).
+  'retention:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'retention:manage': ['OWNER', 'ADMIN'],
+  'legalhold:manage': ['OWNER', 'ADMIN'],
+  'diagnostics:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'compliance:read': ['OWNER', 'ADMIN', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -477,5 +487,58 @@ describe('Attendance permissions (feature 013, contracts/README.md)', () => {
   it('attendance:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the lobby:admit precedent)', () => {
     expect(MUTATING_PERMISSIONS.has('attendance:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('attendance:manage')).toBe(false);
+  });
+});
+
+describe('Admin-console permissions (feature 014, contracts/README.md)', () => {
+  it('the five admin permissions are present in PERMISSIONS', () => {
+    for (const p of [
+      'retention:read',
+      'retention:manage',
+      'legalhold:manage',
+      'diagnostics:read',
+      'compliance:read',
+    ] as const) {
+      expect(PERMISSIONS).toContain(p);
+    }
+  });
+
+  it('the three READ permissions are held by {OWNER, ADMIN, AUDITOR} — default-deny', () => {
+    for (const p of ['retention:read', 'diagnostics:read', 'compliance:read'] as const) {
+      for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+        expect(roleHasPermission(role, p)).toBe(true);
+      }
+      for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+        expect(roleHasPermission(role, p)).toBe(false);
+      }
+    }
+  });
+
+  it('the three READ permissions are absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-012)', () => {
+    for (const p of ['retention:read', 'diagnostics:read', 'compliance:read'] as const) {
+      expect(MUTATING_PERMISSIONS.has(p)).toBe(false);
+      expect(PRIVILEGED_PERMISSIONS.has(p)).toBe(false);
+    }
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('retention:manage + legalhold:manage are held by {OWNER, ADMIN} only — NOT Auditor/Host', () => {
+    for (const p of ['retention:manage', 'legalhold:manage'] as const) {
+      for (const role of ['OWNER', 'ADMIN'] as const) {
+        expect(roleHasPermission(role, p)).toBe(true);
+      }
+      for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+        expect(roleHasPermission(role, p)).toBe(false);
+      }
+    }
+  });
+
+  it('retention:manage + legalhold:manage are MUTATING + PRIVILEGED (Owner/Admin org mutation, MFA-gated)', () => {
+    for (const p of ['retention:manage', 'legalhold:manage'] as const) {
+      expect(MUTATING_PERMISSIONS.has(p)).toBe(true);
+      expect(PRIVILEGED_PERMISSIONS.has(p)).toBe(true);
+    }
   });
 });

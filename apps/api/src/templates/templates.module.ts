@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AdminDefaultsModule } from '../admin/admin-defaults.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
@@ -62,7 +63,18 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
   // ATTENDANCE_VERDICT_PORT binding to the attendance-owned AttendanceVerdictAdapter (the
   // same consuming-imports-owner direction; AttendanceModule does NOT import TemplatesModule —
   // the adapter reads via the raw PRISMA, no cycle). required-steps.service.ts is UNCHANGED.
-  imports: [AuthModule, RbacModule, AuditModule, ConsentModule, AttendanceModule],
+  // Feature 014 (T020) — TemplatesModule imports AdminDefaultsModule to repoint the
+  // MeetingTemplateResolver's base to ORG_DEFAULTS_PORT (the org-default precedence
+  // bottom layer; the MeetingTemplatePort interface is UNCHANGED). AdminDefaultsModule
+  // imports only Rbac/Audit (never TemplatesModule), so this is acyclic.
+  imports: [
+    AuthModule,
+    RbacModule,
+    AuditModule,
+    ConsentModule,
+    AttendanceModule,
+    AdminDefaultsModule,
+  ],
   controllers: [TemplatesAdminController, RequiredStepsController],
   providers: [
     // The real 002 port + the post-create selection bridge.

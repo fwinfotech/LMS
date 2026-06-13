@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import {
+  ADMIN_ACTIONS,
   ATTENDANCE_ACTIONS,
   AUDIT_SYSTEM_ACTIONS,
   BREAKOUT_ACTIONS,
@@ -47,6 +48,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // and are hash-chained by 009 (T002). WITHOUT this every attendance.* emission throws
   // "Unknown audit action" at runtime.
   ...ATTENDANCE_ACTIONS,
+  // Feature 014 — admin-console config-write actions (admin.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every admin.*
+  // emission throws "Unknown audit action" at runtime, so the in-tx audit write
+  // (and therefore the config write it guards) fails.
+  ...ADMIN_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

@@ -61,6 +61,21 @@ export function AdminNav() {
           <Link to="/settings/auto-admit">{t('nav.autoAdmit')}</Link>
         </li>
         <li>
+          <Link to="/settings/meeting-defaults">{t('nav.meetingDefaults')}</Link>
+        </li>
+        <li>
+          <Link to="/settings/retention">{t('nav.retention')}</Link>
+        </li>
+        <li>
+          <Link to="/settings/legal-holds">{t('nav.legalHolds')}</Link>
+        </li>
+        <li>
+          <Link to="/compliance">{t('nav.compliance')}</Link>
+        </li>
+        <li>
+          <Link to="/diagnostics">{t('nav.diagnostics')}</Link>
+        </li>
+        <li>
           <Link to="/audit">{t('nav.audit')}</Link>
         </li>
         <li>
@@ -68,6 +83,12 @@ export function AdminNav() {
         </li>
         <li>
           <Link to="/audit/evidence-pack">{t('nav.auditPack')}</Link>
+        </li>
+        <li>
+          <Link to="/billing">{t('nav.billing')}</Link>
+        </li>
+        <li>
+          <Link to="/branding">{t('nav.branding')}</Link>
         </li>
       </ul>
     </nav>

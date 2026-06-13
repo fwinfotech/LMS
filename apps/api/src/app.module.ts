@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { correlationId } from '@repo/shared';
 import { AccountsModule } from './accounts/accounts.module.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -141,6 +142,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 013 — attendance & participation tracking. Owns attendance/certificates;
     // fills the 004 presence-segment seam + the 011 attendance/certificate verdict seam.
     AttendanceModule,
+    // Feature 014 — admin console. Owns org meeting defaults + per-data-class retention
+    // value + legal-hold state + support diagnostics + the dashboard/health/compliance
+    // checklist; fills the five retention seams (006/008/010/013/009) with org-backed
+    // adapters + the org-default precedence bottom layer (011's resolver base).
+    AdminModule,
     HealthModule,
   ],
   providers: [

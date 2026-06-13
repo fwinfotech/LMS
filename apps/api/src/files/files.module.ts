@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminRetentionModule } from '../admin/admin-retention.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
@@ -14,10 +15,6 @@ import {
   FILE_PLAN_LIMITS_PORT,
   DefaultFilePlanLimitsAdapter,
 } from './file-plan-limits.port.js';
-import {
-  FILE_RETENTION_POLICY_PORT,
-  DefaultFileRetentionPolicyAdapter,
-} from './file-retention-policy.port.js';
 import {
   MALWARE_SCAN_PORT,
   PassThroughMalwareScanAdapter,
@@ -52,7 +49,10 @@ import { FileConsentGateAdapter } from '../consent/file-consent-gate.adapter.js'
   // Feature 012 (T050) — FilesModule imports ConsentModule to repoint the CONSENT_GATE_PORT
   // binding to the consent-owned FileConsentGateAdapter (the FILE_LINK_PORT precedent; the
   // interface + files.service.ts are UNCHANGED). ConsentModule imports no consumer (acyclic).
-  imports: [AuthModule, RbacModule, AuditModule, ConsentModule],
+  // Feature 014 (T029) — FilesModule imports AdminRetentionModule to repoint the
+  // FILE_RETENTION_POLICY_PORT binding to the org-backed FileRetentionAdapter (the
+  // useExisting/cross-module pattern; the interface + the sweeper are UNCHANGED).
+  imports: [AuthModule, RbacModule, AuditModule, ConsentModule, AdminRetentionModule],
   controllers: [
     FilesController,
     FilesAccessController,
@@ -74,7 +74,8 @@ import { FileConsentGateAdapter } from '../consent/file-consent-gate.adapter.js'
     // no-policy path stays ALLOWED. PermissiveConsentGateAdapter is the documented fallback.
     { provide: CONSENT_GATE_PORT, useExisting: FileConsentGateAdapter },
     PermissiveConsentGateAdapter,
-    { provide: FILE_RETENTION_POLICY_PORT, useClass: DefaultFileRetentionPolicyAdapter },
+    // FILE_RETENTION_POLICY_PORT is now bound to the org-backed FileRetentionAdapter
+    // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement.
     { provide: FILE_PLAN_LIMITS_PORT, useClass: DefaultFilePlanLimitsAdapter },
   ],
   exports: [FilesFileLinkAdapter, FilesAccessAuthorizer],

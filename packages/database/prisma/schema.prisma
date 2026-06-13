@@ -224,6 +224,10 @@ model Organization {
   attendanceRecords        AttendanceRecord[]
   certificates             Certificate[]
   attendanceExports        AttendanceExport[]
+  // Feature 014 back-relations (additive) — admin console org-administration.
+  orgMeetingDefaults       OrgMeetingDefaults? // 1:1 org defaults (bottom of precedence)
+  retentionPolicies        RetentionPolicy[] // per-data-class retention values
+  legalHolds               LegalHold[] // legal-hold administration state
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2354,4 +2358,122 @@ model AttendanceExport {
 
   @@index([organizationId, createdAt(sort: Desc)]) // the export history
   @@index([organizationId, meetingId])
+}
+
+// ============================================================================
+// Feature 014 — admin console (org settings, retention, legal hold)
+// Additive ONLY — no existing model/column is rewritten. The `legalHold` Boolean
+// columns the legal-hold administration flips already exist on ChatMessage,
+// Recording, and File; the five retention ports keep their FROZEN interfaces (014
+// swaps the *binding* to org-backed adapters, not the schema). All three models are
+// org-scoped (an organizationId FK + a @@unique/@@index leading with it),
+// participating in the TenantPrismaService tenant boundary (Article VII).
+// ============================================================================
+
+/// The five data classes with an organization-configurable retention value (FR-007, Article IX).
+enum RetentionDataClass {
+  CHAT
+  RECORDING
+  FILE
+  ATTENDANCE
+  AUDIT_LOG
+}
+
+/// How a retention value is expressed (FR-009). DAYS = a bounded window; RETAIN = keep
+/// indefinitely (the audit-log default — evidence of last resort).
+enum RetentionMode {
+  DAYS
+  RETAIN
+}
+
+/// What a legal hold is scoped to (FR-012). SESSION covers a meeting/session's chat +
+/// recordings + attendance; FILE covers a single file (files are not session-bound).
+enum LegalHoldScopeType {
+  SESSION
+  FILE
+}
+
+/// A legal hold's lifecycle (FR-014). ACTIVE suppresses deletion; LIFTED resumes retention.
+enum LegalHoldStatus {
+  ACTIVE
+  LIFTED
+}
+
+/// OrgMeetingDefaults — the org's default meeting settings a new meeting INHERITS when
+/// no template default (011) or per-meeting override (002) sets a higher-precedence
+/// value (the bottom of `per-meeting > template > org default`). One row per org (1:1).
+/// Owned here; read by 011's MeetingTemplateResolver via the OrgDefaultsPort seam.
+/// Vertical-aware in PRESENTATION only — the stored model is shared (FR-001…FR-006).
+model OrgMeetingDefaults {
+  id             String @id @default(uuid())
+  organizationId String @unique // 1:1 with Organization; tenant boundary (FR-001)
+
+  // The supported meeting defaults (mirror Meeting's columns + the template config slices).
+  admissionPolicy        String  @default("WAITING_ROOM") // safe baseline (Article I); "WAITING_ROOM" | "OPEN"
+  recordingDefault       Boolean @default(false) // safe baseline: recording OFF (Article I)
+  layoutMode             String  @default("DEFAULT")
+  chatEnabled            Boolean @default(true)
+  screenSharePolicy      String  @default("HOST_ONLY") // "HOST_ONLY" | "EVERYONE" (safe baseline: host-only)
+  reminderOffsetsMinutes Int[]   @default([]) // empty = use org/env reminder default (002)
+
+  updatedByAccountId String // the Admin who last changed it (audit/explainability)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+/// RetentionPolicy — the org's retention value for one data class. One row per
+/// (organizationId, dataClass). Owned here; READ by each data-class feature's deletion
+/// sweep through its EXISTING, UNCHANGED retention port (014's adapter resolves the
+/// row). The VALUE, not the enforcement — sweeps stay owned by 006/008/010/013 (Article
+/// X) (FR-007…FR-011).
+model RetentionPolicy {
+  id             String             @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  dataClass      RetentionDataClass // CHAT | RECORDING | FILE | ATTENDANCE | AUDIT_LOG
+
+  mode          RetentionMode @default(DAYS) // DAYS for chat/recording/file/attendance; RETAIN default for audit log
+  retentionDays Int? // the window in days when mode = DAYS; null when RETAIN
+
+  updatedByAccountId String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, dataClass]) // one policy per class per org (deterministic; last-write-wins, FR-031)
+  @@index([organizationId])
+}
+
+/// LegalHold — the state that SUPPRESSES retention deletion for held data, with
+/// place/lift administration (actor, time, reason). Owned here; HONORED by each
+/// data-class sweep (chat/recording/file via the per-row `legalHold` column 014 flips;
+/// attendance via its never-due default; audit log append-only). Hold WINS over
+/// retention while active (FR-012…FR-015).
+model LegalHold {
+  id             String             @id @default(uuid())
+  organizationId String // tenant boundary (FR-012)
+  dataClass      RetentionDataClass // the class this hold applies to
+  scopeType      LegalHoldScopeType // SESSION (meeting/session) | FILE
+  scopeId        String // the meetingId/mediaSessionId (SESSION) or fileId (FILE)
+
+  status            LegalHoldStatus @default(ACTIVE)
+  reason            String? // PII-light free text (why preserved) — audited, never blocks
+  placedByAccountId String
+  placedAt          DateTime        @default(now())
+  liftedByAccountId String? // null while ACTIVE
+  liftedAt          DateTime?
+  correlationId     String // the place/lift correlation id (Article XIII)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // One ACTIVE hold per (org, class, scope) — re-placing is idempotent; a lifted hold can be re-placed (new row).
+  @@unique([organizationId, dataClass, scopeType, scopeId, status])
+  @@index([organizationId, dataClass, status])
+  @@index([organizationId, scopeType, scopeId])
 }

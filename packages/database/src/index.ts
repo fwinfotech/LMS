@@ -217,6 +217,19 @@ export type {
   AttendanceExport,
 } from './generated/prisma/client.js';
 
+// Feature 014 — admin console (org settings, retention, legal hold).
+export {
+  RetentionDataClass,
+  RetentionMode,
+  LegalHoldScopeType,
+  LegalHoldStatus,
+} from './generated/prisma/client.js';
+export type {
+  OrgMeetingDefaults,
+  RetentionPolicy,
+  LegalHold,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

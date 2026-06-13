@@ -419,6 +419,26 @@ export const ATTENDANCE_ACTIONS = [
 
 export type AttendanceAction = (typeof ATTENDANCE_ACTIONS)[number];
 
+/**
+ * Feature 014 — admin console (data-model.md §7). The four owned config-write
+ * actions: an org-defaults change, a per-data-class retention-value change, and the
+ * place/lift of a legal hold. Mirrors the TEMPLATE_ACTIONS / CONSENT_ACTIONS blocks:
+ * the typed constructors (api/src/admin/admin-events.ts) carry FACTS / ids /
+ * before-after (changed fields only) — NEVER a config body's secrets (FR-028). Every
+ * admin.* event flows through the UNCHANGED AuditRecorder (the live 009 hash-chained
+ * store) in the SAME transaction as the config write — no parallel store, no unaudited
+ * path. The API recorder's runtime allowlist must include these (see
+ * audit-recorder.service.ts) or the in-tx audit write throws "Unknown audit action".
+ */
+export const ADMIN_ACTIONS = [
+  'admin.org_defaults.updated',
+  'admin.retention.updated',
+  'admin.legal_hold.placed',
+  'admin.legal_hold.lifted',
+] as const;
+
+export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -448,6 +468,7 @@ export interface AuditEventInput {
     | TemplateAction
     | ConsentAction
     | AttendanceAction
+    | AdminAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

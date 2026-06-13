@@ -24,6 +24,13 @@ import { ConsentPolicyEditorPage } from './pages/consent/editor';
 import { ConsentAcceptancesPage } from './pages/consent/acceptances';
 import { AttendanceReportPage } from './pages/attendance/report';
 import { AttendanceCertificatesPage } from './pages/attendance/certificates';
+import { MeetingDefaultsPage } from './pages/settings/meeting-defaults';
+import { RetentionPage } from './pages/settings/retention';
+import { LegalHoldsPage } from './pages/settings/legal-holds';
+import { DiagnosticsPage } from './pages/diagnostics';
+import { CompliancePage } from './pages/compliance';
+import { BillingPage } from './pages/billing';
+import { BrandingPage } from './pages/branding';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +57,13 @@ export function App() {
           />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/auto-admit" element={<AutoAdmitPage />} />
+          <Route path="/settings/meeting-defaults" element={<MeetingDefaultsPage />} />
+          <Route path="/settings/retention" element={<RetentionPage />} />
+          <Route path="/settings/legal-holds" element={<LegalHoldsPage />} />
+          <Route path="/diagnostics" element={<DiagnosticsPage />} />
+          <Route path="/compliance" element={<CompliancePage />} />
+          <Route path="/billing" element={<BillingPage />} />
+          <Route path="/branding" element={<BrandingPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/audit/timeline" element={<AuditTimelinePage />} />
           <Route path="/audit/evidence-pack" element={<AuditEvidencePackPage />} />
