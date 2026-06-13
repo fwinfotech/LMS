@@ -74,6 +74,12 @@ export const PERMISSIONS = [
   // Feature 013 — attendance & participation tracking (contracts/README.md).
   'attendance:read', // report / export / certificate list — Owner/Admin/Auditor + Host own-scope; non-mutating
   'attendance:manage', // finalize / override / issue / revoke — Owner/Admin + Host own-scope; mutating (NOT privileged: Host holds it own-scope, the lobby:admit precedent)
+  // Feature 014 — admin console (org settings, retention, legal hold, diagnostics).
+  'retention:read', // retention GET + legal-hold list — Owner/Admin/Auditor; non-mutating
+  'retention:manage', // retention PUT — Owner/Admin only; mutating + privileged (MFA-gated)
+  'legalhold:manage', // legal-hold place/lift — Owner/Admin only; mutating + privileged (MFA-gated)
+  'diagnostics:read', // support diagnostics (health + redacted timeline) — Owner/Admin/Auditor; non-mutating
+  'compliance:read', // org health score + compliance checklist — Owner/Admin/Auditor; non-mutating
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -127,6 +133,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'consent:manage',
     'attendance:read',
     'attendance:manage',
+    // Feature 014 — admin console: the three reads + the two mutating ones (Owner).
+    'retention:read',
+    'retention:manage',
+    'legalhold:manage',
+    'diagnostics:read',
+    'compliance:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -164,6 +176,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'consent:manage',
     'attendance:read',
     'attendance:manage',
+    // Feature 014 — admin console: the three reads + the two mutating ones (Admin).
+    'retention:read',
+    'retention:manage',
+    'legalhold:manage',
+    'diagnostics:read',
+    'compliance:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -237,6 +255,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // read-only invariant). The AUDITOR does NOT hold attendance:manage (finalize /
     // override / issue / revoke are Owner/Admin + Host own-scope only — SC-006/SC-014).
     'attendance:read',
+    // Feature 014 — admin console: the AUDITOR holds the three READ permissions only
+    // (retention:read / diagnostics:read / compliance:read), read-only — NOT
+    // retention:manage / legalhold:manage (Owner/Admin-only mutating + privileged, SC-012).
+    'retention:read',
+    'diagnostics:read',
+    'compliance:read',
   ]),
 };
 
@@ -278,6 +302,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // NOT privileged (no MFA step-up): the Host holds it own-scope, the lobby:admit
   // precedent. attendance:read is intentionally ABSENT (the Auditor read-only invariant).
   'attendance:manage',
+  // Feature 014 — admin console: setting a retention value / placing-lifting a legal
+  // hold mutates org compliance posture. retention:read / diagnostics:read /
+  // compliance:read are intentionally ABSENT (the Auditor read-only invariant, SC-012).
+  'retention:manage',
+  'legalhold:manage',
 ]);
 
 /**
@@ -306,6 +335,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Feature 012 — managing consent policies / acting on a verified data-principal
     // request is an Owner/Admin-only org mutation, MFA-gated like the privileged rows.
     'consent:manage',
+    // Feature 014 — setting retention values + placing/lifting legal holds are
+    // Owner/Admin-only org compliance mutations, MFA-gated like the privileged rows.
+    'retention:manage',
+    'legalhold:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

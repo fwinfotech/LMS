@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { AdminRetentionModule } from '../admin/admin-retention.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { MediaModule } from '../media/media.module.js';
@@ -22,10 +23,6 @@ import {
   OBJECT_STORAGE_PORT,
   FilesystemObjectStorageAdapter,
 } from './object-storage.port.js';
-import {
-  RECORDING_RETENTION_POLICY_PORT,
-  DefaultRecordingRetentionPolicyAdapter,
-} from './recording-retention-policy.port.js';
 import {
   RECORDING_TEMPLATE_POLICY_PORT,
   DefaultRecordingTemplatePolicyAdapter,
@@ -74,6 +71,10 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     // FILE_LINK_PORT precedent; the interface + recording.service.ts are UNCHANGED).
     // ConsentModule imports no consumer, so this is acyclic.
     ConsentModule,
+    // Feature 014 (T029) — RecordingModule imports AdminRetentionModule to repoint the
+    // RECORDING_RETENTION_POLICY_PORT binding to the org-backed RecordingRetentionAdapter
+    // (the useExisting/cross-module pattern; the interface + the sweeper are UNCHANGED).
+    AdminRetentionModule,
   ],
   controllers: [
     RecordingController,
@@ -96,10 +97,8 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     // is retained as the documented no-required-consent fallback.
     { provide: CONSENT_GATE_PORT, useExisting: RecordingConsentGateAdapter },
     AllowAfterNoticeConsentGateAdapter,
-    {
-      provide: RECORDING_RETENTION_POLICY_PORT,
-      useClass: DefaultRecordingRetentionPolicyAdapter,
-    },
+    // RECORDING_RETENTION_POLICY_PORT is now bound to the org-backed RecordingRetentionAdapter
+    // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement.
     // Feature 011 (T043) — the 008 stub→real replacement: the recording template
     // policy now reflects the meeting's template snapshot (was the generic default).
     {

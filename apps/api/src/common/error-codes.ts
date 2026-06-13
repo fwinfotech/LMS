@@ -119,6 +119,9 @@ export const ERROR_CODES = [
   'CONSENT_POLICY_NOT_FOUND', // 404 — unknown policy/version OR another org's (indistinguishable — tenant isolation)
   'CONSENT_VERSION_CONFLICT', // 409 — non-monotonic version publish / initial version != 1 / accepting a non-effective/superseded version (version-pinned)
   'CONSENT_DECISION_NOT_APPLICABLE', // 409 — a withdrawal with no outstanding acceptance, surfaced explicitly (R10 option)
+  // Feature 014 — admin console (org settings, retention, legal hold, diagnostics).
+  'RETENTION_OUT_OF_BOUNDS', // 400 — a retention value outside the per-class min…max bounds; nothing saved (FR-010)
+  'LEGAL_HOLD_CONFLICT', // 409 — lifting an already-LIFTED hold (an invalid state transition, Article XII)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

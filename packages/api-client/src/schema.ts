@@ -2969,6 +2969,161 @@ export interface paths {
         patch: operations["BreakoutTimerController_extendTimer"];
         trace?: never;
     };
+    "/orgs/{orgId}/admin/meeting-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org-wide meeting defaults (the bottom of precedence) */
+        get: operations["OrgDefaultsController_get"];
+        /** Upsert the org-wide meeting defaults (audited, MFA-gated) */
+        put: operations["OrgDefaultsController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List per-data-class retention values (+ bounds) */
+        get: operations["RetentionController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/retention/{dataClass}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set one data class retention value (audited, MFA-gated) */
+        put: operations["RetentionController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/legal-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org legal holds (filterable, cursor-paged) */
+        get: operations["LegalHoldsController_list"];
+        put?: never;
+        /** Place a legal hold (idempotent, audited, MFA-gated) */
+        post: operations["LegalHoldsController_place"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/legal-holds/{id}/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift a legal hold (409 if already lifted; audited, MFA-gated) */
+        post: operations["LegalHoldsController_lift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/diagnostics/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operational health (no content, no secrets) */
+        get: operations["DiagnosticsController_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/diagnostics/sessions/{sessionRef}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A session timeline, SUPPORT-redacted (no bodies/files/media) */
+        get: operations["DiagnosticsController_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The org dashboard (counts + recent activity + health + checklist summary) */
+        get: operations["DashboardController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/admin/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Org health score + compliance-readiness checklist */
+        get: operations["ComplianceController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -5469,6 +5624,149 @@ export interface components {
         };
         ClearTimerRequest: {
             sessionToken: string;
+        };
+        OrgMeetingDefaultsDto: {
+            /** @enum {string} */
+            admissionPolicy: "WAITING_ROOM" | "OPEN";
+            recordingDefault: boolean;
+            /** @enum {string} */
+            layoutMode: "DEFAULT" | "SPEAKER" | "GRID" | "SPOTLIGHT";
+            chatEnabled: boolean;
+            /** @enum {string} */
+            screenSharePolicy: "HOST_ONLY" | "EVERYONE";
+            reminderOffsetsMinutes: number[];
+            /** @enum {string} */
+            source: "DEFAULT" | "ORG";
+            updatedByAccountId: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        UpdateOrgMeetingDefaultsDto: {
+            /** @enum {string} */
+            admissionPolicy: "WAITING_ROOM" | "OPEN";
+            recordingDefault: boolean;
+            /** @enum {string} */
+            layoutMode: "DEFAULT" | "SPEAKER" | "GRID" | "SPOTLIGHT";
+            chatEnabled: boolean;
+            /** @enum {string} */
+            screenSharePolicy: "HOST_ONLY" | "EVERYONE";
+            /** @description Positive minute offsets before start (bounded count). */
+            reminderOffsetsMinutes: number[];
+        };
+        RetentionItemDto: {
+            /** @enum {string} */
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            /** @enum {string} */
+            mode: "DAYS" | "RETAIN";
+            retentionDays: number | null;
+            /** @enum {string} */
+            source: "DEFAULT" | "ORG";
+            minDays: number;
+            maxDays: number | null;
+        };
+        RetentionListDto: {
+            items: components["schemas"]["RetentionItemDto"][];
+        };
+        UpdateRetentionDto: {
+            /** @enum {string} */
+            mode: "DAYS" | "RETAIN";
+            /** @description Required when mode = DAYS; must be omitted/null when RETAIN. */
+            retentionDays?: number;
+        };
+        LegalHoldDto: {
+            id: string;
+            /** @enum {string} */
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            /** @enum {string} */
+            scopeType: "SESSION" | "FILE";
+            scopeId: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "LIFTED";
+            reason: string | null;
+            placedByAccountId: string;
+            /** Format: date-time */
+            placedAt: string;
+            liftedByAccountId: string | null;
+            /** Format: date-time */
+            liftedAt: string | null;
+        };
+        LegalHoldListDto: {
+            items: components["schemas"]["LegalHoldDto"][];
+            nextCursor: string | null;
+        };
+        PlaceLegalHoldDto: {
+            /** @enum {string} */
+            dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+            /** @enum {string} */
+            scopeType: "SESSION" | "FILE";
+            scopeId: string;
+            reason?: string;
+        };
+        LiftLegalHoldDto: {
+            reason?: string;
+        };
+        ComponentHealthDto: {
+            name: string;
+            /** @enum {string} */
+            status: "UP" | "DEGRADED" | "DOWN";
+            detail?: string;
+        };
+        OperationalHealthDto: {
+            components: components["schemas"]["ComponentHealthDto"][];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        DashboardCountsDto: {
+            members: number;
+            upcomingMeetings: number;
+            activeMeetings: number;
+            recordings: number;
+            openComplianceItems: number;
+        };
+        HealthSummaryDto: {
+            score: number;
+            /** @enum {string} */
+            band: "GOOD" | "FAIR" | "AT_RISK";
+        };
+        DashboardChecklistSummaryDto: {
+            pass: number;
+            attention: number;
+        };
+        DashboardDto: {
+            counts: components["schemas"]["DashboardCountsDto"];
+            recentActivity: components["schemas"]["AuditEventViewDto"][];
+            health: components["schemas"]["HealthSummaryDto"];
+            checklistSummary: components["schemas"]["DashboardChecklistSummaryDto"];
+        };
+        ContributorDto: {
+            key: string;
+            weight: number;
+            value: number;
+        };
+        HealthDetailDto: {
+            score: number;
+            /** @enum {string} */
+            band: "GOOD" | "FAIR" | "AT_RISK";
+            contributors: components["schemas"]["ContributorDto"][];
+        };
+        ChecklistItemDto: {
+            id: string;
+            /** @enum {string} */
+            status: "PASS" | "ATTENTION";
+            explanationKey: string;
+            remediationSection: string;
+        };
+        ChecklistSummaryDto: {
+            pass: number;
+            attention: number;
+        };
+        ChecklistDto: {
+            items: components["schemas"]["ChecklistItemDto"][];
+            summary: components["schemas"]["ChecklistSummaryDto"];
+        };
+        ComplianceDto: {
+            health: components["schemas"]["HealthDetailDto"];
+            checklist: components["schemas"]["ChecklistDto"];
         };
         HealthResponseDto: {
             /**
@@ -10226,6 +10524,266 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    OrgDefaultsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMeetingDefaultsDto"];
+                };
+            };
+        };
+    };
+    OrgDefaultsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrgMeetingDefaultsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMeetingDefaultsDto"];
+                };
+            };
+        };
+    };
+    RetentionController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionListDto"];
+                };
+            };
+        };
+    };
+    RetentionController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataClass: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRetentionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionItemDto"];
+                };
+            };
+        };
+    };
+    LegalHoldsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                dataClass?: "CHAT" | "RECORDING" | "FILE" | "ATTENDANCE" | "AUDIT_LOG";
+                status?: "ACTIVE" | "LIFTED";
+                scopeType?: "SESSION" | "FILE";
+                scopeId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalHoldListDto"];
+                };
+            };
+        };
+    };
+    LegalHoldsController_place: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceLegalHoldDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalHoldDto"];
+                };
+            };
+        };
+    };
+    LegalHoldsController_lift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiftLegalHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalHoldDto"];
+                };
+            };
+        };
+    };
+    DiagnosticsController_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalHealthDto"];
+                };
+            };
+        };
+    };
+    DiagnosticsController_timeline: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                sessionRef: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTimelineResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardDto"];
+                };
+            };
+        };
+    };
+    ComplianceController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceDto"];
                 };
             };
         };

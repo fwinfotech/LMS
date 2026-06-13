@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminRetentionModule } from '../admin/admin-retention.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { FilesModule } from '../files/files.module.js';
@@ -15,10 +16,6 @@ import { ChatRetentionSweeper } from './chat-retention.sweeper.js';
 import { ChatController } from './chat.controller.js';
 import { ChatService } from './chat.service.js';
 import { FILE_LINK_PORT } from './file-link.port.js';
-import {
-  RETENTION_POLICY_PORT,
-  DefaultRetentionPolicyAdapter,
-} from './retention-policy.port.js';
 import {
   TEMPLATE_CHAT_POLICY_PORT,
   DefaultChatPolicyAdapter,
@@ -43,7 +40,20 @@ import { TemplateBackedChatPolicyAdapter } from '../templates/template-backed-ch
   // TemplateBackedChatPolicyAdapter (the FILE_LINK_PORT precedent; the interface +
   // the chat services are UNCHANGED). TemplatesModule imports only Auth/Rbac/Audit,
   // so this is acyclic.
-  imports: [AuthModule, RbacModule, AuditModule, MediaModule, FilesModule, TemplatesModule],
+  // Feature 014 (T029) — ChatModule imports AdminRetentionModule to repoint the
+  // RETENTION_POLICY_PORT binding to the org-backed ChatRetentionAdapter (the
+  // useExisting/cross-module pattern; the interface + the sweeper are UNCHANGED — the
+  // org value flows through, the no-row path stays the env default). AdminRetentionModule
+  // imports only Rbac/Audit, so this is acyclic.
+  imports: [
+    AuthModule,
+    RbacModule,
+    AuditModule,
+    MediaModule,
+    FilesModule,
+    TemplatesModule,
+    AdminRetentionModule,
+  ],
   controllers: [
     ChatController,
     ChatControlController,
@@ -63,7 +73,8 @@ import { TemplateBackedChatPolicyAdapter } from '../templates/template-backed-ch
     // slice). DefaultChatPolicyAdapter is retained as the documented safe default.
     { provide: TEMPLATE_CHAT_POLICY_PORT, useExisting: TemplateBackedChatPolicyAdapter },
     DefaultChatPolicyAdapter,
-    { provide: RETENTION_POLICY_PORT, useClass: DefaultRetentionPolicyAdapter },
+    // RETENTION_POLICY_PORT is now bound to the org-backed ChatRetentionAdapter exported
+    // by AdminRetentionModule (imported above) — feature 014's stub→real replacement.
     // Feature 010 owns files — the FILE_LINK_PORT binding is repointed from 006's
     // UnavailableFileLinkAdapter to the files-owned FilesFileLinkAdapter (the
     // interface is UNCHANGED, chat.service.ts is UNCHANGED, Article XI). A chat

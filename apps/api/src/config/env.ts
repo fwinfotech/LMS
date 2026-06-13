@@ -235,6 +235,20 @@ const envSchema = z.object({
   ATTENDANCE_LATE_JOIN_GRACE_SEC: z.coerce.number().int().min(0).default(300),
   /** Early-leave margin (seconds) before the session end below which earlyLeave is set (FR-007). */
   ATTENDANCE_EARLY_LEAVE_MARGIN_SEC: z.coerce.number().int().min(0).default(300),
+  // --- Admin console: per-data-class retention bounds (feature 014, FR-010) -----
+  // The platform min/max bounds the retention service validates a configured value
+  // against (an out-of-bounds value → 400 RETENTION_OUT_OF_BOUNDS, nothing saved).
+  // Safe defaults so dev/test run with none set. AUDIT_LOG has a high floor and no
+  // ceiling (RETAIN is allowed); attendance floors at 30 days (evidence).
+  CHAT_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(1),
+  CHAT_RETENTION_MAX_DAYS: z.coerce.number().int().min(0).default(3650),
+  RECORDING_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(1),
+  RECORDING_RETENTION_MAX_DAYS: z.coerce.number().int().min(0).default(3650),
+  FILE_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(1),
+  FILE_RETENTION_MAX_DAYS: z.coerce.number().int().min(0).default(3650),
+  ATTENDANCE_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(30),
+  ATTENDANCE_RETENTION_MAX_DAYS: z.coerce.number().int().min(0).default(3650),
+  AUDIT_RETENTION_MIN_DAYS: z.coerce.number().int().min(0).default(365),
 });
 
 export interface ApiEnv {
@@ -287,6 +301,16 @@ export interface ApiEnv {
   readonly attendanceDefaultMinMinutes: number;
   readonly attendanceLateJoinGraceSec: number;
   readonly attendanceEarlyLeaveMarginSec: number;
+  // Feature 014 — per-data-class retention bounds (FR-010). `null` max = no ceiling.
+  readonly chatRetentionMinDays: number;
+  readonly chatRetentionMaxDays: number;
+  readonly recordingRetentionMinDays: number;
+  readonly recordingRetentionMaxDays: number;
+  readonly fileRetentionMinDays: number;
+  readonly fileRetentionMaxDays: number;
+  readonly attendanceRetentionMinDays: number;
+  readonly attendanceRetentionMaxDays: number;
+  readonly auditRetentionMinDays: number;
 }
 
 /** Injection token for the validated environment. */
@@ -369,6 +393,15 @@ export function loadApiEnv(): ApiEnv {
     attendanceDefaultMinMinutes: env.ATTENDANCE_DEFAULT_MIN_MINUTES,
     attendanceLateJoinGraceSec: env.ATTENDANCE_LATE_JOIN_GRACE_SEC,
     attendanceEarlyLeaveMarginSec: env.ATTENDANCE_EARLY_LEAVE_MARGIN_SEC,
+    chatRetentionMinDays: env.CHAT_RETENTION_MIN_DAYS,
+    chatRetentionMaxDays: env.CHAT_RETENTION_MAX_DAYS,
+    recordingRetentionMinDays: env.RECORDING_RETENTION_MIN_DAYS,
+    recordingRetentionMaxDays: env.RECORDING_RETENTION_MAX_DAYS,
+    fileRetentionMinDays: env.FILE_RETENTION_MIN_DAYS,
+    fileRetentionMaxDays: env.FILE_RETENTION_MAX_DAYS,
+    attendanceRetentionMinDays: env.ATTENDANCE_RETENTION_MIN_DAYS,
+    attendanceRetentionMaxDays: env.ATTENDANCE_RETENTION_MAX_DAYS,
+    auditRetentionMinDays: env.AUDIT_RETENTION_MIN_DAYS,
   };
   return cached;
 }

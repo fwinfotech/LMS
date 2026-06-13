@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -281,6 +281,10 @@ describe('createTenantClient', () => {
       'AttendanceRecord',
       'Certificate',
       'AttendanceExport',
+      // Feature 014.
+      'OrgMeetingDefaults',
+      'RetentionPolicy',
+      'LegalHold',
     ].sort());
   });
 

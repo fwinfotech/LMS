@@ -209,6 +209,168 @@ export function testEvidencePack(
   };
 }
 
+/** A contract-shaped OrgMeetingDefaultsDto for tests (feature 014, US1). */
+export function testOrgDefaults(
+  overrides: Partial<components['schemas']['OrgMeetingDefaultsDto']> = {},
+): components['schemas']['OrgMeetingDefaultsDto'] {
+  return {
+    admissionPolicy: 'WAITING_ROOM',
+    recordingDefault: false,
+    layoutMode: 'DEFAULT',
+    chatEnabled: true,
+    screenSharePolicy: 'HOST_ONLY',
+    reminderOffsetsMinutes: [10, 60],
+    source: 'DEFAULT',
+    updatedByAccountId: null,
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped RetentionItemDto for tests (feature 014, US4). */
+export function testRetentionItem(
+  overrides: Partial<components['schemas']['RetentionItemDto']> = {},
+): components['schemas']['RetentionItemDto'] {
+  return {
+    dataClass: 'RECORDING',
+    mode: 'DAYS',
+    retentionDays: 30,
+    source: 'DEFAULT',
+    minDays: 1,
+    maxDays: 3650,
+    ...overrides,
+  };
+}
+
+/** The five-class retention list for tests (feature 014, US4). */
+export function testRetentionList(): components['schemas']['RetentionListDto'] {
+  return {
+    items: [
+      testRetentionItem({ dataClass: 'CHAT', retentionDays: 90 }),
+      testRetentionItem({ dataClass: 'RECORDING', retentionDays: 30 }),
+      testRetentionItem({ dataClass: 'FILE', retentionDays: 90 }),
+      testRetentionItem({ dataClass: 'ATTENDANCE', retentionDays: null, minDays: 30 }),
+      testRetentionItem({
+        dataClass: 'AUDIT_LOG',
+        mode: 'RETAIN',
+        retentionDays: null,
+        minDays: 365,
+        maxDays: null,
+      }),
+    ],
+  };
+}
+
+/** A contract-shaped LegalHoldDto for tests (feature 014, US5). */
+export function testLegalHold(
+  overrides: Partial<components['schemas']['LegalHoldDto']> = {},
+): components['schemas']['LegalHoldDto'] {
+  return {
+    id: 'f1a054a0-0000-4000-8000-0000000000f1',
+    dataClass: 'RECORDING',
+    scopeType: 'SESSION',
+    scopeId: 'sess-1',
+    status: 'ACTIVE',
+    reason: 'Litigation hold',
+    placedByAccountId: '7d8b54a0-0000-4000-8000-000000000001',
+    placedAt: '2026-06-12T10:00:00.000Z',
+    liftedByAccountId: null,
+    liftedAt: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped OperationalHealthDto for tests (feature 014, US3). */
+export function testOperationalHealth(
+  overrides: Partial<components['schemas']['OperationalHealthDto']> = {},
+): components['schemas']['OperationalHealthDto'] {
+  return {
+    components: [
+      { name: 'database', status: 'UP' },
+      { name: 'scheduler', status: 'DEGRADED', detail: 'last tick 5m ago' },
+    ],
+    checkedAt: '2026-06-12T10:05:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped SUPPORT-redacted SessionTimelineResponseDto (feature 014, US3). */
+export function testDiagnosticsTimeline(
+  overrides: Partial<components['schemas']['SessionTimelineResponseDto']> = {},
+): components['schemas']['SessionTimelineResponseDto'] {
+  return {
+    session: { sessionRef: 'sess-1', meetingRef: 'meet-1' },
+    items: [
+      testAuditEvent({
+        action: 'session.participant_admitted',
+        newValue: { participantId: 'p1' },
+      }),
+      // A chat message with its body REDACTED (the forced SUPPORT profile).
+      testAuditEvent({
+        id: 'e0e054a0-0000-4000-8000-0000000000e2',
+        sequence: 43,
+        action: 'chat.message_sent',
+        newValue: null,
+      }),
+    ],
+    nextCursor: null,
+    ...overrides,
+  };
+}
+
+/** A contract-shaped DashboardDto for tests (feature 014, US2). */
+export function testDashboard(
+  overrides: Partial<components['schemas']['DashboardDto']> = {},
+): components['schemas']['DashboardDto'] {
+  return {
+    counts: {
+      members: 12,
+      upcomingMeetings: 3,
+      activeMeetings: 1,
+      recordings: 8,
+      openComplianceItems: 1,
+    },
+    recentActivity: [testAuditEvent()],
+    health: { score: 86, band: 'GOOD' },
+    checklistSummary: { pass: 5, attention: 1 },
+    ...overrides,
+  };
+}
+
+/** A contract-shaped ComplianceDto for tests (feature 014, US6). */
+export function testCompliance(
+  overrides: Partial<components['schemas']['ComplianceDto']> = {},
+): components['schemas']['ComplianceDto'] {
+  return {
+    health: {
+      score: 86,
+      band: 'GOOD',
+      contributors: [
+        { key: 'checklist', weight: 0.7, value: 0.83 },
+        { key: 'operationalHealth', weight: 0.3, value: 1 },
+      ],
+    },
+    checklist: {
+      items: [
+        {
+          id: 'retention.configured',
+          status: 'PASS',
+          explanationKey: 'compliance.retention.ok',
+          remediationSection: '/settings/retention',
+        },
+        {
+          id: 'mfa.privileged.enforced',
+          status: 'ATTENTION',
+          explanationKey: 'compliance.mfa.gap',
+          remediationSection: '/members',
+        },
+      ],
+      summary: { pass: 1, attention: 1 },
+    },
+    ...overrides,
+  };
+}
+
 /** A contract-shaped SessionRosterDto for tests (feature 004). */
 export function testSessionRoster(
   overrides: Partial<components['schemas']['SessionRosterDto']> = {},

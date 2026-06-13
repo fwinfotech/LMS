@@ -80,6 +80,14 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'AttendanceRecord',
   'Certificate',
   'AttendanceExport',
+  // Feature 014 — admin console (org settings, retention, legal hold). Each is
+  // organizationId-scoped so every read/write goes through TenantPrismaService and
+  // another org is NOT_FOUND by construction (Article VII / FR-030). The legal hold's
+  // scopeId (a foreign meetingId/fileId) is resolved through the same tenant client,
+  // so a foreign scope is unreachable.
+  'OrgMeetingDefaults',
+  'RetentionPolicy',
+  'LegalHold',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

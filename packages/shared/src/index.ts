@@ -35,6 +35,7 @@ export {
   type Permission,
 } from './rbac.js';
 export {
+  ADMIN_ACTIONS,
   ATTENDANCE_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
@@ -46,6 +47,7 @@ export {
   RECORDING_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   TEMPLATE_ACTIONS,
+  type AdminAction,
   type AttendanceAction,
   type BreakoutAction,
   type ChatAction,

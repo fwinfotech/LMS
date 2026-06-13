@@ -5,6 +5,10 @@ import {
   type MeetingTemplateConfig,
   type ResolvedTemplateConfig as SharedResolvedTemplateConfig,
 } from '@repo/shared';
+import {
+  ORG_DEFAULTS_PORT,
+  type OrgDefaultsPort,
+} from '../admin/org-defaults.port.js';
 import { AppException } from '../common/app.exception.js';
 import { PRISMA } from '../database/database.module.js';
 import {
@@ -37,6 +41,11 @@ export class MeetingTemplateResolver implements MeetingTemplatePort {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly selection: MeetingSelectionRegistry,
+    // Feature 014 — the org-default precedence bottom layer. The no-template branch
+    // (and any field a template leaves unset) reads the org row through this port,
+    // replacing the hard-coded PLAIN_ORG_DEFAULTS. The MeetingTemplatePort interface
+    // is UNCHANGED (an injected base was added, not a new signature).
+    @Inject(ORG_DEFAULTS_PORT) private readonly orgDefaults: OrgDefaultsPort,
   ) {}
 
   async resolve(
@@ -44,8 +53,17 @@ export class MeetingTemplateResolver implements MeetingTemplatePort {
     templateId: string | null,
   ): Promise<ResolvedTemplateConfig> {
     if (templateId === null) {
-      // The no-template path: a clearly-unassociated meeting (002 spreads this).
-      return { ...PLAIN_ORG_DEFAULTS };
+      // The no-template path: a clearly-unassociated meeting inherits the ORG row
+      // (or the identical env baseline when no row exists — today's behavior). 002
+      // spreads this into appliedTemplateConfig at creation (non-retroactive, FR-006).
+      const org = await this.orgDefaults.defaultsFor(organizationId);
+      return {
+        ...PLAIN_ORG_DEFAULTS,
+        admissionPolicy: org.admissionPolicy,
+        recordingDefault: org.recordingDefault,
+        layoutMode: org.layoutMode,
+        reminderOffsetsMinutes: org.reminderOffsetsMinutes,
+      };
     }
 
     const template = await this.prisma.meetingTemplate.findFirst({

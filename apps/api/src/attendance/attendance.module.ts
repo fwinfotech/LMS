@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminRetentionModule } from '../admin/admin-retention.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
@@ -20,10 +21,6 @@ import { AttendanceVerdictAdapter } from './attendance-verdict.adapter.js';
 import { AttendanceAdminController } from './attendance-admin.controller.js';
 import { AttendanceController } from './attendance.controller.js';
 import { CertificateVerifyController } from './certificate-verify.controller.js';
-import {
-  ATTENDANCE_RETENTION_PORT,
-  NoPrematureDeletionRetentionAdapter,
-} from './attendance-retention.port.js';
 
 /**
  * AttendanceModule (feature 013), a 008/011/012 SIBLING module (NOT an extension of any
@@ -41,7 +38,11 @@ import {
  * The 014 retention seam is a safe-default no-op (evidence is never prematurely deleted).
  */
 @Module({
-  imports: [AuthModule, RbacModule, AuditModule],
+  // Feature 014 (T029) — AttendanceModule imports AdminRetentionModule to repoint the
+  // ATTENDANCE_RETENTION_PORT binding to the org-backed AttendanceRetentionAdapter (the
+  // useExisting/cross-module pattern; the interface is UNCHANGED — the no-row path stays
+  // the never-due evidence default, an org DAYS value makes attendance due after it).
+  imports: [AuthModule, RbacModule, AuditModule, AdminRetentionModule],
   controllers: [
     AttendanceAdminController,
     AttendanceController,
@@ -70,9 +71,9 @@ import {
     CertificateVerifyService,
     // The session/self token-in-handler surface.
     AttendanceSessionService,
-    // The 014 retention seam — a safe-default no-op (evidence is never prematurely deleted).
-    { provide: ATTENDANCE_RETENTION_PORT, useClass: NoPrematureDeletionRetentionAdapter },
-    NoPrematureDeletionRetentionAdapter,
+    // ATTENDANCE_RETENTION_PORT is now bound to the org-backed AttendanceRetentionAdapter
+    // exported by AdminRetentionModule (imported above) — feature 014's stub→real replacement
+    // (the no-row path stays the never-due evidence default).
   ],
   exports: [
     AttendanceSegmentRecorder,

@@ -38,6 +38,13 @@ export const en = {
     audit: 'Audit events',
     auditTimeline: 'Session timeline',
     auditPack: 'Evidence pack',
+    meetingDefaults: 'Meeting defaults',
+    retention: 'Retention',
+    legalHolds: 'Legal holds',
+    diagnostics: 'Diagnostics',
+    compliance: 'Compliance',
+    billing: 'Billing',
+    branding: 'Branding',
     signin: 'Sign in',
   },
   form: {
@@ -132,6 +139,10 @@ export const en = {
     CONSENT_DECISION_NOT_APPLICABLE:
       'There is no standing consent to act on for this person.',
     CONSENT_REQUIRED: 'Consent is required before this can proceed.',
+    RETENTION_OUT_OF_BOUNDS:
+      'That retention value is outside the allowed range for this data class — nothing was saved.',
+    LEGAL_HOLD_CONFLICT:
+      'This legal hold has already been lifted — it cannot be lifted again.',
   },
   auth: {
     signin: {
@@ -757,5 +768,228 @@ export const en = {
     error: {
       generic: 'Could not complete the request. Please try again.',
     },
+  },
+  meetingDefaults: {
+    title: 'Meeting defaults',
+    intro:
+      'Organization-wide defaults that new meetings inherit. A template or a per-meeting value overrides these; a change is not retroactive to already-created meetings.',
+    sourceDefault: 'Showing the safe platform baseline (no organization defaults saved yet).',
+    sourceOrg: 'Showing your organization defaults.',
+    readOnlyNote: 'Read-only — only an Owner or Admin can change meeting defaults.',
+    vertical: {
+      therapy: 'Tele-therapy recommendations: keep the waiting room on and recording off by default.',
+      generic: 'Recommended: keep the waiting room on and recording off by default.',
+    },
+    admissionPolicy: 'Admission policy',
+    admission: {
+      WAITING_ROOM: 'Waiting room (safer)',
+      OPEN: 'Open — admit everyone directly',
+    },
+    recordingDefault: 'Record meetings by default',
+    layoutMode: 'Default layout',
+    layout: {
+      DEFAULT: 'Default',
+      SPEAKER: 'Speaker',
+      GRID: 'Grid',
+      SPOTLIGHT: 'Spotlight',
+    },
+    chatEnabled: 'Enable in-meeting chat',
+    screenSharePolicy: 'Screen sharing',
+    share: {
+      HOST_ONLY: 'Host only (safer)',
+      EVERYONE: 'Everyone',
+    },
+    reminderOffsets: 'Reminder offsets (minutes before start, comma-separated)',
+    lessSafeNote:
+      'This is a less-safe choice than the recommended default — it will be saved and recorded in the audit log.',
+    save: 'Save defaults',
+    saving: 'Saving…',
+    saved: 'Meeting defaults saved. The change was recorded in the audit log.',
+  },
+  retention: {
+    title: 'Data retention',
+    intro:
+      'Set how long each class of data is kept. Defaults are the shortest defensible window per class; the audit log is retained. Each feature’s own clean-up enforces these values.',
+    readOnlyNote: 'Read-only — only an Owner or Admin can change retention.',
+    columns: {
+      dataClass: 'Data class',
+      value: 'Retention',
+      source: 'Source',
+      bounds: 'Allowed range',
+    },
+    dataClass: {
+      CHAT: 'Chat messages',
+      RECORDING: 'Recordings',
+      FILE: 'Shared files',
+      ATTENDANCE: 'Attendance records',
+      AUDIT_LOG: 'Audit log',
+    },
+    mode: {
+      DAYS: 'Keep for a number of days',
+      RETAIN: 'Retain indefinitely',
+    },
+    source: {
+      DEFAULT: 'Platform default',
+      ORG: 'Organization',
+    },
+    days: 'Days',
+    daysSuffix: '{{count}} days',
+    retainLabel: 'Retained indefinitely',
+    neverDue: 'Never deleted',
+    boundsRange: '{{min}}–{{max}} days',
+    boundsMinOnly: 'At least {{min}} days',
+    edit: 'Edit',
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Retention updated for {{dataClass}}. The change was recorded in the audit log.',
+    outOfBounds: 'Enter a value within the allowed range.',
+  },
+  legalHolds: {
+    title: 'Legal holds',
+    intro:
+      'Place a legal hold to suppress deletion of data even after its retention has elapsed. Lift the hold to let retention resume. Placing and lifting are recorded in the audit log.',
+    readOnlyNote: 'Read-only — only an Owner or Admin can place or lift legal holds.',
+    filters: {
+      status: 'Filter by status',
+      dataClass: 'Filter by data class',
+      all: 'All',
+    },
+    status: {
+      ACTIVE: 'Active',
+      LIFTED: 'Lifted',
+    },
+    placeTitle: 'Place a legal hold',
+    dataClass: 'Data class',
+    scopeType: 'Scope',
+    scope: {
+      SESSION: 'Session',
+      FILE: 'File',
+    },
+    scopeId: 'Scope ID',
+    reason: 'Reason (optional)',
+    place: 'Place hold',
+    placing: 'Placing…',
+    placed: 'Legal hold placed. The action was recorded in the audit log.',
+    lift: 'Lift',
+    lifting: 'Lifting…',
+    lifted: 'Legal hold lifted. The action was recorded in the audit log.',
+    confirmLift: 'Lift this legal hold? Retention will resume for the affected data.',
+    columns: {
+      dataClass: 'Data class',
+      scope: 'Scope',
+      status: 'Status',
+      reason: 'Reason',
+      placed: 'Placed',
+      lifted: 'Lifted',
+      actions: 'Actions',
+    },
+    empty: 'No legal holds.',
+  },
+  diagnostics: {
+    title: 'Support diagnostics',
+    intro:
+      'Operational health and session timelines for troubleshooting. Message bodies, file contents, and recording media are never shown — this view is read-only.',
+    health: {
+      title: 'Operational health',
+      checkedAt: 'Checked at {{time}}',
+      component: 'Component',
+      status: 'Status',
+      detail: 'Detail',
+    },
+    componentStatus: {
+      UP: 'Up',
+      DEGRADED: 'Degraded',
+      DOWN: 'Down',
+    },
+    timeline: {
+      title: 'Session timeline',
+      sessionRef: 'Session reference',
+      load: 'Load timeline',
+      intro: 'Enter a session reference to view its redacted activity timeline.',
+      empty: 'No timeline activity for this session.',
+      redactedNote: 'Content is redacted — only the sequence and metadata are shown.',
+      columns: {
+        sequence: 'Seq',
+        action: 'Action',
+        actor: 'Actor',
+        time: 'Time',
+      },
+    },
+  },
+  compliance: {
+    title: 'Compliance readiness',
+    intro:
+      'A server-computed health score and checklist over your organization’s settings, consent, MFA, and audit integrity.',
+    score: 'Health score: {{score}}/100',
+    band: {
+      GOOD: 'Good',
+      FAIR: 'Fair',
+      AT_RISK: 'At risk',
+    },
+    bandLabel: 'Posture',
+    checklist: {
+      title: 'Checklist',
+      summary: '{{pass}} passing, {{attention}} need attention',
+    },
+    itemStatus: {
+      PASS: 'Pass',
+      ATTENTION: 'Needs attention',
+    },
+    remediation: 'Go to the relevant section',
+    retention: {
+      ok: 'Retention is configured for every data class.',
+      gap: 'One or more data classes do not have a retention value set.',
+    },
+    consent: {
+      ok: 'A current consent policy is in effect.',
+      gap: 'No current consent policy could be confirmed.',
+    },
+    mfa: {
+      ok: 'All privileged members have two-factor authentication enabled.',
+      gap: 'One or more privileged members do not have two-factor authentication.',
+    },
+    audit: {
+      ok: 'The audit trail is intact.',
+      gap: 'The audit trail could not be confirmed intact.',
+    },
+    waitingroom: {
+      ok: 'The default admission policy is the safe waiting room.',
+      gap: 'The default admission policy is not the safe waiting room.',
+    },
+    legalhold: {
+      ok: 'Legal-hold administration is available.',
+      gap: 'Legal-hold administration is not available.',
+    },
+  },
+  dashboard: {
+    title: 'Organization dashboard',
+    counts: {
+      title: 'At a glance',
+      members: 'Members',
+      upcomingMeetings: 'Upcoming meetings',
+      activeMeetings: 'Active meetings',
+      recordings: 'Recordings',
+      openComplianceItems: 'Open compliance items',
+    },
+    healthTitle: 'Compliance posture',
+    checklistSummary: '{{pass}} passing, {{attention}} need attention',
+    viewCompliance: 'View compliance',
+    activity: {
+      title: 'Recent activity',
+      empty: 'No recent activity.',
+      columns: {
+        action: 'Action',
+        actor: 'Actor',
+        time: 'Time',
+      },
+    },
+  },
+  billing: {
+    title: 'Billing',
+    placeholder: 'Billing settings will be available when the billing feature ships.',
+  },
+  branding: {
+    title: 'Branding',
+    placeholder: 'Branding settings will be available when the branding feature ships.',
   },
 } as const;

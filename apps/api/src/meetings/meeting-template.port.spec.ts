@@ -17,6 +17,24 @@ import {
 } from './meeting-template.port.js';
 import { MeetingTemplateResolver } from '../templates/meeting-template.resolver.js';
 import { MeetingSelectionRegistry } from '../templates/meeting-selection.registry.js';
+import type { OrgDefaultsPort } from '../admin/org-defaults.port.js';
+
+/**
+ * Feature 014 — the resolver's base now reads the OrgDefaultsPort (the org-default
+ * precedence bottom layer). A fake port returning the env-baseline values keeps the
+ * no-template path identical to PLAIN_ORG_DEFAULTS (today's behavior; the
+ * MeetingTemplatePort interface — resolve(orgId, templateId) — is UNCHANGED).
+ */
+const baselineOrgDefaults: OrgDefaultsPort = {
+  defaultsFor: async () => ({
+    admissionPolicy: 'WAITING_ROOM',
+    recordingDefault: false,
+    layoutMode: 'DEFAULT',
+    chatEnabled: true,
+    screenSharePolicy: 'HOST_ONLY',
+    reminderOffsetsMinutes: null,
+  }),
+};
 
 const THERAPY_CONFIG = buildMeetingTemplateConfigSchema('THERAPY').parse({
   admissionPolicy: 'WAITING_ROOM',
@@ -45,7 +63,11 @@ function fakePrisma(row: unknown): PrismaClient {
 }
 
 function resolverWith(row: unknown): MeetingTemplateResolver {
-  return new MeetingTemplateResolver(fakePrisma(row), new MeetingSelectionRegistry());
+  return new MeetingTemplateResolver(
+    fakePrisma(row),
+    new MeetingSelectionRegistry(),
+    baselineOrgDefaults,
+  );
 }
 
 describe('MeetingTemplateResolver — the 002 drop-in (T015, SC-005)', () => {
@@ -105,7 +127,11 @@ describe('MeetingTemplateResolver — the 002 drop-in (T015, SC-005)', () => {
       status: 'ACTIVE',
       config: THERAPY_CONFIG,
     };
-    const resolver = new MeetingTemplateResolver(fakePrisma(row), registry);
+    const resolver = new MeetingTemplateResolver(
+      fakePrisma(row),
+      registry,
+      baselineOrgDefaults,
+    );
     await resolver.resolve('org-1', 't1');
     const pending = registry.take();
     expect(pending?.templateId).toBe('t1');
