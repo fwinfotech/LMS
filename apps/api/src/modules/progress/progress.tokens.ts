@@ -1,0 +1,2 @@
+export const COMPLETION_REPOSITORY = Symbol('COMPLETION_REPOSITORY');
+export const LESSON_LOOKUP = Symbol('LESSON_LOOKUP');

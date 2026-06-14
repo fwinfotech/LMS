@@ -5,9 +5,10 @@ import { CourseContentRegistry } from '../courses/application/course-content.reg
 import { CoursesModule } from '../courses/courses.module';
 import { MediaAvailabilityAdapter } from '../media/infrastructure/default-adapters';
 import { MediaModule } from '../media/media.module';
+import { CompletionAdapter } from '../progress/infrastructure/prisma-progress.repository';
+import { ProgressModule } from '../progress/progress.module';
 import { LessonsService } from './application/lessons.service';
 import { CourseReader } from './infrastructure/course-reader';
-import { NoCompletions } from './infrastructure/default-adapters';
 import { LessonContentCheck } from './infrastructure/lesson-content-check';
 import { PrismaLessonRepository } from './infrastructure/prisma-lessons.repository';
 import { COMPLETION_PORT, LESSON_REPOSITORY, MEDIA_AVAILABILITY } from './lessons.tokens';
@@ -15,16 +16,16 @@ import { LessonsController } from './presentation/lessons.controller';
 
 /** Lessons & content (012). Lessons + content blocks beneath 011's sections; extends the publish rule. */
 @Module({
-  imports: [AuthModule, CoursesModule, MediaModule],
+  imports: [AuthModule, CoursesModule, MediaModule, ProgressModule],
   controllers: [LessonsController],
   providers: [
     LessonsService,
     CourseReader,
     LessonContentCheck,
     { provide: LESSON_REPOSITORY, useClass: PrismaLessonRepository },
-    // Real media availability now comes from 013; AllAssetsAvailable remains the test/standalone default.
+    // Real media availability (013) + real completions (016); test/standalone defaults stay in tests.
     { provide: MEDIA_AVAILABILITY, useExisting: MediaAvailabilityAdapter },
-    { provide: COMPLETION_PORT, useClass: NoCompletions },
+    { provide: COMPLETION_PORT, useExisting: CompletionAdapter },
   ],
   exports: [LessonsService],
 })
