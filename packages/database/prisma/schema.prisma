@@ -326,6 +326,22 @@ model MediaAsset {
   @@map("media_asset")
 }
 
+/// A learner's enrollment in a course (015, Art. II/IV). Exactly one per (tenant, course, learner).
+model Enrollment {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  courseId    String    @map("course_id") @db.Uuid
+  learnerId   String    @map("learner_id") @db.Uuid
+  status      String    @default("active") // active | withdrawn
+  enrolledAt  DateTime  @default(now()) @map("enrolled_at")
+  withdrawnAt DateTime? @map("withdrawn_at")
+
+  @@unique([tenantId, courseId, learnerId])
+  @@index([tenantId, learnerId])
+  @@index([tenantId, courseId])
+  @@map("enrollment")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
