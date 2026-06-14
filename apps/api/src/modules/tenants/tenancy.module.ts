@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+
+import { TenantService } from './application/tenant.service';
+import {
+  PrismaDepartmentRepository,
+  PrismaPolicyRepository,
+  PrismaTenantRepository,
+} from './infrastructure/prisma-tenancy.repository';
+import { OrganizationsController } from './presentation/organizations.controller';
+import { DEPARTMENT_REPOSITORY, POLICY_REPOSITORY, TENANT_REPOSITORY } from './tenants.tokens';
+
+@Module({
+  controllers: [OrganizationsController],
+  providers: [
+    TenantService,
+    { provide: TENANT_REPOSITORY, useClass: PrismaTenantRepository },
+    { provide: DEPARTMENT_REPOSITORY, useClass: PrismaDepartmentRepository },
+    { provide: POLICY_REPOSITORY, useClass: PrismaPolicyRepository },
+  ],
+  exports: [TenantService],
+})
+export class TenancyModule {}

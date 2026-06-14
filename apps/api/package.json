@@ -3,13 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "ts-node --transpile-only src/main.ts",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc --noEmit",
+    "start": "tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "openapi:emit": "ts-node --transpile-only scripts/emit-openapi.ts",
-    "generate:client": "ts-node --transpile-only scripts/emit-openapi.ts && pnpm --filter @repo/api-client generate"
+    "openapi:emit": "tsx scripts/emit-openapi.ts",
+    "generate:client": "tsx scripts/emit-openapi.ts && pnpm --filter @repo/api-client generate"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -17,6 +17,8 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.0.0",
+    "@repo/database": "workspace:*",
+    "@repo/jobs": "workspace:*",
     "@repo/shared-kernel": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
@@ -35,6 +37,6 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "pino-pretty": "^13.0.0",
-    "ts-node": "^10.9.2"
+    "tsx": "^4.19.0"
   }
 }

@@ -11,7 +11,10 @@
     "esModuleInterop": true,
     "types": ["node"],
     "outDir": "dist",
-    "baseUrl": "."
+    "baseUrl": ".",
+    "paths": {
+      "@repo/database/testing": ["../../packages/database/src/testing/index.ts"]
+    }
   },
   "include": ["src", "scripts"]
 }
