@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@repo/design-tokens": "workspace:*",
+    "@repo/i18n": "workspace:*",
     "@repo/ui-web": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
     "i18next": "^24.0.0",
