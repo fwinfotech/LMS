@@ -1,0 +1,19 @@
+{
+  "name": "@novaflow/sync-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "build": "tsup",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@novaflow/database": "workspace:*",
+    "@novaflow/shared-kernel": "workspace:*",
+    "fastify": "^5.2.0"
+  }
+}
