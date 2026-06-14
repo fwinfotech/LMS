@@ -594,3 +594,74 @@ model CurriculumSection {
   @@index([courseId])
   @@map("curriculum_section")
 }
+
+/// Inbound webhook receipt (028). One row per (source, externalId) gives idempotent, replay-safe
+/// ingestion — a redelivery of the same provider event is a unique-violation, not a re-handle.
+model InboundWebhookEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  source     String // provider key, e.g. razorpay | digilocker
+  externalId String   @map("external_id") // the provider's event id
+  eventType  String   @map("event_type")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@unique([source, externalId])
+  @@map("inbound_webhook_event")
+}
+
+/// A registered outbound webhook subscription (028). We hold `secret` to HMAC-sign deliveries; the
+/// consumer holds the same secret to verify. Returned once on creation.
+model WebhookEndpoint {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  url        String
+  secret     String // signing secret (shared with the subscriber)
+  eventTypes String[]  @map("event_types") // subscribed event types
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  deliveries WebhookDelivery[]
+
+  @@index([tenantId, active])
+  @@map("webhook_endpoint")
+}
+
+/// An outbound delivery attempt record (028). Durable queue with retry/backoff/DLQ — the worker picks
+/// pending rows whose next_attempt_at has arrived (FOR UPDATE SKIP LOCKED) and drives the lifecycle.
+model WebhookDelivery {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  endpointId    String    @map("endpoint_id") @db.Uuid
+  eventType     String    @map("event_type")
+  payload       Json      @default("{}")
+  signature     String
+  status        String    @default("pending") // pending | delivered | failed | dead
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at")
+  lastError     String?   @map("last_error")
+  deliveredAt   DateTime? @map("delivered_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@map("webhook_delivery")
+}
+
+/// A managed API key (028). Only the SHA-256 hash is stored; the plaintext is shown once at creation.
+/// `prefix` is the non-secret lookup handle so verification is an indexed point read, not a table scan.
+model ApiKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  name       String
+  prefix     String    @unique // public lookup handle (e.g. lk_ab12cd34)
+  keyHash    String    @map("key_hash") // sha256(plaintext)
+  scopes     String[]  @default([])
+  lastUsedAt DateTime? @map("last_used_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId])
+  @@map("api_key")
+}
