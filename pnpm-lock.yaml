@@ -81,6 +81,15 @@ importers:
         specifier: workspace:*
         version: link:../shared-kernel
 
+  packages/conflicts:
+    dependencies:
+      '@novaflow/crdt':
+        specifier: workspace:*
+        version: link:../crdt
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
   packages/crdt:
     dependencies:
       '@novaflow/database':
