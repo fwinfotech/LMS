@@ -99,6 +99,68 @@ model ConsentRecord {
   @@map("consent_record")
 }
 
+/// Account / identity (Art. V). One per (tenant, email). Credential + role folded in for 008 scope.
+model Account {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  email             String
+  passwordHash      String    @map("password_hash")
+  status            String    @default("pending") // pending | active | suspended
+  emailVerified     Boolean   @default(false) @map("email_verified")
+  role              String    @default("learner") // super_admin|org_owner|org_admin|instructor|learner
+  passwordChangedAt DateTime  @default(now()) @map("password_changed_at")
+  failedLogins      Int       @default(0) @map("failed_logins")
+  lockedUntil       DateTime? @map("locked_until")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  sessions   Session[]
+  challenges VerificationChallenge[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("accounts")
+}
+
+/// Authenticated session with refresh-token rotation + reuse-detection by family (Art. V).
+model Session {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  currentJti   String    @map("current_jti")
+  device       String?
+  ip           String?
+  lastActiveAt DateTime  @default(now()) @map("last_active_at")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([tenantId, accountId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// Single-use, expiring email-verification or password-reset challenge (token stored hashed, Art. V).
+model VerificationChallenge {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  accountId String    @map("account_id") @db.Uuid
+  type      String // email_verify | password_reset
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([tenantId, accountId, type])
+  @@map("verification_challenge")
+}
+
 /// Transactional outbox (Art. XIV). Written in the same tx as the state change; relayed by 003's dispatcher.
 model OutboxEvent {
   id              String    @id @default(uuid(7)) @db.Uuid

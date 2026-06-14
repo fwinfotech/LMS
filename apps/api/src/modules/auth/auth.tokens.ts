@@ -1,0 +1,6 @@
+export const ACCOUNT_REPOSITORY = Symbol('ACCOUNT_REPOSITORY');
+export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
+export const CHALLENGE_REPOSITORY = Symbol('CHALLENGE_REPOSITORY');
+export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');
+export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');
+export const ENTITLEMENT = Symbol('ENTITLEMENT');

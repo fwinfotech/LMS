@@ -22,8 +22,10 @@
     "@repo/jobs": "workspace:*",
     "@repo/shared-kernel": "workspace:*",
     "class-transformer": "^0.5.1",
+    "@node-rs/argon2": "^2.0.0",
     "class-validator": "^0.14.1",
     "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
     "nestjs-pino": "^4.1.0",
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
@@ -36,6 +38,7 @@
     "@nestjs/testing": "^11.0.0",
     "@repo/config-typescript": "workspace:*",
     "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.0",
     "@types/node": "^24.0.0",
     "pino-pretty": "^13.0.0",
     "ts-node": "^10.9.2"
