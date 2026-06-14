@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from './testing/harness';
@@ -7,8 +8,12 @@ import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from './tes
  * are blocked at the database, so history (time-travel) and audit cannot be rewritten.
  */
 describe.skipIf(!hasTestDb)('APPEND-ONLY: crdt_ops + audit_log reject UPDATE/DELETE', () => {
-  const pool = createTestPool();
-  beforeAll(() => applyMigrations(pool));
+  // Pool created in beforeAll so the suite skips cleanly when the DB env is absent.
+  let pool: Pool;
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+  });
   beforeEach(() => resetDatabase(pool));
   afterAll(() => pool.end());
 
