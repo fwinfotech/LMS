@@ -1,4 +1,4 @@
-import { AggregateRoot, type DomainEvent } from '@repo/shared-kernel';
+import { AggregateRoot, type DomainEvent, InvalidStateTransitionError } from '@repo/shared-kernel';
 
 import { AccountLockedError, AccountNotVerifiedError } from './errors';
 import type { RoleName } from './role';
@@ -104,6 +104,26 @@ export class Account extends AggregateRoot<string> {
   assignRole(role: RoleName, now: Date): void {
     this.s.role = role;
     this.addEvent(this.event('RoleChanged', now, { role }));
+  }
+
+  deactivate(now: Date): void {
+    if (this.s.status !== 'suspended') {
+      this.s.status = 'suspended';
+      this.addEvent(this.event('MemberDeactivated', now));
+    }
+  }
+
+  activate(now: Date): void {
+    // Admin activation only un-suspends; a pending account must still verify its email first.
+    if (this.s.status === 'pending') {
+      throw new InvalidStateTransitionError(
+        'A pending account must verify its email before activation',
+      );
+    }
+    if (this.s.status !== 'active') {
+      this.s.status = 'active';
+      this.addEvent(this.event('MemberActivated', now));
+    }
   }
 
   private event(name: string, occurredAt: Date, extra: Record<string, unknown> = {}): DomainEvent {

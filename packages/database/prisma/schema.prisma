@@ -163,6 +163,48 @@ model CryptoShredKey {
   @@map("crypto_shred_key")
 }
 
+/// Self-managed member profile + preferences (010). 1:1 with an Account. Avatar is a URL until media (013).
+model UserProfile {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  accountId   String    @unique @map("account_id") @db.Uuid
+  displayName String    @map("display_name")
+  avatarUrl   String?   @map("avatar_url")
+  phone       String? // consent-gated PII (purpose: contact_details)
+  locale      String    @default("en")
+  timezone    String    @default("Asia/Kolkata")
+  notifyEmail Boolean   @default(true) @map("notify_email")
+  notifyPush  Boolean   @default(true) @map("notify_push")
+  notifyInApp Boolean   @default(true) @map("notify_in_app")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([tenantId])
+  @@map("user_profile")
+}
+
+/// Pending invitation to join an organization with a role (010). State: pending|accepted|expired|revoked.
+model Invitation {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  email      String
+  role       String
+  status     String    @default("pending") // pending | accepted | expired | revoked
+  tokenHash  String    @map("token_hash")
+  invitedBy  String    @map("invited_by") @db.Uuid
+  expiresAt  DateTime  @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, email])
+  @@index([tenantId, status])
+  @@map("invitation")
+}
+
 /// Account / identity (Art. V). One per (tenant, email). Credential + role folded in for 008 scope.
 model Account {
   id                String    @id @default(uuid(7)) @db.Uuid
@@ -181,6 +223,7 @@ model Account {
 
   sessions   Session[]
   challenges VerificationChallenge[]
+  profile    UserProfile?
 
   @@unique([tenantId, email])
   @@index([tenantId])

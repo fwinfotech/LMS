@@ -8,6 +8,7 @@ import { ConsentService } from './application/consent.service';
 import { DataRightsService } from './application/data-rights.service';
 import { ErasureExecutor } from './application/erasure-executor.service';
 import { ExportFulfiller } from './application/export-fulfiller.service';
+import { SubjectDataRegistry } from './application/subject-data.registry';
 import { NothingToWithdrawError, SubjectErasedError, UnknownPurposeError } from './domain/errors';
 import type { SubjectDataEraser } from './domain/ports';
 import { AccountPiiAdapter } from './infrastructure/account-pii.adapter';
@@ -36,8 +37,13 @@ const audit: AuditRecordPort = { record: async () => {} };
 
 const consent = new ConsentService(ledger, purposes, shred, ids, clock, audit);
 const exportEraser = new ExportArtifactEraser(exportsRepo);
-const fulfiller = new ExportFulfiller(exportsRepo, [consentData, accountPii], clock);
-const executor = new ErasureExecutor(erasuresRepo, shred, [accountPii, exportEraser], audit, clock);
+const registry = new SubjectDataRegistry();
+registry.registerProvider(consentData);
+registry.registerProvider(accountPii);
+registry.registerEraser(accountPii);
+registry.registerEraser(exportEraser);
+const fulfiller = new ExportFulfiller(registry, exportsRepo, clock);
+const executor = new ErasureExecutor(erasuresRepo, shred, registry, audit, clock);
 const rights = new DataRightsService(
   exportsRepo,
   erasuresRepo,
@@ -71,6 +77,7 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     expect(list.map((p) => p.key).sort()).toEqual([
       'account_essentials',
       'analytics',
+      'contact_details',
       'marketing',
       'third_party_sharing',
     ]);
@@ -187,7 +194,9 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
         throw new Error('boom');
       },
     };
-    const failingExecutor = new ErasureExecutor(erasuresRepo, shred, [boom], audit, clock);
+    const failingRegistry = new SubjectDataRegistry();
+    failingRegistry.registerEraser(boom);
+    const failingExecutor = new ErasureExecutor(erasuresRepo, shred, failingRegistry, audit, clock);
     const failingRights = new DataRightsService(
       exportsRepo,
       erasuresRepo,

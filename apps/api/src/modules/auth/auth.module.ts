@@ -37,7 +37,8 @@ import { JwtAuthGuard } from './presentation/jwt-auth.guard';
     { provide: ENTITLEMENT, useClass: DefaultEntitlementAdapter },
   ],
   // PolicyService + entitlement port are consumed by downstream features (015 enrollments, 029 billing);
-  // JwtAuthGuard + TOKEN_SERVICE let other feature modules protect their own routes (e.g. 009 consent).
-  exports: [PolicyService, TOKEN_SERVICE, ENTITLEMENT, JwtAuthGuard],
+  // JwtAuthGuard + TOKEN_SERVICE let other feature modules protect their own routes (e.g. 009 consent);
+  // AuthService is reused by 010 for invited-account creation and member role/status changes.
+  exports: [AuthService, PolicyService, TOKEN_SERVICE, ENTITLEMENT, JwtAuthGuard],
 })
 export class AuthModule {}

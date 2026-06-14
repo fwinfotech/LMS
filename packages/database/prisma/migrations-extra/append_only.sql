@@ -30,3 +30,9 @@ CREATE TRIGGER consent_record_no_delete BEFORE DELETE ON consent_record
 ALTER TABLE consent_record DROP CONSTRAINT IF EXISTS consent_purge_safety_delay;
 ALTER TABLE consent_record ADD CONSTRAINT consent_purge_safety_delay
   CHECK (purge_after IS NULL OR purge_after >= created_at + INTERVAL '7 days');
+
+-- At most one PENDING invitation per (tenant, email) (FR-009 dedup, race-safe at the DB).
+-- Partial unique index — not expressible via Prisma @@unique, so it lives here. Idempotent.
+CREATE UNIQUE INDEX IF NOT EXISTS invitation_one_pending_per_email
+  ON invitation (tenant_id, email)
+  WHERE status = 'pending';

@@ -27,7 +27,7 @@ import type {
   SessionRepository,
   TokenService,
 } from '../domain/ports';
-import type { RoleName } from '../domain/role';
+import { atLeast, type RoleName } from '../domain/role';
 import type { RegisterResult, SessionView, TokenPair } from './dto';
 import { PolicyService, type Principal } from './policy.service';
 
@@ -264,7 +264,13 @@ export class AuthService {
     const now = this.clock.now();
     const target = await this.accounts.findById(actor.tenantId, targetAccountId);
     if (!target) throw new AccountNotFoundError();
-    if (!this.policy.canManageRole(actor, target.tenantId, role)) throw new ForbiddenActionError();
+    // The actor must outrank both the new role AND the target's current role (no demoting a senior).
+    if (
+      !this.policy.canManageRole(actor, target.tenantId, role) ||
+      !atLeast(actor.role, target.role)
+    ) {
+      throw new ForbiddenActionError();
+    }
     target.assignRole(role, now);
     await this.accounts.save(target);
     await this.sessions.revokeAllForAccount(targetAccountId, now); // FR-013/014
@@ -275,6 +281,52 @@ export class AuthService {
       resource: 'account',
       resourceId: targetAccountId,
       metadata: { role },
+      occurredAt: now,
+    });
+  }
+
+  /** Create an already-verified, active member account from an accepted invitation (010). */
+  async createInvitedAccount(
+    tenantId: string,
+    email: string,
+    password: string,
+    role: RoleName,
+  ): Promise<string> {
+    const emailVo = EmailAddress.create(email);
+    assertPasswordStrength(password);
+    if (await this.accounts.findByEmail(tenantId, emailVo.value)) throw new EmailTakenError();
+    const now = this.clock.now();
+    const account = Account.register({
+      id: this.ids.uuid(),
+      tenantId,
+      email: emailVo.value,
+      passwordHash: await this.hasher.hash(password),
+      role,
+      occurredAt: now,
+    });
+    account.verifyEmail(now); // an accepted invitation proves control of the address
+    await this.accounts.create(account);
+    return account.snapshot().id;
+  }
+
+  /** Activate or deactivate a member (010 people-management). Deactivation revokes all sessions. */
+  async setMemberStatus(actor: Principal, targetAccountId: string, active: boolean): Promise<void> {
+    const now = this.clock.now();
+    if (!this.policy.canManageMembers(actor, actor.tenantId)) throw new ForbiddenActionError();
+    if (actor.accountId === targetAccountId && !active) throw new ForbiddenActionError(); // no self-lockout
+    const target = await this.accounts.findById(actor.tenantId, targetAccountId);
+    if (!target) throw new AccountNotFoundError();
+    if (!atLeast(actor.role, target.role)) throw new ForbiddenActionError(); // cannot suspend a senior
+    if (active) target.activate(now);
+    else target.deactivate(now);
+    await this.accounts.save(target);
+    if (!active) await this.sessions.revokeAllForAccount(targetAccountId, now);
+    await this.audit.record({
+      action: active ? 'member.activated' : 'member.deactivated',
+      tenantId: actor.tenantId,
+      actorId: actor.accountId,
+      resource: 'account',
+      resourceId: targetAccountId,
       occurredAt: now,
     });
   }

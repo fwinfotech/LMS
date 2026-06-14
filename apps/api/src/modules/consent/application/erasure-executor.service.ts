@@ -2,20 +2,21 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuditRecordPort, Clock } from '@repo/shared-kernel';
 
 import { AUDIT_RECORD, CLOCK } from '../../../common/tokens';
-import { CRYPTO_SHRED, ERASURE_REPOSITORY, SUBJECT_DATA_ERASERS } from '../consent.tokens';
-import type { CryptoShredPort, ErasureRepository, SubjectDataEraser } from '../domain/ports';
+import { CRYPTO_SHRED, ERASURE_REPOSITORY } from '../consent.tokens';
+import type { CryptoShredPort, ErasureRepository } from '../domain/ports';
+import { SubjectDataRegistry } from './subject-data.registry';
 
 /**
  * Job-side: render a subject's personal data unrecoverable (FR-008) — destroy the crypto-shred key,
- * then pseudonymize any cleartext PII via the registered erasers. The append-only consent + audit
- * history is deliberately preserved (Art. VI ↔ II reconciliation). Idempotent.
+ * then run every registered eraser (pseudonymize cleartext PII, scrub export artifacts). The
+ * append-only consent + audit history is deliberately preserved (Art. VI ↔ II). Idempotent.
  */
 @Injectable()
 export class ErasureExecutor {
   constructor(
     @Inject(ERASURE_REPOSITORY) private readonly erasures: ErasureRepository,
     @Inject(CRYPTO_SHRED) private readonly shred: CryptoShredPort,
-    @Inject(SUBJECT_DATA_ERASERS) private readonly erasers: readonly SubjectDataEraser[],
+    private readonly registry: SubjectDataRegistry,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -26,7 +27,9 @@ export class ErasureExecutor {
     const now = this.clock.now();
     try {
       await this.shred.destroyKey(tenantId, req.subjectId, now);
-      for (const eraser of this.erasers) await eraser.erase(tenantId, req.subjectId, now);
+      for (const eraser of this.registry.erasersList()) {
+        await eraser.erase(tenantId, req.subjectId, now);
+      }
       await this.erasures.complete(tenantId, requestId, now);
       await this.audit.record({
         action: 'data_rights.erasure_completed',
