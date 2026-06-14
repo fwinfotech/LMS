@@ -166,12 +166,25 @@ gate must pass on every PR; satisfy the production-readiness checklist before la
 **Rationale.** Gates that run unattended on every PR are what let the supervised authoring loop move
 fast without regressions.
 
+### Article XXI — Incremental Delivery & Branch Discipline
+**MUST.** Deliver every feature/slice through exactly one branch and one PR tagged with its ID; never
+batch slices. Follow the per-slice lifecycle: **branch → implement → `pnpm gate` (typecheck + lint +
+build + unit + integration + invariants) green → commit → merge to `main` → next slice.** A slice is
+"done" only once it is merged to `main`; finished branches are never left unmerged, and `main` is kept
+releasable at all times. Hard-gated slices additionally wait for their named invariant suites before
+they begin.
+**Rationale.** Merging each completed slice keeps `main` the single current source of truth, surfaces
+integration problems immediately, and makes the autonomous feature-by-feature workflow auditable.
+This rule is project-agnostic and is intended to carry into every Lumen-family project's constitution.
+
 ---
 
 ## Additional Standards
 
 ### Operating model
 - **One PR per feature**, branch/title tagged with the feature ID; features are not batched.
+- **Per-slice lifecycle (Art. XXI):** branch → build → `pnpm gate` → commit → **merge to `main`** →
+  next. A slice is done only when merged to `main`; never leave a finished branch unmerged.
 - **Hard gates** (e.g. grading, certificates, billing) do not begin until their named invariant suites
   are green.
 - The supervised checkpoints are `/speckit.clarify` (where used) and `/speckit.analyze`; CI is the
@@ -193,6 +206,6 @@ rationale and migration impact, and require approval before merge. Versioning is
 materially expanded guidance, **PATCH** for clarifications. Every `/speckit.plan` runs the Constitution
 Check at both gates; unjustified violations block the plan.
 
-- **Version:** 1.0.0
+- **Version:** 1.1.0
 - **Ratified:** 2026-06-14
-- **Last amended:** 2026-06-14
+- **Last amended:** 2026-06-14 (added Article XXI — Incremental Delivery & Branch Discipline)

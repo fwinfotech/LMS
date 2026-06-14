@@ -10,7 +10,7 @@ the Lumen design export, and the user's DMS roadmap format.
 > accompanied by `.specify/memory/constitution.md`, `scaffold/spec-template-dod-block.md`, and
 > `references/{backend-stack,frontend-stack,design-system,architecture,capability-ids}.md`.
 
-> **Prereqs (do once):** `git init` + `specify init`; constitution v1.0.0 → `.specify/memory/
+> **Prereqs (do once):** `git init` + `specify init`; constitution v1.1.0 → `.specify/memory/
 > constitution.md`; paste `scaffold/spec-template-dod-block.md` into `.specify/templates/
 > spec-template.md`. With those, **tests (Art. XX), the frontend stack (Art. XIX), the OpenAPI
 > contract (Art. XI), strict TS (Art. XVII), a11y/design-system (Art. XVI), tenant isolation (Art.
@@ -36,7 +36,7 @@ Then in Claude Code:
 > XX enumerate the tests this feature ships (incl. safety-invariant tests, Art. II). Run the
 > constitution compliance check at both gates."
 
-## Constitution (v1.0.0) — anchored Articles
+## Constitution (v1.1.0) — anchored Articles
 I Spec-Driven Supremacy · II Domain Integrity & Invariants · III Use-Case Purity · IV Multi-Tenancy ·
 V Security · VI Privacy/Consent/DPDP · VII Reliable Async · VIII Caching · IX Persistence · X API &
 Error Semantics · **XI Contract-First** · **XII Clean/Hexagonal** · XIII Observability · XIV Domain
@@ -265,7 +265,7 @@ Path **full** = run `/speckit.clarify`; **fast** = may skip. Bootstrap 000–005
 - Dry run feature 008 through `/speckit.plan` on a fresh `specify init` repo with the DoD block.
 
 ## On approval, materialize
-1. `.specify/memory/constitution.md` (full text of the 20 Articles + Governance + v1.0.0 metadata).
+1. `.specify/memory/constitution.md` (full text of the 20 Articles + Governance + v1.1.0 metadata).
 2. `scaffold/spec-template-dod-block.md` + patched `.specify/templates/spec-template.md`.
 3. `references/{backend-stack,frontend-stack,design-system,architecture,capability-ids}.md`.
 4. `docs/lumen-feature-roadmap.md` (this file) + `docs/speckit-runbook.md`.
