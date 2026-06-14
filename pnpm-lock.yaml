@@ -76,6 +76,18 @@ importers:
         specifier: workspace:*
         version: link:../shared-kernel
 
+  packages/novaql:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../graph-core
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
   packages/shared-kernel: {}
 
 packages:
