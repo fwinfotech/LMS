@@ -1,12 +1,28 @@
 import { createBrowserRouter } from 'react-router-dom';
 
-import { AppShell, Home } from './app';
+import { AppShell, Teach } from './app';
+import { RequireAuth } from './components/guard';
+import { Catalog } from './features/catalog';
+import { CourseView } from './features/course';
+import { Dashboard } from './features/dashboard';
+import { Login } from './features/login';
 
-// React Router v7 data router (Art. XIX). Feature routes are added under the shell by 007+.
+// React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <AppShell />,
-    children: [{ index: true, element: <Home /> }],
+    children: [
+      { path: 'login', element: <Login /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { index: true, element: <Dashboard /> },
+          { path: 'catalog', element: <Catalog /> },
+          { path: 'courses/:courseId', element: <CourseView /> },
+          { path: 'teach', element: <Teach /> },
+        ],
+      },
+    ],
   },
 ]);
