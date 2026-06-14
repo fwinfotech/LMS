@@ -1,10 +1,16 @@
+import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from './testing/harness';
 
 describe.skipIf(!hasTestDb)('database schema', () => {
-  const pool = createTestPool();
-  beforeAll(() => applyMigrations(pool));
+  // Create the pool inside beforeAll, not in the describe body: skipIf still runs the
+  // describe factory, so eager pool creation would throw when the DB env is absent.
+  let pool: Pool;
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+  });
   beforeEach(() => resetDatabase(pool));
   afterAll(() => pool.end());
 
