@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { OrgRole } from '@repo/shared';
 import { apiClient } from '../lib/api-client';
 import { toApiRequestError } from '../lib/api-error';
 import {
@@ -18,9 +19,16 @@ import {
  * generated client only. Per-feature auth screens (later batches) consume this.
  */
 
+export interface OrgContext {
+  orgId: string;
+  role: OrgRole;
+}
+
 export interface AuthContextValue {
   session: AuthSession | null;
   signedIn: boolean;
+  /** The active org membership (single active org at MVP), or null. */
+  org: OrgContext | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -28,7 +36,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useSyncExternalStore(subscribe, getSession, getSession);
   const value = useMemo<AuthContextValue>(
-    () => ({ session, signedIn: session !== null }),
+    () => ({
+      session,
+      signedIn: session !== null,
+      org:
+        session !== null && session.membership !== null
+          ? {
+              orgId: session.membership.organizationId,
+              role: session.membership.role,
+            }
+          : null,
+    }),
     [session],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -41,6 +59,15 @@ export function useAuth(): AuthContextValue {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return ctx;
+}
+
+/**
+ * Resolves the active org context from the in-memory session (single active org
+ * at MVP). UI gating only (hide/disable controls) — authorization is always
+ * server-side (Article VI).
+ */
+export function useOrgContext(): OrgContext | null {
+  return useAuth().org;
 }
 
 export type SignInResult =
@@ -74,6 +101,43 @@ export function useSignIn() {
         membership: data.membership ?? null,
       });
       return { status: 'ok' };
+    },
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+/** Second factor: completes sign-in with a TOTP code or one recovery code. */
+export function useMfaChallenge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      mfaToken: string;
+      code?: string;
+      recoveryCode?: string;
+    }): Promise<void> => {
+      const body: {
+        mfaToken: string;
+        code?: string;
+        recoveryCode?: string;
+      } = { mfaToken: input.mfaToken };
+      if (input.code !== undefined) body.code = input.code;
+      if (input.recoveryCode !== undefined) body.recoveryCode = input.recoveryCode;
+      const { data, error, response } = await apiClient.POST(
+        '/auth/mfa/challenge',
+        { body },
+      );
+      if (error !== undefined || data === undefined) {
+        throw toApiRequestError(error, response);
+      }
+      if (data.accessToken === undefined || data.account === undefined) {
+        throw new Error('Malformed challenge response');
+      }
+      setSession({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken ?? null,
+        account: data.account,
+        membership: data.membership ?? null,
+      });
     },
     onSuccess: () => queryClient.invalidateQueries(),
   });
