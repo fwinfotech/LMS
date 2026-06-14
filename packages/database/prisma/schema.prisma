@@ -8,17 +8,60 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Organization / tenant — the isolation boundary (Art. IV). Full model owned by feature 006.
+/// Organization / tenant — the isolation boundary (Art. IV). Owned by feature 006.
 model Tenant {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  slug             String    @unique // globally-unique handle
+  name             String
+  status           String    @default("active") // active | suspended | archived
+  contactEmail     String?   @map("contact_email")
+  defaultLocale    String    @default("en") @map("default_locale")
+  defaultTimezone  String    @default("Asia/Kolkata") @map("default_timezone")
+  brandingLogoUrl  String?   @map("branding_logo_url")
+  brandingPrimary  String?   @map("branding_primary")
+  brandingAccent   String?   @map("branding_accent")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  departments Department[]
+  policies    OrganizationPolicySetting[]
+
+  @@index([deletedAt])
+  @@map("tenants")
+}
+
+/// Department / sub-unit within one organization (Art. IV). Optional nested parent.
+model Department {
   id        String    @id @default(uuid(7)) @db.Uuid
-  slug      String    @unique
+  tenantId  String    @map("tenant_id") @db.Uuid
   name      String
+  parentId  String?   @map("parent_id") @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  @@index([deletedAt])
-  @@map("tenants")
+  tenant   Tenant       @relation(fields: [tenantId], references: [id])
+  parent   Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children Department[] @relation("DepartmentTree")
+
+  @@index([tenantId, parentId])
+  @@map("departments")
+}
+
+/// An organization-configurable policy value, bounded by a platform-defined catalog (Art. IV).
+model OrganizationPolicySetting {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  value     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@map("organization_policy_setting")
 }
 
 /// Append-only audit trail (Art. II/IX). UPDATE/DELETE blocked by triggers in migrations-extra. Hash-chaining owned by 025.
