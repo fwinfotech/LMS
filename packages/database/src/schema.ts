@@ -8,6 +8,7 @@ export const TABLES = {
   crdtOps: 'crdt_ops',
   crdtSnapshots: 'crdt_snapshots',
   auditLog: 'audit_log',
+  idempotencyKeys: 'idempotency_keys',
 } as const;
 
 /**
@@ -20,6 +21,7 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'crdt_ops',
   'crdt_snapshots',
   'audit_log',
+  'idempotency_keys',
   'workspace_members',
   'accounts',
   'workspaces',

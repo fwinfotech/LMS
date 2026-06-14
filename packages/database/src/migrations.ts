@@ -128,7 +128,21 @@ CREATE TRIGGER audit_log_append_only
   FOR EACH ROW EXECUTE FUNCTION novaflow_block_mutation();
 `;
 
+const IDEMPOTENCY = `
+-- Exactly-once for unsafe writes (Art. VI). A claim row is inserted before the handler runs
+-- (status 0 = in-flight); finalized to the response on success. Not append-only (mutable).
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  workspace_id text NOT NULL,
+  key          text NOT NULL,
+  status       int NOT NULL DEFAULT 0,
+  response     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, key)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
+  { name: '0003_idempotency', sql: IDEMPOTENCY },
 ];
