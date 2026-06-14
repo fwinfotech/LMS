@@ -1,0 +1,58 @@
+import type { AppendOpInput, OpLogStore, Snapshot, StoredOp } from './op-log';
+import { applyUpdate, type CrdtDoc, createDoc, encodeState } from './yjs-adapter';
+
+export interface CrdtServiceDeps {
+  store: OpLogStore;
+  /** Snapshot every N committed ops (0 = manual snapshots only). */
+  snapshotEvery?: number;
+}
+
+export interface LoadedDoc {
+  doc: CrdtDoc;
+  /** Highest server_seq incorporated into `doc`. */
+  throughSeq: number;
+}
+
+/**
+ * Loads, commits, and snapshots collaborative documents. Load is the GC/compaction path:
+ * latest snapshot + ops-since, so a long-lived doc loads fast without replaying full history
+ * (PRD §11 acceptance), while the server op log stays append-only for time-travel.
+ */
+export class CrdtService {
+  private readonly store: OpLogStore;
+  private readonly snapshotEvery: number;
+
+  constructor(deps: CrdtServiceDeps) {
+    this.store = deps.store;
+    this.snapshotEvery = deps.snapshotEvery ?? 0;
+  }
+
+  async load(docId: string): Promise<LoadedDoc> {
+    const doc = createDoc();
+    const snap = await this.store.latestSnapshot(docId);
+    let sinceSeq = 0;
+    if (snap) {
+      applyUpdate(doc, snap.state);
+      sinceSeq = snap.version;
+    }
+    const ops = await this.store.listOps(docId, sinceSeq);
+    for (const op of ops) applyUpdate(doc, op.op);
+    const last = ops[ops.length - 1];
+    return { doc, throughSeq: last ? last.serverSeq : sinceSeq };
+  }
+
+  async commit(input: AppendOpInput): Promise<StoredOp> {
+    const stored = await this.store.append(input);
+    if (this.snapshotEvery > 0 && stored.serverSeq % this.snapshotEvery === 0) {
+      await this.snapshot(input.workspaceId, input.docId);
+    }
+    return stored;
+  }
+
+  async snapshot(workspaceId: string, docId: string): Promise<Snapshot> {
+    const { doc, throughSeq } = await this.load(docId);
+    const snapshot: Snapshot = { docId, version: throughSeq, state: encodeState(doc) };
+    await this.store.saveSnapshot(workspaceId, snapshot);
+    return snapshot;
+  }
+}

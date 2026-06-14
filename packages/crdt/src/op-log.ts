@@ -1,0 +1,50 @@
+import type { Update } from './yjs-adapter';
+
+export interface StoredOp {
+  serverSeq: number;
+  docId: string;
+  op: Update;
+  lamport: number;
+  clientId: string;
+}
+
+export interface Snapshot {
+  docId: string;
+  /** server_seq up to and including which this snapshot incorporates ops. */
+  version: number;
+  state: Update;
+}
+
+export interface AppendOpInput {
+  workspaceId: string;
+  docId: string;
+  op: Update;
+  clientId: string;
+}
+
+/**
+ * Op-log store (PRD §5.2). The server log is append-only (DB triggers enforce it) so full
+ * history remains available for time-travel (§7); GC/compaction is achieved on the *load*
+ * path (latest snapshot + ops-since) and on the *client* (bounded local log), never by
+ * deleting server ops.
+ */
+export interface OpLogStore {
+  append(input: AppendOpInput): Promise<StoredOp>;
+  listOps(docId: string, sinceSeq?: number): Promise<StoredOp[]>;
+  latestSnapshot(docId: string): Promise<Snapshot | null>;
+  saveSnapshot(workspaceId: string, snapshot: Snapshot): Promise<void>;
+}
+
+/**
+ * Client-side bounded history (PRD §11: "cap retained op history, fetch older on demand").
+ * Pure: keep only ops after `keepAfterSeq`, capped at `maxOps` most-recent. The server log
+ * is untouched (append-only).
+ */
+export function boundLocalLog(
+  ops: readonly StoredOp[],
+  maxOps: number,
+  keepAfterSeq = 0,
+): StoredOp[] {
+  const filtered = ops.filter((o) => o.serverSeq > keepAfterSeq);
+  return filtered.slice(Math.max(0, filtered.length - maxOps));
+}
