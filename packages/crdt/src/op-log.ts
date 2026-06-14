@@ -6,6 +6,8 @@ export interface StoredOp {
   op: Update;
   lamport: number;
   clientId: string;
+  /** ISO8601 server-assigned time of the op (used by time-travel, PRD §7). */
+  created: string;
 }
 
 export interface Snapshot {
