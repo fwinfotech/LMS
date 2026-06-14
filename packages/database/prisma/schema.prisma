@@ -395,6 +395,30 @@ model Question {
   @@map("question")
 }
 
+/// A learner's submission for an assessment attempt (018). Grade fields filled by 019. Captured once.
+model Submission {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  assessmentId  String    @map("assessment_id") @db.Uuid
+  courseId      String    @map("course_id") @db.Uuid
+  learnerId     String    @map("learner_id") @db.Uuid
+  attemptNumber Int       @map("attempt_number")
+  answers       Json      @default("[]")
+  fileAssetIds  Json      @default("[]") @map("file_asset_ids")
+  status        String    @default("submitted") // submitted | grading | graded
+  score         Int?
+  maxScore      Int?      @map("max_score")
+  feedback      String?
+  gradedAt      DateTime? @map("graded_at")
+  gradedBy      String?   @map("graded_by") @db.Uuid
+  submittedAt   DateTime  @default(now()) @map("submitted_at")
+
+  @@unique([tenantId, assessmentId, learnerId, attemptNumber])
+  @@index([tenantId, assessmentId])
+  @@index([tenantId, learnerId])
+  @@map("submission")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
