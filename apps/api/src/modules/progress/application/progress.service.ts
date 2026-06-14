@@ -44,9 +44,14 @@ export class ProgressService {
   }
 
   async getProgress(actor: Principal, courseId: string): Promise<CourseProgress> {
+    return this.computeFor(actor.tenantId, actor.accountId, courseId);
+  }
+
+  /** Progress for an explicit (tenant, learner) — used by 020 to check completion before issuing a cert. */
+  async computeFor(tenantId: string, learnerId: string, courseId: string): Promise<CourseProgress> {
     const [completedLessonIds, total] = await Promise.all([
-      this.repo.completedLessonIds(actor.tenantId, actor.accountId, courseId),
-      this.lessons.publishedCount(actor.tenantId, courseId),
+      this.repo.completedLessonIds(tenantId, learnerId, courseId),
+      this.lessons.publishedCount(tenantId, courseId),
     ]);
     return {
       completed: completedLessonIds.length,

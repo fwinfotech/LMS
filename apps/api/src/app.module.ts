@@ -6,6 +6,7 @@ import { AppConfigService } from './config/app-config.service';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { CertificatesModule } from './modules/certificates/certificates.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
@@ -43,6 +44,7 @@ import { buildPinoOptions } from './observability/logger.config';
     AssessmentsModule,
     SubmissionsModule,
     GradingModule,
+    CertificatesModule,
   ],
 })
 export class AppModule {}
