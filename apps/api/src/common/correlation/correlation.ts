@@ -9,6 +9,7 @@ export interface RequestContext {
   correlationId: string;
   tenantId?: string;
   principalId?: string;
+  locale?: string;
 }
 
 type WithContext = Request & { context?: RequestContext };

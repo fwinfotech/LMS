@@ -5,7 +5,8 @@ import { Outlet } from 'react-router-dom';
 
 export const AppShell = (): ReactNode => {
   const { theme, toggle } = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isHindi = i18n.language.startsWith('hi');
   return (
     <div style={{ minHeight: '100vh', padding: 24 }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
@@ -15,6 +16,13 @@ export const AppShell = (): ReactNode => {
           {t('appName')}
         </strong>
         <span style={{ flex: 1 }} />
+        <Button
+          variant="ghost"
+          aria-label={t('language')}
+          onClick={() => void i18n.changeLanguage(isHindi ? 'en' : 'hi')}
+        >
+          {isHindi ? 'EN' : 'हिन्दी'}
+        </Button>
         <Button variant="secondary" onClick={toggle}>
           {theme === 'light' ? 'Dark' : 'Light'}
         </Button>

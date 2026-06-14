@@ -1,2 +1,4 @@
-// @repo/i18n — placeholder. Shared i18n catalogs + locale/timezone/currency helpers.
-export {};
+export * from './catalogs';
+export * from './format';
+export * from './locales';
+export * from './resolve';
