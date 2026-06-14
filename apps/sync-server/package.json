@@ -12,7 +12,10 @@
     "start": "node dist/server.js"
   },
   "dependencies": {
+    "@novaflow/crdt": "workspace:*",
     "@novaflow/database": "workspace:*",
+    "@novaflow/graph-core": "workspace:*",
+    "@novaflow/novaql": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*",
     "fastify": "^5.2.0"
   }

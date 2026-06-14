@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { registerErrorHandler } from './errors';
 import { registerIdempotency } from './idempotency';
+import { registerRoutes } from './routes';
 
 export interface AppDeps {
   pool?: Pool;
@@ -35,7 +36,10 @@ export function buildApp(deps: AppDeps = {}): FastifyInstance {
   });
 
   registerErrorHandler(app);
-  if (deps.pool) registerIdempotency(app, deps.pool);
+  if (deps.pool) {
+    registerIdempotency(app, deps.pool);
+    registerRoutes(app, deps.pool);
+  }
 
   app.get('/v1/health', async () => envelope({ status: 'ok' }));
 
