@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { RouteProp } from '@react-navigation/native';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   useBeginArrival,
   useLeaveArrival,
@@ -27,8 +28,11 @@ import type { JoinStackParamList } from '../../navigation/types';
  * server-authoritative). After admission the in-session "withdraw consent"
  * affordance is offered. Mirrors apps/web's WaitingPage + ConsentDialog/Withdraw.
  */
+type Nav = NativeStackNavigationProp<JoinStackParamList, 'Lobby'>;
+
 export function LobbyScreen() {
   const { t } = useTranslation();
+  const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<JoinStackParamList, 'Lobby'>>();
   const token = route.params.token;
   // The guest/host session token from the join flow (in-memory store), with the
@@ -149,6 +153,21 @@ export function LobbyScreen() {
           onPress={() => leave.mutate(sessionToken)}
         >
           <Text style={styles.buttonText}>{t('lobby.waiting.leave')}</Text>
+        </Pressable>
+      ) : null}
+
+      {/* Admitted → proceed to the pre-join device check, then the live session
+          (features 004–008). Admission truth is server-authoritative; this CTA is
+          only reachable once the poll reports ADMITTED. */}
+      {arrival.state === 'ADMITTED' && meetingId !== null ? (
+        <Pressable
+          style={styles.button}
+          accessibilityRole="button"
+          onPress={() =>
+            navigation.navigate('Prejoin', { meetingId, token: sessionToken })
+          }
+        >
+          <Text style={styles.buttonText}>{t('lobby.waiting.enterSession')}</Text>
         </Pressable>
       ) : null}
 

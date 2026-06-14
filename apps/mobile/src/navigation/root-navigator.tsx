@@ -10,6 +10,8 @@ import { MeetingCreateScreen } from '../screens/meetings/meeting-create-screen';
 import { LobbyConsoleScreen } from '../screens/meetings/lobby-console-screen';
 import { JoinEntryScreen } from '../screens/join/join-entry-screen';
 import { LobbyScreen } from '../screens/join/lobby-screen';
+import { SessionPrejoinScreen } from '../screens/session/prejoin-screen';
+import { SessionRoomScreen } from '../screens/session/session-room-screen';
 import { AccountScreen } from '../screens/account/account-screen';
 import type {
   AppTabParamList,
@@ -95,6 +97,16 @@ function JoinNavigator() {
         name="Lobby"
         component={LobbyScreen}
         options={{ title: t('lobby.waiting.title') }}
+      />
+      <JoinStack.Screen
+        name="Prejoin"
+        component={SessionPrejoinScreen}
+        options={{ title: t('session.prejoin.title') }}
+      />
+      <JoinStack.Screen
+        name="SessionRoom"
+        component={SessionRoomScreen}
+        options={{ title: t('session.room.title') }}
       />
     </JoinStack.Navigator>
   );
