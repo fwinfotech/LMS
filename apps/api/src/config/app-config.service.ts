@@ -36,4 +36,10 @@ export class AppConfigService {
   get minSupportedClientVersion(): string {
     return this.get('MIN_SUPPORTED_CLIENT_VERSION');
   }
+  get jwtAccessSecret(): string {
+    return this.get('JWT_ACCESS_SECRET');
+  }
+  get jwtRefreshSecret(): string {
+    return this.get('JWT_REFRESH_SECRET');
+  }
 }

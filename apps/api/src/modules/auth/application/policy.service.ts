@@ -1,0 +1,45 @@
+import { Injectable } from '@nestjs/common';
+
+import { atLeast, type RoleName } from '../domain/role';
+
+export interface Principal {
+  accountId: string;
+  tenantId: string;
+  role: RoleName;
+}
+
+export interface ResourceRef {
+  tenantId: string;
+  ownerId?: string | null;
+}
+
+/**
+ * Canonical RBAC + resource-ownership ability layer (FR-010/011/012). Authorization decisions live
+ * in the application layer; controllers only consult this. Features 010/014/018/029 compose into it.
+ */
+@Injectable()
+export class PolicyService {
+  /** Manage another member's role: same org (or super-admin), and rank high enough for the target. */
+  canManageRole(actor: Principal, targetTenantId: string, targetRole: RoleName): boolean {
+    if (actor.role === 'super_admin') return true;
+    if (actor.tenantId !== targetTenantId) return false;
+    return atLeast(actor.role, 'org_admin') && atLeast(actor.role, targetRole);
+  }
+
+  /** Manage a resource: super-admin anywhere; org-admins within their org; instructors only their own. */
+  canManageResource(actor: Principal, resource: ResourceRef): boolean {
+    if (actor.role === 'super_admin') return true;
+    if (actor.tenantId !== resource.tenantId) return false;
+    if (atLeast(actor.role, 'org_admin')) return true;
+    if (actor.role === 'instructor') return resource.ownerId === actor.accountId;
+    return false;
+  }
+
+  /** Access content: staff within the org; learners only what they're enrolled in (FR-011). */
+  canAccessEnrolled(actor: Principal, resource: ResourceRef, isEnrolled: boolean): boolean {
+    if (actor.role === 'super_admin') return true;
+    if (actor.tenantId !== resource.tenantId) return false;
+    if (atLeast(actor.role, 'instructor')) return true;
+    return isEnrolled;
+  }
+}
