@@ -8,16 +8,27 @@ import { MeetingsListScreen } from '../screens/meetings/meetings-list-screen';
 import { MeetingDetailScreen } from '../screens/meetings/meeting-detail-screen';
 import { MeetingCreateScreen } from '../screens/meetings/meeting-create-screen';
 import { LobbyConsoleScreen } from '../screens/meetings/lobby-console-screen';
-import { JoinEntryScreen } from '../screens/join/join-entry-screen';
+import { BrandedJoinScreen } from '../screens/join/branded-join-screen';
 import { LobbyScreen } from '../screens/join/lobby-screen';
 import { SessionPrejoinScreen } from '../screens/session/prejoin-screen';
 import { SessionRoomScreen } from '../screens/session/session-room-screen';
 import { AccountScreen } from '../screens/account/account-screen';
+import { RecordsHubScreen } from '../screens/records/records-hub-screen';
+import { FilesScreen } from '../screens/records/files-screen';
+import { FileDetailScreen } from '../screens/records/file-detail-screen';
+import { FileUploadScreen } from '../screens/records/file-upload-screen';
+import { MyAttendanceScreen } from '../screens/records/my-attendance-screen';
+import { CertificateVerifyScreen } from '../screens/records/certificate-verify-screen';
+import { AttendanceReportScreen } from '../screens/records/attendance-report-screen';
+import { NotificationsListScreen } from '../screens/notifications/notifications-list-screen';
+import { NotificationPreferencesScreen } from '../screens/notifications/notification-preferences-screen';
 import type {
   AppTabParamList,
   AuthStackParamList,
   JoinStackParamList,
   MeetingsStackParamList,
+  NotificationsStackParamList,
+  RecordsStackParamList,
 } from './types';
 
 /**
@@ -36,6 +47,9 @@ import type {
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const MeetingsStack = createNativeStackNavigator<MeetingsStackParamList>();
 const JoinStack = createNativeStackNavigator<JoinStackParamList>();
+const RecordsStack = createNativeStackNavigator<RecordsStackParamList>();
+const NotificationsStack =
+  createNativeStackNavigator<NotificationsStackParamList>();
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 function AuthNavigator() {
@@ -90,7 +104,7 @@ function JoinNavigator() {
     <JoinStack.Navigator>
       <JoinStack.Screen
         name="JoinEntry"
-        component={JoinEntryScreen}
+        component={BrandedJoinScreen}
         options={{ title: t('join.title') }}
       />
       <JoinStack.Screen
@@ -112,6 +126,67 @@ function JoinNavigator() {
   );
 }
 
+function RecordsNavigator() {
+  const { t } = useTranslation();
+  return (
+    <RecordsStack.Navigator>
+      <RecordsStack.Screen
+        name="RecordsHub"
+        component={RecordsHubScreen}
+        options={{ title: t('records.title') }}
+      />
+      <RecordsStack.Screen
+        name="Files"
+        component={FilesScreen}
+        options={{ title: t('files.list.title') }}
+      />
+      <RecordsStack.Screen
+        name="FileDetail"
+        component={FileDetailScreen}
+        options={{ title: t('files.detail.title') }}
+      />
+      <RecordsStack.Screen
+        name="FileUpload"
+        component={FileUploadScreen}
+        options={{ title: t('files.upload.title') }}
+      />
+      <RecordsStack.Screen
+        name="MyAttendance"
+        component={MyAttendanceScreen}
+        options={{ title: t('attendance.self.title') }}
+      />
+      <RecordsStack.Screen
+        name="CertificateVerify"
+        component={CertificateVerifyScreen}
+        options={{ title: t('attendance.verify.title') }}
+      />
+      <RecordsStack.Screen
+        name="AttendanceReport"
+        component={AttendanceReportScreen}
+        options={{ title: t('attendance.report.title') }}
+      />
+    </RecordsStack.Navigator>
+  );
+}
+
+function NotificationsNavigator() {
+  const { t } = useTranslation();
+  return (
+    <NotificationsStack.Navigator>
+      <NotificationsStack.Screen
+        name="NotificationsList"
+        component={NotificationsListScreen}
+        options={{ title: t('notifications.list.title') }}
+      />
+      <NotificationsStack.Screen
+        name="NotificationPreferences"
+        component={NotificationPreferencesScreen}
+        options={{ title: t('notifications.preferences.title') }}
+      />
+    </NotificationsStack.Navigator>
+  );
+}
+
 function AppTabs() {
   const { t } = useTranslation();
   return (
@@ -125,6 +200,16 @@ function AppTabs() {
         name="JoinTab"
         component={JoinNavigator}
         options={{ title: t('nav.join'), headerShown: false }}
+      />
+      <Tab.Screen
+        name="RecordsTab"
+        component={RecordsNavigator}
+        options={{ title: t('nav.records'), headerShown: false }}
+      />
+      <Tab.Screen
+        name="NotificationsTab"
+        component={NotificationsNavigator}
+        options={{ title: t('nav.notifications'), headerShown: false }}
       />
       <Tab.Screen
         name="AccountTab"
