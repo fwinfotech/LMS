@@ -39,6 +39,9 @@ import { AnalyticsPractitionerPage } from './pages/analytics/practitioner';
 import { AnalyticsRevenuePage } from './pages/analytics/revenue';
 import { AnalyticsVerticalPage } from './pages/analytics/vertical';
 import { AnalyticsComplianceSummaryPage } from './pages/analytics/compliance-summary';
+import { CredentialsPage } from './pages/integrations/credentials';
+import { WebhooksPage } from './pages/integrations/webhooks';
+import { CalendarPage } from './pages/integrations/calendar';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -108,6 +111,9 @@ export function App() {
             path="/analytics/compliance-summary"
             element={<AnalyticsComplianceSummaryPage />}
           />
+          <Route path="/integrations/credentials" element={<CredentialsPage />} />
+          <Route path="/integrations/webhooks" element={<WebhooksPage />} />
+          <Route path="/integrations/calendar" element={<CalendarPage />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

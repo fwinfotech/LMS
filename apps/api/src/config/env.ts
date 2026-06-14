@@ -313,6 +313,29 @@ const envSchema = z.object({
    * small-cell-suppression value); min 1.
    */
   ANALYTICS_MIN_COHORT_SIZE: z.coerce.number().int().min(1).default(5),
+  // --- Integrations (feature 019, research R2/R5/R6/R7/R10) -------------------
+  /** Max webhook delivery attempts before a delivery is marked FAILED (still replayable). */
+  WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(6),
+  /** Exponential-backoff base (seconds): backoff(attempt) ≈ base * 2^(attempt-1) + jitter. */
+  WEBHOOK_BACKOFF_BASE_SEC: z.coerce.number().int().min(1).default(30),
+  /** Mount the @Cron webhook-dispatch sweeper? false ⇒ tests invoke dispatchDue() (Article X). */
+  WEBHOOK_DISPATCH_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** OAuth client-credentials access-token lifetime (seconds). */
+  OAUTH_TOKEN_TTL_SEC: z.coerce.number().int().min(1).default(900),
+  /** Safe-permissive per-credential/org rate limit (requests/min) when no plan entitlement is set. */
+  INTEGRATION_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(600),
+  /**
+   * AES-256-GCM key for the webhook signing-secret-at-rest (the MFA_ENC_KEY shape:
+   * base64, exactly 32 bytes). The signing secret is reproducible (encrypted, not hashed)
+   * so the HMAC can be recomputed at dispatch. A dev default (32 zero bytes) keeps
+   * dev/test runnable; prod overrides.
+   */
+  INTEGRATION_SIGNING_ENC_KEY: base64Bytes(32, true).default(
+    Buffer.alloc(32, 0).toString('base64'),
+  ),
 });
 
 export interface ApiEnv {
@@ -396,6 +419,13 @@ export interface ApiEnv {
   // Feature 018 — analytics & reporting.
   readonly analyticsRefreshSweepEnabled: boolean;
   readonly analyticsMinCohortSize: number;
+  // Feature 019 — integrations.
+  readonly webhookMaxAttempts: number;
+  readonly webhookBackoffBaseSec: number;
+  readonly webhookDispatchSweepEnabled: boolean;
+  readonly oauthTokenTtlSec: number;
+  readonly integrationRateLimitPerMin: number;
+  readonly integrationSigningEncKey: Uint8Array;
 }
 
 /** Injection token for the validated environment. */
@@ -504,6 +534,14 @@ export function loadApiEnv(): ApiEnv {
     brandAssetMaxSizeBytes: env.BRAND_ASSET_MAX_SIZE_BYTES,
     analyticsRefreshSweepEnabled: env.ANALYTICS_REFRESH_SWEEP_ENABLED,
     analyticsMinCohortSize: env.ANALYTICS_MIN_COHORT_SIZE,
+    webhookMaxAttempts: env.WEBHOOK_MAX_ATTEMPTS,
+    webhookBackoffBaseSec: env.WEBHOOK_BACKOFF_BASE_SEC,
+    webhookDispatchSweepEnabled: env.WEBHOOK_DISPATCH_SWEEP_ENABLED,
+    oauthTokenTtlSec: env.OAUTH_TOKEN_TTL_SEC,
+    integrationRateLimitPerMin: env.INTEGRATION_RATE_LIMIT_PER_MIN,
+    integrationSigningEncKey: new Uint8Array(
+      Buffer.from(env.INTEGRATION_SIGNING_ENC_KEY, 'base64'),
+    ),
   };
   return cached;
 }

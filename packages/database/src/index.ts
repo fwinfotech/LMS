@@ -280,6 +280,30 @@ export type {
   AnalyticsExport,
 } from './generated/prisma/client.js';
 
+// Feature 019 — integrations (calendar sync, webhooks, public API).
+export {
+  MachineCredentialKind,
+  MachineCredentialStatus,
+  WebhookSubscriptionStatus,
+  WebhookDeliveryStatus,
+  CalendarProvider,
+  CalendarConnectionStatus,
+  CalendarMappingState,
+  ConnectorKind,
+  ConnectorStatus,
+  InboundEventSource,
+} from './generated/prisma/client.js';
+export type {
+  MachineCredential,
+  WebhookSubscription,
+  WebhookDelivery,
+  WebhookDeliveryAttempt,
+  CalendarConnection,
+  CalendarSyncMapping,
+  Connector,
+  ProcessedInboundEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

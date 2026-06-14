@@ -143,6 +143,17 @@ export const ERROR_CODES = [
   // Feature 018 — analytics & reporting (contracts/errors.md).
   'ANALYTICS_SCOPE_DENIED', // 403 — own-scope/billing-gated/cross-scope analytics read/export (default-deny); recorded analytics.action_denied
   'INVALID_DATE_RANGE', // 409 — from > to / malformed date range; never coerced (Article XII)
+  // Feature 019 — integrations (contracts/README.md "Error codes").
+  'INTEGRATION_SCOPE_EXCEEDS_ISSUER', // 403 — credential scope broader than the org's entitlements or the issuer's authority (no escalation at issue)
+  'CREDENTIAL_REVOKED', // 401 — a revoked credential/token was presented (default-deny)
+  'CREDENTIAL_EXPIRED', // 401 — an expired/rotated-out credential was presented (default-deny)
+  'UNKNOWN_EVENT_TYPE', // 400 — a subscription requested a type not in the event catalog (default-deny)
+  'WEBHOOK_SUBSCRIPTION_DISABLED', // 409 — an action requires an ENABLED subscription
+  'DELIVERY_NOT_REPLAYABLE', // 409 — replay of a delivery that cannot be replayed (e.g. soft-deleted subscription)
+  'CALENDAR_ALREADY_CONNECTED', // 409 — a second CONNECTED connection for the same (org, provider)
+  'CALENDAR_NOT_CONNECTED', // 409 — a reconcile/disconnect with no CONNECTED connection
+  'RATE_LIMIT_EXCEEDED', // 429 — per-credential/org rate limit exceeded (typed body + Retry-After)
+  'INBOUND_VALIDATION_FAILED', // 400 — an inbound third-party payload failed signature/Zod validation
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

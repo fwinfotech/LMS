@@ -538,6 +538,46 @@ export const BRANDING_ACTIONS = [
 
 export type BrandingAction = (typeof BRANDING_ACTIONS)[number];
 
+/**
+ * Feature 019 — integrations (calendar sync, webhooks, public API). Mirrors the
+ * BILLING_ACTIONS / NOTIFICATION_ACTIONS / ADMIN_ACTIONS blocks: the typed
+ * constructors (api/src/integrations/integration-events.ts) carry FACTS / ids /
+ * references / before-after (changed fields only) — NEVER a credential secret,
+ * signing secret, or token (FR-010/FR-027). Every integration.* event flows
+ * through the UNCHANGED AuditRecorder (the live 009 hash-chained store) in the
+ * SAME transaction as the state change — no parallel store, no unaudited path
+ * (FR-024). The API recorder's runtime allow-list must include these (see
+ * audit-recorder.service.ts) or an in-tx integration.* write throws "Unknown
+ * audit action".
+ *
+ * Owned-action set: the credential lifecycle (issued/scope_set/rotated/revoked)
+ * + a public-API access denial; the webhook subscription lifecycle (created/
+ * updated/deleted) + each delivery outcome (succeeded/failed/replayed); the
+ * calendar lifecycle (connected/disconnected/reconciled); and an inbound
+ * rejection. SYSTEM actor = the dispatch sweeper's delivery outcomes + an
+ * inbound rejection on the @Public boundary; ACCOUNT/MACHINE = owner/admin or
+ * machine-credential-driven writes.
+ */
+export const INTEGRATION_ACTIONS = [
+  'integration.credential_issued',
+  'integration.credential_scope_set',
+  'integration.credential_rotated',
+  'integration.credential_revoked',
+  'integration.access_denied',
+  'integration.webhook_subscription_created',
+  'integration.webhook_subscription_updated',
+  'integration.webhook_subscription_deleted',
+  'integration.webhook_delivery_succeeded',
+  'integration.webhook_delivery_failed',
+  'integration.webhook_delivery_replayed',
+  'integration.calendar_connected',
+  'integration.calendar_disconnected',
+  'integration.calendar_reconciled',
+  'integration.inbound_rejected',
+] as const;
+
+export type IntegrationAction = (typeof INTEGRATION_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -572,6 +612,7 @@ export interface AuditEventInput {
     | NotificationAction
     | BrandingAction
     | AnalyticsAction
+    | IntegrationAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

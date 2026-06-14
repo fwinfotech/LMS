@@ -14,6 +14,7 @@ import {
 } from '@repo/shared';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { IdentityEvents } from '../audit/identity-access-events.js';
+import { IntegrationEvents } from '../integrations/integration-events.js';
 import { AppException } from '../common/app.exception.js';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { IS_SELF_SERVICE_KEY } from '../common/decorators/self-service.decorator.js';
@@ -83,15 +84,31 @@ export class PermissionsGuard implements CanActivate {
       reason: string,
       exception: AppException,
     ): Promise<never> => {
-      await this.audit.record(
-        IdentityEvents.accessDenied({
-          actorAccountId: actor.accountId,
-          organizationId: actor.membership?.organizationId ?? null,
-          attempted,
-          reason,
-          correlationId: actor.correlationId,
-        }),
-      );
+      // Feature 019: a machine-credential denial records integration.access_denied
+      // (the public-API no-escalation trail) instead of the human access.denied —
+      // the synthetic account id is not a real account and would fail the recorder's
+      // membership resolution. A human denial keeps the standard access.denied.
+      if (actor.machine !== undefined && actor.membership !== null) {
+        await this.audit.record(
+          IntegrationEvents.accessDenied({
+            organizationId: actor.membership.organizationId,
+            credentialId: actor.machine.credentialId,
+            attempted: String(attempted),
+            reason,
+            correlationId: actor.correlationId,
+          }),
+        );
+      } else {
+        await this.audit.record(
+          IdentityEvents.accessDenied({
+            actorAccountId: actor.accountId,
+            organizationId: actor.membership?.organizationId ?? null,
+            attempted,
+            reason,
+            correlationId: actor.correlationId,
+          }),
+        );
+      }
       throw exception;
     };
 
@@ -157,6 +174,25 @@ export class PermissionsGuard implements CanActivate {
           HttpStatus.FORBIDDEN,
           'PERMISSION_DENIED',
           'Your role does not permit this action',
+          { details: { permission } },
+        ),
+      );
+    }
+
+    // Feature 019: a machine credential with a non-empty permissionSubset is FURTHER
+    // narrowed — the attempted permission must ALSO be in the subset (never a
+    // broadening). An out-of-subset op → 403 (no escalation, C5/FR-003).
+    if (
+      actor.machine !== undefined &&
+      actor.machine.permissionSubset.length > 0 &&
+      !actor.machine.permissionSubset.includes(permission)
+    ) {
+      return deny(
+        'permission_not_in_subset',
+        new AppException(
+          HttpStatus.FORBIDDEN,
+          'PERMISSION_DENIED',
+          'This credential is not scoped for this action',
           { details: { permission } },
         ),
       );

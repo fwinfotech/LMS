@@ -12,6 +12,7 @@ import {
   CONSENT_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
+  INTEGRATION_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
@@ -78,6 +79,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // "Unknown audit action" at runtime, so the audited-export write fails — the no-unaudited-
   // export-path guarantee (FR-016/SC-008).
   ...ANALYTICS_ACTIONS,
+  // Feature 019 — integration actions (integration.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every integration.* emission
+  // throws "Unknown audit action" at runtime, so the in-tx audit write (and the
+  // integration state change it guards) fails — the no-unaudited-path guarantee (FR-024).
+  ...INTEGRATION_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

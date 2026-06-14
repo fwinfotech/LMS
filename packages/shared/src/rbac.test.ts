@@ -138,6 +138,14 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // at the data-access layer, the attendance:read precedent). Revenue reuses billing:read (no
   // new permission). analytics:read is non-mutating (the Auditor read-only invariant).
   'analytics:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
+  // Feature 019 — integrations. integration:read (credentials/webhooks/deliveries/calendar
+  // list + delivery-log views) is mapped to the compliance roles (mirrors audit:read); the
+  // AUDITOR holds it read-only. integration:manage (issue/scope/rotate/revoke a credential,
+  // register/change/delete a subscription, replay a delivery, connect/disconnect a calendar)
+  // is Owner/Admin-only mutating + privileged (MFA-gated) — NOT the Auditor (read-only,
+  // SC-012). An AUDITOR-mapped machine credential inherits read-only automatically.
+  'integration:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'integration:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -665,5 +673,45 @@ describe('Analytics permissions (feature 018, contracts/README.md / R4)', () => 
     expect(roleHasPermission('HOST', 'analytics:read')).toBe(true);
     expect(roleHasPermission('HOST', 'billing:read')).toBe(false);
     expect((PERMISSIONS as readonly string[]).includes('revenue:read')).toBe(false);
+  });
+});
+
+describe('Integration permissions (feature 019, contracts/README.md)', () => {
+  it('integration:read + integration:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('integration:read');
+    expect(PERMISSIONS).toContain('integration:manage');
+  });
+
+  it('integration:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'integration:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'integration:read')).toBe(false);
+    }
+  });
+
+  it('integration:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-012)', () => {
+    expect(MUTATING_PERMISSIONS.has('integration:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('integration:read')).toBe(false);
+    // The existing AUDITOR ∩ MUTATING_PERMISSIONS = ∅ invariant proves an AUDITOR-mapped
+    // machine credential can perform no integration write (C5).
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('integration:manage is held by {OWNER, ADMIN} only — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'integration:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'integration:manage')).toBe(false);
+    }
+  });
+
+  it('integration:manage is MUTATING + PRIVILEGED (Owner/Admin org config mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('integration:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('integration:manage')).toBe(true);
   });
 });

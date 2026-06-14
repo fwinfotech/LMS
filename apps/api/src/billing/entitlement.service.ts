@@ -113,6 +113,38 @@ export class EntitlementService {
     return ent.features.has(featureKey);
   }
 
+  /**
+   * Feature 019 — the public-API per-minute rate-limit allowance for an org. Reads
+   * an OPTIONAL `apiRateLimitPerMinute` integer from the paid-active plan's
+   * entitlements blob (a plan can raise it; an absent value / no paid plan → the
+   * safe-permissive `fallback`). The API enforces fair use WITHIN the plan (FR-005).
+   */
+  async apiRateLimitPerMinute(
+    organizationId: string,
+    fallback: number,
+  ): Promise<number> {
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { organizationId },
+      include: { plan: true },
+    });
+    if (subscription === null || subscription.plan === null) return fallback;
+    const status = subscription.status as SubscriptionStatusValue;
+    if (!this.paidEntitlementsActive(status, subscription.pastDueSince)) {
+      return fallback;
+    }
+    const raw = subscription.plan.entitlements;
+    if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
+      const limits = (raw as Record<string, unknown>)['limits'];
+      if (limits !== null && typeof limits === 'object' && !Array.isArray(limits)) {
+        const value = (limits as Record<string, unknown>)['apiRateLimitPerMinute'];
+        if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+          return value;
+        }
+      }
+    }
+    return fallback;
+  }
+
   /** Per-capability helper: the numeric limit (null = unbounded). */
   async limit(
     organizationId: string,

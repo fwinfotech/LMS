@@ -18,7 +18,8 @@ export type TokenPurpose =
   | 'meeting_participant'
   | 'recording_access'
   | 'file_upload'
-  | 'file_access';
+  | 'file_access'
+  | 'public_api';
 
 export interface AccessTokenPayload {
   sub: string; // accountId
@@ -404,6 +405,39 @@ export class TokenService {
       role: expectedRole,
       oid: typeof oid === 'string' ? oid : undefined,
     };
+  }
+
+  /**
+   * Feature 019 (US1) — sign a short-lived public-API access token for an OAuth
+   * client-credentials grant. The claims (credentialId, org) + the `purpose`
+   * discipline mean it can never be replayed on a human-session flow; the
+   * MachineAuthGuard re-checks the credential status on every call (DB-authoritative
+   * revocation, the AuthGuard precedent).
+   */
+  async signPublicApiToken(
+    payload: { credentialId: string; org: string },
+    expiresAt: Date,
+  ): Promise<string> {
+    return this.sign(
+      'public_api',
+      { cid: payload.credentialId, org: payload.org },
+      expiresAt,
+    );
+  }
+
+  /** Verify a public-API token; null on a forged / wrong-purpose / malformed / EXPIRED token. */
+  async verifyPublicApiToken(
+    token: string,
+  ): Promise<{ credentialId: string; org: string } | null> {
+    const payload = await this.verify(token, 'public_api');
+    if (
+      payload === null ||
+      typeof payload['cid'] !== 'string' ||
+      typeof payload['org'] !== 'string'
+    ) {
+      return null;
+    }
+    return { credentialId: payload['cid'], org: payload['org'] };
   }
 
   /** A short-lived host-scoped session token handed to features 003/004. */

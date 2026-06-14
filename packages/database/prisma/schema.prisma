@@ -245,6 +245,17 @@ model Organization {
   // back-relation. Only the per-org derived facts + the audit-of-export trail are back-related.
   analyticsDailyFacts      AnalyticsDailyFact[]
   analyticsExports         AnalyticsExport[]
+  // Feature 019 back-relations (additive) — integrations (calendar sync, webhooks, public
+  // API). ProcessedInboundEvent carries no organization relation (a platform-level
+  // exactly-once ledger, org resolved via the stored connection ref). CalendarSyncMapping
+  // references a Meeting by id WITHOUT a Meeting FK (the denormalized-reference pattern, to
+  // avoid altering the Meeting model).
+  machineCredentials       MachineCredential[]
+  webhookSubscriptions     WebhookSubscription[]
+  webhookDeliveries        WebhookDelivery[]
+  calendarConnections      CalendarConnection[]
+  calendarSyncMappings     CalendarSyncMapping[]
+  connectors               Connector[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -3053,4 +3064,242 @@ model AnalyticsExport {
   organization Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, createdAt(sort: Desc)]) // the export history
+}
+
+// =============================================================================
+// Feature 019 — integrations (calendar sync, webhooks, public API)
+// (data-model.md §1–§7). All additive — no existing model/column is rewritten.
+// =============================================================================
+
+/// Machine-credential kind (R4). API_KEY = simple bearer key; OAUTH_CLIENT = a
+/// client-credentials client exchanged at /oauth/token for a short-lived JWT.
+enum MachineCredentialKind {
+  API_KEY
+  OAUTH_CLIENT
+}
+
+/// Machine-credential lifecycle (FR-006/FR-009). ACTIVE authorizes; ROTATED = a prior
+/// secret retired by a rotation; REVOKED = owner removal (immediate default-deny);
+/// EXPIRED = past expiresAt (server-driven, default-deny).
+enum MachineCredentialStatus {
+  ACTIVE
+  ROTATED
+  REVOKED
+  EXPIRED
+}
+
+/// Webhook subscription state (FR-011). ENABLED delivers; DISABLED is paused.
+enum WebhookSubscriptionStatus {
+  ENABLED
+  DISABLED
+}
+
+/// A single delivery's lifecycle (FR-015). PENDING → RETRYING → DELIVERED | FAILED.
+enum WebhookDeliveryStatus {
+  PENDING
+  RETRYING
+  DELIVERED
+  FAILED
+}
+
+/// External calendar provider (C3). All connectivity is mock/no-live tonight (R3).
+enum CalendarProvider {
+  GOOGLE
+  MICROSOFT
+}
+
+/// Calendar connection state (FR-021). CONNECTED reconciles; DISCONNECTED stops sync.
+enum CalendarConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+}
+
+/// A meeting↔external-entry mapping state (R3/R8). SYNCED = mirror current; PENDING =
+/// reconcile due; REMOVED = external entry cancelled/removed.
+enum CalendarMappingState {
+  PENDING
+  SYNCED
+  REMOVED
+}
+
+/// Connector kind for the same-port-pattern stubs (FR-022, V2 for live).
+enum ConnectorKind {
+  CRM
+  FILE_STORAGE
+}
+
+/// Connector state (stub tonight).
+enum ConnectorStatus {
+  CONNECTED
+  DISCONNECTED
+}
+
+/// Inbound-event source for the exactly-once ledger (R9).
+enum InboundEventSource {
+  CALENDAR
+  CONNECTOR
+}
+
+/// MachineCredential — API key / OAuth client (FR-006…FR-010; US1, US4). The secret is
+/// stored as a one-way argon2id hash (verify-only); the plaintext is shown ONCE at issue.
+model MachineCredential {
+  id               String                  @id @default(uuid())
+  organizationId   String // tenant boundary (FR-004)
+  kind             MachineCredentialKind
+  status           MachineCredentialStatus @default(ACTIVE)
+  label            String // human label shown in the admin list
+  keyId            String                  @unique // public id embedded in the credential (vmk_<keyId> / client_id)
+  secretHash       String // one-way argon2id hash — NEVER the plaintext
+  mappedRole       OrgRole // the RBAC role this credential authorizes as (no escalation)
+  permissionSubset String[]                @default([]) // optional further-narrowing subset
+  issuedByAccountId String // separation-of-duties bound (scope ≤ issuer's authority)
+  lastUsedAt       DateTime?
+  expiresAt        DateTime?
+  rotatedAt        DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([organizationId, kind])
+}
+
+/// WebhookSubscription — org-registered subscription (FR-011, FR-012; US2). The signing
+/// secret is AES-256-GCM-encrypted (reproducible to sign HMACs), shown ONCE at registration.
+model WebhookSubscription {
+  id                 String                    @id @default(uuid())
+  organizationId     String // tenant boundary
+  status             WebhookSubscriptionStatus @default(ENABLED)
+  url                String // delivery target URL (redacted in logs)
+  eventTypes         String[] // each MUST be in the shared WEBHOOK_EVENT_TYPES catalog
+  signingSecretEnc   String // AES-256-GCM-encrypted signing secret — never logged
+  createdByAccountId String
+  deletedAt          DateTime? // soft tombstone (DELETE keeps the delivery log readable)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([organizationId, status])
+}
+
+/// WebhookDelivery — signed, retried, replayable (FR-013…FR-017; US2). The payload carries
+/// the canonical minimum-metadata (ids/type/timestamp ONLY). A replay mints a NEW row.
+model WebhookDelivery {
+  id                 String                @id @default(uuid())
+  organizationId     String // tenant boundary (denormalized for org-scoped log reads)
+  subscriptionId     String
+  eventType          String // a catalog member; drives subscription matching
+  idempotencyKey     String // stable per-event key — REUSED across every retry + replay
+  payload            Json // canonical minimum-metadata payload (no bodies/files/media/secrets)
+  status             WebhookDeliveryStatus @default(PENDING)
+  attempt            Int                   @default(0)
+  maxAttempts        Int // snapshot of the bound at enqueue
+  nextAttemptAt      DateTime // bucketed due-time (sweeper claim key, Article X)
+  lastResponseCode   Int?
+  deliveredAt        DateTime?
+  failedAt           DateTime? // bound reached (still replayable)
+  replayOfDeliveryId String? // set when created by a replay of an earlier delivery
+  correlationId      String
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription WebhookSubscription     @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  attempts     WebhookDeliveryAttempt[]
+
+  @@unique([subscriptionId, idempotencyKey, replayOfDeliveryId]) // exactly-once enqueue guard
+  @@index([status, nextAttemptAt]) // sweeper: claim due rows (FOR UPDATE SKIP LOCKED)
+  @@index([organizationId, createdAt(sort: Desc)]) // org-scoped log view (FR-017)
+}
+
+/// WebhookDeliveryAttempt — one per delivery attempt (the per-attempt log, FR-015).
+model WebhookDeliveryAttempt {
+  id            String   @id @default(uuid())
+  deliveryId    String
+  attemptNumber Int
+  responseCode  Int? // null when the endpoint was unreachable
+  outcome       String // 'success' | 'http_error' | 'unreachable' | 'timeout'
+  occurredAt    DateTime @default(now())
+
+  delivery WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, attemptNumber])
+}
+
+/// CalendarConnection — the 002 seam, mock/no-live (FR-018…FR-021; US3). One CONNECTED
+/// connection per (org, provider) is enforced by a partial unique index (migrations-extra).
+model CalendarConnection {
+  id                   String                   @id @default(uuid())
+  organizationId       String // tenant boundary
+  provider             CalendarProvider
+  status               CalendarConnectionStatus @default(CONNECTED)
+  accountLabel         String? // non-secret display label (NO live OAuth token stored — mock/no-live)
+  inboundSecret        String // per-connection HMAC secret for inbound callbacks (redacted)
+  connectedByAccountId String
+  disconnectedAt       DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  mappings     CalendarSyncMapping[]
+
+  @@index([organizationId, provider, status])
+}
+
+/// CalendarSyncMapping — meeting↔external-entry mapping (R3/R8). One mapping per
+/// (connection, meeting) — the reconcile upsert key. meetingId references a Meeting by id
+/// through the tenant client, NOT by FK (to avoid altering the Meeting model).
+model CalendarSyncMapping {
+  id              String               @id @default(uuid())
+  organizationId  String // tenant boundary (denormalized)
+  connectionId    String
+  meetingId       String // the VideoMeet meeting this entry mirrors
+  externalEventId String // the mock external-calendar entry id the adapter created
+  state           CalendarMappingState @default(PENDING)
+  lastSyncedAt    DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  connection   CalendarConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, meetingId]) // the reconcile upsert key (R3)
+  @@index([organizationId, state])
+}
+
+/// Connector — CRM / file-storage same-port stubs (FR-022; V2 for live). Establishes the
+/// same port/adapter pattern; live behavior is a later slice behind the unchanged port.
+model Connector {
+  id                   String          @id @default(uuid())
+  organizationId       String // tenant boundary
+  kind                 ConnectorKind
+  status               ConnectorStatus @default(CONNECTED)
+  label                String?
+  connectedByAccountId String
+  disconnectedAt       DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, kind, status])
+}
+
+/// ProcessedInboundEvent — exactly-once inbound ledger (FR-023; US5). Mirrors billing's
+/// ProcessedWebhookEvent: a duplicate (source, externalEventId) insert is a caught no-op.
+/// Platform-level (org resolved via the stored connection ref, never client-asserted).
+model ProcessedInboundEvent {
+  id              String             @id @default(uuid())
+  source          InboundEventSource
+  externalEventId String // the third-party event id (from the validated, authenticated payload)
+  organizationId  String? // resolved via the STORED connection ref, never client-asserted
+  correlationId   String
+  appliedAt       DateTime           @default(now())
+
+  @@unique([source, externalEventId])
+  @@index([organizationId])
 }

@@ -49,6 +49,7 @@ import {
 import { RecurrenceService, type RecurrenceSpec } from './recurrence.service.js';
 import { RemindersService } from './reminders.service.js';
 import { isValidIanaTimezone } from './timezone.util.js';
+import { IntegrationEventBus } from '../integrations/integration-event-bus.js';
 
 const ROLES_ORG_WIDE = new Set(['OWNER', 'ADMIN', 'AUDITOR']);
 
@@ -78,7 +79,36 @@ export class MeetingsService {
     private readonly templates: MeetingTemplatePort,
     @Inject(NOTIFICATION_PORT)
     private readonly notifications: NotificationPort,
+    // Feature 019 (T037): the in-process fan-out seam. Fed at the create/update/cancel
+    // points alongside the existing audit emit (best-effort — a webhook/calendar failure
+    // never blocks the meeting action). meetings.service is otherwise UNCHANGED.
+    private readonly integrationEvents: IntegrationEventBus,
   ) {}
+
+  /**
+   * Feature 019 — fan a meeting-lifecycle event (+ the matching webhook event) out
+   * to the IntegrationEventBus after the meeting transaction has committed. Pure of
+   * content (ids only); best-effort (the bus swallows handler errors).
+   */
+  private async fanMeetingLifecycle(
+    action: 'created' | 'updated' | 'cancelled',
+    p: { organizationId: string; meetingId: string; correlationId: string },
+  ): Promise<void> {
+    await this.integrationEvents.emit({
+      kind: 'meeting-lifecycle',
+      action,
+      organizationId: p.organizationId,
+      meetingId: p.meetingId,
+      correlationId: p.correlationId,
+    });
+    await this.integrationEvents.emit({
+      kind: 'webhook',
+      type: `meeting.${action}`,
+      organizationId: p.organizationId,
+      occurredAt: new Date(),
+      data: { id: p.meetingId, meetingId: p.meetingId },
+    });
+  }
 
   // --- Create ---------------------------------------------------------------
 
@@ -334,6 +364,13 @@ export class MeetingsService {
       result.occurrences,
     );
 
+    // Feature 019 (T037): fan out the created lifecycle (calendar reconcile + webhook).
+    await this.fanMeetingLifecycle('created', {
+      organizationId: orgId,
+      meetingId: result.meeting.id,
+      correlationId: actor.correlationId,
+    });
+
     return {
       meeting: toMeetingDto(result.meeting, result.recurrenceRow),
       occurrences: result.occurrences.map(toOccurrenceDto),
@@ -551,6 +588,12 @@ export class MeetingsService {
     const recurrence = await this.tenantPrisma.tenant.recurrenceRule.findUnique({
       where: { meetingId: meeting.id },
     });
+    // Feature 019 (T037): fan out the updated lifecycle (calendar reconcile + webhook).
+    await this.fanMeetingLifecycle('updated', {
+      organizationId: meeting.organizationId,
+      meetingId: meeting.id,
+      correlationId: actor.correlationId,
+    });
     return { meeting: toMeetingDto(updated, recurrence) };
   }
 
@@ -747,6 +790,13 @@ export class MeetingsService {
         correlationId: actor.correlationId,
       });
     }
+
+    // Feature 019 (T037): fan out the cancelled lifecycle (calendar removeMeeting + webhook).
+    await this.fanMeetingLifecycle('cancelled', {
+      organizationId: meeting.organizationId,
+      meetingId: meeting.id,
+      correlationId: actor.correlationId,
+    });
 
     return { meeting: toMeetingDto(updated, null) };
   }

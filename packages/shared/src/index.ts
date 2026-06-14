@@ -44,6 +44,7 @@ export {
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
   FILE_ACTIONS,
+  INTEGRATION_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
@@ -60,6 +61,7 @@ export {
   type ChatAction,
   type ConsentAction,
   type FileAction,
+  type IntegrationAction,
   type LobbyAction,
   type MediaAction,
   type MeetingAction,
@@ -68,6 +70,14 @@ export {
   type ScreenShareAction,
   type TemplateAction,
 } from './audit.js';
+export {
+  WEBHOOK_EVENT_TYPES,
+  inboundCalendarEventSchema,
+  isWebhookEventType,
+  type InboundCalendarEvent,
+  type WebhookEventType,
+  type WebhookPayload,
+} from './integrations.js';
 export {
   ENTITLEMENT_FEATURE_KEYS,
   PAYMENT_EVENT_TYPES,
