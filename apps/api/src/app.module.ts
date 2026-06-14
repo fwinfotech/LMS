@@ -14,6 +14,7 @@ import { I18nModule } from './modules/i18n/i18n.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
 import { ProgressModule } from './modules/progress/progress.module';
+import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
 import { buildPinoOptions } from './observability/logger.config';
@@ -39,6 +40,7 @@ import { buildPinoOptions } from './observability/logger.config';
     EnrollmentsModule,
     ProgressModule,
     AssessmentsModule,
+    SubmissionsModule,
   ],
 })
 export class AppModule {}
