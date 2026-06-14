@@ -2,10 +2,11 @@ import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/c
 import type { Pool } from '@novaflow/database';
 import { GraphService, PgEdgeRepository, PgNodeRepository } from '@novaflow/graph-core';
 import { makeContext, NovaqlExecutor } from '@novaflow/novaql';
+import { PolicyService } from '@novaflow/permissions';
 import { envelope, systemClock } from '@novaflow/shared-kernel';
 import type { FastifyInstance } from 'fastify';
 
-import { requirePrincipal } from './guards';
+import { policyPrincipal, requirePrincipal } from './guards';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
 const b64decode = (s: string): Update => new Uint8Array(Buffer.from(s, 'base64'));
@@ -21,6 +22,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   const executor = new NovaqlExecutor(pool);
   const store = new PgOpLogStore(pool);
   const crdt = new CrdtService({ store, snapshotEvery: 50 });
+  const policy = new PolicyService();
 
   // --- nodes ---
   app.post(
@@ -37,6 +39,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req, reply) => {
       const p = requirePrincipal(req);
+      policy.assertCan(policyPrincipal(p), 'node:create');
       const body = req.body as { type: string; id?: string; properties?: Record<string, unknown> };
       const node = await graph.createNode({
         workspaceId: p.workspaceId,
@@ -69,6 +72,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
+      policy.assertCan(policyPrincipal(p), 'node:update');
       const { id } = req.params as { id: string };
       const body = req.body as { properties: Record<string, unknown> };
       return envelope(await graph.updateNode(p.workspaceId, id, body.properties));
@@ -77,6 +81,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
 
   app.delete('/v1/nodes/:id', async (req, reply) => {
     const p = requirePrincipal(req);
+    policy.assertCan(policyPrincipal(p), 'node:delete');
     const { id } = req.params as { id: string };
     await graph.deleteNode(p.workspaceId, id);
     return reply.code(204).send();
@@ -108,6 +113,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req, reply) => {
       const p = requirePrincipal(req);
+      policy.assertCan(policyPrincipal(p), 'edge:create');
       const body = req.body as {
         from: string;
         to: string;
