@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { CoursesModule } from './modules/courses/courses.module';
+import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
@@ -33,6 +34,7 @@ import { buildPinoOptions } from './observability/logger.config';
     LessonsModule,
     MediaModule,
     CatalogModule,
+    EnrollmentsModule,
   ],
 })
 export class AppModule {}

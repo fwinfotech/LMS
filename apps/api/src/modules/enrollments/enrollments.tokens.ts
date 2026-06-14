@@ -1,0 +1,2 @@
+export const ENROLLMENT_REPOSITORY = Symbol('ENROLLMENT_REPOSITORY');
+export const COURSE_LOOKUP = Symbol('COURSE_LOOKUP');
