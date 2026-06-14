@@ -36,6 +36,9 @@ pnpm-debug.log*
 packages/api-client/openapi.json
 packages/api-client/src/schema.ts
 
+# Generated Prisma client (regenerated via `db:generate`)
+packages/database/src/generated/
+
 # Native (mobile, added by 005/032)
 ios/Pods/
 android/.gradle/

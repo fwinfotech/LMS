@@ -9,17 +9,39 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DATABASE_URL: postgresql://lumen:lumen@localhost:5432/lumen_test
+  TEST_DATABASE_URL: postgresql://lumen:lumen@localhost:5432/lumen_test
+  REDIS_URL: redis://localhost:6379
+
 jobs:
   gate:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         node-version: [24]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lumen
+          POSTGRES_PASSWORD: lumen
+          POSTGRES_DB: lumen_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lumen"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -28,7 +50,15 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      # Unattended gate — ordering matters: typecheck/lint/build -> integration -> invariants.
+      # Generate the Prisma client before typecheck/build (it is gitignored).
+      - name: Generate Prisma client
+        run: pnpm --filter @repo/database db:generate
+
+      # Provision the test database: schema (db push) + append-only triggers + demo seed.
+      - name: Provision test database
+        run: pnpm --filter @repo/database db:setup
+
+      # Unattended gate — ordering: typecheck/lint/build -> unit -> integration -> invariants.
       - name: Typecheck, lint, build
         run: pnpm turbo run typecheck lint build
 
