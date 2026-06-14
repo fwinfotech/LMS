@@ -1,0 +1,7 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+# Dependency postinstall builds allowed to run. esbuild powers Vitest; simple-git-hooks installs hooks.
+allowBuilds:
+  esbuild: true
+  simple-git-hooks: true
