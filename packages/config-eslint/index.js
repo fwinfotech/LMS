@@ -15,6 +15,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '**/generated/**',
       '**/*.config.{js,cjs,mjs,ts}',
     ],
   },

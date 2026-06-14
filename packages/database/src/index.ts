@@ -1,2 +1,4 @@
-// @repo/database — placeholder. Prisma 7 client, schema, migrations, repositories, test harness.
-export {};
+export * from './base-repository';
+export * from './client';
+export * from './generated/client';
+export * from './raw-sql';

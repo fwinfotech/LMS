@@ -1,0 +1,21 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+
+import { PrismaClient } from '../generated/client';
+
+/**
+ * Ephemeral test-DB harness (Art. XX). DB-backed tests opt in via TEST_DATABASE_URL (set by CI's
+ * Postgres service / a local docker Postgres). When unset, suites skip — `describe.skipIf(!hasTestDb)`.
+ * Schema is provisioned out-of-band by `db:setup` (migrate deploy + migrations-extra) before tests run.
+ */
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+export const hasTestDb = typeof TEST_DATABASE_URL === 'string' && TEST_DATABASE_URL.length > 0;
+
+export const createTestClient = (): PrismaClient =>
+  new PrismaClient({ adapter: new PrismaPg({ connectionString: TEST_DATABASE_URL ?? '' }) });
+
+/** Reset between tests. TRUNCATE bypasses the append-only BEFORE UPDATE/DELETE triggers. */
+export const resetDatabase = async (client: PrismaClient): Promise<void> => {
+  await client.$executeRawUnsafe(
+    'TRUNCATE TABLE "consent_record", "audit_log", "tenants" RESTART IDENTITY CASCADE',
+  );
+};

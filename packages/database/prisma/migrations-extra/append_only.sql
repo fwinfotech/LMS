@@ -1,0 +1,32 @@
+-- Non-declarative constraints (Art. II/IX). Applied AFTER `prisma migrate deploy` by db:extra.
+-- Idempotent: safe to re-run.
+
+-- Block any UPDATE/DELETE on append-only tables, enforced in the DB independent of app code.
+CREATE OR REPLACE FUNCTION lumen_block_mutation() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'append-only: % on % is not permitted', TG_OP, TG_TABLE_NAME
+    USING ERRCODE = 'check_violation';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS audit_log_no_update ON audit_log;
+CREATE TRIGGER audit_log_no_update BEFORE UPDATE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
+DROP TRIGGER IF EXISTS audit_log_no_delete ON audit_log;
+CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
+DROP TRIGGER IF EXISTS consent_record_no_update ON consent_record;
+CREATE TRIGGER consent_record_no_update BEFORE UPDATE ON consent_record
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
+DROP TRIGGER IF EXISTS consent_record_no_delete ON consent_record;
+CREATE TRIGGER consent_record_no_delete BEFORE DELETE ON consent_record
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
+-- Safety-delay: a scheduled purge cannot be back-dated (destructive lifecycle, owned by 026).
+-- purge_after, when set, must be at least the minimum safety window after the record was created.
+ALTER TABLE consent_record DROP CONSTRAINT IF EXISTS consent_purge_safety_delay;
+ALTER TABLE consent_record ADD CONSTRAINT consent_purge_safety_delay
+  CHECK (purge_after IS NULL OR purge_after >= created_at + INTERVAL '7 days');
