@@ -36,6 +36,7 @@ export {
 } from './rbac.js';
 export {
   ADMIN_ACTIONS,
+  ANALYTICS_ACTIONS,
   ATTENDANCE_ACTIONS,
   BILLING_ACTIONS,
   BRANDING_ACTIONS,
@@ -51,6 +52,7 @@ export {
   SCREEN_SHARE_ACTIONS,
   TEMPLATE_ACTIONS,
   type AdminAction,
+  type AnalyticsAction,
   type AttendanceAction,
   type BillingAction,
   type BrandingAction,

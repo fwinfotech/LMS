@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import {
   ADMIN_ACTIONS,
+  ANALYTICS_ACTIONS,
   ATTENDANCE_ACTIONS,
   AUDIT_SYSTEM_ACTIONS,
   BILLING_ACTIONS,
@@ -72,6 +73,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // "Unknown audit action" at runtime, so the in-tx audit write (and the config write it
   // guards) fails — the no-unaudited-path guarantee (FR-018).
   ...BRANDING_ACTIONS,
+  // Feature 018 — analytics export/denial actions (analytics.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every analytics.* emission throws
+  // "Unknown audit action" at runtime, so the audited-export write fails — the no-unaudited-
+  // export-path guarantee (FR-016/SC-008).
+  ...ANALYTICS_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

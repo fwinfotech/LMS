@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { OrgRole } from '@repo/shared';
+import { roleHasPermission, type OrgRole } from '@repo/shared';
 import { useAuth } from '../hooks/use-auth';
 
 export interface OrgContext {
@@ -24,6 +24,9 @@ export function useOrgContext(): OrgContext | null {
 /** Top navigation for the org-administration surface. */
 export function AdminNav() {
   const { t } = useTranslation();
+  const org = useOrgContext();
+  // UI gate only — the revenue surface is server-authoritative on billing:read.
+  const canSeeRevenue = org !== null && roleHasPermission(org.role, 'billing:read');
   return (
     <nav aria-label={t('nav.label')}>
       <ul>
@@ -98,6 +101,23 @@ export function AdminNav() {
         </li>
         <li>
           <Link to="/notifications/log">{t('nav.notificationLog')}</Link>
+        </li>
+        <li>
+          <Link to="/analytics/usage">{t('nav.analyticsUsage')}</Link>
+        </li>
+        <li>
+          <Link to="/analytics/practitioner">{t('nav.analyticsPractitioner')}</Link>
+        </li>
+        {canSeeRevenue ? (
+          <li>
+            <Link to="/analytics/revenue">{t('nav.analyticsRevenue')}</Link>
+          </li>
+        ) : null}
+        <li>
+          <Link to="/analytics/vertical">{t('nav.analyticsVertical')}</Link>
+        </li>
+        <li>
+          <Link to="/analytics/compliance-summary">{t('nav.analyticsCompliance')}</Link>
         </li>
       </ul>
     </nav>

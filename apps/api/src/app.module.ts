@@ -10,6 +10,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { correlationId } from '@repo/shared';
 import { AccountsModule } from './accounts/accounts.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -167,6 +168,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // modules' declaration sites (BrandingSeamModule) so each consumer resolves the org
     // adapter. Registered after Notifications/Attendance (whose seams it fills).
     BrandingModule,
+    // Feature 018 — analytics & reporting. Owns the derived read-models (AnalyticsDailyFact) + the
+    // server-authoritative idempotent refresh sweeper + the role-/tenant-scoped read & audited
+    // export surfaces. A pure read-only consumer of every lower-numbered source signal; reshapes
+    // no seam. Registered last (it consumes the others' signals, owns nothing they depend on).
+    AnalyticsModule,
     HealthModule,
   ],
   providers: [

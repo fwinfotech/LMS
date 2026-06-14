@@ -297,6 +297,22 @@ const envSchema = z.object({
   ),
   /** Max brand-asset upload size — 2 MiB safe default (FR-004/R16). */
   BRAND_ASSET_MAX_SIZE_BYTES: z.coerce.number().int().min(1).default(2097152),
+  // --- Analytics & reporting (feature 018, research R2/R5) --------------------
+  /**
+   * Mount the analytics-refresh @Cron sweeper? false ⇒ tests invoke refreshDue()
+   * directly (Article X — server-authoritative, not timing-dependent). Default true
+   * for dev/prod; the AppModule disables ALL crons under NODE_ENV=test anyway.
+   */
+  ANALYTICS_REFRESH_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  /**
+   * Small-cohort suppression threshold k (research R5): a suppressible aggregate whose
+   * distinct-individual cohort is < k is suppressed server-side. Default 5 (the standard
+   * small-cell-suppression value); min 1.
+   */
+  ANALYTICS_MIN_COHORT_SIZE: z.coerce.number().int().min(1).default(5),
 });
 
 export interface ApiEnv {
@@ -377,6 +393,9 @@ export interface ApiEnv {
   readonly brandAssetStorageDir: string;
   readonly brandAssetEncKey: Uint8Array;
   readonly brandAssetMaxSizeBytes: number;
+  // Feature 018 — analytics & reporting.
+  readonly analyticsRefreshSweepEnabled: boolean;
+  readonly analyticsMinCohortSize: number;
 }
 
 /** Injection token for the validated environment. */
@@ -483,6 +502,8 @@ export function loadApiEnv(): ApiEnv {
     brandAssetStorageDir: env.BRAND_ASSET_STORAGE_DIR,
     brandAssetEncKey: new Uint8Array(Buffer.from(env.BRAND_ASSET_ENC_KEY, 'base64')),
     brandAssetMaxSizeBytes: env.BRAND_ASSET_MAX_SIZE_BYTES,
+    analyticsRefreshSweepEnabled: env.ANALYTICS_REFRESH_SWEEP_ENABLED,
+    analyticsMinCohortSize: env.ANALYTICS_MIN_COHORT_SIZE,
   };
   return cached;
 }

@@ -559,6 +559,44 @@ export function testBrandingSettings(
   };
 }
 
+/** A contract-shaped AnalyticsReportDto for tests (feature 018). */
+export function testAnalyticsReport(
+  overrides: Partial<components['schemas']['AnalyticsReportDto']> = {},
+): components['schemas']['AnalyticsReportDto'] {
+  return {
+    asOf: '2026-06-14T09:40:00.000Z',
+    freshnessWindowSeconds: 900,
+    timezone: 'Asia/Kolkata',
+    range: { from: '2026-05-15', to: '2026-06-14' },
+    scope: 'org',
+    series: [
+      {
+        metricKey: 'meeting.held',
+        dimension: '_all',
+        points: [
+          { date: '2026-06-13', value: 12 },
+          { date: '2026-06-14', value: 8 },
+        ],
+      },
+      {
+        metricKey: 'noShow.rate',
+        dimension: '_all',
+        points: [{ date: '2026-06-13', suppressed: true }],
+      },
+    ],
+    totals: [
+      { metricKey: 'meeting.held', value: 20 },
+      { metricKey: 'noShow.rate', suppressed: true },
+    ],
+    ...overrides,
+  };
+}
+
+/** A contract-shaped empty AnalyticsReportDto for tests (empty-range state). */
+export function testEmptyAnalyticsReport(): components['schemas']['AnalyticsReportDto'] {
+  return testAnalyticsReport({ series: [], totals: [] });
+}
+
 /** A contract-shaped BrandingPreviewResultDto for tests (feature 017). */
 export function testBrandingPreview(
   overrides: Partial<components['schemas']['BrandingPreviewResultDto']> = {},

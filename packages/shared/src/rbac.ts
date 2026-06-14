@@ -90,6 +90,13 @@ export const PERMISSIONS = [
   // Feature 017 — branding & white-labeling (contracts/branding-settings.md, research R9).
   'branding:read', // branding GET + preview — Owner/Admin/Auditor; non-mutating
   'branding:manage', // branding PUT + logo upload — Owner/Admin only; mutating + privileged (MFA-gated)
+  // Feature 018 — analytics & reporting (contracts/README.md, research R4).
+  // analytics:read is the read gate for every analytics surface (usage / practitioner /
+  // vertical / compliance-summary / export). Owner/Admin/Auditor read org-wide; HOST holds it
+  // own-scoped (a query-level filter at the data-access layer, the attendance:read precedent).
+  // Revenue reuses the existing billing:read gate — NO new permission. analytics:read is
+  // non-mutating (never in MUTATING/PRIVILEGED — the Auditor read-only invariant).
+  'analytics:read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -157,6 +164,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 017 — branding: Owner holds both the read and the manage.
     'branding:read',
     'branding:manage',
+    // Feature 018 — analytics read (org-wide for the Owner).
+    'analytics:read',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -209,6 +218,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 017 — branding: Admin holds both the read and the manage.
     'branding:read',
     'branding:manage',
+    // Feature 018 — analytics read (org-wide for the Admin).
+    'analytics:read',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -232,6 +243,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // service layer via Meeting.hostAccountId, like session:read; FR-016/FR-033).
     'attendance:read',
     'attendance:manage',
+    // Feature 018 — analytics read (HOST holds it but is OWN-SCOPED in the query — its own
+    // practitioner productivity + own-scope slice; it is denied the org-wide usage surface
+    // and revenue at the data-access layer, R4/FR-022).
+    'analytics:read',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -303,6 +318,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // view branding but never edit it (FR-020/US1-AS5). The AUDITOR does NOT hold
     // branding:manage (Owner/Admin-only mutating + privileged).
     'branding:read',
+    // Feature 018 — analytics:read is a READ (every analytics report surface) — the AUDITOR
+    // holds it read-only; NOT in MUTATING_PERMISSIONS so the matrix test proves the Auditor
+    // can view analytics but mutate nothing (no analytics mutation exists). The Auditor's
+    // billing:read (above) also unlocks the billing-gated revenue read, staying read-only.
+    'analytics:read',
   ]),
 };
 

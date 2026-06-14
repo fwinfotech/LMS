@@ -140,6 +140,9 @@ export const ERROR_CODES = [
   'BRANDING_PATTERN_INVALID', // 422 — empty/malformed/unknown-token room-name pattern; prior pattern retained (FR-008)
   'BRAND_ASSET_TYPE_NOT_ALLOWED', // 422 — upload content type outside the allow-list; existing branding unchanged (FR-004)
   'BRAND_ASSET_TOO_LARGE', // 422 — upload exceeds BRAND_ASSET_MAX_SIZE_BYTES; existing branding unchanged (FR-004)
+  // Feature 018 — analytics & reporting (contracts/errors.md).
+  'ANALYTICS_SCOPE_DENIED', // 403 — own-scope/billing-gated/cross-scope analytics read/export (default-deny); recorded analytics.action_denied
+  'INVALID_DATE_RANGE', // 409 — from > to / malformed date range; never coerced (Article XII)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

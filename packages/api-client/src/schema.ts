@@ -3520,6 +3520,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/analytics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Org-wide core usage metrics — analytics:read (org-wide) */
+        get: operations["UsageController_getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/analytics/practitioner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Practitioner own-scope productivity — analytics:read (own-scope) */
+        get: operations["PractitionerController_getPractitioner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/analytics/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revenue per active seat — analytics:read + billing:read (billing-gated) */
+        get: operations["RevenueController_getRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/analytics/vertical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vertical-specific report set — analytics:read */
+        get: operations["VerticalController_getVertical"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/analytics/compliance-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read-only org compliance roll-up — analytics:read (org-wide) */
+        get: operations["ComplianceSummaryController_getComplianceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Audited export of a report (CSV/PDF) — analytics:read, audited */
+        post: operations["ExportController_exportReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -6560,6 +6662,110 @@ export interface components {
             joinPageConfig: components["schemas"]["JoinPageConfigDto"];
             roomNameLabel: string;
             whiteLabel: boolean;
+        };
+        AnalyticsRangeDto: {
+            /**
+             * @description org-tz local day
+             * @example 2026-05-15
+             */
+            from: string;
+            /**
+             * @description org-tz local day
+             * @example 2026-06-14
+             */
+            to: string;
+        };
+        AnalyticsPointDto: {
+            /**
+             * @description org-tz local day
+             * @example 2026-06-13
+             */
+            date: string;
+            /** @description The metric value (omitted entirely when suppressed). */
+            value?: number;
+            /** @description Distinct individuals contributing (suppressible metrics only). */
+            cohortSize?: number;
+            /** @description true when suppressed for a small cohort (value is omitted). */
+            suppressed?: boolean;
+        };
+        AnalyticsSeriesDto: {
+            /** @example meeting.held */
+            metricKey: string;
+            /**
+             * @description breakdown axis value
+             * @example _all
+             */
+            dimension: string;
+            points: components["schemas"]["AnalyticsPointDto"][];
+        };
+        AnalyticsTotalDto: {
+            /** @example meeting.held */
+            metricKey: string;
+            /** @description range roll-up (omitted when suppressed) */
+            value?: number;
+            cohortSize?: number;
+            suppressed?: boolean;
+        };
+        AnalyticsReportDto: {
+            /**
+             * Format: date-time
+             * @description last successful refresh (FR-019)
+             */
+            asOf: string;
+            /**
+             * @description documented freshness bound (R2)
+             * @example 900
+             */
+            freshnessWindowSeconds: number;
+            /**
+             * @description org calendar used for bucketing
+             * @example Asia/Kolkata
+             */
+            timezone: string;
+            range: components["schemas"]["AnalyticsRangeDto"];
+            /**
+             * @description "org" | "host:<accountId>"
+             * @example org
+             */
+            scope: string;
+            /**
+             * @description active vertical (where relevant)
+             * @example THERAPY
+             */
+            vertical?: string;
+            series: components["schemas"]["AnalyticsSeriesDto"][];
+            totals: components["schemas"]["AnalyticsTotalDto"][];
+        };
+        AnalyticsExportRequestDto: {
+            /**
+             * @description which report to export
+             * @enum {string}
+             */
+            reportKind: "USAGE" | "PRACTITIONER" | "REVENUE" | "VERTICAL" | "COMPLIANCE";
+            /**
+             * @description artifact format
+             * @enum {string}
+             */
+            format: "csv" | "pdf";
+            /**
+             * @description convenience range (org-tz days)
+             * @enum {string}
+             */
+            preset?: "last7" | "last30" | "last90";
+            /** @example 2026-05-15 */
+            from?: string;
+            /** @example 2026-06-14 */
+            to?: string;
+            /**
+             * Format: uuid
+             * @description PRACTITIONER by Owner/Admin
+             */
+            hostAccountId?: string;
+            /**
+             * @description VERTICAL report set override
+             * @enum {string}
+             */
+            vertical?: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
         };
         HealthResponseDto: {
             /**
@@ -12222,6 +12428,174 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicBrandingDto"];
                 };
+            };
+        };
+    };
+    UsageController_getUsage: {
+        parameters: {
+            query?: {
+                /** @description Convenience range (org-tz days). Use this OR from/to. */
+                preset?: "last7" | "last30" | "last90";
+                /** @description Range start (org-tz local day, YYYY-MM-DD). Required if no preset. */
+                from?: string;
+                /** @description Range end (org-tz local day, YYYY-MM-DD). from <= to. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReportDto"];
+                };
+            };
+        };
+    };
+    PractitionerController_getPractitioner: {
+        parameters: {
+            query?: {
+                /** @description Convenience range (org-tz days). Use this OR from/to. */
+                preset?: "last7" | "last30" | "last90";
+                /** @description Range start (org-tz local day, YYYY-MM-DD). Required if no preset. */
+                from?: string;
+                /** @description Range end (org-tz local day, YYYY-MM-DD). from <= to. */
+                to?: string;
+                /** @description Owner/Admin only: view a specific practitioner. A HOST naming another host is denied. */
+                hostAccountId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReportDto"];
+                };
+            };
+        };
+    };
+    RevenueController_getRevenue: {
+        parameters: {
+            query?: {
+                /** @description Convenience range (org-tz days). Use this OR from/to. */
+                preset?: "last7" | "last30" | "last90";
+                /** @description Range start (org-tz local day, YYYY-MM-DD). Required if no preset. */
+                from?: string;
+                /** @description Range end (org-tz local day, YYYY-MM-DD). from <= to. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReportDto"];
+                };
+            };
+        };
+    };
+    VerticalController_getVertical: {
+        parameters: {
+            query?: {
+                /** @description Convenience range (org-tz days). Use this OR from/to. */
+                preset?: "last7" | "last30" | "last90";
+                /** @description Range start (org-tz local day, YYYY-MM-DD). Required if no preset. */
+                from?: string;
+                /** @description Range end (org-tz local day, YYYY-MM-DD). from <= to. */
+                to?: string;
+                /** @description Override the org active vertical (preview). Default = the org active vertical. */
+                vertical?: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReportDto"];
+                };
+            };
+        };
+    };
+    ComplianceSummaryController_getComplianceSummary: {
+        parameters: {
+            query?: {
+                /** @description Convenience range (org-tz days). Use this OR from/to. */
+                preset?: "last7" | "last30" | "last90";
+                /** @description Range start (org-tz local day, YYYY-MM-DD). Required if no preset. */
+                from?: string;
+                /** @description Range end (org-tz local day, YYYY-MM-DD). from <= to. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReportDto"];
+                };
+            };
+        };
+    };
+    ExportController_exportReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsExportRequestDto"];
+            };
+        };
+        responses: {
+            /** @description CSV string or PDF bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

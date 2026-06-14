@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -303,6 +303,10 @@ describe('createTenantClient', () => {
       // opaque asset id / join token (never from a client-supplied org id).
       'BrandingSettings',
       'BrandAsset',
+      // Feature 018 — analytics & reporting. The per-org derived facts + the audit-of-export
+      // trail are organizationId-scoped; AnalyticsRefreshRun is org-agnostic (excluded).
+      'AnalyticsDailyFact',
+      'AnalyticsExport',
     ].sort());
   });
 
