@@ -1,0 +1,4 @@
+export const MEDIA_ASSET_REPOSITORY = Symbol('MEDIA_ASSET_REPOSITORY');
+export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');
+export const CONTENT_VERIFIER = Symbol('CONTENT_VERIFIER');
+export const MALWARE_SCAN = Symbol('MALWARE_SCAN');

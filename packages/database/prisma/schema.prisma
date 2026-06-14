@@ -303,6 +303,29 @@ model ProcessedMessage {
   @@map("processed_message")
 }
 
+/// A stored media asset (013). Lifecycle: pending → scanning → available | quarantined | deleted.
+/// Upload authorization is the pending row + a signed URL; scan_result folded in. Owned by 013.
+model MediaAsset {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  intentKey    String?   @map("intent_key") // idempotency for upload registration
+  filename     String
+  declaredType String    @map("declared_type")
+  actualType   String?   @map("actual_type")
+  sizeBytes    Int       @map("size_bytes")
+  storageKey   String    @unique @map("storage_key")
+  state        String    @default("pending") // pending | scanning | available | quarantined | deleted
+  scanResult   String?   @map("scan_result") // clean | infected | error | type_mismatch
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  @@unique([tenantId, intentKey])
+  @@index([tenantId, ownerId])
+  @@map("media_asset")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
