@@ -288,3 +288,240 @@ export function notificationStatusLabel(
       return t('notifications.status.FAILED');
   }
 }
+
+// ── Feature 014 — admin console ────────────────────────────────────────────
+export type ComplianceBand = 'GOOD' | 'FAIR' | 'AT_RISK';
+
+export function complianceBandLabel(t: TFunction, band: ComplianceBand): string {
+  switch (band) {
+    case 'GOOD':
+      return t('admin.compliance.band.GOOD');
+    case 'FAIR':
+      return t('admin.compliance.band.FAIR');
+    case 'AT_RISK':
+      return t('admin.compliance.band.AT_RISK');
+  }
+}
+
+export type ChecklistStatus = 'PASS' | 'ATTENTION';
+
+export function checklistStatusLabel(
+  t: TFunction,
+  status: ChecklistStatus,
+): string {
+  return status === 'PASS'
+    ? t('admin.compliance.check.PASS')
+    : t('admin.compliance.check.ATTENTION');
+}
+
+export type AdmissionPolicy = 'WAITING_ROOM' | 'OPEN';
+
+export function admissionPolicyLabel(
+  t: TFunction,
+  policy: AdmissionPolicy,
+): string {
+  return policy === 'WAITING_ROOM'
+    ? t('admin.defaults.admission.WAITING_ROOM')
+    : t('admin.defaults.admission.OPEN');
+}
+
+export type ScreenSharePolicy = 'HOST_ONLY' | 'EVERYONE';
+
+export function screenSharePolicyLabel(
+  t: TFunction,
+  policy: ScreenSharePolicy,
+): string {
+  return policy === 'HOST_ONLY'
+    ? t('admin.defaults.share.HOST_ONLY')
+    : t('admin.defaults.share.EVERYONE');
+}
+
+export type LayoutMode = 'DEFAULT' | 'SPEAKER' | 'GRID' | 'SPOTLIGHT';
+
+export function layoutModeLabel(t: TFunction, mode: LayoutMode): string {
+  switch (mode) {
+    case 'DEFAULT':
+      return t('admin.defaults.layout.DEFAULT');
+    case 'SPEAKER':
+      return t('admin.defaults.layout.SPEAKER');
+    case 'GRID':
+      return t('admin.defaults.layout.GRID');
+    case 'SPOTLIGHT':
+      return t('admin.defaults.layout.SPOTLIGHT');
+  }
+}
+
+export type RetentionDataClass =
+  | 'CHAT'
+  | 'RECORDING'
+  | 'FILE'
+  | 'ATTENDANCE'
+  | 'AUDIT_LOG'
+  | 'NOTIFICATION_LOG';
+
+export function retentionDataClassLabel(
+  t: TFunction,
+  dataClass: RetentionDataClass,
+): string {
+  switch (dataClass) {
+    case 'CHAT':
+      return t('admin.retention.class.CHAT');
+    case 'RECORDING':
+      return t('admin.retention.class.RECORDING');
+    case 'FILE':
+      return t('admin.retention.class.FILE');
+    case 'ATTENDANCE':
+      return t('admin.retention.class.ATTENDANCE');
+    case 'AUDIT_LOG':
+      return t('admin.retention.class.AUDIT_LOG');
+    case 'NOTIFICATION_LOG':
+      return t('admin.retention.class.NOTIFICATION_LOG');
+  }
+}
+
+export type RetentionMode = 'DAYS' | 'RETAIN';
+
+export function retentionModeLabel(t: TFunction, mode: RetentionMode): string {
+  return mode === 'DAYS'
+    ? t('admin.retention.mode.DAYS')
+    : t('admin.retention.mode.RETAIN');
+}
+
+export type LegalHoldStatus = 'ACTIVE' | 'LIFTED';
+
+export function legalHoldStatusLabel(
+  t: TFunction,
+  status: LegalHoldStatus,
+): string {
+  return status === 'ACTIVE'
+    ? t('admin.legalHolds.status.ACTIVE')
+    : t('admin.legalHolds.status.LIFTED');
+}
+
+export type LegalHoldScopeType = 'SESSION' | 'FILE';
+
+export function legalHoldScopeLabel(
+  t: TFunction,
+  scope: LegalHoldScopeType,
+): string {
+  return scope === 'SESSION'
+    ? t('admin.legalHolds.scope.SESSION')
+    : t('admin.legalHolds.scope.FILE');
+}
+
+export type ComponentHealthStatus = 'UP' | 'DEGRADED' | 'DOWN';
+
+export function componentHealthLabel(
+  t: TFunction,
+  status: ComponentHealthStatus,
+): string {
+  switch (status) {
+    case 'UP':
+      return t('admin.diagnostics.health.UP');
+    case 'DEGRADED':
+      return t('admin.diagnostics.health.DEGRADED');
+    case 'DOWN':
+      return t('admin.diagnostics.health.DOWN');
+  }
+}
+
+// ── Feature 009 — audit actor ──────────────────────────────────────────────
+export type AuditActorKind = 'member' | 'guest' | 'system';
+
+export function auditActorKindLabel(t: TFunction, kind: AuditActorKind): string {
+  switch (kind) {
+    case 'member':
+      return t('audit.actorKind.member');
+    case 'guest':
+      return t('audit.actorKind.guest');
+    case 'system':
+      return t('audit.actorKind.system');
+  }
+}
+
+// ── Feature 019 — integrations ─────────────────────────────────────────────
+export type CredentialKind = 'API_KEY' | 'OAUTH_CLIENT';
+
+export function credentialKindLabel(t: TFunction, kind: CredentialKind): string {
+  return kind === 'API_KEY'
+    ? t('integrations.credentials.kindApiKey')
+    : t('integrations.credentials.kindOauthClient');
+}
+
+export type CredentialStatus = 'ACTIVE' | 'ROTATED' | 'REVOKED' | 'EXPIRED';
+
+export function credentialStatusLabel(
+  t: TFunction,
+  status: CredentialStatus,
+): string {
+  switch (status) {
+    case 'ACTIVE':
+      return t('integrations.credentials.status.ACTIVE');
+    case 'ROTATED':
+      return t('integrations.credentials.status.ROTATED');
+    case 'REVOKED':
+      return t('integrations.credentials.status.REVOKED');
+    case 'EXPIRED':
+      return t('integrations.credentials.status.EXPIRED');
+  }
+}
+
+export type SubscriptionStatus = 'ENABLED' | 'DISABLED';
+
+export function subscriptionStatusLabel(
+  t: TFunction,
+  status: SubscriptionStatus,
+): string {
+  return status === 'ENABLED'
+    ? t('integrations.webhooks.subStatus.ENABLED')
+    : t('integrations.webhooks.subStatus.DISABLED');
+}
+
+export type DeliveryStatus = 'PENDING' | 'RETRYING' | 'DELIVERED' | 'FAILED';
+
+export function deliveryStatusLabel(
+  t: TFunction,
+  status: DeliveryStatus,
+): string {
+  switch (status) {
+    case 'PENDING':
+      return t('integrations.webhooks.deliveryStatus.PENDING');
+    case 'RETRYING':
+      return t('integrations.webhooks.deliveryStatus.RETRYING');
+    case 'DELIVERED':
+      return t('integrations.webhooks.deliveryStatus.DELIVERED');
+    case 'FAILED':
+      return t('integrations.webhooks.deliveryStatus.FAILED');
+  }
+}
+
+export type CalendarProvider = 'GOOGLE' | 'MICROSOFT';
+
+export function calendarProviderLabel(
+  t: TFunction,
+  provider: CalendarProvider,
+): string {
+  return provider === 'GOOGLE'
+    ? t('integrations.calendar.providerGoogle')
+    : t('integrations.calendar.providerMicrosoft');
+}
+
+export type CalendarConnectionStatus = 'CONNECTED' | 'DISCONNECTED';
+
+export function calendarStatusLabel(
+  t: TFunction,
+  status: CalendarConnectionStatus,
+): string {
+  return status === 'CONNECTED'
+    ? t('integrations.calendar.status.CONNECTED')
+    : t('integrations.calendar.status.DISCONNECTED');
+}
+
+// ── Feature 018 — analytics ────────────────────────────────────────────────
+export function analyticsVerticalLabel(
+  t: TFunction,
+  vertical: TemplateVertical,
+): string {
+  // Reuse the shared niche labels (LEGAL/THERAPY/EDUCATION/FITNESS).
+  return verticalLabel(t, vertical);
+}

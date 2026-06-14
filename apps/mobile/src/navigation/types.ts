@@ -67,11 +67,37 @@ export type NotificationsStackParamList = {
   NotificationPreferences: undefined;
 };
 
-/** Signed-in bottom-tabs. */
+/**
+ * Admin native-stack (batch D — features 014/009/015/018/019). A role-gated hub
+ * (Owner/Admin manage; Auditor read-only) routing to the org dashboard, the
+ * meeting-defaults / retention / legal-hold editors + redacted diagnostics (014),
+ * the audit explorer → session timeline (009), billing (015), analytics (018),
+ * and the integrations surfaces — machine credentials, webhooks, calendar (019).
+ * The whole stack is only mounted for a permitted role; server default-deny is the
+ * backstop (Article VI). The audit-session timeline carries the session ref.
+ */
+export type AdminStackParamList = {
+  AdminHub: undefined;
+  AdminDashboard: undefined;
+  AdminMeetingDefaults: undefined;
+  AdminRetention: undefined;
+  AdminLegalHolds: undefined;
+  AdminDiagnostics: undefined;
+  AdminAudit: undefined;
+  AdminAuditTimeline: { sessionRef: string };
+  AdminBilling: undefined;
+  AdminAnalytics: undefined;
+  AdminCredentials: undefined;
+  AdminWebhooks: undefined;
+  AdminCalendar: undefined;
+};
+
+/** Signed-in bottom-tabs. The Admin tab is only present for a permitted role. */
 export type AppTabParamList = {
   MeetingsTab: NavigatorScreenParams<MeetingsStackParamList>;
   JoinTab: NavigatorScreenParams<JoinStackParamList>;
   RecordsTab: NavigatorScreenParams<RecordsStackParamList>;
   NotificationsTab: NavigatorScreenParams<NotificationsStackParamList>;
+  AdminTab: NavigatorScreenParams<AdminStackParamList>;
   AccountTab: undefined;
 };
