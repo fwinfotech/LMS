@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { CommonModule } from './common/common.module';
 import { AppConfigService } from './config/app-config.service';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
@@ -53,6 +54,7 @@ import { buildPinoOptions } from './observability/logger.config';
     DiscussionsModule,
     CalendarModule,
     GamificationModule,
+    AuditModule,
   ],
 })
 export class AppModule {}
