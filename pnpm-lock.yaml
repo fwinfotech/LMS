@@ -47,9 +47,18 @@ importers:
 
   apps/sync-server:
     dependencies:
+      '@novaflow/crdt':
+        specifier: workspace:*
+        version: link:../../packages/crdt
       '@novaflow/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../../packages/graph-core
+      '@novaflow/novaql':
+        specifier: workspace:*
+        version: link:../../packages/novaql
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
