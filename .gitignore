@@ -32,6 +32,10 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 
+# Generated API client artifacts (emitted from OpenAPI; regenerated in CI)
+packages/api-client/openapi.json
+packages/api-client/src/schema.ts
+
 # Native (mobile, added by 005/032)
 ios/Pods/
 android/.gradle/
