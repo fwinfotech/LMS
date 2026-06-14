@@ -5,6 +5,7 @@ import type { AuditRecordPort } from '@repo/shared-kernel';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { PolicyService, type Principal } from '../auth/application/policy.service';
+import { CourseContentRegistry } from './application/course-content.registry';
 import { CoursesService } from './application/courses.service';
 import {
   CourseConcurrencyError,
@@ -25,6 +26,7 @@ const courses = new CoursesService(
   ids,
   clock,
   audit,
+  new CourseContentRegistry(),
 );
 
 const instructor = (tenantId: string, accountId = randomUUID()): Principal => ({

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { CourseContentRegistry } from './application/course-content.registry';
 import { CoursesService } from './application/courses.service';
 import { COURSE_REPOSITORY } from './courses.tokens';
 import { PrismaCourseRepository } from './infrastructure/prisma-courses.repository';
@@ -10,7 +11,12 @@ import { CoursesController } from './presentation/courses.controller';
 @Module({
   imports: [AuthModule],
   controllers: [CoursesController],
-  providers: [CoursesService, { provide: COURSE_REPOSITORY, useClass: PrismaCourseRepository }],
-  exports: [CoursesService],
+  providers: [
+    CoursesService,
+    CourseContentRegistry,
+    { provide: COURSE_REPOSITORY, useClass: PrismaCourseRepository },
+  ],
+  // CourseContentRegistry lets 012 extend the publish rule (each section needs a published lesson).
+  exports: [CoursesService, CourseContentRegistry],
 })
 export class CoursesModule {}

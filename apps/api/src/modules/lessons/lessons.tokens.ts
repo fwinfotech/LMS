@@ -1,0 +1,3 @@
+export const LESSON_REPOSITORY = Symbol('LESSON_REPOSITORY');
+export const MEDIA_AVAILABILITY = Symbol('MEDIA_AVAILABILITY');
+export const COMPLETION_PORT = Symbol('COMPLETION_PORT');

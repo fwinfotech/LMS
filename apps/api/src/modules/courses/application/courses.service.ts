@@ -7,9 +7,16 @@ import type { Principal } from '../../auth/application/policy.service';
 import { PolicyService } from '../../auth/application/policy.service';
 import { COURSE_REPOSITORY } from '../courses.tokens';
 import { Course, type CourseSnapshot, type CourseState } from '../domain/course';
-import { CourseNotFoundError, NotCourseOwnerError, SlugTakenError } from '../domain/errors';
+import {
+  CourseNotFoundError,
+  CourseNotPublishableError,
+  NotCourseOwnerError,
+  SlugTakenError,
+} from '../domain/errors';
 import type { CourseRepository } from '../domain/ports';
+import { unmetPublishRequirements } from '../domain/publishability';
 import { CourseSlug } from '../domain/slug';
+import { CourseContentRegistry } from './course-content.registry';
 import type { CourseListView, CoursesPageView, CourseView } from './dto';
 
 const toView = (s: CourseSnapshot): CourseView => ({
@@ -51,6 +58,7 @@ export class CoursesService {
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
+    private readonly content: CourseContentRegistry,
   ) {}
 
   async create(
@@ -148,7 +156,20 @@ export class CoursesService {
     const course = await this.load(actor, id);
     const wasPublished = course.state === 'published';
     const now = this.clock.now();
-    course.publish(now); // throws CourseNotPublishableError when content is missing
+    if (!wasPublished) {
+      // Base rule (title/description/≥1 section) + content features' extra rules (012: each section
+      // needs a published lesson), reported together.
+      const snap = course.snapshot();
+      const base = unmetPublishRequirements({
+        title: snap.title,
+        description: snap.description,
+        sectionCount: snap.sections.length,
+      });
+      const extra = await this.content.get().unmetContent(actor.tenantId, id);
+      const unmet = [...base, ...extra];
+      if (unmet.length > 0) throw new CourseNotPublishableError(unmet);
+    }
+    course.publish(now); // domain re-checks the base rule; idempotent if already published
     await this.repo.save(course);
     if (!wasPublished) {
       await this.audit.record({
