@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -439,10 +440,7 @@ export function MeetingCreateScreen() {
 }
 
 /** Localized recurrence-frequency label (kept local to the form). */
-function freqLabel(
-  t: ReturnType<typeof useTranslation>['t'],
-  freq: (typeof FREQS)[number],
-): string {
+function freqLabel(t: TFunction, freq: (typeof FREQS)[number]): string {
   switch (freq) {
     case 'DAILY':
       return t('meetings.freq.DAILY');

@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { roleHasPermission } from '@repo/shared';
 import { useAuth } from '../context/auth-context';
 import { LoginScreen } from '../screens/auth/login-screen';
 import { AcceptInviteScreen } from '../screens/auth/accept-invite-screen';
@@ -22,7 +23,21 @@ import { CertificateVerifyScreen } from '../screens/records/certificate-verify-s
 import { AttendanceReportScreen } from '../screens/records/attendance-report-screen';
 import { NotificationsListScreen } from '../screens/notifications/notifications-list-screen';
 import { NotificationPreferencesScreen } from '../screens/notifications/notification-preferences-screen';
+import { AdminHubScreen } from '../screens/admin/admin-hub-screen';
+import { AdminDashboardScreen } from '../screens/admin/dashboard-screen';
+import { AdminMeetingDefaultsScreen } from '../screens/admin/meeting-defaults-screen';
+import { AdminRetentionScreen } from '../screens/admin/retention-screen';
+import { AdminLegalHoldsScreen } from '../screens/admin/legal-holds-screen';
+import { AdminDiagnosticsScreen } from '../screens/admin/diagnostics-screen';
+import { AdminAuditScreen } from '../screens/admin/audit-screen';
+import { AdminAuditTimelineScreen } from '../screens/admin/audit-timeline-screen';
+import { AdminBillingScreen } from '../screens/admin/billing-screen';
+import { AdminAnalyticsScreen } from '../screens/admin/analytics-screen';
+import { AdminCredentialsScreen } from '../screens/admin/credentials-screen';
+import { AdminWebhooksScreen } from '../screens/admin/webhooks-screen';
+import { AdminCalendarScreen } from '../screens/admin/calendar-screen';
 import type {
+  AdminStackParamList,
   AppTabParamList,
   AuthStackParamList,
   JoinStackParamList,
@@ -50,6 +65,7 @@ const JoinStack = createNativeStackNavigator<JoinStackParamList>();
 const RecordsStack = createNativeStackNavigator<RecordsStackParamList>();
 const NotificationsStack =
   createNativeStackNavigator<NotificationsStackParamList>();
+const AdminStack = createNativeStackNavigator<AdminStackParamList>();
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 function AuthNavigator() {
@@ -187,8 +203,92 @@ function NotificationsNavigator() {
   );
 }
 
+function AdminNavigator() {
+  const { t } = useTranslation();
+  return (
+    <AdminStack.Navigator>
+      <AdminStack.Screen
+        name="AdminHub"
+        component={AdminHubScreen}
+        options={{ title: t('admin.hub.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminDashboard"
+        component={AdminDashboardScreen}
+        options={{ title: t('admin.dashboard.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminMeetingDefaults"
+        component={AdminMeetingDefaultsScreen}
+        options={{ title: t('admin.defaults.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminRetention"
+        component={AdminRetentionScreen}
+        options={{ title: t('admin.retention.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminLegalHolds"
+        component={AdminLegalHoldsScreen}
+        options={{ title: t('admin.legalHolds.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminDiagnostics"
+        component={AdminDiagnosticsScreen}
+        options={{ title: t('admin.diagnostics.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminAudit"
+        component={AdminAuditScreen}
+        options={{ title: t('audit.explorerTitle') }}
+      />
+      <AdminStack.Screen
+        name="AdminAuditTimeline"
+        component={AdminAuditTimelineScreen}
+        options={{ title: t('audit.timeline.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminBilling"
+        component={AdminBillingScreen}
+        options={{ title: t('billing.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminAnalytics"
+        component={AdminAnalyticsScreen}
+        options={{ title: t('analytics.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminCredentials"
+        component={AdminCredentialsScreen}
+        options={{ title: t('integrations.credentials.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminWebhooks"
+        component={AdminWebhooksScreen}
+        options={{ title: t('integrations.webhooks.title') }}
+      />
+      <AdminStack.Screen
+        name="AdminCalendar"
+        component={AdminCalendarScreen}
+        options={{ title: t('integrations.calendar.title') }}
+      />
+    </AdminStack.Navigator>
+  );
+}
+
 function AppTabs() {
   const { t } = useTranslation();
+  const { org } = useAuth();
+  // The Admin tab is only mounted for a role that can read an admin surface
+  // (Owner/Admin manage; Auditor read-only). Other roles never see it; server
+  // default-deny is the backstop (Article VI).
+  const showAdmin =
+    org !== null &&
+    (roleHasPermission(org.role, 'org:settings:read') ||
+      roleHasPermission(org.role, 'audit:read') ||
+      roleHasPermission(org.role, 'analytics:read') ||
+      roleHasPermission(org.role, 'integration:read') ||
+      roleHasPermission(org.role, 'billing:read'));
   return (
     <Tab.Navigator>
       <Tab.Screen
@@ -211,6 +311,13 @@ function AppTabs() {
         component={NotificationsNavigator}
         options={{ title: t('nav.notifications'), headerShown: false }}
       />
+      {showAdmin ? (
+        <Tab.Screen
+          name="AdminTab"
+          component={AdminNavigator}
+          options={{ title: t('nav.admin'), headerShown: false }}
+        />
+      ) : null}
       <Tab.Screen
         name="AccountTab"
         component={AccountScreen}
