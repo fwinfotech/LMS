@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { CommonModule } from './common/common.module';
 import { AppConfigService } from './config/app-config.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { ConsentModule } from './modules/consent/consent.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
@@ -21,6 +22,7 @@ import { buildPinoOptions } from './observability/logger.config';
     I18nModule,
     TenancyModule,
     AuthModule,
+    ConsentModule,
   ],
 })
 export class AppModule {}

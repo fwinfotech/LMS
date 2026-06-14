@@ -85,18 +85,82 @@ model AuditLog {
 
 /// Append-only consent ledger (Art. VI). UPDATE/DELETE blocked by triggers. Withdrawal = a new record. Full model owned by 009.
 model ConsentRecord {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  subjectId      String    @map("subject_id") @db.Uuid
+  purpose        String
+  basis          String
+  granted        Boolean
+  wordingVersion String    @default("v1") @map("wording_version")
+  evidence       Json      @default("{}")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  purgeAfter     DateTime? @map("purge_after")
+
+  @@index([tenantId, subjectId, purpose, createdAt])
+  @@map("consent_record")
+}
+
+/// Configurable catalogue of consent-gated purposes (Art. VI, FR-013). Owned by 009.
+model ConsentPurpose {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  key            String
+  name           String
+  description    String   @default("")
+  defaultBasis   String   @default("consent") @map("default_basis")
+  wordingVersion String   @default("v1") @map("wording_version")
+  validityDays   Int?     @map("validity_days") // null = no expiry; else re-consent after N days
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, key])
+  @@map("consent_purpose")
+}
+
+/// Data-subject export request (Art. VI, FR-007). Fulfilled off the request path (003). Owned by 009.
+model DataExportRequest {
   id          String    @id @default(uuid(7)) @db.Uuid
   tenantId    String    @map("tenant_id") @db.Uuid
   subjectId   String    @map("subject_id") @db.Uuid
-  purpose     String
-  basis       String
-  granted     Boolean
-  evidence    Json      @default("{}")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  purgeAfter  DateTime? @map("purge_after")
+  status      String    @default("pending") // pending | processing | completed | failed
+  result      Json?
+  error       String?
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  completedAt DateTime? @map("completed_at")
 
-  @@index([tenantId, subjectId, purpose])
-  @@map("consent_record")
+  @@index([tenantId, subjectId])
+  @@index([status])
+  @@map("data_export_request")
+}
+
+/// Data-subject erasure request (Art. VI, FR-008). Crypto-shred + pseudonymize; audit/consent preserved.
+model ErasureRequest {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  subjectId   String    @map("subject_id") @db.Uuid
+  status      String    @default("pending") // pending | processing | completed | failed
+  error       String?
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@unique([tenantId, subjectId]) // erasure is once-per-subject; closes the read-then-create race
+  @@index([status])
+  @@map("erasure_request")
+}
+
+/// Per-subject data-encryption key registry (Art. VI). Destroying the key renders ciphertext
+/// unrecoverable (crypto-shredding) — the erasure primitive that coexists with the append-only ledger.
+model CryptoShredKey {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  subjectId   String    @map("subject_id") @db.Uuid
+  keyMaterial String?   @map("key_material") // base64 DEK; set to null on destruction (crypto-shred)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  destroyedAt DateTime? @map("destroyed_at")
+
+  @@unique([tenantId, subjectId])
+  @@map("crypto_shred_key")
 }
 
 /// Account / identity (Art. V). One per (tenant, email). Credential + role folded in for 008 scope.
