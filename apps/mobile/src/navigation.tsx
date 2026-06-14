@@ -1,25 +1,25 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { nativeTheme } from '@repo/ui-native';
-import { SafeAreaView, Text, View } from 'react-native';
 
-const Stack = createNativeStackNavigator();
+import { CertificatesScreen } from './screens/certificates';
+import { CourseScreen } from './screens/course';
+import { HomeScreen } from './screens/home';
 
-const HomeScreen = () => {
-  const c = nativeTheme('light');
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ padding: 24 }}>
-        <Text style={{ fontSize: 22, fontWeight: '800', color: c.text }}>Lumen</Text>
-        <Text style={{ marginTop: 8, color: c.muted }}>
-          Mobile foundation ready. Screens + offline arrive with feature 032.
-        </Text>
-      </View>
-    </SafeAreaView>
-  );
+export type RootStackParamList = {
+  Home: undefined;
+  Course: { courseId: string; title: string };
+  Certificates: undefined;
 };
 
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
 export const RootNavigator = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="Home" component={HomeScreen} />
+  <Stack.Navigator screenOptions={{ headerShown: true }}>
+    <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Lumen' }} />
+    <Stack.Screen name="Course" component={CourseScreen} />
+    <Stack.Screen
+      name="Certificates"
+      component={CertificatesScreen}
+      options={{ title: 'Certificates' }}
+    />
   </Stack.Navigator>
 );
