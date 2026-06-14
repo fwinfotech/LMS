@@ -9,6 +9,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { CoursesModule } from './modules/courses/courses.module';
+import { DiscussionsModule } from './modules/discussions/discussions.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { GradingModule } from './modules/grading/grading.module';
 import { HealthModule } from './modules/health/health.module';
@@ -47,6 +48,7 @@ import { buildPinoOptions } from './observability/logger.config';
     GradingModule,
     CertificatesModule,
     NotificationsModule,
+    DiscussionsModule,
   ],
 })
 export class AppModule {}
