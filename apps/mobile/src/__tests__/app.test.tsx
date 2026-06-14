@@ -1,22 +1,24 @@
 import { render, screen } from '@testing-library/react-native';
 import { App } from '../app';
+import { clearSession } from '../context/session-store';
 
 /**
  * The full app shell renders: SafeAreaProvider + QueryClientProvider + i18n +
- * AuthProvider + NavigationContainer + the root tab/stack skeleton. The initial
- * (Home) tab shows the i18n'd welcome copy.
+ * AuthProvider + NavigationContainer + the root navigator. Signed out, the root
+ * navigator shows the Auth stack (the Login screen). Mounting proves the whole
+ * provider + navigation graph composes under the JS-only test runtime.
  */
 describe('App shell', () => {
-  it('renders the navigation skeleton with the Home tab content', async () => {
+  afterEach(() => clearSession());
+
+  it('renders the Auth stack (Login) when signed out', async () => {
     render(<App />);
-    expect(await screen.findByText('Welcome to VideoMeet')).toBeTruthy();
+    expect(await screen.findByText('Use your VideoMeet account to continue')).toBeTruthy();
   });
 
-  it('exposes the tab routes (Home / Join / Sign in)', async () => {
+  it('shows the email and password fields on the login screen', async () => {
     render(<App />);
-    // Tab bar labels come from the i18n nav.* keys.
-    expect(await screen.findByText('Home')).toBeTruthy();
-    expect(screen.getByText('Join')).toBeTruthy();
-    expect(screen.getByText('Sign in')).toBeTruthy();
+    expect(await screen.findByLabelText('Email address')).toBeTruthy();
+    expect(screen.getByLabelText('Password')).toBeTruthy();
   });
 });
