@@ -4,6 +4,7 @@ import { GraphService, PgEdgeRepository, PgNodeRepository } from '@novaflow/grap
 import { makeContext, NovaqlExecutor } from '@novaflow/novaql';
 import { PolicyService } from '@novaflow/permissions';
 import { envelope, systemClock } from '@novaflow/shared-kernel';
+import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
 import { policyPrincipal, requirePrincipal } from './guards';
@@ -22,6 +23,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   const executor = new NovaqlExecutor(pool);
   const store = new PgOpLogStore(pool);
   const crdt = new CrdtService({ store, snapshotEvery: 50 });
+  const temporal = new TemporalService(store);
   const policy = new PolicyService();
 
   // --- nodes ---
@@ -195,4 +197,40 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     const ops = await store.listOps(docId, Number.isFinite(since) ? since : 0);
     return envelope(ops.map((o) => ({ ...o, op: b64encode(o.op) })));
   });
+
+  // --- temporal / time-travel (PRD §7) ---
+  app.get('/v1/docs/:docId/history', async (req) => {
+    requirePrincipal(req);
+    const { docId } = req.params as { docId: string };
+    return envelope(await temporal.history(docId));
+  });
+
+  app.get('/v1/docs/:docId/at/:version', async (req) => {
+    requirePrincipal(req);
+    const { docId, version } = req.params as { docId: string; version: string };
+    const doc = await temporal.asOfVersion(docId, Number(version));
+    return envelope({ docId, version: Number(version), state: b64encode(encodeState(doc)) });
+  });
+
+  app.post(
+    '/v1/docs/:docId/restore',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['version', 'clientId'],
+          additionalProperties: false,
+          properties: { version: { type: 'integer' }, clientId: { type: 'string' } },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      policy.assertCan(policyPrincipal(p), 'node:update');
+      const { docId } = req.params as { docId: string };
+      const body = req.body as { version: number; clientId: string };
+      const restored = await temporal.restoreText(p.workspaceId, docId, body.version, body.clientId);
+      return envelope({ restored: restored !== null });
+    },
+  );
 }

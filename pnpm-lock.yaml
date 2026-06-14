@@ -65,6 +65,9 @@ importers:
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@novaflow/temporal':
+        specifier: workspace:*
+        version: link:../../packages/temporal
       fastify:
         specifier: ^5.2.0
         version: 5.8.5
@@ -137,6 +140,18 @@ importers:
         version: link:../shared-kernel
 
   packages/shared-kernel: {}
+
+  packages/temporal:
+    dependencies:
+      '@novaflow/crdt':
+        specifier: workspace:*
+        version: link:../crdt
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
 
 packages:
 

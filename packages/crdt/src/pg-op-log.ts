@@ -8,7 +8,10 @@ interface OpRow {
   op: Buffer;
   lamport: string;
   client_id: string;
+  created: Date | string;
 }
+
+const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : new Date(v).toISOString());
 
 interface SnapshotRow {
   doc_id: string;
@@ -22,6 +25,7 @@ const toStoredOp = (r: OpRow): StoredOp => ({
   op: new Uint8Array(r.op),
   lamport: Number(r.lamport),
   clientId: r.client_id,
+  created: iso(r.created),
 });
 
 export class PgOpLogStore implements OpLogStore {
@@ -33,7 +37,7 @@ export class PgOpLogStore implements OpLogStore {
        VALUES ($1, $2, $3,
                COALESCE((SELECT MAX(lamport) FROM crdt_ops WHERE doc_id = $2), 0) + 1,
                $4)
-       RETURNING server_seq, doc_id, op, lamport, client_id`,
+       RETURNING server_seq, doc_id, op, lamport, client_id, created`,
       [workspaceId, docId, Buffer.from(op), clientId],
     );
     return toStoredOp(rows[0]!);
@@ -41,7 +45,7 @@ export class PgOpLogStore implements OpLogStore {
 
   async listOps(docId: string, sinceSeq = 0): Promise<StoredOp[]> {
     const { rows } = await this.pool.query<OpRow>(
-      `SELECT server_seq, doc_id, op, lamport, client_id FROM crdt_ops
+      `SELECT server_seq, doc_id, op, lamport, client_id, created FROM crdt_ops
        WHERE doc_id = $1 AND server_seq > $2
        ORDER BY server_seq ASC`,
       [docId, sinceSeq],
