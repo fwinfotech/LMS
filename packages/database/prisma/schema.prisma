@@ -342,6 +342,20 @@ model Enrollment {
   @@map("enrollment")
 }
 
+/// A learner's completion of a lesson (016). Idempotent per (tenant, learner, lesson). Drives progress.
+model LessonCompletion {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  learnerId   String   @map("learner_id") @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  lessonId    String   @map("lesson_id") @db.Uuid
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  @@unique([tenantId, learnerId, lessonId])
+  @@index([tenantId, learnerId, courseId])
+  @@map("lesson_completion")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
