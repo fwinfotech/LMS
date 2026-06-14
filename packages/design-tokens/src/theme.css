@@ -1,0 +1,90 @@
+/* Lumen design tokens — CSS custom properties (Art. XVI). Import once at the app root. */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f5f7fc;
+  --surface: #ffffff;
+  --surface-2: #f3f5fb;
+  --inset: #eef1f8;
+  --border: #e8eaf3;
+  --border-strong: #dde0ec;
+  --text: #161a27;
+  --muted: #5d6478;
+  --faint: #969db2;
+  --primary: #4f46e5;
+  --primary-2: #6366f1;
+  --primary-weak: #eef0ff;
+  --on-primary: #ffffff;
+  --accent: #0ea5e9;
+  --accent-weak: #e7f6fe;
+  --success: #15a34a;
+  --success-weak: #e6f6ec;
+  --warn: #d97706;
+  --warn-weak: #fdf1e2;
+  --danger: #e11d48;
+  --danger-weak: #fdebef;
+  --ring: rgba(79, 70, 229, 0.18);
+  --shadow: 0 1px 2px rgba(20, 28, 60, 0.04), 0 10px 30px -12px rgba(20, 28, 60, 0.14);
+  --frame-shadow: 0 60px 130px -34px rgba(22, 28, 64, 0.45), 0 18px 40px -24px rgba(22, 28, 64, 0.3);
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+}
+
+[data-theme='dark'] {
+  --bg: #0c0f18;
+  --surface: #151a26;
+  --surface-2: #1b2130;
+  --inset: #10141e;
+  --border: #262d3d;
+  --border-strong: #313a4e;
+  --text: #eef1fa;
+  --muted: #9aa3ba;
+  --faint: #606a80;
+  --primary: #818cf8;
+  --primary-2: #a5b4fc;
+  --primary-weak: #1e2236;
+  --on-primary: #0b0d16;
+  --accent: #38bdf8;
+  --accent-weak: #10283a;
+  --success: #34d399;
+  --success-weak: #10261c;
+  --warn: #fbbf24;
+  --warn-weak: #2a2110;
+  --danger: #fb7185;
+  --danger-weak: #2a1118;
+  --ring: rgba(129, 140, 248, 0.22);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.6);
+  --frame-shadow: 0 60px 140px -34px rgba(0, 0, 0, 0.85), 0 18px 50px -24px rgba(0, 0, 0, 0.6);
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+}
+
+@keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes growX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes growY { from { transform: scaleY(0.04); } to { transform: scaleY(1); } }
+@keyframes drawRing { from { stroke-dashoffset: var(--circ); } to { stroke-dashoffset: var(--off); } }
+@keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes blob { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(40px, -30px) scale(1.08); } 66% { transform: translate(-30px, 20px) scale(0.96); } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes slideL { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes frameIn { from { opacity: 0; transform: translateY(34px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* Accessibility (Art. XVI): honor reduced-motion everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
