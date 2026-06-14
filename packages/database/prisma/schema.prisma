@@ -419,6 +419,23 @@ model Submission {
   @@map("submission")
 }
 
+/// A verifiable course-completion certificate (020). Issued only on completion; one per learner+course.
+model Certificate {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  courseId     String    @map("course_id") @db.Uuid
+  learnerId    String    @map("learner_id") @db.Uuid
+  serial       String    @unique // public, non-enumerable verification code
+  status       String    @default("issued") // issued | revoked
+  issuedAt     DateTime  @default(now()) @map("issued_at")
+  revokedAt    DateTime? @map("revoked_at")
+  revokeReason String?   @map("revoke_reason")
+
+  @@unique([tenantId, courseId, learnerId])
+  @@index([tenantId, learnerId])
+  @@map("certificate")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
