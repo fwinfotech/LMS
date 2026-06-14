@@ -16,6 +16,6 @@ export const createTestClient = (): PrismaClient =>
 /** Reset between tests. TRUNCATE bypasses the append-only BEFORE UPDATE/DELETE triggers. */
 export const resetDatabase = async (client: PrismaClient): Promise<void> => {
   await client.$executeRawUnsafe(
-    'TRUNCATE TABLE "consent_record", "consent_purpose", "data_export_request", "erasure_request", "crypto_shred_key", "user_profile", "invitation", "audit_log", "accounts", "sessions", "verification_challenge", "tenants", "outbox_event", "processed_message", "scheduler_run" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "course", "curriculum_section", "consent_record", "consent_purpose", "data_export_request", "erasure_request", "crypto_shred_key", "user_profile", "invitation", "audit_log", "accounts", "sessions", "verification_challenge", "tenants", "outbox_event", "processed_message", "scheduler_run" RESTART IDENTITY CASCADE',
   );
 };
