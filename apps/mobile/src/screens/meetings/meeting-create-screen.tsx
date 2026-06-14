@@ -18,9 +18,15 @@ import {
   type CreateMeetingRequestDto,
   type CreateMeetingResponseDto,
 } from '../../hooks/use-meetings';
+import { useSelectableTemplates } from '../../hooks/use-templates';
 import { ApiErrorText, FieldErrorText } from '../../components/api-error-text';
 import { defaultTimezone, wallClockToUtcIso } from '../../lib/app-config';
-import { meetingTypeLabel } from '../../lib/labels';
+import {
+  meetingTypeLabel,
+  requiredStepLabel,
+  verticalLabel,
+  verticalJoinLabel,
+} from '../../lib/labels';
 import type { MeetingsStackParamList } from '../../navigation/types';
 
 /**
@@ -36,6 +42,7 @@ const createSchema = z
   .object({
     type: z.enum(['INSTANT', 'SCHEDULED', 'RECURRING']),
     title: z.string().min(1, { message: 'required' }),
+    templateId: z.string().optional(),
     durationMinutes: z
       .number({ message: 'invalid' })
       .int()
@@ -72,6 +79,7 @@ export function MeetingCreateScreen() {
   const navigation = useNavigation<Nav>();
   const org = useOrgContext();
   const create = useCreateMeeting(org?.orgId ?? null);
+  const templates = useSelectableTemplates(org?.orgId ?? null);
 
   const {
     control,
@@ -83,6 +91,7 @@ export function MeetingCreateScreen() {
     defaultValues: {
       type: 'SCHEDULED',
       title: '',
+      templateId: '',
       durationMinutes: 30,
       timezone: defaultTimezone(),
       startsAt: '',
@@ -102,6 +111,9 @@ export function MeetingCreateScreen() {
       durationMinutes: values.durationMinutes,
       timezone: values.timezone,
     };
+    if (values.templateId !== undefined && values.templateId !== '') {
+      base.templateId = values.templateId;
+    }
     if (values.type === 'SCHEDULED' && values.startsAt) {
       const iso = wallClockToUtcIso(values.startsAt, values.timezone);
       if (iso !== null) base.startsAt = iso;
@@ -179,6 +191,101 @@ export function MeetingCreateScreen() {
         )}
       />
       <FieldErrorText message={errors.title?.message} />
+
+      <Text style={styles.label}>{t('meetings.create.templateLabel')}</Text>
+      <Text style={styles.hint}>{t('templates.picker.hint')}</Text>
+      {templates.isPending ? (
+        <Text accessibilityRole="text">{t('templates.picker.loading')}</Text>
+      ) : null}
+      <ApiErrorText error={templates.error} />
+      {templates.isSuccess && (templates.data?.length ?? 0) === 0 ? (
+        <Text accessibilityRole="text">{t('templates.picker.empty')}</Text>
+      ) : null}
+      {templates.data !== undefined && templates.data.length > 0 ? (
+        <Controller
+          control={control}
+          name="templateId"
+          render={({ field: { onChange, value } }) => {
+            const selected = templates.data.find((tpl) => tpl.id === value);
+            return (
+              <>
+                <View style={styles.chips}>
+                  <Pressable
+                    style={[
+                      styles.chip,
+                      value === '' || value === undefined
+                        ? styles.chipSelected
+                        : null,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: value === '' || value === undefined,
+                    }}
+                    onPress={() => onChange('')}
+                  >
+                    <Text
+                      style={
+                        value === '' || value === undefined
+                          ? styles.chipTextSelected
+                          : styles.chipText
+                      }
+                    >
+                      {t('templates.picker.none')}
+                    </Text>
+                  </Pressable>
+                  {templates.data.map((tpl) => {
+                    const isSelected = value === tpl.id;
+                    return (
+                      <Pressable
+                        key={tpl.id}
+                        style={[
+                          styles.chip,
+                          isSelected ? styles.chipSelected : null,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => onChange(tpl.id)}
+                      >
+                        <Text
+                          style={
+                            isSelected ? styles.chipTextSelected : styles.chipText
+                          }
+                        >
+                          {`${verticalLabel(t, tpl.vertical)} — ${tpl.name}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {selected !== undefined ? (
+                  <View style={styles.stepsBox}>
+                    <Text style={styles.stepsLabel}>
+                      {t('templates.picker.requiredStepsLabel')}
+                    </Text>
+                    {selected.requiredSteps.length === 0 ? (
+                      <Text style={styles.stepsValue}>
+                        {t('templates.picker.requiredStepsNone')}
+                      </Text>
+                    ) : (
+                      <Text style={styles.stepsValue}>
+                        {selected.requiredSteps
+                          .map((step) => requiredStepLabel(t, step))
+                          .join(' · ')}
+                      </Text>
+                    )}
+                    <Text style={styles.stepsLabel}>
+                      {t('templates.picker.joinCtaPreviewLabel')}
+                    </Text>
+                    <Text style={styles.stepsValue}>
+                      {verticalJoinLabel(t, selected.vertical)}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            );
+          }}
+        />
+      ) : null}
 
       <Text style={styles.label}>{t('meetings.create.durationLabel')}</Text>
       <Controller
@@ -411,6 +518,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#444',
     marginVertical: 6,
+  },
+  hint: {
+    fontSize: 13,
+    color: '#444',
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  stepsBox: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 10,
+    gap: 2,
+  },
+  stepsLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#444',
+  },
+  stepsValue: {
+    fontSize: 14,
   },
   label: {
     fontSize: 13,

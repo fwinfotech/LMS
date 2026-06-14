@@ -44,9 +44,34 @@ export type JoinStackParamList = {
  */
 export type SessionStackParamList = JoinStackParamList;
 
+/**
+ * Records native-stack (features 010 files + 013 attendance). A hub lets a member
+ * enter a meeting/session context, then reach the role-gated session files, their
+ * own attendance + certificate, the public certificate-verify, and the
+ * practitioner attendance report. Files/attendance read against the in-memory
+ * session token (002); the report reads against the member token (attendance:read).
+ */
+export type RecordsStackParamList = {
+  RecordsHub: undefined;
+  Files: { meetingId: string };
+  FileDetail: { meetingId: string; fileId: string };
+  FileUpload: { meetingId: string };
+  MyAttendance: { mediaSessionId: string };
+  CertificateVerify: { token?: string } | undefined;
+  AttendanceReport: undefined;
+};
+
+/** Notifications native-stack (feature 016): the in-app feed + preferences. */
+export type NotificationsStackParamList = {
+  NotificationsList: undefined;
+  NotificationPreferences: undefined;
+};
+
 /** Signed-in bottom-tabs. */
 export type AppTabParamList = {
   MeetingsTab: NavigatorScreenParams<MeetingsStackParamList>;
   JoinTab: NavigatorScreenParams<JoinStackParamList>;
+  RecordsTab: NavigatorScreenParams<RecordsStackParamList>;
+  NotificationsTab: NavigatorScreenParams<NotificationsStackParamList>;
   AccountTab: undefined;
 };
