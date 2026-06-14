@@ -8,6 +8,7 @@ import { ConsentModule } from './modules/consent/consent.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
+import { UsersModule } from './modules/users/users.module';
 import { buildPinoOptions } from './observability/logger.config';
 
 @Module({
@@ -23,6 +24,7 @@ import { buildPinoOptions } from './observability/logger.config';
     TenancyModule,
     AuthModule,
     ConsentModule,
+    UsersModule,
   ],
 })
 export class AppModule {}

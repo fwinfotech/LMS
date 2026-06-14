@@ -59,4 +59,12 @@ export const DEFAULT_PURPOSES: readonly PurposeDef[] = [
     validityDays: 365,
     gated: true,
   },
+  {
+    key: 'contact_details',
+    name: 'Contact details',
+    description: 'Store optional contact details (e.g. phone number) on your profile.',
+    defaultBasis: 'consent',
+    validityDays: null,
+    gated: true,
+  },
 ];

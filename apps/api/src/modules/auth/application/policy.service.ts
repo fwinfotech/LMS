@@ -26,6 +26,12 @@ export class PolicyService {
     return atLeast(actor.role, 'org_admin') && atLeast(actor.role, targetRole);
   }
 
+  /** Manage people in an org (invite, role/status changes): super-admin anywhere, org-admins in-org. */
+  canManageMembers(actor: Principal, targetTenantId: string): boolean {
+    if (actor.role === 'super_admin') return true;
+    return actor.tenantId === targetTenantId && atLeast(actor.role, 'org_admin');
+  }
+
   /** Manage a resource: super-admin anywhere; org-admins within their org; instructors only their own. */
   canManageResource(actor: Principal, resource: ResourceRef): boolean {
     if (actor.role === 'super_admin') return true;

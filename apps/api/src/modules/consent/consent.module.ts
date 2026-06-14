@@ -1,18 +1,17 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { ConsentService } from './application/consent.service';
 import { DataRightsService } from './application/data-rights.service';
 import { ErasureExecutor } from './application/erasure-executor.service';
 import { ExportFulfiller } from './application/export-fulfiller.service';
+import { SubjectDataRegistry } from './application/subject-data.registry';
 import {
   CONSENT_LEDGER,
   CONSENT_PURPOSE_REPOSITORY,
   CRYPTO_SHRED,
   DATA_EXPORT_REPOSITORY,
   ERASURE_REPOSITORY,
-  SUBJECT_DATA_ERASERS,
-  SUBJECT_DATA_PROVIDERS,
 } from './consent.tokens';
 import { AccountPiiAdapter } from './infrastructure/account-pii.adapter';
 import { ConsentDataProvider } from './infrastructure/consent-data.provider';
@@ -38,6 +37,7 @@ import { DataRightsController } from './presentation/data-rights.controller';
     ExportFulfiller,
     ErasureExecutor,
     ConsentGateGuard,
+    SubjectDataRegistry,
     AccountPiiAdapter,
     ConsentDataProvider,
     ExportArtifactEraser,
@@ -46,21 +46,23 @@ import { DataRightsController } from './presentation/data-rights.controller';
     { provide: DATA_EXPORT_REPOSITORY, useClass: PrismaDataExportRepository },
     { provide: ERASURE_REPOSITORY, useClass: PrismaErasureRepository },
     { provide: CRYPTO_SHRED, useClass: CryptoShredService },
-    {
-      provide: SUBJECT_DATA_PROVIDERS,
-      useFactory: (consent: ConsentDataProvider, account: AccountPiiAdapter) => [consent, account],
-      inject: [ConsentDataProvider, AccountPiiAdapter],
-    },
-    {
-      provide: SUBJECT_DATA_ERASERS,
-      useFactory: (account: AccountPiiAdapter, exportArtifacts: ExportArtifactEraser) => [
-        account,
-        exportArtifacts,
-      ],
-      inject: [AccountPiiAdapter, ExportArtifactEraser],
-    },
   ],
-  // ConsentService + the gate guard + crypto-shred port are reused by downstream features (021, 010, 026).
-  exports: [ConsentService, ConsentGateGuard, CRYPTO_SHRED],
+  // ConsentService + the gate guard + crypto-shred port + subject-data registry are reused by
+  // downstream features (010 profiles register their PII provider/eraser; 021/026 use the gate).
+  exports: [ConsentService, ConsentGateGuard, CRYPTO_SHRED, SubjectDataRegistry],
 })
-export class ConsentModule {}
+export class ConsentModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly accountPii: AccountPiiAdapter,
+    private readonly consentData: ConsentDataProvider,
+    private readonly exportArtifacts: ExportArtifactEraser,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.consentData);
+    this.registry.registerProvider(this.accountPii);
+    this.registry.registerEraser(this.accountPii);
+    this.registry.registerEraser(this.exportArtifacts);
+  }
+}
