@@ -1,0 +1,26 @@
+/** Canonical table names (PRD §5.2). */
+export const TABLES = {
+  workspaces: 'workspaces',
+  accounts: 'accounts',
+  workspaceMembers: 'workspace_members',
+  nodes: 'nodes',
+  edges: 'edges',
+  crdtOps: 'crdt_ops',
+  crdtSnapshots: 'crdt_snapshots',
+  auditLog: 'audit_log',
+} as const;
+
+/**
+ * Truncation order (leaf → root) used by the test harness reset. Listed all-at-once
+ * with CASCADE, so FK direction is satisfied regardless; the order documents intent.
+ */
+export const TRUNCATE_ORDER: readonly string[] = [
+  'edges',
+  'nodes',
+  'crdt_ops',
+  'crdt_snapshots',
+  'audit_log',
+  'workspace_members',
+  'accounts',
+  'workspaces',
+];

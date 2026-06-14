@@ -1,0 +1,134 @@
+/**
+ * Inline SQL migrations (source of truth for the authoritative graph store, PRD §5.2).
+ *
+ * Inlined as TS string constants rather than read from `.sql` files so the package is
+ * bundle-safe (no `import.meta.url` / fs path fragility between `src` and `dist`). The
+ * runner ({@link ./migrate}) applies any not-yet-recorded migration in order, in a tx.
+ */
+export interface Migration {
+  readonly name: string;
+  readonly sql: string;
+}
+
+const INIT = `
+-- Tenant root. Every graph row carries workspace_id (Art. II multi-tenancy).
+CREATE TABLE IF NOT EXISTS workspaces (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        text NOT NULL,
+  properties  jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created     timestamptz NOT NULL DEFAULT now(),
+  updated     timestamptz NOT NULL DEFAULT now(),
+  deleted     timestamptz
+);
+
+-- Global identities; a person may belong to many workspaces.
+CREATE TABLE IF NOT EXISTS accounts (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email         text NOT NULL,
+  display_name  text NOT NULL DEFAULT '',
+  created       timestamptz NOT NULL DEFAULT now(),
+  updated       timestamptz NOT NULL DEFAULT now(),
+  deleted       timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_key ON accounts (lower(email)) WHERE deleted IS NULL;
+
+CREATE TABLE IF NOT EXISTS workspace_members (
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  account_id    uuid NOT NULL REFERENCES accounts(id),
+  role          text NOT NULL DEFAULT 'member',
+  created       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, account_id)
+);
+
+-- Graph nodes (PRD §5.1). properties is JSON-schema validated per type in the app layer.
+CREATE TABLE IF NOT EXISTS nodes (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  type         text NOT NULL,
+  properties   jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created      timestamptz NOT NULL DEFAULT now(),
+  updated      timestamptz NOT NULL DEFAULT now(),
+  deleted      timestamptz
+);
+CREATE INDEX IF NOT EXISTS nodes_workspace_type_idx ON nodes (workspace_id, type);
+CREATE INDEX IF NOT EXISTS nodes_properties_gin ON nodes USING gin (properties);
+CREATE INDEX IF NOT EXISTS nodes_live_idx ON nodes (workspace_id, type) WHERE deleted IS NULL;
+
+-- Graph edges with bidirectional adjacency indexes (PRD §5.2: traversable from both ends).
+CREATE TABLE IF NOT EXISTS edges (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  from_id      uuid NOT NULL REFERENCES nodes(id),
+  to_id        uuid NOT NULL REFERENCES nodes(id),
+  type         text NOT NULL,
+  properties   jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created      timestamptz NOT NULL DEFAULT now(),
+  deleted      timestamptz
+);
+CREATE INDEX IF NOT EXISTS edges_out_idx ON edges (workspace_id, from_id, type) WHERE deleted IS NULL;
+CREATE INDEX IF NOT EXISTS edges_in_idx  ON edges (workspace_id, to_id, type)  WHERE deleted IS NULL;
+
+-- Append-only CRDT op log: source of truth for collaborative content and time-travel (§5.2, §7).
+CREATE TABLE IF NOT EXISTS crdt_ops (
+  server_seq   bigserial PRIMARY KEY,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  doc_id       uuid NOT NULL,
+  op           bytea NOT NULL,
+  lamport      bigint NOT NULL,
+  client_id    text NOT NULL,
+  created      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS crdt_ops_doc_idx ON crdt_ops (doc_id, server_seq);
+CREATE INDEX IF NOT EXISTS crdt_ops_ws_idx  ON crdt_ops (workspace_id, doc_id, server_seq);
+
+-- Periodic compacted state for fast load + GC anchor (§5.2).
+CREATE TABLE IF NOT EXISTS crdt_snapshots (
+  doc_id   uuid NOT NULL,
+  version  bigint NOT NULL,
+  state    bytea NOT NULL,
+  created  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (doc_id, version)
+);
+
+-- Append-only, hash-chained audit log (§11). Chain logic added in 019; columns present now.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq          bigserial UNIQUE,
+  workspace_id uuid NOT NULL,
+  actor_id     uuid,
+  action       text NOT NULL,
+  target       text,
+  payload      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  prev_hash    text,
+  hash         text NOT NULL,
+  ip           text,
+  created      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS audit_log_ws_idx ON audit_log (workspace_id, seq);
+`;
+
+const APPEND_ONLY = `
+-- Tamper-evidence (Art. V): block UPDATE/DELETE on the op log and audit log.
+-- TRUNCATE is row-trigger-exempt, so the test harness can still reset.
+CREATE OR REPLACE FUNCTION novaflow_block_mutation() RETURNS trigger AS $fn$
+BEGIN
+  RAISE EXCEPTION 'append-only: % on % is not permitted', TG_OP, TG_TABLE_NAME
+    USING ERRCODE = 'restrict_violation';
+END;
+$fn$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS crdt_ops_append_only ON crdt_ops;
+CREATE TRIGGER crdt_ops_append_only
+  BEFORE UPDATE OR DELETE ON crdt_ops
+  FOR EACH ROW EXECUTE FUNCTION novaflow_block_mutation();
+
+DROP TRIGGER IF EXISTS audit_log_append_only ON audit_log;
+CREATE TRIGGER audit_log_append_only
+  BEFORE UPDATE OR DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION novaflow_block_mutation();
+`;
+
+export const MIGRATIONS: readonly Migration[] = [
+  { name: '0001_init', sql: INIT },
+  { name: '0002_append_only', sql: APPEND_ONLY },
+];
