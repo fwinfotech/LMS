@@ -21,6 +21,7 @@ import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProgressModule } from './modules/progress/progress.module';
+import { RetentionModule } from './modules/retention/retention.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
@@ -55,6 +56,7 @@ import { buildPinoOptions } from './observability/logger.config';
     CalendarModule,
     GamificationModule,
     AuditModule,
+    RetentionModule,
   ],
 })
 export class AppModule {}
