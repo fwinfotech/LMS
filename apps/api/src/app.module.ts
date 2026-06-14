@@ -7,6 +7,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
@@ -61,6 +62,7 @@ import { buildPinoOptions } from './observability/logger.config';
     RetentionModule,
     AnalyticsModule,
     IntegrationsModule,
+    BillingModule,
   ],
 })
 export class AppModule {}

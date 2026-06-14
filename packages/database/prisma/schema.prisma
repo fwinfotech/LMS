@@ -665,3 +665,95 @@ model ApiKey {
   @@index([tenantId])
   @@map("api_key")
 }
+
+/// A paid product gating a course (029). An active product makes the course paywalled; absence = free
+/// (preserves the 015 default-allow entitlement). One per (tenant, course).
+model BillingProduct {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  courseId   String   @map("course_id") @db.Uuid
+  priceCents Int      @map("price_cents")
+  currency   String   @default("INR")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, courseId])
+  @@map("billing_product")
+}
+
+/// A subscription plan (029). Covers all courses or an explicit set of course ids.
+model BillingPlan {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  name             String
+  priceCents       Int      @map("price_cents")
+  currency         String   @default("INR")
+  interval         String   @default("month") // month | year
+  coversAllCourses Boolean  @default(false) @map("covers_all_courses")
+  courseIds        String[] @default([]) @map("course_ids")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  subscriptions BillingSubscription[]
+
+  @@index([tenantId, active])
+  @@map("billing_plan")
+}
+
+/// An account's subscription to a plan (029). Entitlement is live while status=active and the period
+/// has not lapsed.
+model BillingSubscription {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  subscriberId     String   @map("subscriber_id") @db.Uuid
+  planId           String   @map("plan_id") @db.Uuid
+  status           String   @default("active") // active | canceled | past_due
+  currentPeriodEnd DateTime @map("current_period_end")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  plan BillingPlan @relation(fields: [planId], references: [id])
+
+  @@index([tenantId, subscriberId])
+  @@map("billing_subscription")
+}
+
+/// A bill for a course purchase or a subscription period (029). Becomes `paid` only via a settled
+/// payment; a paid course invoice grants entitlement to that course.
+model BillingInvoice {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  subscriberId String    @map("subscriber_id") @db.Uuid
+  kind         String // course | subscription
+  courseId     String?   @map("course_id") @db.Uuid
+  planId       String?   @map("plan_id") @db.Uuid
+  amountCents  Int       @map("amount_cents")
+  currency     String    @default("INR")
+  status       String    @default("open") // open | paid | void
+  createdAt    DateTime  @default(now()) @map("created_at")
+  paidAt       DateTime? @map("paid_at")
+
+  payments BillingPayment[]
+
+  @@index([tenantId, subscriberId])
+  @@map("billing_invoice")
+}
+
+/// A money movement against an invoice (029). Exactly-once: a given (tenant, idempotency_key) settles
+/// at most one payment, so a retried provider webhook never double-charges.
+model BillingPayment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  invoiceId      String   @map("invoice_id") @db.Uuid
+  amountCents    Int      @map("amount_cents")
+  currency       String   @default("INR")
+  status         String // succeeded | failed
+  idempotencyKey String   @map("idempotency_key")
+  providerRef    String?  @map("provider_ref")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  invoice BillingInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, invoiceId])
+  @@map("billing_payment")
+}

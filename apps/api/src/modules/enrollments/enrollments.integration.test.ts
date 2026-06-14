@@ -4,6 +4,7 @@ import { createTestClient, hasTestDb, resetDatabase } from '@repo/database/testi
 import type { AuditRecordPort } from '@repo/shared-kernel';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { EntitlementRegistry } from '../auth/application/entitlement.registry';
 import { PolicyService, type Principal } from '../auth/application/policy.service';
 import type { EntitlementPort } from '../auth/domain/ports';
 import { DefaultEntitlementAdapter } from '../auth/infrastructure/default-entitlement.adapter';
@@ -37,8 +38,9 @@ const courses = new CoursesService(
 );
 const enrollRepo = new PrismaEnrollmentRepository();
 const lookup = new PrismaCourseLookup();
-const make = (entitlement: EntitlementPort = new DefaultEntitlementAdapter()) =>
-  new EnrollmentsService(enrollRepo, lookup, entitlement, policy, ids, clock, audit);
+const make = (
+  entitlement: EntitlementPort = new DefaultEntitlementAdapter(new EntitlementRegistry()),
+) => new EnrollmentsService(enrollRepo, lookup, entitlement, policy, ids, clock, audit);
 const enrollments = make();
 
 const instructor = (tenantId: string): Principal => ({
