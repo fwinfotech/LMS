@@ -240,6 +240,11 @@ model Organization {
   // Feature 017 back-relations (additive) — branding & white-labeling.
   brandingSettings         BrandingSettings? // 1:1 org branding record
   brandAssets              BrandAsset[] // uploaded brand assets
+  // Feature 018 back-relations (additive) — analytics & reporting. AnalyticsRefreshRun is
+  // org-agnostic (a single global refresh sweeps all orgs, like the retention sweepers) — no
+  // back-relation. Only the per-org derived facts + the audit-of-export trail are back-related.
+  analyticsDailyFacts      AnalyticsDailyFact[]
+  analyticsExports         AnalyticsExport[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2963,4 +2968,89 @@ model BrandAsset {
   brandingLogos BrandingSettings[] @relation("BrandingLogo")
 
   @@index([organizationId])
+}
+
+// =============================================================================
+// Feature 018 — analytics & reporting (data-model.md §1–§4). ADDITIVE ONLY:
+// three new org-scoped derived/ledger/trail models. NO content column on any model
+// (content-free by construction, FR-004/SC-006). The refresh job (R2) is the only
+// writer of AnalyticsDailyFact; reports read ONLY this table (never the hot tables).
+// =============================================================================
+
+/// AnalyticsDailyFact — the derived read-model (FR-001..FR-005). One row per
+/// (organizationId, metricKey, bucketDate, dimensionKey, scopeKey). Holds metrics
+/// only (counts/durations/rates/occupancy) + the privacy cohortSize. The
+/// @@unique is the refresh idempotency key (a re-run upserts the same row → no
+/// double-count, FR-018/SC-009). bucketDate is the org-timezone LOCAL calendar day (R7).
+model AnalyticsDailyFact {
+  id             String   @id @default(uuid())
+  organizationId String // tenant boundary (FR-021)
+  metricKey      String // e.g. meeting.held, attendance.present, noShow.rate, room.occupancy, revenue.perActiveSeat (R3)
+  bucketDate     DateTime @db.Date // the org-tz local calendar day the fact covers (R7)
+  dimensionKey   String   @default("_all") // breakdown axis value (a roomName for occupancy, _all for org totals)
+  scopeKey       String   @default("org") // "org" | "host:<accountId>" (own-scope, R4)
+
+  numerator    Float? // metric numerator (present count, completed sessions)
+  denominator  Float? // rate denominator (invited, scheduled); null for plain counts
+  valueNumeric Float? // the resolved scalar (count/sum/rate); null when only num/den stored
+  cohortSize   Int     @default(0) // distinct individuals contributing — the suppression denominator (R5)
+  suppressible Boolean @default(false) // true = a per-individual-derivable metric subject to suppression (R5)
+
+  sourceHighWaterMark DateTime // the source updatedAt cursor this fact was computed at (reconciliation marker, FR-003)
+  refreshRunId        String // FK → the run that produced/last-updated this fact
+  correlationId       String // the refresh-run correlation id (Article XIII)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id])
+  refreshRun   AnalyticsRefreshRun @relation(fields: [refreshRunId], references: [id])
+
+  @@unique([organizationId, metricKey, bucketDate, dimensionKey, scopeKey]) // refresh idempotency key
+  @@index([organizationId, scopeKey, metricKey, bucketDate]) // primary range/scope read path
+  @@index([organizationId, bucketDate]) // date-range scans across metrics
+}
+
+/// AnalyticsRefreshRun — the server-authoritative refresh ledger (FR-018..FR-020).
+/// One row per refresh tick; the latest non-null SUCCEEDED finishedAt is the global
+/// "as of" freshness time. Org-agnostic (a single global refresh sweeps all orgs,
+/// like the retention sweepers). Carries NO organizationId; never exposed cross-tenant
+/// (only the derived asOf timestamp is surfaced).
+model AnalyticsRefreshRun {
+  id                  String    @id @default(uuid())
+  startedAt           DateTime  @default(now())
+  finishedAt          DateTime? // set on success; latest non-null is the global "as of"
+  status              String    @default("RUNNING") // RUNNING | SUCCEEDED | FAILED
+  bucketsRefreshed    Int       @default(0) // facts upserted this run (heartbeat)
+  sourceHighWaterMark DateTime? // max source updatedAt consumed — the next run's claim watermark
+  triggeredBy         String    @default("CRON") // CRON (server schedule) | MANUAL_TEST; never client-driven (FR-018)
+  correlationId       String // Article XIII
+  createdAt           DateTime  @default(now())
+
+  facts AnalyticsDailyFact[]
+
+  @@index([status, startedAt]) // claim/health scans + latest-success lookup
+}
+
+/// AnalyticsExport — the audit-of-export trail (FR-015..FR-017, the AttendanceExport
+/// analog). A lightweight "who exported what scope/range when" row written on every
+/// export (the artifact bytes are returned inline, never persisted — data minimization).
+/// Complements the analytics.exported 009 audit event.
+model AnalyticsExport {
+  id                  String    @id @default(uuid())
+  organizationId      String // tenant boundary (FR-021)
+  reportKind          String // USAGE | PRACTITIONER | REVENUE | COMPLIANCE | VERTICAL
+  scopeKey            String // "org" | "host:<accountId>" (own-scope export, FR-017)
+  vertical            String? // the vertical report set, when reportKind=VERTICAL
+  rangeFrom           DateTime? @db.Date // org-tz day range start (null = open)
+  rangeTo             DateTime? @db.Date // org-tz day range end
+  format              String // CSV | PDF
+  rowCount            Int       @default(0) // rows in the artifact (0 = valid empty export, still audited)
+  suppressedCellCount Int       @default(0) // cells suppressed in the artifact (transparency; never the values)
+  exportedByAccountId String // the acting viewer
+  correlationId       String // Article XIII (matches the emitted analytics.exported event)
+  createdAt           DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt(sort: Desc)]) // the export history
 }

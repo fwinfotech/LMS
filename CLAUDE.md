@@ -1,7 +1,7 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-specs/017-branding/plan.md
+specs/018-analytics/plan.md
 <!-- SPECKIT END -->
 
 # VideoMeet — repo conventions (read me first)
@@ -65,3 +65,9 @@ MVP vertical template = **Tele-therapy**; SFU = **LiveKit self-hosted in-region*
 email = transactional adapter (no live sends); object storage = S3-compatible adapter
 targeting AWS Mumbai (filesystem fallback in dev); scheduler = @nestjs/schedule +
 Postgres `FOR UPDATE SKIP LOCKED` (BullMQ when scale demands); `apps/mobile` deferred.
+
+Analytics (018) = `apps/api/src/analytics` (`AnalyticsModule`): derived `AnalyticsDailyFact`
+read-models refreshed by a server-authoritative idempotent `@Cron` sweeper
+(`ANALYTICS_REFRESH_SWEEP_ENABLED`), small-cohort suppression `k`
+(`ANALYTICS_MIN_COHORT_SIZE`, default 5); reads hit facts only, never hot tables; admin
+dashboards use **recharts** + an accessible data-table per chart.

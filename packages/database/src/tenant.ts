@@ -114,6 +114,16 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // token (the 008/013 public-path split) — never from a client-supplied org id.
   'BrandingSettings',
   'BrandAsset',
+  // Feature 018 — analytics & reporting (Article VII). AnalyticsDailyFact + AnalyticsExport
+  // are organizationId-scoped so every request-scoped read/export through TenantPrismaService
+  // is tenant-bounded and another org is unreachable by construction (FR-021/SC-010). The
+  // cross-table REFRESH job uses the global PRISMA client (like the sweepers) and writes each
+  // fact with its correct organizationId derived from the source row. `AnalyticsRefreshRun` is
+  // org-agnostic (no organizationId — a single global refresh ledger) and is INTENTIONALLY
+  // EXCLUDED; it is read by the request-scoped read service via the RAW client for the "as of"
+  // timestamp only (never tenant-scoped, never exposed cross-tenant).
+  'AnalyticsDailyFact',
+  'AnalyticsExport',
   // `InvoiceLineItem` has NO organizationId (keyed by invoiceId) — it is written with
   // its Invoice in the issuing transaction and read via the Invoice relation, so it is
   // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).

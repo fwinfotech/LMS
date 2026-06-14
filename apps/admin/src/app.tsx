@@ -34,6 +34,11 @@ import { BrandingPage } from './pages/branding';
 import { NotificationTemplatesPage } from './pages/notifications/notification-templates';
 import { NotificationLeadTimesPage } from './pages/notifications/notification-lead-times';
 import { NotificationLogPage } from './pages/notifications/notification-log';
+import { AnalyticsUsagePage } from './pages/analytics/usage';
+import { AnalyticsPractitionerPage } from './pages/analytics/practitioner';
+import { AnalyticsRevenuePage } from './pages/analytics/revenue';
+import { AnalyticsVerticalPage } from './pages/analytics/vertical';
+import { AnalyticsComplianceSummaryPage } from './pages/analytics/compliance-summary';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -95,6 +100,14 @@ export function App() {
           <Route path="/delegations" element={<DelegationsPage />} />
           <Route path="/attendance" element={<AttendanceReportPage />} />
           <Route path="/attendance/certificates" element={<AttendanceCertificatesPage />} />
+          <Route path="/analytics/usage" element={<AnalyticsUsagePage />} />
+          <Route path="/analytics/practitioner" element={<AnalyticsPractitionerPage />} />
+          <Route path="/analytics/revenue" element={<AnalyticsRevenuePage />} />
+          <Route path="/analytics/vertical" element={<AnalyticsVerticalPage />} />
+          <Route
+            path="/analytics/compliance-summary"
+            element={<AnalyticsComplianceSummaryPage />}
+          />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

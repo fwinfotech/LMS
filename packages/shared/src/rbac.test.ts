@@ -133,6 +133,11 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // (MFA-gated, like notification:manage) — NOT the Auditor (read-only, FR-020).
   'branding:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'branding:manage': ['OWNER', 'ADMIN'],
+  // Feature 018 — analytics & reporting. analytics:read is the read gate for every analytics
+  // surface; Owner/Admin/Auditor read org-wide; HOST holds it own-scoped (a query-level filter
+  // at the data-access layer, the attendance:read precedent). Revenue reuses billing:read (no
+  // new permission). analytics:read is non-mutating (the Auditor read-only invariant).
+  'analytics:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -629,5 +634,36 @@ describe('Notification permissions (feature 016, data-model.md §7)', () => {
   it('notification:manage is MUTATING + PRIVILEGED (Owner/Admin org config mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('notification:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('notification:manage')).toBe(true);
+  });
+});
+
+describe('Analytics permissions (feature 018, contracts/README.md / R4)', () => {
+  it('analytics:read is present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('analytics:read');
+  });
+
+  it('analytics:read is held by {OWNER, ADMIN, HOST, AUDITOR} but NOT Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'analytics:read')).toBe(true);
+    }
+    for (const role of ['ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'analytics:read')).toBe(false);
+    }
+  });
+
+  it('analytics:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-011)', () => {
+    expect(MUTATING_PERMISSIONS.has('analytics:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('analytics:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('revenue reuses billing:read — no new revenue permission exists', () => {
+    // The revenue surface is gated by analytics:read + the EXISTING billing:read; there is no
+    // bespoke revenue:* permission (R4). HOST holds analytics:read but NOT billing:read.
+    expect(roleHasPermission('HOST', 'analytics:read')).toBe(true);
+    expect(roleHasPermission('HOST', 'billing:read')).toBe(false);
+    expect((PERMISSIONS as readonly string[]).includes('revenue:read')).toBe(false);
   });
 });

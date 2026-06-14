@@ -499,6 +499,25 @@ export const NOTIFICATION_ACTIONS = [
 export type NotificationAction = (typeof NOTIFICATION_ACTIONS)[number];
 
 /**
+ * Feature 018 — analytics & reporting (data-model.md §6). This feature is a read-only
+ * consumer; the ONLY trust-relevant mutation is an export. Mirrors the ATTENDANCE_ACTIONS
+ * audited-export block: the typed constructors (api/src/analytics/analytics-events.ts) carry
+ * FACTS only — reportKind / scope / range / format / rowCount — NEVER content and NEVER a
+ * suppressed value (FR-016/SC-008). `analytics.exported` records every export (no unaudited
+ * path); `analytics.action_denied` records an own-scope / billing-gated / cross-scope default-
+ * deny denial (a non-permitted RBAC attempt remains the standard access.denied, the 001/002
+ * convention). Every analytics.* event flows through the UNCHANGED AuditRecorder (the live 009
+ * hash-chained store). The API recorder's runtime allowlist must include these (see
+ * audit-recorder.service.ts) or an in-tx analytics.* write throws "Unknown audit action".
+ */
+export const ANALYTICS_ACTIONS = [
+  'analytics.exported',
+  'analytics.action_denied',
+] as const;
+
+export type AnalyticsAction = (typeof ANALYTICS_ACTIONS)[number];
+
+/**
  * Feature 017 — branding & white-labeling (data-model.md / research R15). The owned
  * branding config-write actions. Mirrors the ADMIN_ACTIONS / NOTIFICATION_ACTIONS
  * blocks: the typed constructors (api/src/branding/branding-events.ts) carry FACTS /
@@ -552,6 +571,7 @@ export interface AuditEventInput {
     | BillingAction
     | NotificationAction
     | BrandingAction
+    | AnalyticsAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

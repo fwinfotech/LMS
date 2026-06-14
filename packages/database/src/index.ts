@@ -273,6 +273,13 @@ export type {
   BrandAsset,
 } from './generated/prisma/client.js';
 
+// Feature 018 — analytics & reporting.
+export type {
+  AnalyticsDailyFact,
+  AnalyticsRefreshRun,
+  AnalyticsExport,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,
