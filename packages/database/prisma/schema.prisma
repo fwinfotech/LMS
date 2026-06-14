@@ -483,6 +483,22 @@ model DiscussionPost {
   @@map("discussion_post")
 }
 
+/// Idempotent gamification award (024). One per (learner, source event); drives points + badges.
+model GamificationAward {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  learnerId  String   @map("learner_id") @db.Uuid
+  sourceType String   @map("source_type") // lesson_completed | certificate_issued | course_completed
+  sourceId   String   @map("source_id") @db.Uuid
+  points     Int      @default(0)
+  badge      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, learnerId, sourceType, sourceId])
+  @@index([tenantId, learnerId])
+  @@map("gamification_award")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
