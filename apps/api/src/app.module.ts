@@ -15,6 +15,7 @@ import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
@@ -45,6 +46,7 @@ import { buildPinoOptions } from './observability/logger.config';
     SubmissionsModule,
     GradingModule,
     CertificatesModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

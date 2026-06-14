@@ -436,6 +436,22 @@ model Certificate {
   @@map("certificate")
 }
 
+/// An in-app notification for a recipient (021). Email/push channels + outbox fan-out are follow-ups.
+model Notification {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  recipientId String    @map("recipient_id") @db.Uuid
+  type        String
+  title       String
+  body        String    @default("")
+  data        Json      @default("{}")
+  readAt      DateTime? @map("read_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, recipientId, readAt])
+  @@map("notification")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
