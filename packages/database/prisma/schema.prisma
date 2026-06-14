@@ -314,3 +314,43 @@ model SchedulerRun {
   @@unique([jobName, scheduledFor])
   @@map("scheduler_run")
 }
+
+/// Course shell + draft→published lifecycle (011, Art. II). Lessons/content owned by 012.
+model Course {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  ownerId        String    @map("owner_id") @db.Uuid
+  slug           String
+  title          String
+  description    String    @default("")
+  metadata       Json      @default("{}")
+  lifecycleState String    @default("draft") @map("lifecycle_state") // draft | published
+  publishedAt    DateTime? @map("published_at")
+  version        Int       @default(0) // optimistic concurrency — guards lifecycle/edit races
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  sections CurriculumSection[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, ownerId])
+  @@index([tenantId, lifecycleState])
+  @@map("course")
+}
+
+/// Ordered curriculum section within a course (011). Content blocks/lessons land in 012.
+model CurriculumSection {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  position  Int
+  title     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@map("curriculum_section")
+}
