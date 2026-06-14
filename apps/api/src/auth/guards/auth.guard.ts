@@ -39,6 +39,10 @@ export class AuthGuard implements CanActivate {
     if (isPublic === true) return true;
 
     const request = context.switchToHttp().getRequest<ActorRequest>();
+    // Feature 019: the MachineAuthGuard runs first and may have already resolved a
+    // machine-credential actor (the public-API path). Don't re-authenticate it as a
+    // human session — the synthetic actor feeds the UNCHANGED PermissionsGuard.
+    if (request.actor !== undefined) return true;
     const unauthorized = (): AppException =>
       new AppException(
         HttpStatus.UNAUTHORIZED,

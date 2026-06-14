@@ -619,3 +619,240 @@ export function testBrandingPreview(
     ...overrides,
   };
 }
+
+/* ───────────────────────── Feature 019 — integrations ─────────────────────────
+ * Contract-driven mocks (Article XX) for the credentials/webhooks/calendar surfaces:
+ * the once-shown `secret` (issue/rotate) + `signingSecret` (webhook register), a
+ * RETRYING + a FAILED delivery row with attempt counts + last response code, and the
+ * event-catalog list. Pages render + test ahead of / independent of the live API. */
+
+/** A contract-shaped machine-credential list item (never the secret). */
+export function testCredentialItem(
+  overrides: Partial<components['schemas']['CredentialItemDto']> = {},
+): components['schemas']['CredentialItemDto'] {
+  return {
+    id: 'a9c054a0-0000-4000-8000-000000000201',
+    keyId: 'vmk_live_001',
+    kind: 'API_KEY',
+    label: 'CRM sync key',
+    mappedRole: 'HOST',
+    permissionSubset: ['meeting:create', 'meeting:read'],
+    status: 'ACTIVE',
+    lastUsedAt: '2026-06-13T09:00:00.000Z',
+    expiresAt: null,
+    createdAt: '2026-06-12T08:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped issued credential WITH the once-shown plaintext secret. */
+export function testIssuedCredential(
+  overrides: Partial<components['schemas']['IssuedCredentialDto']> = {},
+): components['schemas']['IssuedCredentialDto'] {
+  return {
+    id: 'a9c054a0-0000-4000-8000-000000000201',
+    keyId: 'vmk_live_001',
+    kind: 'API_KEY',
+    label: 'CRM sync key',
+    mappedRole: 'HOST',
+    permissionSubset: ['meeting:create', 'meeting:read'],
+    status: 'ACTIVE',
+    secret: 'vmk_live_001.s3cr3t-shown-once-aBcDeFgH',
+    expiresAt: null,
+    createdAt: '2026-06-12T08:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped webhook subscription list item (never the secret). */
+export function testWebhookSubscription(
+  overrides: Partial<components['schemas']['WebhookSubscriptionItemDto']> = {},
+): components['schemas']['WebhookSubscriptionItemDto'] {
+  return {
+    id: 'b1c054a0-0000-4000-8000-000000000301',
+    url: 'https://hooks.example.test/videomeet',
+    eventTypes: ['meeting.created', 'recording.ready'],
+    status: 'ENABLED',
+    createdAt: '2026-06-12T08:10:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped issued subscription WITH the once-shown signing secret. */
+export function testIssuedWebhookSubscription(
+  overrides: Partial<components['schemas']['IssuedWebhookSubscriptionDto']> = {},
+): components['schemas']['IssuedWebhookSubscriptionDto'] {
+  return {
+    id: 'b1c054a0-0000-4000-8000-000000000301',
+    url: 'https://hooks.example.test/videomeet',
+    eventTypes: ['meeting.created', 'recording.ready'],
+    status: 'ENABLED',
+    signingSecret: 'whsec_shown-once-1234567890abcdef',
+    createdAt: '2026-06-12T08:10:00.000Z',
+    ...overrides,
+  };
+}
+
+/** The subscribable event-type catalog (the multiselect source of truth). */
+export function testEventCatalog(): components['schemas']['EventCatalogDto'] {
+  return {
+    eventTypes: [
+      'meeting.created',
+      'meeting.updated',
+      'meeting.cancelled',
+      'session.started',
+      'session.ended',
+      'recording.ready',
+      'consent.accepted',
+    ],
+  };
+}
+
+/** A contract-shaped webhook delivery row (status/attempt/lastResponseCode). */
+export function testWebhookDelivery(
+  overrides: Partial<components['schemas']['WebhookDeliveryItemDto']> = {},
+): components['schemas']['WebhookDeliveryItemDto'] {
+  return {
+    id: 'c2c054a0-0000-4000-8000-000000000401',
+    subscriptionId: 'b1c054a0-0000-4000-8000-000000000301',
+    eventType: 'meeting.created',
+    idempotencyKey: 'idem-401',
+    status: 'DELIVERED',
+    attempt: 1,
+    lastResponseCode: 200,
+    deliveredAt: '2026-06-13T09:01:00.000Z',
+    failedAt: null,
+    replayOfDeliveryId: null,
+    createdAt: '2026-06-13T09:00:30.000Z',
+    ...overrides,
+  };
+}
+
+/** A contract-shaped delivery detail (with per-attempt log + minimum payload). */
+export function testWebhookDeliveryDetail(
+  overrides: Partial<components['schemas']['WebhookDeliveryDetailDto']> = {},
+): components['schemas']['WebhookDeliveryDetailDto'] {
+  return {
+    ...testWebhookDelivery(),
+    payload: {
+      id: 'c2c054a0-0000-4000-8000-000000000401',
+      type: 'meeting.created',
+      occurredAt: '2026-06-13T09:00:00.000Z',
+    },
+    attempts: [
+      { attemptNumber: 1, responseCode: 200, outcome: 'SUCCESS', occurredAt: '2026-06-13T09:01:00.000Z' },
+    ],
+    ...overrides,
+  };
+}
+
+/** A contract-shaped calendar connection. */
+export function testCalendarConnection(
+  overrides: Partial<components['schemas']['CalendarConnectionDto']> = {},
+): components['schemas']['CalendarConnectionDto'] {
+  return {
+    id: 'd3c054a0-0000-4000-8000-000000000501',
+    provider: 'GOOGLE',
+    status: 'CONNECTED',
+    accountLabel: 'practice@firm.test',
+    createdAt: '2026-06-12T08:20:00.000Z',
+    ...overrides,
+  };
+}
+
+/**
+ * The default contract-shaped happy-path handlers for the three integration surfaces.
+ * Tests `server.use(...integrationHandlers())` then override individual ops as needed.
+ * Includes the once-shown secret/signingSecret, a RETRYING + a FAILED delivery row
+ * (with attempt counts + last response code), and the event-catalog list.
+ */
+export function integrationHandlers() {
+  return [
+    // ── Credentials ──────────────────────────────────────────────────────────
+    http.get('/orgs/{orgId}/integrations/credentials', ({ response }) =>
+      response(200).json({ items: [testCredentialItem()], nextCursor: null }),
+    ),
+    http.post('/orgs/{orgId}/integrations/credentials', ({ response }) =>
+      response(201).json(testIssuedCredential()),
+    ),
+    http.post('/orgs/{orgId}/integrations/credentials/{id}/rotate', ({ response }) =>
+      response(200).json(
+        testIssuedCredential({
+          keyId: 'vmk_live_002',
+          secret: 'vmk_live_002.r0t4t3d-shown-once-XyZ',
+        }),
+      ),
+    ),
+    http.post('/orgs/{orgId}/integrations/credentials/{id}/revoke', ({ response }) =>
+      response(200).json(testCredentialItem({ status: 'REVOKED', lastUsedAt: null })),
+    ),
+    http.patch('/orgs/{orgId}/integrations/credentials/{id}/scope', ({ response }) =>
+      response(200).json(testCredentialItem({ permissionSubset: ['meeting:read'] })),
+    ),
+    // ── Webhooks ─────────────────────────────────────────────────────────────
+    http.get('/orgs/{orgId}/integrations/webhooks/event-catalog', ({ response }) =>
+      response(200).json(testEventCatalog()),
+    ),
+    http.get('/orgs/{orgId}/integrations/webhooks', ({ response }) =>
+      response(200).json({ items: [testWebhookSubscription()], nextCursor: null }),
+    ),
+    http.post('/orgs/{orgId}/integrations/webhooks', ({ response }) =>
+      response(201).json(testIssuedWebhookSubscription()),
+    ),
+    http.patch('/orgs/{orgId}/integrations/webhooks/{id}', ({ response }) =>
+      response(200).json(testWebhookSubscription({ status: 'DISABLED' })),
+    ),
+    http.delete('/orgs/{orgId}/integrations/webhooks/{id}', ({ response }) =>
+      response(204).empty(),
+    ),
+    http.get('/orgs/{orgId}/integrations/webhooks/deliveries', ({ response }) =>
+      response(200).json({
+        items: [
+          testWebhookDelivery(),
+          testWebhookDelivery({
+            id: 'c2c054a0-0000-4000-8000-000000000402',
+            eventType: 'recording.ready',
+            idempotencyKey: 'idem-402',
+            status: 'RETRYING',
+            attempt: 2,
+            lastResponseCode: 503,
+            deliveredAt: null,
+          }),
+          testWebhookDelivery({
+            id: 'c2c054a0-0000-4000-8000-000000000403',
+            eventType: 'session.ended',
+            idempotencyKey: 'idem-403',
+            status: 'FAILED',
+            attempt: 6,
+            lastResponseCode: 500,
+            deliveredAt: null,
+            failedAt: '2026-06-13T09:30:00.000Z',
+          }),
+        ],
+        nextCursor: null,
+      }),
+    ),
+    http.get('/orgs/{orgId}/integrations/webhooks/deliveries/{id}', ({ response }) =>
+      response(200).json(testWebhookDeliveryDetail()),
+    ),
+    http.post(
+      '/orgs/{orgId}/integrations/webhooks/deliveries/{id}/replay',
+      ({ response }) =>
+        response(202).json({
+          deliveryId: 'c2c054a0-0000-4000-8000-000000000404',
+          replayOfDeliveryId: 'c2c054a0-0000-4000-8000-000000000403',
+          status: 'PENDING',
+        }),
+    ),
+    // ── Calendar ─────────────────────────────────────────────────────────────
+    http.get('/orgs/{orgId}/integrations/calendar', ({ response }) =>
+      response(200).json({ items: [testCalendarConnection()] }),
+    ),
+    http.post('/orgs/{orgId}/integrations/calendar/connect', ({ response }) =>
+      response(201).json(testCalendarConnection()),
+    ),
+    http.post('/orgs/{orgId}/integrations/calendar/{id}/disconnect', ({ response }) =>
+      response(200).json(testCalendarConnection({ status: 'DISCONNECTED' })),
+    ),
+  ];
+}

@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -307,6 +307,16 @@ describe('createTenantClient', () => {
       // trail are organizationId-scoped; AnalyticsRefreshRun is org-agnostic (excluded).
       'AnalyticsDailyFact',
       'AnalyticsExport',
+      // Feature 019 — integrations. The seven org-owned integration models are
+      // organizationId-scoped; ProcessedInboundEvent is a platform-level exactly-once
+      // ledger written from the @Public inbound path (org via the stored ref) — excluded.
+      'MachineCredential',
+      'WebhookSubscription',
+      'WebhookDelivery',
+      'WebhookDeliveryAttempt',
+      'CalendarConnection',
+      'CalendarSyncMapping',
+      'Connector',
     ].sort());
   });
 

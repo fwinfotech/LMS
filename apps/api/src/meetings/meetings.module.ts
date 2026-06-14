@@ -26,6 +26,9 @@ import { TemplatesModule } from '../templates/templates.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { EmailNotificationAdapter } from '../notifications/adapters/email-notification.adapter.js';
+import { IntegrationsModule } from '../integrations/integrations.module.js';
+import { CALENDAR_SYNC_PORT } from './calendar-sync.port.js';
+import { MockCalendarSyncAdapter } from '../integrations/calendar/mock-calendar-sync.adapter.js';
 
 /**
  * T024 — MeetingsModule (feature 002). Controllers thin; request-scoped
@@ -53,7 +56,19 @@ import { EmailNotificationAdapter } from '../notifications/adapters/email-notifi
  * Rbac/Auth/Audit, so this is acyclic.
  */
 @Module({
-  imports: [RbacModule, AuthModule, TemplatesModule, BillingModule, NotificationsModule],
+  imports: [
+    RbacModule,
+    AuthModule,
+    TemplatesModule,
+    BillingModule,
+    NotificationsModule,
+    // Feature 019 (T046): import IntegrationsModule to rebind CALENDAR_SYNC_PORT to the
+    // real MockCalendarSyncAdapter (the 011/015/016 rebinding precedent) and to feed the
+    // IntegrationEventBus from the meeting-lifecycle emit points. The CalendarSyncPort
+    // INTERFACE + meetings.service / .ics export are UNCHANGED. The import is one-way
+    // (MeetingsModule → IntegrationsModule), so the graph stays acyclic.
+    IntegrationsModule,
+  ],
   controllers: [
     MeetingsController,
     OccurrencesController,
@@ -86,6 +101,10 @@ import { EmailNotificationAdapter } from '../notifications/adapters/email-notifi
     UnlimitedPlanLimitsAdapter,
     // Feature 011 (T025): MEETING_TEMPLATE_PORT is provided by the imported
     // TemplatesModule (bound to MeetingTemplateResolver) — no local binding.
+    // Feature 019 (T046): rebind CALENDAR_SYNC_PORT (declared-only/unbound in 002) to the
+    // real MockCalendarSyncAdapter the imported IntegrationsModule exports. The port
+    // interface is FROZEN — the meeting service reconciles through it via the event bus.
+    { provide: CALENDAR_SYNC_PORT, useExisting: MockCalendarSyncAdapter },
   ],
   exports: [MeetingsService, JoinLinksService, RemindersService],
 })

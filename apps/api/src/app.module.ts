@@ -30,6 +30,9 @@ import { EmailModule } from './email/email.module.js';
 import { FilesModule } from './files/files.module.js';
 import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
+import { MachineAuthGuard } from './integrations/machine-auth.guard.js';
+import { RateLimitGuard } from './integrations/rate-limit.guard.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
 import { LobbyModule } from './lobby/lobby.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -94,6 +97,12 @@ import { TemplatesModule } from './templates/templates.module.js';
             '*.tokenHash',
             '*.refreshTokenHash',
             '*.codeHash',
+            // Feature 019 — integration credential / webhook signing secrets
+            // (never logged, Article XIII / FR-008 / FR-027).
+            '*.secretHash',
+            '*.signingSecret',
+            '*.signingSecretEnc',
+            '*.clientSecret',
             'req.body.password',
             'req.body.newPassword',
             'req.body.currentPassword',
@@ -173,13 +182,25 @@ import { TemplatesModule } from './templates/templates.module.js';
     // export surfaces. A pure read-only consumer of every lower-numbered source signal; reshapes
     // no seam. Registered last (it consumes the others' signals, owns nothing they depend on).
     AnalyticsModule,
+    // Feature 019 — integrations (calendar sync, webhooks, public API). Owns the
+    // public-API machine-auth path + the webhook pipeline + the machine-credential
+    // lifecycle; FILLS the 002 CalendarSyncPort seam (the real MockCalendarSyncAdapter,
+    // interface unchanged) and CONSUMES the owning features' lifecycle events via the
+    // IntegrationEventBus. Registered last among the feature modules (it consumes 002's
+    // calendar seam; MeetingsModule imports IntegrationsModule to rebind it).
+    IntegrationsModule,
     HealthModule,
   ],
   providers: [
-    // Guard order is significant (research R8): authentication first, then
-    // the default-deny permission layer (T028).
+    // Guard order is significant (research R8): the machine-auth path (feature 019)
+    // resolves a synthetic actor FIRST so the AuthGuard short-circuits for public-API
+    // calls; then authentication (human session), then the default-deny permission
+    // layer, then the per-credential rate limiter (after auth — it keys on the
+    // resolved credential; human sessions pass through untouched).
+    { provide: APP_GUARD, useClass: MachineAuthGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({

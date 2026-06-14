@@ -97,6 +97,16 @@ export const PERMISSIONS = [
   // Revenue reuses the existing billing:read gate — NO new permission. analytics:read is
   // non-mutating (never in MUTATING/PRIVILEGED — the Auditor read-only invariant).
   'analytics:read',
+  // Feature 019 — integrations (calendar sync, webhooks, public API).
+  // integration:read = read credentials/webhooks/deliveries/calendar list +
+  // delivery-log views (Owner/Admin/Auditor; mirrors audit:read; never mutating).
+  // integration:manage = issue/scope/rotate/revoke a credential, register/change/
+  // delete a subscription, replay a delivery, connect/disconnect a calendar
+  // (Owner/Admin only; mutating + privileged → MFA-gated). A machine credential maps
+  // to one of the six roles and inherits that role's permissions — it gets NO new
+  // permission (the public-API authorization is the existing per-endpoint matrix).
+  'integration:read',
+  'integration:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -166,6 +176,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'branding:manage',
     // Feature 018 — analytics read (org-wide for the Owner).
     'analytics:read',
+    // Feature 019 — integrations: Owner holds both the read and the manage.
+    'integration:read',
+    'integration:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -220,6 +233,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'branding:manage',
     // Feature 018 — analytics read (org-wide for the Admin).
     'analytics:read',
+    // Feature 019 — integrations: Admin holds both the read and the manage.
+    'integration:read',
+    'integration:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -323,6 +339,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // can view analytics but mutate nothing (no analytics mutation exists). The Auditor's
     // billing:read (above) also unlocks the billing-gated revenue read, staying read-only.
     'analytics:read',
+    // Feature 019 — integration:read is a READ (credentials/webhooks/deliveries/calendar
+    // list + delivery-log views) — the AUDITOR holds it read-only; NOT in
+    // MUTATING_PERMISSIONS so the matrix test proves the Auditor (and an AUDITOR-mapped
+    // machine credential) can view integration config but mutate nothing (SC-012/C5). The
+    // AUDITOR does NOT hold integration:manage (Owner/Admin-only mutating + privileged).
+    'integration:read',
   ]),
 };
 
@@ -375,6 +397,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // Feature 017 — branding PUT / logo upload mutates org branding config. branding:read
   // is intentionally ABSENT (the Auditor read-only invariant, FR-020/US1-AS5).
   'branding:manage',
+  // Feature 019 — issuing/scoping/rotating/revoking a credential, registering/changing/
+  // deleting a subscription, replaying a delivery, connecting/disconnecting a calendar all
+  // mutate org integration state. integration:read is intentionally ABSENT (the Auditor
+  // read-only invariant — an AUDITOR-mapped machine credential inherits read-only, SC-012).
+  'integration:manage',
 ]);
 
 /**
@@ -413,6 +440,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Feature 017 — branding management is an Owner/Admin-only org config mutation
     // (a trust-relevant brand/posture change), MFA-gated like the other privileged rows.
     'branding:manage',
+    // Feature 019 — managing integrations (credentials/webhooks/calendar) is an Owner/
+    // Admin-only org config mutation (trust-relevant: an unrevocable key or an off-platform
+    // egress channel), MFA-gated like the other privileged rows.
+    'integration:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

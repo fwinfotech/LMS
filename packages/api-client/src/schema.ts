@@ -2044,6 +2044,264 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/integrations/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List machine credentials (cursor-paged, never the secret) */
+        get: operations["CredentialsController_list"];
+        put?: never;
+        /** Issue a machine credential (secret shown once, audited, MFA-gated) */
+        post: operations["CredentialsController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/credentials/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate a credential (old secret stops working; new shown once) */
+        post: operations["CredentialsController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/credentials/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a credential (immediate default-deny; idempotent) */
+        post: operations["CredentialsController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/credentials/{id}/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Narrow a credential scope within bounds (no escalation) */
+        patch: operations["CredentialsController_setScope"];
+        trace?: never;
+    };
+    "/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** OAuth client-credentials grant (machine auth → public-API JWT) */
+        post: operations["OAuthTokenController_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List webhook subscriptions (cursor-paged, never the secret) */
+        get: operations["SubscriptionsController_list"];
+        put?: never;
+        /** Register a webhook subscription (signing secret shown once) */
+        post: operations["SubscriptionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks/event-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The subscribable webhook event-type catalog */
+        get: operations["SubscriptionsController_eventCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a subscription (soft-tombstone; stops delivery) */
+        delete: operations["SubscriptionsController_remove"];
+        options?: never;
+        head?: never;
+        /** Update a subscription (url / eventTypes / enable-disable) */
+        patch: operations["SubscriptionsController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The org webhook delivery log (filterable, cursor-paged) */
+        get: operations["DeliveriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks/deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A delivery with its per-attempt log + payload */
+        get: operations["DeliveriesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/webhooks/deliveries/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay a delivery (new row, same idempotency key) */
+        post: operations["DeliveriesController_replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/calendar/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect a calendar (mock/no-live; one per provider, audited) */
+        post: operations["ConnectionsController_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org calendar connections */
+        get: operations["ConnectionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/integrations/calendar/{id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disconnect a calendar (stops future reconciliation, audited) */
+        post: operations["ConnectionsController_disconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/inbound/calendar/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inbound calendar callback (signed, Zod-validated, exactly-once) */
+        post: operations["InboundCalendarController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lobby/arrivals": {
         parameters: {
             query?: never;
@@ -5232,6 +5490,189 @@ export interface components {
             received: boolean;
             applied: boolean;
             eventId: string;
+        };
+        IssueCredentialDto: {
+            /** @enum {string} */
+            kind: "API_KEY" | "OAUTH_CLIENT";
+            label: string;
+            /** @enum {string} */
+            mappedRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            permissionSubset?: string[];
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        IssuedCredentialDto: {
+            id: string;
+            keyId: string;
+            /** @enum {string} */
+            kind: "API_KEY" | "OAUTH_CLIENT";
+            label: string;
+            /** @enum {string} */
+            mappedRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            permissionSubset: string[];
+            /** @enum {string} */
+            status: "ACTIVE" | "ROTATED" | "REVOKED" | "EXPIRED";
+            /** @description The plaintext secret — shown exactly once, never re-readable. */
+            secret: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CredentialItemDto: {
+            id: string;
+            keyId: string;
+            /** @enum {string} */
+            kind: "API_KEY" | "OAUTH_CLIENT";
+            label: string;
+            /** @enum {string} */
+            mappedRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            permissionSubset: string[];
+            /** @enum {string} */
+            status: "ACTIVE" | "ROTATED" | "REVOKED" | "EXPIRED";
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CredentialListDto: {
+            items: components["schemas"]["CredentialItemDto"][];
+            nextCursor: string | null;
+        };
+        SetScopeDto: {
+            /** @enum {string} */
+            mappedRole?: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            permissionSubset?: string[];
+        };
+        OAuthTokenDto: {
+            access_token: string;
+            /** @example Bearer */
+            token_type: string;
+            /** @description Token lifetime in seconds. */
+            expires_in: number;
+        };
+        CreateWebhookSubscriptionDto: {
+            /** Format: uri */
+            url: string;
+            eventTypes: string[];
+        };
+        IssuedWebhookSubscriptionDto: {
+            id: string;
+            /** Format: uri */
+            url: string;
+            eventTypes: string[];
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED";
+            /** @description The signing secret — shown exactly once, never re-readable. */
+            signingSecret: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookSubscriptionItemDto: {
+            id: string;
+            /** Format: uri */
+            url: string;
+            eventTypes: string[];
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookSubscriptionListDto: {
+            items: components["schemas"]["WebhookSubscriptionItemDto"][];
+            nextCursor: string | null;
+        };
+        EventCatalogDto: {
+            eventTypes: string[];
+        };
+        UpdateWebhookSubscriptionDto: {
+            /** Format: uri */
+            url?: string;
+            eventTypes?: string[];
+            /** @enum {string} */
+            status?: "ENABLED" | "DISABLED";
+        };
+        WebhookDeliveryItemDto: {
+            id: string;
+            subscriptionId: string;
+            eventType: string;
+            idempotencyKey: string;
+            /** @enum {string} */
+            status: "PENDING" | "RETRYING" | "DELIVERED" | "FAILED";
+            attempt: number;
+            lastResponseCode: number | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            replayOfDeliveryId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookDeliveryListDto: {
+            items: components["schemas"]["WebhookDeliveryItemDto"][];
+            nextCursor: string | null;
+        };
+        WebhookDeliveryAttemptDto: {
+            attemptNumber: number;
+            responseCode: number | null;
+            outcome: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        WebhookDeliveryDetailDto: {
+            id: string;
+            subscriptionId: string;
+            eventType: string;
+            idempotencyKey: string;
+            /** @enum {string} */
+            status: "PENDING" | "RETRYING" | "DELIVERED" | "FAILED";
+            attempt: number;
+            lastResponseCode: number | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            replayOfDeliveryId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            payload: {
+                [key: string]: unknown;
+            };
+            attempts: components["schemas"]["WebhookDeliveryAttemptDto"][];
+        };
+        ReplayAckDto: {
+            deliveryId: string;
+            replayOfDeliveryId: string;
+            /** @enum {string} */
+            status: "PENDING" | "RETRYING" | "DELIVERED" | "FAILED";
+        };
+        ConnectCalendarDto: {
+            /** @enum {string} */
+            provider: "GOOGLE" | "MICROSOFT";
+            accountLabel?: string;
+        };
+        CalendarConnectionDto: {
+            id: string;
+            /** @enum {string} */
+            provider: "GOOGLE" | "MICROSOFT";
+            /** @enum {string} */
+            status: "CONNECTED" | "DISCONNECTED";
+            accountLabel: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CalendarConnectionListDto: {
+            items: components["schemas"]["CalendarConnectionDto"][];
+        };
+        InboundAckDto: {
+            /**
+             * @description applied = effect applied once; noop = duplicate/stale; ignored = unknown/cross-tenant ref
+             * @enum {string}
+             */
+            status: "applied" | "noop" | "ignored";
         };
         BeginArrivalDto: {
             /** @description guest_session or meeting_host JWT */
@@ -10033,6 +10474,421 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAckDto"];
+                };
+            };
+        };
+    };
+    CredentialsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                status?: "ACTIVE" | "ROTATED" | "REVOKED" | "EXPIRED";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialListDto"];
+                };
+            };
+        };
+    };
+    CredentialsController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCredentialDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCredentialDto"];
+                };
+            };
+        };
+    };
+    CredentialsController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCredentialDto"];
+                };
+            };
+        };
+    };
+    CredentialsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialItemDto"];
+                };
+            };
+        };
+    };
+    CredentialsController_setScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScopeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialItemDto"];
+                };
+            };
+        };
+    };
+    OAuthTokenController_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthTokenDto"];
+                };
+            };
+        };
+    };
+    SubscriptionsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionListDto"];
+                };
+            };
+        };
+    };
+    SubscriptionsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookSubscriptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedWebhookSubscriptionDto"];
+                };
+            };
+        };
+    };
+    SubscriptionsController_eventCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCatalogDto"];
+                };
+            };
+        };
+    };
+    SubscriptionsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWebhookSubscriptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionItemDto"];
+                };
+            };
+        };
+    };
+    DeliveriesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                subscriptionId?: string;
+                status?: "PENDING" | "RETRYING" | "DELIVERED" | "FAILED";
+                eventType?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryListDto"];
+                };
+            };
+        };
+    };
+    DeliveriesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryDetailDto"];
+                };
+            };
+        };
+    };
+    DeliveriesController_replay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayAckDto"];
+                };
+            };
+        };
+    };
+    ConnectionsController_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectCalendarDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionDto"];
+                };
+            };
+        };
+    };
+    ConnectionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionListDto"];
+                };
+            };
+        };
+    };
+    ConnectionsController_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionDto"];
+                };
+            };
+        };
+    };
+    InboundCalendarController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundAckDto"];
                 };
             };
         };

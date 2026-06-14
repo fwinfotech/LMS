@@ -124,6 +124,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // timestamp only (never tenant-scoped, never exposed cross-tenant).
   'AnalyticsDailyFact',
   'AnalyticsExport',
+  // Feature 019 — integrations (Article VII). The seven org-owned integration models
+  // are organizationId-scoped so every human/admin read/write goes through
+  // TenantPrismaService and another org is NOT_FOUND by construction (FR-026). The
+  // machine-auth resolution path looks a credential up by keyId via the RAW client
+  // (the auth boundary, like AuthGuard's session lookup) and thereafter scopes by the
+  // credential's own org (the 004/006/008 public-path split). `ProcessedInboundEvent`
+  // is NOT tenant-owned — it is a platform-level exactly-once ledger written from the
+  // @Public() inbound path with the org resolved via the stored connection ref, never
+  // client-asserted (the billing ProcessedWebhookEvent precedent) — INTENTIONALLY EXCLUDED.
+  'MachineCredential',
+  'WebhookSubscription',
+  'WebhookDelivery',
+  'WebhookDeliveryAttempt',
+  'CalendarConnection',
+  'CalendarSyncMapping',
+  'Connector',
   // `InvoiceLineItem` has NO organizationId (keyed by invoiceId) — it is written with
   // its Invoice in the issuing transaction and read via the Invoice relation, so it is
   // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).

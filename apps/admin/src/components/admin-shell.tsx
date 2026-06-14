@@ -120,6 +120,18 @@ export function AdminNav() {
           <Link to="/analytics/compliance-summary">{t('nav.analyticsCompliance')}</Link>
         </li>
       </ul>
+      <h2>{t('nav.integrations')}</h2>
+      <ul aria-label={t('nav.integrations')}>
+        <li>
+          <Link to="/integrations/credentials">{t('nav.credentials')}</Link>
+        </li>
+        <li>
+          <Link to="/integrations/webhooks">{t('nav.webhooks')}</Link>
+        </li>
+        <li>
+          <Link to="/integrations/calendar">{t('nav.calendar')}</Link>
+        </li>
+      </ul>
     </nav>
   );
 }
