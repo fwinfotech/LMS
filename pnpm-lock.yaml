@@ -55,6 +55,15 @@ importers:
         specifier: ^8.11.10
         version: 8.20.0
 
+  packages/graph-core:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
   packages/shared-kernel: {}
 
 packages:

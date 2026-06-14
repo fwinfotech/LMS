@@ -1,0 +1,109 @@
+import { NotFoundError, uuidv7, ValidationFailedError } from '@novaflow/shared-kernel';
+
+import { DEPENDENCY_EDGE_TYPES, EdgeTypeRegistry } from '../domain/edge-types';
+import { computeImpact, type ImpactOptions, type ImpactResult, toNeedsEdges } from '../domain/impact';
+import { NodeTypeRegistry } from '../domain/node-types';
+import type { EdgeRepository, NodeRepository } from '../domain/ports';
+import type {
+  CreateEdgeInput,
+  CreateNodeInput,
+  GraphEdge,
+  GraphNode,
+  ID,
+  NodeQuery,
+  Properties,
+} from '../domain/types';
+
+export interface GraphServiceDeps {
+  nodes: NodeRepository;
+  edges: EdgeRepository;
+  nodeTypes?: NodeTypeRegistry;
+  edgeTypes?: EdgeTypeRegistry;
+  idGen?: () => string;
+}
+
+/**
+ * Application service over the graph (Art. X). Holds the rules: type validation, edge-type
+ * checks, endpoint existence, and impact analysis. Every method is workspace-scoped — the
+ * service never reads or writes across workspaces (Art. II).
+ */
+export class GraphService {
+  private readonly nodes: NodeRepository;
+  private readonly edges: EdgeRepository;
+  private readonly nodeTypes: NodeTypeRegistry;
+  private readonly edgeTypes: EdgeTypeRegistry;
+  private readonly idGen: () => string;
+
+  constructor(deps: GraphServiceDeps) {
+    this.nodes = deps.nodes;
+    this.edges = deps.edges;
+    this.nodeTypes = deps.nodeTypes ?? new NodeTypeRegistry();
+    this.edgeTypes = deps.edgeTypes ?? new EdgeTypeRegistry();
+    this.idGen = deps.idGen ?? (() => uuidv7());
+  }
+
+  async createNode(input: CreateNodeInput): Promise<GraphNode> {
+    const properties = this.nodeTypes.validate(input.type, input.properties ?? {});
+    const id = input.id ?? this.idGen();
+    return this.nodes.create({ ...input, id, properties });
+  }
+
+  async getNode(workspaceId: ID, id: ID): Promise<GraphNode> {
+    const node = await this.nodes.findById(workspaceId, id);
+    if (!node) throw new NotFoundError(`Node ${id} not found`, { id });
+    return node;
+  }
+
+  async updateNode(workspaceId: ID, id: ID, patch: Properties): Promise<GraphNode> {
+    const existing = await this.getNode(workspaceId, id);
+    const merged = this.nodeTypes.validate(existing.type, { ...existing.properties, ...patch });
+    const updated = await this.nodes.update(workspaceId, id, merged);
+    if (!updated) throw new NotFoundError(`Node ${id} not found`, { id });
+    return updated;
+  }
+
+  async deleteNode(workspaceId: ID, id: ID): Promise<void> {
+    const ok = await this.nodes.softDelete(workspaceId, id);
+    if (!ok) throw new NotFoundError(`Node ${id} not found`, { id });
+  }
+
+  async query(workspaceId: ID, query: NodeQuery): Promise<GraphNode[]> {
+    return this.nodes.query(workspaceId, query);
+  }
+
+  async linkNodes(input: CreateEdgeInput): Promise<GraphEdge> {
+    if (!this.edgeTypes.has(input.type)) {
+      throw new ValidationFailedError(`Unknown edge type: ${input.type}`, { type: input.type });
+    }
+    const [from, to] = await Promise.all([
+      this.nodes.findById(input.workspaceId, input.from),
+      this.nodes.findById(input.workspaceId, input.to),
+    ]);
+    if (!from || !to) {
+      throw new NotFoundError('Edge endpoints must both exist in the workspace', {
+        from: input.from,
+        to: input.to,
+      });
+    }
+    const id = input.id ?? this.idGen();
+    return this.edges.create({ ...input, id, properties: input.properties ?? {} });
+  }
+
+  async outgoing(workspaceId: ID, from: ID, type?: string): Promise<GraphEdge[]> {
+    return this.edges.outgoing(workspaceId, from, type);
+  }
+
+  async incoming(workspaceId: ID, to: ID, type?: string): Promise<GraphEdge[]> {
+    return this.edges.incoming(workspaceId, to, type);
+  }
+
+  /** Impact analysis (PRD §6.1): upstream + downstream dependency sets + marked cycles. */
+  async impact(workspaceId: ID, rootId: ID, options: ImpactOptions = {}): Promise<ImpactResult> {
+    await this.getNode(workspaceId, rootId); // ensures the node exists and is in this workspace
+    const groups = await Promise.all(
+      DEPENDENCY_EDGE_TYPES.map((type) => this.edges.byType(workspaceId, type)),
+    );
+    const needs = toNeedsEdges(groups.flat());
+    return computeImpact(rootId, needs, options);
+  }
+}

@@ -1,0 +1,142 @@
+import { ValidationFailedError } from '@novaflow/shared-kernel';
+
+import type { Properties } from './types';
+
+/**
+ * Per-type property schemas (PRD §6.1: system types ship with validation; users define
+ * custom types). A focused JSON-schema subset kept pure and dependency-light; swap for
+ * ajv if full JSON-schema is needed. Unknown extra properties pass through (the graph is
+ * intentionally flexible), declared ones are validated and defaulted.
+ */
+export type PropertyType = 'string' | 'number' | 'boolean' | 'date' | 'enum' | 'json';
+
+export interface PropertySchema {
+  type: PropertyType;
+  required?: boolean;
+  enum?: readonly string[];
+  default?: unknown;
+}
+
+export interface NodeTypeDefinition {
+  name: string;
+  properties: Record<string, PropertySchema>;
+}
+
+const def = (name: string, properties: Record<string, PropertySchema>): NodeTypeDefinition => ({
+  name,
+  properties,
+});
+
+export const TASK_STATUSES = ['open', 'in_progress', 'blocked', 'done'] as const;
+
+export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
+  def('Task', {
+    title: { type: 'string', required: true },
+    status: { type: 'enum', enum: TASK_STATUSES, default: 'open' },
+    assignee: { type: 'string' },
+    due: { type: 'date' },
+    estimate: { type: 'number' },
+    priority: { type: 'enum', enum: ['low', 'medium', 'high', 'urgent'] },
+  }),
+  def('Epic', {
+    title: { type: 'string', required: true },
+    status: { type: 'enum', enum: TASK_STATUSES, default: 'open' },
+  }),
+  def('Doc', {
+    title: { type: 'string', required: true },
+  }),
+  def('Goal', {
+    title: { type: 'string', required: true },
+    target: { type: 'date' },
+    progress: { type: 'number', default: 0 },
+  }),
+  def('Person', {
+    name: { type: 'string', required: true },
+    email: { type: 'string' },
+  }),
+  def('Team', {
+    name: { type: 'string', required: true },
+  }),
+  def('ExternalObject', {
+    source: { type: 'string', required: true },
+    externalId: { type: 'string', required: true },
+    url: { type: 'string' },
+  }),
+];
+
+function checkType(schema: PropertySchema, value: unknown): string | null {
+  switch (schema.type) {
+    case 'string':
+      return typeof value === 'string' ? null : 'must be a string';
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value) ? null : 'must be a number';
+    case 'boolean':
+      return typeof value === 'boolean' ? null : 'must be a boolean';
+    case 'date': {
+      if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return 'must be an ISO date';
+      return null;
+    }
+    case 'enum':
+      return typeof value === 'string' && schema.enum?.includes(value)
+        ? null
+        : `must be one of ${schema.enum?.join(', ')}`;
+    case 'json':
+      return null;
+    default:
+      return 'unknown property type';
+  }
+}
+
+export class NodeTypeRegistry {
+  private readonly types = new Map<string, NodeTypeDefinition>();
+
+  constructor(seed: readonly NodeTypeDefinition[] = SYSTEM_NODE_TYPES) {
+    for (const t of seed) this.register(t);
+  }
+
+  register(definition: NodeTypeDefinition): void {
+    this.types.set(definition.name, definition);
+  }
+
+  has(name: string): boolean {
+    return this.types.has(name);
+  }
+
+  list(): NodeTypeDefinition[] {
+    return [...this.types.values()];
+  }
+
+  /** Validate + apply defaults; throws ValidationFailedError with a per-field error map. */
+  validate(type: string, properties: Properties = {}): Properties {
+    const definition = this.types.get(type);
+    if (!definition) throw new ValidationFailedError(`Unknown node type: ${type}`, { type });
+
+    const out: Properties = {};
+    const errors: Record<string, string> = {};
+
+    for (const [key, schema] of Object.entries(definition.properties)) {
+      const value = properties[key];
+      if (value === undefined || value === null) {
+        if (schema.default !== undefined) {
+          out[key] = schema.default;
+        } else if (schema.required) {
+          errors[key] = 'required';
+        }
+        continue;
+      }
+      const err = checkType(schema, value);
+      if (err) errors[key] = err;
+      else out[key] = value;
+    }
+
+    // Pass through custom/unknown properties unchanged.
+    for (const [key, value] of Object.entries(properties)) {
+      if (!(key in definition.properties)) out[key] = value;
+    }
+
+    if (Object.keys(errors).length > 0) {
+      throw new ValidationFailedError(`Invalid properties for ${type}`, { errors });
+    }
+    return out;
+  }
+}
