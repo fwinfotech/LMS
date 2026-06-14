@@ -59,6 +59,9 @@ importers:
       '@novaflow/novaql':
         specifier: workspace:*
         version: link:../../packages/novaql
+      '@novaflow/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
@@ -105,6 +108,12 @@ importers:
       '@novaflow/graph-core':
         specifier: workspace:*
         version: link:../graph-core
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
+  packages/permissions:
+    dependencies:
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel
