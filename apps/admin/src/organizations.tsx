@@ -2,7 +2,7 @@ import { Badge, Card } from '@repo/ui-web';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { apiFetch } from './lib/api-bridge';
+import { useAuth } from './lib/auth';
 
 interface OrgView {
   id: string;
@@ -18,8 +18,9 @@ interface Envelope<T> {
 const toneFor = (status: string): 'success' | 'warn' | 'danger' =>
   status === 'active' ? 'success' : status === 'suspended' ? 'warn' : 'danger';
 
-/** Minimal platform-admin organizations list (006). Full org/department/policy admin UX → 031. */
+/** Platform-admin organizations list (006/031), now over the authenticated session transport. */
 export const Organizations = (): ReactNode => {
+  const { apiFetch } = useAuth();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['organizations'],
     queryFn: async () => {
