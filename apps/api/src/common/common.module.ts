@@ -8,7 +8,7 @@ import { SystemClock } from '../infra/clock.adapter';
 import { UuidGenerator } from '../infra/id-generator.adapter';
 import { RedisModule } from '../infra/redis/redis.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
-import { InMemoryAuditAdapter } from './audit/in-memory-audit.adapter';
+import { PrismaAuditAdapter } from './audit/prisma-audit.adapter';
 import { AllExceptionsFilter } from './http/all-exceptions.filter';
 import { ResponseEnvelopeInterceptor } from './http/response-envelope.interceptor';
 import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor';
@@ -30,7 +30,7 @@ import { AUDIT_RECORD, CLOCK, ID_GENERATOR } from './tokens';
     AppConfigService,
     { provide: CLOCK, useClass: SystemClock },
     { provide: ID_GENERATOR, useClass: UuidGenerator },
-    { provide: AUDIT_RECORD, useClass: InMemoryAuditAdapter },
+    { provide: AUDIT_RECORD, useClass: PrismaAuditAdapter }, // 025: append-only hash-chained audit
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({
