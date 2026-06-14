@@ -3,7 +3,7 @@ import type { PrismaClient } from './generated/client';
 import { Prisma } from './generated/client';
 
 /** Only these identifiers may be interpolated into raw SQL (identifiers can't be parameterized). */
-const PICKABLE_TABLES = new Set(['outbox', 'job', 'notification_outbox']);
+const PICKABLE_TABLES = new Set(['outbox_event', 'processed_message', 'scheduler_run']);
 
 type TxClient = Pick<PrismaClient, '$queryRaw' | '$queryRawUnsafe'>;
 
