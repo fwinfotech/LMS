@@ -452,6 +452,37 @@ model Notification {
   @@map("notification")
 }
 
+/// A discussion thread (or announcement) within a course (022). Course- + tenant-scoped.
+model DiscussionThread {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  title     String
+  kind      String   @default("thread") // thread | announcement
+  createdAt DateTime @default(now()) @map("created_at")
+
+  posts DiscussionPost[]
+
+  @@index([tenantId, courseId])
+  @@map("discussion_thread")
+}
+
+/// A post within a discussion thread (022).
+model DiscussionPost {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  threadId  String   @map("thread_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@map("discussion_post")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid
