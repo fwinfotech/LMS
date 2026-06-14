@@ -18,6 +18,7 @@ import { GamificationModule } from './modules/gamification/gamification.module';
 import { GradingModule } from './modules/grading/grading.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -59,6 +60,7 @@ import { buildPinoOptions } from './observability/logger.config';
     AuditModule,
     RetentionModule,
     AnalyticsModule,
+    IntegrationsModule,
   ],
 })
 export class AppModule {}
