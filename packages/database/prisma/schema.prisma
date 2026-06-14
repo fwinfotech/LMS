@@ -356,6 +356,45 @@ model LessonCompletion {
   @@map("lesson_completion")
 }
 
+/// An assessment/quiz within a course (017). Authoring + attempt rules; submissions owned by 018.
+model Assessment {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  courseId         String    @map("course_id") @db.Uuid
+  title            String
+  dueAt            DateTime? @map("due_at") // UTC instant; rendered in the learner's tz (007)
+  timeLimitMinutes Int?      @map("time_limit_minutes")
+  maxAttempts      Int       @default(1) @map("max_attempts")
+  shuffle          Boolean   @default(false)
+  published        Boolean   @default(false)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  questions Question[]
+
+  @@index([tenantId, courseId])
+  @@map("assessment")
+}
+
+/// A question within an assessment (017). options/correctAnswers as JSON; answers stripped for learners.
+model Question {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  assessmentId   String   @map("assessment_id") @db.Uuid
+  position       Int
+  type           String // mcq_single | mcq_multi | true_false | short_text
+  prompt         String
+  options        Json     @default("[]")
+  correctAnswers Json     @default("[]") @map("correct_answers")
+  points         Int      @default(1)
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@index([assessmentId, position])
+  @@map("question")
+}
+
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
 model SchedulerRun {
   id           String   @id @default(uuid(7)) @db.Uuid

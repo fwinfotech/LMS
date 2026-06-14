@@ -3,6 +3,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { CommonModule } from './common/common.module';
 import { AppConfigService } from './config/app-config.service';
+import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { ConsentModule } from './modules/consent/consent.module';
@@ -37,6 +38,7 @@ import { buildPinoOptions } from './observability/logger.config';
     CatalogModule,
     EnrollmentsModule,
     ProgressModule,
+    AssessmentsModule,
   ],
 })
 export class AppModule {}
