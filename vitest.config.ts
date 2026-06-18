@@ -5,7 +5,7 @@ const base = (name: string, suffix: string) => ({
   plugins: [tsconfigPaths()],
   test: {
     name,
-    include: [`{packages,apps}/*/src/**/*.${suffix}.test.ts`],
+    include: [`{packages,apps}/*/src/**/*.${suffix}.test.{ts,tsx}`],
     environment: 'node' as const,
     passWithNoTests: true,
   },
