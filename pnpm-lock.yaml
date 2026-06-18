@@ -72,6 +72,8 @@ importers:
         specifier: ^5.2.0
         version: 5.8.5
 
+  packages/api-client: {}
+
   packages/audit:
     dependencies:
       '@novaflow/database':

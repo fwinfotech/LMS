@@ -1,0 +1,91 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { MemoryAuthProvider } from './auth';
+import { NovaFlowClient } from './client';
+
+/**
+ * Integration: the production FetchTransport against a real HTTP server speaking the `{data,meta}`
+ * envelope over a real socket — proves URL building, header propagation, JSON parse, envelope
+ * unwrap, and error mapping end-to-end (not just against a fake transport).
+ */
+
+let server: Server;
+let baseUrl: string;
+let lastHeaders: Record<string, string | string[] | undefined> = {};
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => (data += c));
+    req.on('end', () => resolve(data));
+  });
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    lastHeaders = req.headers;
+    const url = req.url ?? '';
+    if (req.method === 'GET' && url === '/v1/health') {
+      return send(res, 200, { data: { status: 'ok' }, meta: {} });
+    }
+    if (req.method === 'POST' && url === '/v1/nodes') {
+      const body = JSON.parse((await readBody(req)) || '{}') as { type: string; properties?: unknown };
+      return send(res, 201, {
+        data: { id: 'srv-1', workspaceId: 'w', type: body.type, properties: body.properties ?? {}, created: 't', updated: 't', deleted: null },
+        meta: {},
+      });
+    }
+    if (req.method === 'GET' && url === '/v1/nodes/missing') {
+      return send(res, 404, { error: { code: 'NOT_FOUND', message: 'Node missing not found' }, meta: {} });
+    }
+    if (req.method === 'POST' && url === '/v1/query') {
+      return send(res, 422, { error: { code: 'PARSE_ERROR', message: 'bad', details: { line: 1, column: 3 } }, meta: {} });
+    }
+    return send(res, 404, { error: { code: 'NOT_FOUND', message: 'Route not found' }, meta: {} });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address() as AddressInfo;
+  baseUrl = `http://127.0.0.1:${addr.port}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+const mk = () => new NovaFlowClient({ baseUrl, auth: new MemoryAuthProvider({ accountId: 'acc', workspaceId: 'w', role: 'org_owner' }) });
+
+describe('NovaFlowClient (integration, real socket)', () => {
+  it('GET /v1/health unwraps data', async () => {
+    expect(await mk().health()).toEqual({ status: 'ok' });
+  });
+
+  it('POST /v1/nodes sends auth + idempotency headers and returns the node', async () => {
+    const node = await mk().createNode({ type: 'Task', properties: { title: 'real' } });
+    expect(node.id).toBe('srv-1');
+    expect(node.type).toBe('Task');
+    expect(lastHeaders['x-account-id']).toBe('acc');
+    expect(lastHeaders['idempotency-key']).toBeDefined();
+  });
+
+  it('maps a 404 envelope to ApiError NOT_FOUND', async () => {
+    await expect(mk().getNode('missing')).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+
+  it('maps a 422 PARSE_ERROR with line/column', async () => {
+    try {
+      await mk().query('tasks(filter: {');
+      expect.unreachable();
+    } catch (err) {
+      expect((err as { code: string }).code).toBe('PARSE_ERROR');
+      expect((err as { position: unknown }).position).toEqual({ line: 1, column: 3 });
+    }
+  });
+});
