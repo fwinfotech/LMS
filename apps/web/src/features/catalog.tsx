@@ -1,9 +1,12 @@
-import { Badge, Button, Card } from '@repo/ui-web';
+import { Badge, Button, PageHeader, SearchField } from '@repo/ui-web';
 import { type ReactNode, useState } from 'react';
 
+import { BookIcon } from '../components/icons';
 import { useCatalog, useEnroll, useMyEnrollments } from '../lib/api-hooks';
 
-/** Course discovery + enroll (030). Published courses from the catalog API, idempotent enroll. */
+const ACCENTS = ['var(--primary)', 'var(--accent)', 'var(--success)', 'var(--warn)'];
+
+/** Course discovery + enroll (035) — pixel-perfect tiles over the catalog API, idempotent enroll. */
 export const Catalog = (): ReactNode => {
   const [q, setQ] = useState('');
   const { data, isLoading } = useCatalog(q);
@@ -13,21 +16,15 @@ export const Catalog = (): ReactNode => {
   const courses = data?.items ?? [];
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <input
-        aria-label="Search courses"
-        placeholder="Search courses…"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        style={{
-          padding: '10px 12px',
-          borderRadius: 10,
-          border: '1px solid var(--border, rgba(127,127,127,.3))',
-          background: 'var(--bg)',
-          color: 'var(--fg)',
-        }}
+    <div>
+      <PageHeader
+        eyebrow="Discover"
+        title="Catalog"
+        actions={<SearchField placeholder="Search courses…" value={q} onValueChange={setQ} />}
       />
-      {isLoading && <p style={{ color: 'var(--muted)' }}>Loading…</p>}
+
+      {isLoading ? <p style={{ color: 'var(--muted)' }}>Loading…</p> : null}
+
       <div
         style={{
           display: 'grid',
@@ -35,29 +32,93 @@ export const Catalog = (): ReactNode => {
           gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
         }}
       >
-        {courses.map((c) => {
+        {courses.map((c, i) => {
           const enrolled = enrolledIds.has(c.id);
+          const accent = ACCENTS[i % ACCENTS.length]!;
           return (
-            <Card key={c.id}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h3 style={{ margin: 0, flex: 1, fontFamily: 'var(--font-display)' }}>{c.title}</h3>
-                {enrolled && <Badge tone="success">Enrolled</Badge>}
+            <div
+              key={c.id}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                borderRadius: 14,
+                padding: 16,
+                boxShadow: 'var(--shadow)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 11,
+                    background: accent,
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: '#fff',
+                    flexShrink: 0,
+                  }}
+                >
+                  <BookIcon size={19} />
+                </div>
+                <span
+                  style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--faint)' }}
+                >
+                  {c.id.slice(0, 8)}
+                </span>
+                {enrolled ? (
+                  <span style={{ marginLeft: 'auto' }}>
+                    <Badge tone="success">Enrolled</Badge>
+                  </span>
+                ) : null}
               </div>
-              <p style={{ color: 'var(--muted)', fontSize: 14 }}>{c.description}</p>
-              <Button
-                variant={enrolled ? 'ghost' : 'primary'}
-                disabled={enrolled || enroll.isPending}
-                onClick={() => enroll.mutate(c.id)}
+              <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{c.title}</div>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: 'var(--muted)',
+                  lineHeight: 1.5,
+                  margin: '6px 0 14px',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
               >
-                {enrolled ? 'Enrolled' : 'Enroll'}
-              </Button>
-            </Card>
+                {c.description}
+              </p>
+              <div style={{ marginTop: 'auto' }}>
+                <Button
+                  variant={enrolled ? 'secondary' : 'primary'}
+                  disabled={enrolled || enroll.isPending}
+                  onClick={() => enroll.mutate(c.id)}
+                  style={{ width: '100%' }}
+                >
+                  {enrolled ? 'Enrolled' : 'Enroll'}
+                </Button>
+              </div>
+            </div>
           );
         })}
       </div>
-      {!isLoading && courses.length === 0 && (
-        <p style={{ color: 'var(--muted)' }}>No courses found.</p>
-      )}
+
+      {!isLoading && courses.length === 0 ? (
+        <div
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 14,
+            padding: 24,
+            textAlign: 'center',
+            color: 'var(--muted)',
+            boxShadow: 'var(--shadow)',
+          }}
+        >
+          {q.length > 0 ? `No courses match “${q}”.` : 'No published courses yet.'}
+        </div>
+      ) : null}
     </div>
   );
 };

@@ -1,33 +1,268 @@
-import { Card, ProgressBar } from '@repo/ui-web';
+import { PageHeader } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 
-import { useCourseProgress } from '../lib/api-hooks';
+import { PlayIcon } from '../components/icons';
+import { useCatalog, useCourseProgress } from '../lib/api-hooks';
 
-/** Course view (030): shows computed progress for the course over the progress API. */
+const CheckIcon = (): ReactNode => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m20 6-11 11-5-5" />
+  </svg>
+);
+const DotIcon = (): ReactNode => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="8" />
+  </svg>
+);
+
+const TABS = ['Overview', 'Notes', 'Resources', 'Discussion'];
+
+/** Course player (035): pixel-perfect player chrome wired to the progress API (percentage + counts).
+ *  Lesson content/titles arrive when the learner-curriculum endpoint is wired (follow-up). */
 export const CourseView = (): ReactNode => {
   const { courseId = '' } = useParams();
   const { data, isLoading, isError } = useCourseProgress(courseId);
+  const { data: catalog } = useCatalog('');
+  const title =
+    catalog?.items.find((c) => c.id === courseId)?.title ?? `Course ${courseId.slice(0, 8)}`;
+
+  const pct = data?.percentage ?? 0;
+  const total = data?.totalLessons ?? 0;
+  const done = data?.completedLessons ?? 0;
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <Card>
-        <h1 style={{ marginTop: 0, fontFamily: 'var(--font-display)' }}>
-          Course {courseId.slice(0, 8)}
-        </h1>
-        {isLoading && <p style={{ color: 'var(--muted)' }}>Loading progress…</p>}
-        {isError && <p role="alert">Couldn’t load progress.</p>}
-        {data && (
-          <>
-            <ProgressBar value={data.percentage} label={`${data.percentage}% complete`} />
-            {data.totalLessons !== undefined && (
-              <p style={{ color: 'var(--muted)', fontSize: 14 }}>
-                {data.completedLessons ?? 0} of {data.totalLessons} lessons completed
-              </p>
-            )}
-          </>
-        )}
-      </Card>
+    <div>
+      <PageHeader eyebrow="Course" title={title} />
+
+      {isLoading ? <p style={{ color: 'var(--muted)' }}>Loading…</p> : null}
+      {isError ? <p role="alert">Couldn’t load this course.</p> : null}
+
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.6fr) minmax(0,1fr)', gap: 16 }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Video frame */}
+          <div
+            style={{
+              position: 'relative',
+              borderRadius: 16,
+              overflow: 'hidden',
+              aspectRatio: '16 / 9',
+              background: 'linear-gradient(135deg,#1e1b4b,#0c4a6e)',
+              display: 'grid',
+              placeItems: 'center',
+              boxShadow: 'var(--shadow)',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background:
+                  'radial-gradient(420px 200px at 30% 18%, rgba(129,140,248,.4), transparent)',
+              }}
+            />
+            <button
+              type="button"
+              aria-label="Play"
+              style={{
+                position: 'relative',
+                width: 62,
+                height: 62,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'rgba(255,255,255,.94)',
+                color: 'var(--primary)',
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 12px 30px -8px rgba(0,0,0,.5)',
+              }}
+            >
+              <PlayIcon size={24} />
+            </button>
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                padding: '12px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                color: '#fff',
+                background: 'linear-gradient(180deg,transparent,rgba(0,0,0,.55))',
+              }}
+            >
+              <span style={{ fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>
+                {pct}%
+              </span>
+              <div
+                style={{
+                  flex: 1,
+                  height: 5,
+                  borderRadius: 99,
+                  background: 'rgba(255,255,255,.3)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{ height: '100%', width: `${pct}%`, background: '#fff', borderRadius: 99 }}
+                />
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>
+                {done}/{total || '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div style={{ display: 'flex', gap: 6 }}>
+            {TABS.map((t, i) => (
+              <span
+                key={t}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 10,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  color: i === 0 ? 'var(--on-primary)' : 'var(--muted)',
+                  background: i === 0 ? 'var(--primary)' : 'var(--surface)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+
+          {/* Lesson info */}
+          <div
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 14,
+              padding: 16,
+              boxShadow: 'var(--shadow)',
+            }}
+          >
+            <div
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
+                color: 'var(--primary)',
+                textTransform: 'uppercase',
+                letterSpacing: '.06em',
+              }}
+            >
+              Progress
+            </div>
+            <div style={{ fontSize: 17, fontWeight: 800, marginTop: 5 }}>{pct}% complete</div>
+            <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--muted)', margin: '10px 0 0' }}>
+              {total > 0
+                ? `You’ve completed ${done} of ${total} lessons in this course.`
+                : 'Lesson content appears here as the course curriculum is published.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Outline */}
+        <div
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 16,
+            padding: 16,
+            boxShadow: 'var(--shadow)',
+            height: 'max-content',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 12,
+            }}
+          >
+            <span style={{ fontSize: 13.5, fontWeight: 800 }}>Course outline</span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--primary)',
+                background: 'var(--primary-weak)',
+                padding: '3px 9px',
+                borderRadius: 99,
+              }}
+            >
+              {pct}%
+            </span>
+          </div>
+          {total > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {Array.from({ length: total }, (_, k) => {
+                const n = k + 1;
+                const isDone = n <= done;
+                const isCurrent = n === done + 1;
+                const color = isDone
+                  ? 'var(--success)'
+                  : isCurrent
+                    ? 'var(--primary)'
+                    : 'var(--faint)';
+                return (
+                  <div
+                    key={n}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 11,
+                      padding: 10,
+                      borderRadius: 11,
+                      background: isCurrent ? 'var(--primary-weak)' : 'var(--surface-2)',
+                    }}
+                  >
+                    <span style={{ display: 'grid', placeItems: 'center', color }}>
+                      {isDone ? <CheckIcon /> : isCurrent ? <PlayIcon size={14} /> : <DotIcon />}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        color: isCurrent ? 'var(--primary)' : 'var(--text)',
+                        flex: 1,
+                      }}
+                    >
+                      Lesson {n}
+                    </span>
+                    {isDone ? (
+                      <span style={{ fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
+                        Done
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p style={{ fontSize: 12.5, color: 'var(--faint)', margin: 0 }}>
+              No lessons published yet.
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
