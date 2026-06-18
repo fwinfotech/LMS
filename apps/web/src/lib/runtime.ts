@@ -2,6 +2,7 @@ import { type KeyValueStore, MemoryKeyValueStore, NovaFlowClient, SyncEngine, ty
 import { QueryClient } from '@tanstack/react-query';
 
 import { createSessionStore, type SessionStore, storeAuthProvider } from '../store/session';
+import { Journal } from './journal';
 import { browserLocalStorage, LocalStorageKeyValueStore } from './local-storage';
 
 export interface RuntimeConfig {
@@ -20,6 +21,8 @@ export interface Runtime {
   client: NovaFlowClient;
   /** Offline-first write engine: web writes route through this (OFFLINE-REPLAY). */
   engine: SyncEngine;
+  /** Private per-day wrap-up journal, persisted to the same store. */
+  journal: Journal;
 }
 
 function defaultStore(): KeyValueStore {
@@ -52,9 +55,8 @@ export function createRuntime(config: RuntimeConfig = {}): Runtime {
     auth: storeAuthProvider(sessionStore),
     ...(config.transport ? { transport: config.transport } : {}),
   });
-  const engine = new SyncEngine(client, {
-    store: config.store ?? defaultStore(),
-    online: config.online ?? defaultOnline(),
-  });
-  return { queryClient, sessionStore, client, engine };
+  const store = config.store ?? defaultStore();
+  const engine = new SyncEngine(client, { store, online: config.online ?? defaultOnline() });
+  const journal = new Journal(store);
+  return { queryClient, sessionStore, client, engine, journal };
 }

@@ -12,12 +12,12 @@ describe('App', () => {
     expect(screen.getByText('Enter workspace')).toBeTruthy();
   });
 
-  it('renders the board with task nodes when signed in', async () => {
+  it('lands on My Day with task nodes when signed in', async () => {
     const rt = testRuntime([tnode('t1', { title: 'Ship it', status: 'in_progress' })]);
     render(<App runtime={rt} />);
-    // nav present (we're in the app shell, not sign-in)
+    // app shell nav present (not the sign-in screen)
     expect(await screen.findByText('Board')).toBeTruthy();
-    // the task card resolved through the query
+    // the undated task resolves through the query into the My Day "No date" section
     expect(await screen.findByText('Ship it')).toBeTruthy();
   });
 });

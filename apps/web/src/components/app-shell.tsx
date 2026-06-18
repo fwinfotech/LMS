@@ -7,6 +7,7 @@ import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ConflictInbox } from './conflict-card';
 import { ErrorBoundary } from './error-boundary';
+import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
 import { SyncIndicator } from './sync-indicator';
@@ -16,6 +17,7 @@ import { TimelineView } from './timeline-view';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 const NAV: Array<[string, string]> = [
+  ['/myday', 'My Day'],
   ['/board', 'Board'],
   ['/table', 'Table'],
   ['/timeline', 'Timeline'],
@@ -73,7 +75,8 @@ export function AppShell() {
       </header>
       <ErrorBoundary>
         <Routes>
-          <Route path="/" element={<Navigate to="/board" replace />} />
+          <Route path="/" element={<Navigate to="/myday" replace />} />
+          <Route path="/myday" element={<MyDayPage />} />
           <Route path="/board" element={<BoardView />} />
           <Route path="/table" element={<TableView />} />
           <Route path="/timeline" element={<TimelineView />} />
