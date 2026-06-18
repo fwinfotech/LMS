@@ -1,4 +1,5 @@
 export { myDay,type MyDaySections } from './selectors/my-day';
+export { mergeTasks, type OptimisticTask, optimisticTasks } from './selectors/optimistic';
 export {
   AsyncStorageKeyValueStore,
   type AsyncStorageLike,

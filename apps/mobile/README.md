@@ -14,10 +14,14 @@ The **tested mobile core** — framework-agnostic, runs in the node test env, gr
   AsyncStorage-shaped device store (in-memory default for tests).
 - `myDay()` — buckets tasks into overdue / today / upcoming / noDate for the My Day screen
   (PARTITION: every task in exactly one section).
+- `mergeTasks()` / `optimisticTasks()` — merge server tasks with queued offline creates, deduped by
+  the client-minted id so an offline create shows once and loses its "pending" flag once confirmed
+  (OPTIMISTIC-DEDUP).
 
 ## What's deferred (`native/`)
 
-`native/App.tsx` is the **reference RN shell**. It imports `react-native` +
+`native/App.tsx` is the **reference RN shell** — a multi-screen app (My Day · Board · Capture) wired
+to the gated core (offline capture, optimistic rendering, kanban). It imports `react-native` +
 `@react-native-async-storage/async-storage`, which need the Metro bundler and Xcode/Android SDK to
 build — the CI gate has no native toolchain, so `native/` is **excluded** from `tsconfig`, `eslint`,
 and `build`. This matches the roadmap (RN/Expo packaging is a deferred follow-up). To run on device:
