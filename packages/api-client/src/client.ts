@@ -1,0 +1,180 @@
+import { authHeaders, type AuthProvider } from './auth';
+import { apiErrorFromEnvelope, isApiError, networkError } from './errors';
+import { type IdGenerator, uuidGenerator } from './ids';
+import { FetchTransport, type Transport } from './transport';
+import type {
+  CreateEdgeInput,
+  CreateNodeInput,
+  DocState,
+  GraphEdge,
+  GraphNode,
+  HistoryEntry,
+  ImpactResult,
+  Properties,
+  QueryResult,
+  StoredOp,
+} from './types';
+
+export interface ClientConfig {
+  /** Base URL of the sync-server, e.g. "http://localhost:3100". No trailing slash required. */
+  baseUrl: string;
+  auth: AuthProvider;
+  /** Defaults to a FetchTransport over the platform fetch. Inject a fake in tests. */
+  transport?: Transport;
+  /** Idempotency-Key generator. Defaults to UUIDs. */
+  idGenerator?: IdGenerator;
+}
+
+interface RequestOptions {
+  body?: unknown;
+  query?: Record<string, string | number | undefined>;
+  /** Stable key for exactly-once POSTs (the offline queue supplies the natural id here). */
+  idempotencyKey?: string;
+}
+
+/**
+ * Typed client over the sync-server REST/CRDT API. Every method returns the unwrapped `.data`
+ * (frontend constitution Art. 1) and throws an {@link ApiError} on any `{ error }` envelope or
+ * transport failure. A 401 triggers exactly one refresh + retry (Art. 2 — REFRESH-ONCE).
+ */
+export class NovaFlowClient {
+  private readonly baseUrl: string;
+  private readonly auth: AuthProvider;
+  private readonly transport: Transport;
+  private readonly genId: IdGenerator;
+
+  constructor(config: ClientConfig) {
+    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+    this.auth = config.auth;
+    this.transport = config.transport ?? new FetchTransport();
+    this.genId = config.idGenerator ?? uuidGenerator;
+  }
+
+  // --- generic request pipeline ------------------------------------------------------------
+
+  private buildUrl(path: string, query?: RequestOptions['query']): string {
+    let url = this.baseUrl + path;
+    if (query) {
+      const parts: string[] = [];
+      for (const [k, v] of Object.entries(query)) {
+        if (v !== undefined) parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+      }
+      if (parts.length) url += '?' + parts.join('&');
+    }
+    return url;
+  }
+
+  private async request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    const url = this.buildUrl(path, opts.query);
+    const serialized = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
+    // Generate the Idempotency-Key ONCE, so the refresh-retry reuses it (stays exactly-once).
+    const idemKey =
+      method === 'POST' ? (opts.idempotencyKey ?? this.genId()) : undefined;
+
+    const baseHeaders: Record<string, string> = {};
+    if (serialized !== undefined) baseHeaders['content-type'] = 'application/json';
+    if (idemKey) baseHeaders['idempotency-key'] = idemKey;
+
+    let refreshed = false;
+    for (;;) {
+      const headers = { ...baseHeaders, ...authHeaders(this.auth.current()) };
+      let res;
+      try {
+        res = await this.transport.send({ method, url, headers, body: serialized });
+      } catch (err) {
+        throw networkError(err instanceof Error ? err.message : 'Network request failed');
+      }
+
+      if (res.status === 401 && !refreshed) {
+        refreshed = true;
+        const ok = await this.auth.refresh();
+        if (ok) continue; // retry exactly once with fresh credentials
+      }
+
+      if (res.status >= 200 && res.status < 300) {
+        if (res.status === 204 || res.body === null) return undefined as T;
+        return (res.body as { data: T }).data;
+      }
+
+      throw apiErrorFromEnvelope(res.status, res.body as { error?: { code?: string } } | null);
+    }
+  }
+
+  // --- health ------------------------------------------------------------------------------
+
+  health(): Promise<{ status: string }> {
+    return this.request('GET', '/v1/health');
+  }
+
+  // --- nodes -------------------------------------------------------------------------------
+
+  createNode(input: CreateNodeInput, opts?: { idempotencyKey?: string }): Promise<GraphNode> {
+    return this.request('POST', '/v1/nodes', { body: input, ...(opts ?? {}) });
+  }
+
+  getNode(id: string): Promise<GraphNode> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(id)}`);
+  }
+
+  updateNode(id: string, properties: Properties): Promise<GraphNode> {
+    return this.request('PATCH', `/v1/nodes/${encodeURIComponent(id)}`, { body: { properties } });
+  }
+
+  deleteNode(id: string): Promise<void> {
+    return this.request('DELETE', `/v1/nodes/${encodeURIComponent(id)}`);
+  }
+
+  impact(id: string): Promise<ImpactResult> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(id)}/impact`);
+  }
+
+  // --- edges -------------------------------------------------------------------------------
+
+  createEdge(input: CreateEdgeInput, opts?: { idempotencyKey?: string }): Promise<GraphEdge> {
+    return this.request('POST', '/v1/edges', { body: input, ...(opts ?? {}) });
+  }
+
+  // --- NovaQL ------------------------------------------------------------------------------
+
+  query(novaql: string): Promise<QueryResult> {
+    return this.request('POST', '/v1/query', { body: { query: novaql } });
+  }
+
+  // --- CRDT documents ----------------------------------------------------------------------
+
+  loadDoc(docId: string): Promise<DocState> {
+    return this.request('GET', `/v1/docs/${encodeURIComponent(docId)}`);
+  }
+
+  commitOp(
+    docId: string,
+    op: string,
+    clientId: string,
+    opts?: { idempotencyKey?: string },
+  ): Promise<StoredOp> {
+    return this.request('POST', `/v1/docs/${encodeURIComponent(docId)}/ops`, {
+      body: { op, clientId },
+      ...(opts ?? {}),
+    });
+  }
+
+  listOps(docId: string, since = 0): Promise<StoredOp[]> {
+    return this.request('GET', `/v1/docs/${encodeURIComponent(docId)}/ops`, { query: { since } });
+  }
+
+  history(docId: string): Promise<HistoryEntry[]> {
+    return this.request('GET', `/v1/docs/${encodeURIComponent(docId)}/history`);
+  }
+
+  docAt(docId: string, version: number): Promise<DocState & { version: number }> {
+    return this.request('GET', `/v1/docs/${encodeURIComponent(docId)}/at/${version}`);
+  }
+
+  restore(docId: string, version: number, clientId: string): Promise<{ restored: boolean }> {
+    return this.request('POST', `/v1/docs/${encodeURIComponent(docId)}/restore`, {
+      body: { version, clientId },
+    });
+  }
+}
+
+export { isApiError };
