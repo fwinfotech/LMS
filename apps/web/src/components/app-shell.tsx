@@ -4,7 +4,12 @@ import { useSession } from '../lib/runtime-context';
 import { theme } from '../theme';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
+import { ConflictInbox } from './conflict-card';
+import { ErrorBoundary } from './error-boundary';
+import { NodeInspector } from './node-inspector';
+import { QueryConsole } from './query-console';
 import { TableView } from './table-view';
+import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
@@ -13,6 +18,10 @@ const NAV: Array<[string, string]> = [
   ['/table', 'Table'],
   ['/timeline', 'Timeline'],
   ['/calendar', 'Calendar'],
+  ['/inspect', 'Inspect'],
+  ['/query', 'Query'],
+  ['/history', 'History'],
+  ['/conflicts', 'Conflicts'],
 ];
 
 export function AppShell() {
@@ -58,14 +67,20 @@ export function AppShell() {
           </button>
         </div>
       </header>
-      <Routes>
-        <Route path="/" element={<Navigate to="/board" replace />} />
-        <Route path="/board" element={<BoardView />} />
-        <Route path="/table" element={<TableView />} />
-        <Route path="/timeline" element={<TimelineView />} />
-        <Route path="/calendar" element={<CalendarView />} />
-        <Route path="*" element={<Navigate to="/board" replace />} />
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/" element={<Navigate to="/board" replace />} />
+          <Route path="/board" element={<BoardView />} />
+          <Route path="/table" element={<TableView />} />
+          <Route path="/timeline" element={<TimelineView />} />
+          <Route path="/calendar" element={<CalendarView />} />
+          <Route path="/inspect" element={<NodeInspector />} />
+          <Route path="/query" element={<QueryConsole />} />
+          <Route path="/history" element={<TimeTravel />} />
+          <Route path="/conflicts" element={<ConflictInbox />} />
+          <Route path="*" element={<Navigate to="/board" replace />} />
+        </Routes>
+      </ErrorBoundary>
     </div>
   );
 }

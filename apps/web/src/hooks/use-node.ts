@@ -1,0 +1,59 @@
+import type { CreateNodeInput, GraphNode, ImpactResult, Properties } from '@novaflow/api-client';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+
+import { useClient, useSession } from '../lib/runtime-context';
+
+function useWorkspaceId(): string | null {
+  return useSession((s) => s.auth?.workspaceId ?? null);
+}
+
+export function useNode(id: string): UseQueryResult<GraphNode> {
+  const client = useClient();
+  const ws = useWorkspaceId();
+  return useQuery({
+    queryKey: ['node', ws, id],
+    enabled: ws !== null && id !== '',
+    queryFn: () => client.getNode(id),
+  });
+}
+
+export function useImpact(id: string): UseQueryResult<ImpactResult> {
+  const client = useClient();
+  const ws = useWorkspaceId();
+  return useQuery({
+    queryKey: ['impact', ws, id],
+    enabled: ws !== null && id !== '',
+    queryFn: () => client.impact(id),
+  });
+}
+
+export function useCreateNode() {
+  const client = useClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateNodeInput) => client.createNode(input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['nodes'] }),
+  });
+}
+
+export function useUpdateNode() {
+  const client = useClient();
+  const ws = useWorkspaceId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, properties }: { id: string; properties: Properties }) => client.updateNode(id, properties),
+    onSuccess: (node) => {
+      void qc.invalidateQueries({ queryKey: ['node', ws, node.id] });
+      void qc.invalidateQueries({ queryKey: ['nodes'] });
+    },
+  });
+}
+
+export function useDeleteNode() {
+  const client = useClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => client.deleteNode(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['nodes'] }),
+  });
+}
