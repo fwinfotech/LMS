@@ -7,6 +7,9 @@ const base = (name: string, suffix: string) => ({
     name,
     include: [`{packages,apps}/*/src/**/*.${suffix}.test.{ts,tsx}`],
     environment: 'node' as const,
+    // Enables @testing-library/react's automatic cleanup between tests (jsdom files set their
+    // environment per-file via a // @vitest-environment pragma).
+    globals: true,
     passWithNoTests: true,
   },
 });
