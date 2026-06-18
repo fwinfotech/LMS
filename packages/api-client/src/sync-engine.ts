@@ -1,6 +1,6 @@
 import type { NovaFlowClient } from './client';
 import { type IdGenerator, uuidGenerator } from './ids';
-import { clientSender, type FlushResult, OfflineMutationQueue } from './offline-queue';
+import { clientSender, type FlushResult, OfflineMutationQueue, type QueuedMutation } from './offline-queue';
 import { type KeyValueStore, MemoryKeyValueStore } from './storage';
 import type { CreateEdgeInput, CreateNodeInput, Properties } from './types';
 
@@ -46,6 +46,11 @@ export class SyncEngine {
 
   pending(): Promise<number> {
     return this.queue.size();
+  }
+
+  /** The queued (not-yet-synced) mutations — used to render optimistic state offline. */
+  pendingMutations(): Promise<QueuedMutation[]> {
+    return this.queue.pending();
   }
 
   /** Subscribe to engine changes (pending count / online state). Returns an unsubscribe fn. */
