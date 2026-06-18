@@ -23,6 +23,7 @@ export const lightColors = {
   danger: '#e11d48',
   dangerWeak: '#fdebef',
   ring: 'rgba(79,70,229,0.18)',
+  topbar: 'rgba(255,255,255,0.72)',
 } as const;
 
 export const darkColors = {
@@ -48,6 +49,7 @@ export const darkColors = {
   danger: '#fb7185',
   dangerWeak: '#2a1118',
   ring: 'rgba(129,140,248,0.22)',
+  topbar: 'rgba(16,20,30,0.6)',
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
@@ -78,6 +80,7 @@ export const motion = {
     'pulse',
     'shimmer',
     'slideL',
+    'fadeIn',
     'frameIn',
   ],
 } as const;

@@ -24,6 +24,7 @@
   --danger: #e11d48;
   --danger-weak: #fdebef;
   --ring: rgba(79, 70, 229, 0.18);
+  --topbar: rgba(255, 255, 255, 0.72);
   --shadow: 0 1px 2px rgba(20, 28, 60, 0.04), 0 10px 30px -12px rgba(20, 28, 60, 0.14);
   --frame-shadow: 0 60px 130px -34px rgba(22, 28, 64, 0.45), 0 18px 40px -24px rgba(22, 28, 64, 0.3);
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -57,6 +58,7 @@
   --danger: #fb7185;
   --danger-weak: #2a1118;
   --ring: rgba(129, 140, 248, 0.22);
+  --topbar: rgba(16, 20, 30, 0.6);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.6);
   --frame-shadow: 0 60px 140px -34px rgba(0, 0, 0, 0.85), 0 18px 50px -24px rgba(0, 0, 0, 0.6);
 }
@@ -77,6 +79,7 @@ body {
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes slideL { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes frameIn { from { opacity: 0; transform: translateY(34px) scale(0.985); } to { opacity: 1; transform: none; } }
 
 /* Accessibility (Art. XVI): honor reduced-motion everywhere. */

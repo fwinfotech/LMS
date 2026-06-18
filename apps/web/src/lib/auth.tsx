@@ -17,6 +17,7 @@ interface Session {
   role: string;
   accountId: string;
   tenantId: string;
+  email: string;
 }
 
 interface AuthValue {
@@ -30,6 +31,7 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 const REFRESH_KEY = 'lumen.refresh';
 const ORG_KEY = 'lumen.org';
+const EMAIL_KEY = 'lumen.email';
 
 /** Decode a JWT payload for display only (role-aware UI). Never trusted for authorization. */
 export const decodeClaims = (token: string): { role?: string; sub?: string; tenantId?: string } => {
@@ -59,12 +61,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactNode =
       role: claims.role ?? 'learner',
       accountId: claims.sub ?? '',
       tenantId: claims.tenantId ?? '',
+      email: localStorage.getItem(EMAIL_KEY) ?? '',
     });
   }, []);
 
   const logout = useCallback(() => {
     tokenRef.current = null;
     localStorage.removeItem(REFRESH_KEY);
+    localStorage.removeItem(EMAIL_KEY);
     setSession(null);
   }, []);
 
@@ -94,6 +98,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactNode =
   const login = useCallback(
     async (orgId: string, email: string, password: string) => {
       localStorage.setItem(ORG_KEY, orgId);
+      localStorage.setItem(EMAIL_KEY, email);
       const res = await fetch(`${BASE_URL}/v1/auth/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'X-Org-Id': orgId },
