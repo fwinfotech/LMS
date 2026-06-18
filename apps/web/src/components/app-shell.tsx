@@ -1,0 +1,71 @@
+import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
+
+import { useSession } from '../lib/runtime-context';
+import { theme } from '../theme';
+import { BoardView } from './board-view';
+import { CalendarView } from './calendar-view';
+import { TableView } from './table-view';
+import { TimelineView } from './timeline-view';
+import { WorkspaceSwitcher } from './workspace-switcher';
+
+const NAV: Array<[string, string]> = [
+  ['/board', 'Board'],
+  ['/table', 'Table'],
+  ['/timeline', 'Timeline'],
+  ['/calendar', 'Calendar'],
+];
+
+export function AppShell() {
+  const role = useSession((s) => s.auth?.role ?? '');
+  const signOut = useSession((s) => s.signOut);
+
+  return (
+    <div style={{ minHeight: '100vh', background: theme.bg, color: theme.text, fontFamily: 'system-ui, sans-serif' }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          padding: '10px 16px',
+          borderBottom: `1px solid ${theme.border}`,
+          background: theme.panel,
+        }}
+      >
+        <strong style={{ fontSize: 16 }}>NovaFlow</strong>
+        <nav style={{ display: 'flex', gap: 4 }}>
+          {NAV.map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={to}
+              style={({ isActive }) => ({
+                padding: '6px 10px',
+                borderRadius: 6,
+                fontSize: 13,
+                textDecoration: 'none',
+                color: isActive ? '#fff' : theme.muted,
+                background: isActive ? theme.accent : 'transparent',
+              })}
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <WorkspaceSwitcher />
+          <span style={{ color: theme.muted, fontSize: 12 }}>{role}</span>
+          <button type="button" onClick={signOut} style={{ background: 'transparent', color: theme.muted, border: `1px solid ${theme.border}`, borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 12 }}>
+            Sign out
+          </button>
+        </div>
+      </header>
+      <Routes>
+        <Route path="/" element={<Navigate to="/board" replace />} />
+        <Route path="/board" element={<BoardView />} />
+        <Route path="/table" element={<TableView />} />
+        <Route path="/timeline" element={<TimelineView />} />
+        <Route path="/calendar" element={<CalendarView />} />
+        <Route path="*" element={<Navigate to="/board" replace />} />
+      </Routes>
+    </div>
+  );
+}
