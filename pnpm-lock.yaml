@@ -86,6 +86,9 @@ importers:
       '@novaflow/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@novaflow/crdt':
+        specifier: workspace:*
+        version: link:../../packages/crdt
       '@novaflow/forecasting':
         specifier: workspace:*
         version: link:../../packages/forecasting

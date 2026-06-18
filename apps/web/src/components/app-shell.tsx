@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ConflictInbox } from './conflict-card';
+import { DocEditor } from './doc-editor';
 import { ErrorBoundary } from './error-boundary';
 import { InsightsView } from './insights-view';
 import { MyDayPage } from './my-day-page';
@@ -26,6 +27,7 @@ const NAV: Array<[string, string]> = [
   ['/insights', 'Insights'],
   ['/inspect', 'Inspect'],
   ['/query', 'Query'],
+  ['/docs', 'Docs'],
   ['/history', 'History'],
   ['/conflicts', 'Conflicts'],
 ];
@@ -86,6 +88,7 @@ export function AppShell() {
           <Route path="/insights" element={<InsightsView />} />
           <Route path="/inspect" element={<NodeInspector />} />
           <Route path="/query" element={<QueryConsole />} />
+          <Route path="/docs" element={<DocEditor />} />
           <Route path="/history" element={<TimeTravel />} />
           <Route path="/conflicts" element={<ConflictInbox />} />
           <Route path="*" element={<Navigate to="/board" replace />} />
