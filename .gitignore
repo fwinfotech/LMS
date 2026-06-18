@@ -39,7 +39,12 @@ packages/api-client/src/schema.ts
 # Generated Prisma client (regenerated via `db:generate`)
 packages/database/src/generated/
 
-# Native (mobile, added by 005/032)
-ios/Pods/
-android/.gradle/
+# Native (mobile, added by 005/032/033). Patterns are nested-aware (apps/mobile/ios|android).
+**/ios/Pods/
+**/ios/*.xcworkspace/xcuserdata/
+**/ios/**/xcuserdata/
+**/ios/.xcode.env.local
+**/android/.gradle/
+**/android/.cxx/
+**/android/local.properties
 *.keystore
