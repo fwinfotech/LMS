@@ -173,6 +173,8 @@ importers:
         specifier: workspace:*
         version: link:../shared-kernel
 
+  packages/view-blocks: {}
+
   packages/workflow-engine:
     dependencies:
       '@novaflow/shared-kernel':
