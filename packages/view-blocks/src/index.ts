@@ -5,6 +5,7 @@ export {
   type CalendarView,
 } from './calendar';
 export { buildKanban, type KanbanColumn, type KanbanOptions, type KanbanView, UNASSIGNED } from './kanban';
+export { myDay,type MyDaySections } from './my-day';
 export { SelectionModel } from './selection';
 export {
   buildTable,
