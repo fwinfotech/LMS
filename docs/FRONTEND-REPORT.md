@@ -1,5 +1,12 @@
 # NovaFlow — Frontend Autonomous Build Report (2026-06-18)
 
+> **Update (2026-06-19):** A follow-up run closed most of the "Honest caveats" below — web offline
+> queue, board editing, productivity (My Day/Pomodoro/journal), forecasting dashboard, the
+> collaborative doc editor, and mobile optimistic rendering + multi-screen shell. See
+> **`docs/FRONTEND-REPORT-2.md`** for what shipped and what remains (the still-open items are all
+> backend-blocked: live WS presence, the CPM dashboard's edges endpoint, the conflict-inbox endpoint,
+> notifications, and RN device packaging).
+
 You asked me to build the NovaFlow **frontend — web and mobile — entirely for all the specs**, on top
 of the already-green backend. I built the **client core deeply and green** — 5 features, each on its
 own branch, gate-passed, merged `--no-ff` to `main` — and I am scrupulously honest below about what is
