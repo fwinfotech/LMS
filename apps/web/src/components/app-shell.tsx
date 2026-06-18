@@ -7,6 +7,7 @@ import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ConflictInbox } from './conflict-card';
 import { ErrorBoundary } from './error-boundary';
+import { InsightsView } from './insights-view';
 import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
@@ -22,6 +23,7 @@ const NAV: Array<[string, string]> = [
   ['/table', 'Table'],
   ['/timeline', 'Timeline'],
   ['/calendar', 'Calendar'],
+  ['/insights', 'Insights'],
   ['/inspect', 'Inspect'],
   ['/query', 'Query'],
   ['/history', 'History'],
@@ -81,6 +83,7 @@ export function AppShell() {
           <Route path="/table" element={<TableView />} />
           <Route path="/timeline" element={<TimelineView />} />
           <Route path="/calendar" element={<CalendarView />} />
+          <Route path="/insights" element={<InsightsView />} />
           <Route path="/inspect" element={<NodeInspector />} />
           <Route path="/query" element={<QueryConsole />} />
           <Route path="/history" element={<TimeTravel />} />

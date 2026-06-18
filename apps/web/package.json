@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@novaflow/api-client": "workspace:*",
+    "@novaflow/forecasting": "workspace:*",
     "@novaflow/view-blocks": "workspace:*",
     "@tanstack/react-query": "^5.62.7",
     "react": "^19.0.0",
