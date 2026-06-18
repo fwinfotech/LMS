@@ -1,18 +1,35 @@
-import { NovaFlowClient, type Transport } from '@novaflow/api-client';
+import { type KeyValueStore, MemoryKeyValueStore, NovaFlowClient, SyncEngine, type Transport } from '@novaflow/api-client';
 import { QueryClient } from '@tanstack/react-query';
 
 import { createSessionStore, type SessionStore, storeAuthProvider } from '../store/session';
+import { browserLocalStorage, LocalStorageKeyValueStore } from './local-storage';
 
 export interface RuntimeConfig {
   baseUrl?: string;
   /** Inject a fake transport in tests; production uses the default FetchTransport. */
   transport?: Transport;
+  /** Override the offline-queue store (tests pass a MemoryKeyValueStore). */
+  store?: KeyValueStore;
+  /** Initial connectivity (tests pass false to exercise offline). */
+  online?: boolean;
 }
 
 export interface Runtime {
   queryClient: QueryClient;
   sessionStore: SessionStore;
   client: NovaFlowClient;
+  /** Offline-first write engine: web writes route through this (OFFLINE-REPLAY). */
+  engine: SyncEngine;
+}
+
+function defaultStore(): KeyValueStore {
+  const ls = browserLocalStorage();
+  return ls ? new LocalStorageKeyValueStore(ls) : new MemoryKeyValueStore();
+}
+
+function defaultOnline(): boolean {
+  const nav = (globalThis as { navigator?: { onLine?: boolean } }).navigator;
+  return nav?.onLine ?? true;
 }
 
 function defaultBaseUrl(): string {
@@ -35,5 +52,9 @@ export function createRuntime(config: RuntimeConfig = {}): Runtime {
     auth: storeAuthProvider(sessionStore),
     ...(config.transport ? { transport: config.transport } : {}),
   });
-  return { queryClient, sessionStore, client };
+  const engine = new SyncEngine(client, {
+    store: config.store ?? defaultStore(),
+    online: config.online ?? defaultOnline(),
+  });
+  return { queryClient, sessionStore, client, engine };
 }

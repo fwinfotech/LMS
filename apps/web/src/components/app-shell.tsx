@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 
+import { useOnlineDetection } from '../hooks/use-sync';
 import { useSession } from '../lib/runtime-context';
 import { theme } from '../theme';
 import { BoardView } from './board-view';
@@ -8,6 +9,7 @@ import { ConflictInbox } from './conflict-card';
 import { ErrorBoundary } from './error-boundary';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
+import { SyncIndicator } from './sync-indicator';
 import { TableView } from './table-view';
 import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
@@ -27,6 +29,7 @@ const NAV: Array<[string, string]> = [
 export function AppShell() {
   const role = useSession((s) => s.auth?.role ?? '');
   const signOut = useSession((s) => s.signOut);
+  useOnlineDetection();
 
   return (
     <div style={{ minHeight: '100vh', background: theme.bg, color: theme.text, fontFamily: 'system-ui, sans-serif' }}>
@@ -60,6 +63,7 @@ export function AppShell() {
           ))}
         </nav>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <SyncIndicator />
           <WorkspaceSwitcher />
           <span style={{ color: theme.muted, fontSize: 12 }}>{role}</span>
           <button type="button" onClick={signOut} style={{ background: 'transparent', color: theme.muted, border: `1px solid ${theme.border}`, borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 12 }}>

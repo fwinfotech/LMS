@@ -2,6 +2,7 @@ import type { CreateNodeInput, GraphNode, ImpactResult, Properties } from '@nova
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import { useClient, useSession } from '../lib/runtime-context';
+import { useSyncEngine } from './use-sync';
 
 function useWorkspaceId(): string | null {
   return useSession((s) => s.auth?.workspaceId ?? null);
@@ -27,11 +28,12 @@ export function useImpact(id: string): UseQueryResult<ImpactResult> {
   });
 }
 
+/** Create a node through the offline-first SyncEngine — queued when offline, replayed on reconnect. */
 export function useCreateNode() {
-  const client = useClient();
+  const engine = useSyncEngine();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateNodeInput) => client.createNode(input),
+    mutationFn: (input: CreateNodeInput) => engine.createNode(input),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['nodes'] }),
   });
 }
