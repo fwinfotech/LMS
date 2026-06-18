@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  :root{
+    --stage-1:#eef1fb; --stage-2:#e6eaf6; --grid:rgba(30,40,90,.05);
+    --bg:#f5f7fc; --surface:#ffffff; --surface-2:#f3f5fb; --inset:#eef1f8;
+    --border:#e8eaf3; --border-strong:#dde0ec;
+    --text:#161a27; --muted:#5d footer;
+    --muted:#5e address;
+    --muted:#5d6478; --faint:#969db2;
+    --primary:#4f46e5; --primary-2:#6366f1; --primary-weak:#eef0ff; --on-primary:#ffffff;
+    --accent:#0ea5e9; --accent-weak:#e7f6fe;
+    --success:#15a34a; --success-weak:#e6f6ec; --warn:#d97706; --warn-weak:#fdf1e2; --danger:#e11d48; --danger-weak:#fdebef;
+    --shadow:0 1px 2px rgba(20,28,60,.04), 0 10px 30px -12px rgba(20,28,60,.14);
+    --frame-shadow:0 60px 130px -34px rgba(22,28,64,.45), 0 18px 40px -24px rgba(22,28,64,.30);
+    --bezel:#0b0d14; --bezel-edge:#23262f; --topbar:rgba(255,255,255,.72);
+    --ring:rgba(79,70,229,.18);
+  }
+  [data-theme="dark"]{
+    --stage-1:#080a12; --stage-2:#0c0f1a; --grid:rgba(255,255,255,.04);
+    --bg:#0c0f18; --surface:#151a26; --surface-2:#1b2130; --inset:#10141e;
+    --border:#262d3d; --border-strong:#313a4e;
+    --text:#eef1fa; --muted:#9aa3ba; --faint:#5f real;
+    --faint:#606a80;
+    --primary:#818cf8; --primary-2:#a5b4fc; --primary-weak:#1e2236; --on-primary:#0b0d16;
+    --accent:#38bdf8; --accent-weak:#10283a;
+    --success:#34d399; --success-weak:#10261c; --warn:#fbbf24; --warn-weak:#2a2110; --danger:#fb7185; --danger-weak:#2a1118;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 14px 36px -14px rgba(0,0,0,.6);
+    --frame-shadow:0 60px 140px -34px rgba(0,0,0,.85), 0 18px 50px -24px rgba(0,0,0,.6);
+    --bezel:#05070c; --bezel-edge:#1b1f2a; --topbar:rgba(16,20,30,.6);
+    --ring:rgba(129,140,248,.22);
+  }
+  body{ font-family:'Plus Jakarta Sans',system-ui,sans-serif; }
+  [data-theme] *{ transition: background-color .4s ease, border-color .4s ease, color .28s ease, fill .4s ease, box-shadow .4s ease; }
+  ::-webkit-scrollbar{ width:0; height:0; }
+  @keyframes riseIn{ from{opacity:0; transform:translateY(16px)} to{opacity:1; transform:none} }
+  @keyframes popIn{ from{opacity:0; transform:scale(.94)} to{opacity:1; transform:none} }
+  @keyframes growX{ from{transform:scaleX(0)} to{transform:scaleX(1)} }
+  @keyframes growY{ from{transform:scaleY(.04)} to{transform:scaleY(1)} }
+  @keyframes drawRing{ from{stroke-dashoffset:var(--circ)} to{stroke-dashoffset:var(--off)} }
+  @keyframes floatY{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-14px)} }
+  @keyframes blob{ 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(40px,-30px) scale(1.08)} 66%{transform:translate(-30px,20px) scale(.96)} }
+  @keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+  @keyframes spin{ to{transform:rotate(360deg)} }
+  @keyframes frameIn{ from{opacity:0; transform:translateY(34px) scale(.985)} to{opacity:1; transform:none} }
+  @keyframes phoneIn{ from{opacity:0; transform:translateY(44px) scale(.97)} to{opacity:1; transform:none} }
+  @keyframes shimmer{ 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+  @keyframes dashmove{ to{stroke-dashoffset:-24} }
+  @keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+  @keyframes slideL{ from{transform:translateX(100%)} to{transform:none} }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important } }
+</style>
+<script>
+  (function(){
+    var fired = false;
+    requestAnimationFrame(function(){ fired = true; });
+    setTimeout(function(){
+      if(!fired){
+        var s = document.createElement('style');
+        s.textContent = '*{animation-duration:0s !important; animation-delay:0s !important}';
+        document.documentElement.appendChild(s);
+      }
+    }, 800);
+  })();
+</script>
+</helmet>
+
+<div data-theme="{{ theme }}" style="position:relative; min-height:100vh; width:100%; overflow:hidden; background:radial-gradient(1100px 600px at 14% -8%, color-mix(in srgb,var(--primary) 14%, transparent), transparent 60%), radial-gradient(900px 600px at 96% 10%, color-mix(in srgb,var(--accent) 12%, transparent), transparent 55%), linear-gradient(180deg,var(--stage-1),var(--stage-2)); color:var(--text); font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+
+  <div style="position:absolute; inset:0; background-image:radial-gradient(var(--grid) 1px, transparent 1px); background-size:26px 26px; pointer-events:none;"></div>
+  <div style="position:absolute; top:-120px; left:-80px; width:420px; height:420px; border-radius:50%; background:radial-gradient(circle at 30% 30%, color-mix(in srgb,var(--primary) 60%, transparent), transparent 70%); filter:blur(40px); opacity:.5; animation:blob 18s ease-in-out infinite; pointer-events:none;"></div>
+  <div style="position:absolute; bottom:-160px; right:-60px; width:460px; height:460px; border-radius:50%; background:radial-gradient(circle at 60% 40%, color-mix(in srgb,var(--accent) 55%, transparent), transparent 70%); filter:blur(48px); opacity:.45; animation:blob 22s ease-in-out infinite reverse; pointer-events:none;"></div>
+
+  <!-- ===== TOP BAR ===== -->
+  <header style="position:relative; z-index:5; display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:20px clamp(18px,4vw,48px); ">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div style="width:38px; height:38px; border-radius:11px; background:linear-gradient(140deg,var(--primary),var(--accent)); display:grid; place-items:center; box-shadow:0 8px 20px -6px var(--ring);">
+        <div style="width:15px; height:15px; border-radius:50%; background:var(--on-primary); box-shadow:0 0 0 3px color-mix(in srgb,var(--on-primary) 30%, transparent) inset; opacity:.95;"></div>
+      </div>
+      <div style="line-height:1.05;">
+        <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:19px; letter-spacing:-.02em;">Lumen</div>
+        <div style="font-size:10.5px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--faint);">Learning Platform</div>
+      </div>
+      <div style="width:1px; height:26px; background:var(--border-strong); margin:0 4px;"></div>
+      <div style="display:flex; align-items:center; gap:7px; padding:7px 12px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:12.5px; font-weight:600; color:var(--muted); box-shadow:var(--shadow);">
+        <span style="width:7px; height:7px; border-radius:50%; background:var(--success);"></span>{{ tenant }}
+      </div>
+    </div>
+
+    <div style="flex:1;"></div>
+
+    <div style="display:flex; align-items:center; gap:5px; padding:5px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow);">
+      <sc-for list="{{ roleBtns }}" as="b" hint-placeholder-count="3">
+        <button onClick="{{ b.onClick }}" style="{{ b.style }}">
+          <span style="opacity:.9;">{{ b.icon }}</span>{{ b.label }}
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button onClick="{{ replay }}" title="Replay motion" style="width:40px; height:40px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--muted); display:grid; place-items:center; cursor:pointer; box-shadow:var(--shadow);">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button onClick="{{ toggleTheme }}" title="Toggle theme" style="position:relative; width:74px; height:40px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); cursor:pointer; box-shadow:var(--shadow) inset, var(--shadow); padding:0;">
+        <span style="position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--warn);">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
+        </span>
+        <span style="position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--primary-2);">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
+        </span>
+        <span style="{{ knobStyle }}"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== STAGE ===== -->
+  <main style="position:relative; z-index:4; display:flex; align-items:stretch; justify-content:center; gap:clamp(20px,3vw,40px); flex-wrap:wrap; padding:8px clamp(18px,4vw,48px) 18px;">
+
+    <!-- WEB / DESKTOP FRAME -->
+    <div style="flex:1 1 760px; min-width:0; max-width:1040px; animation:frameIn .9s cubic-bezier(.2,.7,.2,1) both;">
+      <div style="border-radius:18px; overflow:hidden; background:var(--surface); border:1px solid var(--border-strong); box-shadow:var(--frame-shadow);">
+        <div style="display:flex; align-items:center; gap:14px; padding:11px 16px; background:var(--surface-2); border-bottom:1px solid var(--border);">
+          <div style="display:flex; gap:7px;">
+            <span style="width:11px;height:11px;border-radius:50%;background:#ff5f57;"></span>
+            <span style="width:11px;height:11px;border-radius:50%;background:#febc2e;"></span>
+            <span style="width:11px;height:11px;border-radius:50%;background:#28c840;"></span>
+          </div>
+          <div style="flex:1; max-width:420px; margin:0 auto; display:flex; align-items:center; gap:8px; padding:7px 14px; border-radius:9px; background:var(--bg); border:1px solid var(--border); font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            app.lumen.edu{{ url }}
+          </div>
+          <div style="display:flex; gap:14px; color:var(--faint);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M5 12l5-5M5 12l5 5"/></svg>
+          </div>
+        </div>
+
+        <div key="{{ viewKey }}" style="position:relative; height:632px; background:var(--bg); display:flex; overflow:hidden;">
+
+          <!-- SIDEBAR -->
+          <aside style="width:198px; flex-shrink:0; border-right:1px solid var(--border); padding:18px 12px; display:flex; flex-direction:column; gap:4px; background:var(--surface);">
+            <div style="padding:4px 10px 12px; font-size:10.5px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:var(--faint);">{{ navHeader }}</div>
+            <sc-for list="{{ nav }}" as="n" hint-placeholder-count="6">
+              <div onClick="{{ n.onClick }}" style="{{ n.style }}">
+                <span style="display:grid;place-items:center;width:18px;height:18px;">{{ n.icon }}</span>
+                <span style="font-size:13.5px; font-weight:600; white-space:nowrap;">{{ n.label }}</span>
+                <sc-if value="{{ n.badge }}" hint-placeholder-val="">
+                  <span style="margin-left:auto; font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px; background:var(--primary); color:var(--on-primary);">{{ n.badge }}</span>
+                </sc-if>
+              </div>
+            </sc-for>
+            <div style="margin-top:auto; display:flex; align-items:center; gap:10px; padding:10px; border-radius:12px; background:var(--surface-2);">
+              <div style="width:32px; height:32px; border-radius:9px; background:{{ me.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:12.5px;">{{ me.initials }}</div>
+              <div style="line-height:1.15; min-width:0;">
+                <div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ me.name }}</div>
+                <div style="font-size:10.5px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ me.sub }}</div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- MAIN SCROLL AREA -->
+          <section style="flex:1; min-width:0; padding:22px 26px; overflow:hidden; position:relative;">
+            <div style="display:flex; align-items:flex-start; gap:16px; margin-bottom:18px;">
+              <div style="min-width:0;">
+                <div style="font-size:12.5px; font-weight:600; color:var(--primary); margin-bottom:3px;">{{ head.eyebrow }}</div>
+                <h1 style="margin:0; font-size:24px; font-weight:800; letter-spacing:-.02em;">{{ head.title }}</h1>
+              </div>
+              <div style="flex:1;"></div>
+              <div style="display:flex; align-items:center; gap:8px; padding:9px 14px; border-radius:11px; background:var(--surface); border:1px solid var(--border); color:var(--faint); font-size:12.5px; min-width:180px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
+                {{ head.search }}
+              </div>
+              <button onClick="{{ toggleNotif }}" style="width:40px;height:40px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;position:relative;cursor:pointer;">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                <span style="position:absolute; top:9px; right:10px; width:7px; height:7px; border-radius:50%; background:var(--danger); border:2px solid var(--surface);"></span>
+              </button>
+              <button style="display:flex; align-items:center; gap:7px; padding:0 16px; height:40px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 10px 22px -10px var(--ring);">
+                <span>{{ head.cta }}</span>
+              </button>
+            </div>
+
+            <!-- ===== STUDENT · DASHBOARD ===== -->
+            <sc-if value="{{ isDashboard }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px;">
+                <sc-for list="{{ sStats }}" as="s" hint-placeholder-count="4">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow); animation:riseIn .55s ease both; {{ s.delay }}">
+                    <div style="display:flex; align-items:center; gap:8px; color:{{ s.color }};">{{ s.icon }}<span style="font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;">{{ s.label }}</span></div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:25px; font-weight:700; margin-top:6px; letter-spacing:-.02em;">{{ s.value }}</div>
+                    <div style="font-size:11.5px; color:var(--faint); margin-top:1px;">{{ s.sub }}</div>
+                  </div>
+                </sc-for>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1.55fr 1fr; gap:14px;">
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="position:relative; border-radius:18px; overflow:hidden; padding:20px; background:linear-gradient(125deg,var(--primary),var(--accent)); color:#fff; box-shadow:0 22px 44px -20px var(--ring); animation:popIn .6s ease both .05s;">
+                    <div style="position:absolute; right:-30px; top:-30px; width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,.14);"></div>
+                    <div style="position:absolute; right:30px; bottom:-50px; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.10);"></div>
+                    <div style="position:relative;">
+                      <div style="font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.85;">Continue learning</div>
+                      <div style="font-size:20px; font-weight:800; margin-top:7px; letter-spacing:-.02em;">{{ sContinue.course }}</div>
+                      <div style="font-size:13px; opacity:.92; margin-top:3px;">{{ sContinue.module }} · {{ sContinue.lesson }}</div>
+                      <div style="display:flex; align-items:center; gap:12px; margin-top:16px;">
+                        <div style="flex:1; height:8px; border-radius:99px; background:rgba(255,255,255,.28); overflow:hidden;">
+                          <div style="height:100%; width:{{ sContinue.progress }}%; border-radius:99px; background:#fff; transform-origin:left; animation:growX 1s cubic-bezier(.2,.7,.2,1) both .25s;"></div>
+                        </div>
+                        <span style="font-size:13px; font-weight:700;">{{ sContinue.progress }}%</span>
+                      </div>
+                      <button style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:11px; border:none; background:#fff; color:var(--primary); font-weight:700; font-size:13.5px; cursor:pointer;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Resume lesson
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <div style="font-size:14px; font-weight:800;">My courses</div>
+                    <div style="font-size:12px; font-weight:600; color:var(--primary);">View all</div>
+                  </div>
+                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <sc-for list="{{ sCourses }}" as="c" hint-placeholder-count="4">
+                      <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow); animation:riseIn .5s ease both; {{ c.delay }}">
+                        <div style="display:flex; align-items:center; gap:9px;">
+                          <div style="width:34px; height:34px; border-radius:10px; background:{{ c.color }}; display:grid; place-items:center; color:#fff;">{{ c.icon }}</div>
+                          <div style="font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; color:var(--faint);">{{ c.code }}</div>
+                        </div>
+                        <div style="font-size:14px; font-weight:700; margin-top:10px; line-height:1.25;">{{ c.title }}</div>
+                        <div style="font-size:11.5px; color:var(--faint); margin-top:2px;">{{ c.prof }}</div>
+                        <div style="display:flex; align-items:center; gap:9px; margin-top:12px;">
+                          <div style="flex:1; height:6px; border-radius:99px; background:var(--inset); overflow:hidden;">
+                            <div style="height:100%; width:{{ c.progress }}%; border-radius:99px; background:{{ c.color }}; transform-origin:left; animation:growX .9s ease both .3s;"></div>
+                          </div>
+                          <span style="font-size:11px; font-weight:700; color:var(--muted);">{{ c.progress }}%</span>
+                        </div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .1s;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.1"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                      <span style="font-size:13.5px; font-weight:800;">Upcoming deadlines</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:9px;">
+                      <sc-for list="{{ sDeadlines }}" as="d" hint-placeholder-count="3">
+                        <div style="display:flex; align-items:center; gap:11px; padding:9px; border-radius:11px; background:var(--surface-2);">
+                          <div style="width:6px; height:34px; border-radius:99px; background:{{ d.color }};"></div>
+                          <div style="min-width:0; flex:1;">
+                            <div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ d.title }}</div>
+                            <div style="font-size:11px; color:var(--faint);">{{ d.course }}</div>
+                          </div>
+                          <div style="font-size:11px; font-weight:700; color:{{ d.color }}; white-space:nowrap;">{{ d.due }}</div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .18s;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:11px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.1"><path d="M3 11l18-8-8 18-2-7-8-3z"/></svg>
+                      <span style="font-size:13.5px; font-weight:800;">Announcement</span>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                      <div style="width:32px; height:32px; flex-shrink:0; border-radius:9px; background:var(--primary); color:#fff; display:grid; place-items:center; font-weight:700; font-size:12px;">{{ sAnnounce.initials }}</div>
+                      <div>
+                        <div style="font-size:12.5px; line-height:1.4; color:var(--text);">{{ sAnnounce.text }}</div>
+                        <div style="font-size:11px; color:var(--faint); margin-top:6px;">{{ sAnnounce.from }} · {{ sAnnounce.time }}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; background:var(--success-weak); border:1px solid color-mix(in srgb,var(--success) 26%, transparent); animation:riseIn .55s ease both .24s;">
+                    <div style="width:38px;height:38px;border-radius:11px;background:var(--success);display:grid;place-items:center;color:#fff;">
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="5"/><path d="M8.5 13 7 22l5-3 5 3-1.5-9"/></svg>
+                    </div>
+                    <div>
+                      <div style="font-size:13px; font-weight:800; color:var(--success);">3 certificates earned</div>
+                      <div style="font-size:11.5px; color:var(--muted);">Verifiable · shareable to LinkedIn</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== TEACHER · GRADING ===== -->
+            <sc-if value="{{ isGrading }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px;">
+                <sc-for list="{{ tStats }}" as="s" hint-placeholder-count="4">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow); animation:riseIn .55s ease both; {{ s.delay }}">
+                    <div style="display:flex; align-items:center; gap:8px; color:{{ s.color }};">{{ s.icon }}<span style="font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;">{{ s.label }}</span></div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:25px; font-weight:700; margin-top:6px; letter-spacing:-.02em;">{{ s.value }}</div>
+                    <div style="font-size:11.5px; color:var(--faint); margin-top:1px;">{{ s.sub }}</div>
+                  </div>
+                </sc-for>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:14px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .55s ease both .05s;">
+                  <div style="display:flex; align-items:center; gap:8px; padding:15px 16px 12px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.1"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span style="font-size:13.5px; font-weight:800;">Grading queue</span>
+                    <span style="margin-left:auto; font-size:11px; font-weight:700; color:var(--warn); background:var(--warn-weak); padding:3px 9px; border-radius:99px;">27 pending</span>
+                  </div>
+                  <sc-for list="{{ tQueue }}" as="q" hint-placeholder-count="5">
+                    <div style="display:flex; align-items:center; gap:12px; padding:11px 16px; border-top:1px solid var(--border); animation:riseIn .45s ease both; {{ q.delay }}">
+                      <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:{{ q.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:12.5px;">{{ q.initials }}</div>
+                      <div style="min-width:0; flex:1;">
+                        <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ q.name }}</div>
+                        <div style="font-size:11.5px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ q.assignment }} · {{ q.course }}</div>
+                      </div>
+                      <span style="font-size:11px; color:var(--faint); white-space:nowrap;">{{ q.when }}</span>
+                      <button style="padding:7px 14px; border-radius:9px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:12px; cursor:pointer;">Grade</button>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .12s;">
+                    <div style="font-size:13.5px; font-weight:800; margin-bottom:14px;">Course completion</div>
+                    <div style="display:flex; flex-direction:column; gap:13px;">
+                      <sc-for list="{{ tCourses }}" as="c" hint-placeholder-count="4">
+                        <div>
+                          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:6px;"><span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:160px;">{{ c.name }}</span><span style="color:var(--muted);">{{ c.completion }}%</span></div>
+                          <div style="height:8px; border-radius:99px; background:var(--inset); overflow:hidden;"><div style="height:100%; width:{{ c.completion }}%; border-radius:99px; background:{{ c.color }}; transform-origin:left; animation:growX .9s ease both .3s;"></div></div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .2s;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.1"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                      <span style="font-size:13.5px; font-weight:800;">At-risk students</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:9px;">
+                      <sc-for list="{{ tRisk }}" as="r" hint-placeholder-count="3">
+                        <div style="display:flex; align-items:center; gap:10px; padding:8px; border-radius:11px; background:var(--surface-2);">
+                          <div style="width:30px; height:30px; flex-shrink:0; border-radius:9px; background:{{ r.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:11.5px;">{{ r.initials }}</div>
+                          <div style="min-width:0; flex:1;">
+                            <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ r.name }}</div>
+                            <div style="font-size:11px; color:var(--faint);">{{ r.reason }}</div>
+                          </div>
+                          <span style="font-size:11px; font-weight:700; color:var(--danger);">{{ r.score }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== ADMIN · OVERVIEW ===== -->
+            <sc-if value="{{ isOverview }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px;">
+                <sc-for list="{{ aKpis }}" as="k" hint-placeholder-count="4">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow); animation:riseIn .55s ease both; {{ k.delay }}">
+                    <div style="font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;">{{ k.label }}</div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; margin-top:6px; letter-spacing:-.02em;">{{ k.value }}</div>
+                    <div style="display:flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; color:{{ k.color }}; margin-top:2px;">{{ k.arrow }} {{ k.delta }}</div>
+                  </div>
+                </sc-for>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:14px; margin-bottom:14px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .05s;">
+                  <div style="display:flex; align-items:center; margin-bottom:10px;">
+                    <span style="font-size:13.5px; font-weight:800;">Enrollment trend</span>
+                    <span style="margin-left:auto; font-size:11.5px; font-weight:700; color:var(--success);">+18% this term</span>
+                  </div>
+                  <svg viewBox="0 0 320 110" preserveAspectRatio="none" style="width:100%; height:120px;">
+                    <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--primary)" stop-opacity=".28"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient></defs>
+                    <path d="{{ aArea }}" fill="url(#lg)"/>
+                    <path d="{{ aLine }}" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="600" stroke-dashoffset="600" style="animation:drawRing 1.4s ease both .2s; --circ:600; --off:0;"/>
+                  </svg>
+                  <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--faint); margin-top:4px; font-family:'JetBrains Mono',monospace;">
+                    <span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span>
+                  </div>
+                </div>
+
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .12s;">
+                  <div style="font-size:13.5px; font-weight:800; margin-bottom:10px;">Role distribution</div>
+                  <div style="display:flex; align-items:center; gap:16px;">
+                    <svg width="96" height="96" viewBox="0 0 36 36">
+                      <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--inset)" stroke-width="4"/>
+                      <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--primary)" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="22" stroke-linecap="round" transform="rotate(-90 18 18)" style="animation:drawRing 1.2s ease both .3s; --circ:100; --off:22;"/>
+                    </svg>
+                    <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+                      <div style="display:flex; align-items:center; gap:7px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--primary);"></span>Students <b style="margin-left:auto;">78%</b></div>
+                      <div style="display:flex; align-items:center; gap:7px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--accent);"></span>Teachers <b style="margin-left:auto;">17%</b></div>
+                      <div style="display:flex; align-items:center; gap:7px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--inset);"></span>Admins <b style="margin-left:auto;">5%</b></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .55s ease both .18s;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.1"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                  <span style="font-size:13.5px; font-weight:800;">Platform health</span>
+                  <span style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:var(--success);"><span style="width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 1.6s ease-in-out infinite;"></span>All systems operational</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px;">
+                  <sc-for list="{{ aHealth }}" as="h" hint-placeholder-count="4">
+                    <div style="padding:13px; border-radius:13px; background:var(--surface-2); border:1px solid var(--border);">
+                      <div style="display:flex; align-items:center; gap:7px; color:{{ h.color }};">{{ h.icon }}<span style="font-size:11px; font-weight:700; color:var(--muted);">{{ h.label }}</span></div>
+                      <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; margin-top:7px;">{{ h.value }}</div>
+                      <div style="font-size:10.5px; color:var(--faint); margin-top:1px; font-family:'JetBrains Mono',monospace;">{{ h.sub }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== STUDENT · COURSE PLAYER ===== -->
+            <sc-if value="{{ isPlayer }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:16px;">
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="position:relative; border-radius:16px; overflow:hidden; aspect-ratio:16/9; background:linear-gradient(135deg,#1e1b4b,#0c4a6e); display:grid; place-items:center; box-shadow:var(--shadow); animation:popIn .6s ease both;">
+                    <div style="position:absolute; inset:0; background:radial-gradient(420px 200px at 30% 18%, rgba(129,140,248,.4), transparent);"></div>
+                    <button style="position:relative; width:62px; height:62px; border-radius:50%; border:none; background:rgba(255,255,255,.94); color:var(--primary); display:grid; place-items:center; cursor:pointer; box-shadow:0 12px 30px -8px rgba(0,0,0,.5);"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+                    <div style="position:absolute; left:0; right:0; bottom:0; padding:12px 14px; display:flex; align-items:center; gap:10px; color:#fff; background:linear-gradient(180deg,transparent,rgba(0,0,0,.55));">
+                      <span style="font-size:11px; font-weight:600; font-family:'JetBrains Mono',monospace;">{{ player.elapsed }}</span>
+                      <div style="flex:1; height:5px; border-radius:99px; background:rgba(255,255,255,.3); overflow:hidden;"><div style="height:100%; width:{{ player.pct }}%; background:#fff; border-radius:99px; transform-origin:left; animation:growX 1s ease both .3s;"></div></div>
+                      <span style="font-size:11px; font-weight:600; font-family:'JetBrains Mono',monospace;">{{ player.duration }}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:6px; animation:riseIn .5s ease both .05s;">
+                    <sc-for list="{{ player.tabs }}" as="tb" hint-placeholder-count="4"><button style="{{ tb.style }}">{{ tb.t }}</button></sc-for>
+                  </div>
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .1s;">
+                    <div style="font-size:11.5px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:.06em;">{{ player.module }}</div>
+                    <div style="font-size:17px; font-weight:800; margin-top:5px;">{{ player.lesson }}</div>
+                    <p style="font-size:13px; line-height:1.6; color:var(--muted); margin:10px 0 0; text-wrap:pretty;">{{ player.desc }}</p>
+                    <button style="margin-top:14px; display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 10px 22px -10px var(--ring);">Mark complete &amp; continue<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+                  </div>
+                </div>
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .12s; height:max-content;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;"><span style="font-size:13.5px; font-weight:800;">Course outline</span><span style="font-size:11px; font-weight:700; color:var(--primary); background:var(--primary-weak); padding:3px 9px; border-radius:99px;">{{ player.pct }}%</span></div>
+                  <div style="font-size:11.5px; color:var(--faint); margin-bottom:12px;">{{ player.course }}</div>
+                  <div style="display:flex; flex-direction:column; gap:3px;">
+                    <sc-for list="{{ player.items }}" as="it" hint-placeholder-count="5">
+                      <div style="display:flex; align-items:center; gap:11px; padding:10px; border-radius:11px; background:{{ it.bg }};">
+                        <span style="display:grid; place-items:center; color:{{ it.iconColor }};">{{ it.iconEl }}</span>
+                        <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700; color:{{ it.tcol }}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ it.t }}</div></div>
+                        <span style="font-size:11px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ it.dur }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== STUDENT · ASSESSMENT ===== -->
+            <sc-if value="{{ isAssessment }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.7fr 1fr; gap:16px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:var(--shadow); animation:popIn .55s ease both;">
+                  <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
+                    <span style="font-size:12px; font-weight:700; color:var(--primary);">Question {{ quiz.qNum }} of {{ quiz.qTotal }}</span>
+                    <div style="flex:1;"></div>
+                    <span style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--warn); background:var(--warn-weak); padding:5px 11px; border-radius:99px; font-family:'JetBrains Mono',monospace;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ quiz.timer }}</span>
+                    <span style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--success);"><span style="width:7px;height:7px;border-radius:50%;background:var(--success);"></span>Saved</span>
+                  </div>
+                  <div style="height:6px; border-radius:99px; background:var(--inset); overflow:hidden; margin-bottom:18px;"><div style="height:100%; width:30%; background:var(--primary); border-radius:99px; transform-origin:left; animation:growX .8s ease both .2s;"></div></div>
+                  <div style="font-size:17px; font-weight:700; line-height:1.45; margin-bottom:16px; text-wrap:pretty;">{{ quiz.question }}</div>
+                  <div style="display:flex; flex-direction:column; gap:10px;">
+                    <sc-for list="{{ quiz.options }}" as="o" hint-placeholder-count="4">
+                      <div style="{{ o.style }} animation:riseIn .45s ease both;"><span style="{{ o.kStyle }}">{{ o.k }}</span><span style="font-size:13.5px; font-weight:600;">{{ o.t }}</span></div>
+                    </sc-for>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:10px; margin-top:20px;">
+                    <button style="display:flex; align-items:center; gap:7px; padding:10px 16px; border-radius:11px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-weight:700; font-size:13px; cursor:pointer;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 6-6 6 6 6"/></svg>Previous</button>
+                    <button style="padding:10px 16px; border-radius:11px; border:1px solid var(--border); background:var(--surface); color:var(--warn); font-weight:700; font-size:13px; cursor:pointer;">⚑ Flag</button>
+                    <div style="flex:1;"></div>
+                    <button style="display:flex; align-items:center; gap:7px; padding:10px 22px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 10px 22px -10px var(--ring);">Next<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+                  </div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .08s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:12px;">Question navigator</div>
+                    <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px;">
+                      <sc-for list="{{ quiz.nav }}" as="c" hint-placeholder-count="10"><div style="{{ c.style }}">{{ c.n }}</div></sc-for>
+                    </div>
+                    <div style="display:flex; gap:14px; margin-top:14px; font-size:10.5px; color:var(--faint);"><span style="display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--primary);"></span>Answered</span><span style="display:flex;align-items:center;gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--warn);"></span>Flagged</span></div>
+                  </div>
+                  <div style="background:var(--primary-weak); border:1px solid color-mix(in srgb,var(--primary) 22%, transparent); border-radius:16px; padding:16px; animation:riseIn .5s ease both .14s;">
+                    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">7 of 10 answered · 1 flagged</div>
+                    <button style="width:100%; padding:12px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13.5px; cursor:pointer;">Submit assessment</button>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== STUDENT · CERTIFICATES ===== -->
+            <sc-if value="{{ isCertificates }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:16px;">
+                <div style="position:relative; border-radius:18px; overflow:hidden; padding:22px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:popIn .6s ease both;">
+                  <div style="position:absolute; inset:8px; border:2px solid color-mix(in srgb,var(--primary) 20%, transparent); border-radius:14px; pointer-events:none;"></div>
+                  <div style="position:relative;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                      <div style="width:46px; height:46px; border-radius:12px; background:linear-gradient(140deg,var(--primary),var(--accent)); display:grid; place-items:center; color:#fff;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="5"/><path d="M8.5 13 7 22l5-3 5 3-1.5-9"/></svg></div>
+                      <div><div style="font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--faint);">Certificate of completion</div><div style="font-size:11px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ certs.featured.credId }}</div></div>
+                    </div>
+                    <div style="font-size:13px; color:var(--muted); margin-top:18px;">This certifies that</div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:25px; font-weight:700; letter-spacing:-.01em; margin-top:2px;">{{ certs.featured.recipient }}</div>
+                    <div style="font-size:13px; color:var(--muted); margin-top:10px;">has successfully completed</div>
+                    <div style="font-size:18px; font-weight:800; margin-top:2px;">{{ certs.featured.course }} <span style="color:var(--faint); font-weight:600; font-family:'JetBrains Mono',monospace; font-size:13px;">· {{ certs.featured.code }}</span></div>
+                    <div style="display:flex; align-items:center; gap:18px; margin-top:18px;">
+                      <div><div style="font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em;">Grade</div><div style="font-size:15px; font-weight:800; color:var(--success);">{{ certs.featured.grade }}</div></div>
+                      <div><div style="font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.06em;">Issued</div><div style="font-size:15px; font-weight:700;">{{ certs.featured.date }}</div></div>
+                      <div style="flex:1;"></div>
+                      <span style="display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:var(--success); background:var(--success-weak); padding:5px 11px; border-radius:99px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Verified</span>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:18px;">
+                      <button style="display:flex; align-items:center; gap:8px; padding:10px 16px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12"/><path d="M7 12l5 5 5-5"/><path d="M5 21h14"/></svg>Download PDF</button>
+                      <button style="display:flex; align-items:center; gap:8px; padding:10px 16px; border-radius:11px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-weight:700; font-size:13px; cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8"/><path d="M12 16V3"/><path d="M8 7l4-4 4 4"/></svg>Share</button>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .08s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:12px;">Earned · 3</div>
+                    <div style="display:flex; flex-direction:column; gap:9px;">
+                      <sc-for list="{{ certs.earned }}" as="c" hint-placeholder-count="3">
+                        <div style="display:flex; align-items:center; gap:11px; padding:9px; border-radius:11px; background:var(--surface-2);">
+                          <div style="width:34px; height:34px; border-radius:9px; background:{{ c.color }}; display:grid; place-items:center; color:#fff;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="5"/><path d="M8.5 13 7 22l5-3 5 3-1.5-9"/></svg></div>
+                          <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.course }}</div><div style="font-size:11px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ c.code }} · {{ c.date }}</div></div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .14s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:12px;">In progress</div>
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                      <sc-for list="{{ certs.progress }}" as="p" hint-placeholder-count="2">
+                        <div>
+                          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:6px;"><span>{{ p.course }}</span><span style="color:var(--muted);">{{ p.pct }}%</span></div>
+                          <div style="height:6px; border-radius:99px; background:var(--inset); overflow:hidden;"><div style="height:100%; width:{{ p.pct }}%; background:var(--primary); border-radius:99px; transform-origin:left; animation:growX .9s ease both .3s;"></div></div>
+                          <div style="font-size:10.5px; color:var(--faint); margin-top:5px;">Complete the course to unlock your certificate</div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== TEACHER · COURSE BUILDER ===== -->
+            <sc-if value="{{ isBuilder }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:16px;">
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:riseIn .5s ease both;">
+                    <div style="width:40px; height:40px; border-radius:11px; background:var(--primary); display:grid; place-items:center; color:#fff;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 3v18"/></svg></div>
+                    <div style="min-width:0; flex:1;"><div style="font-size:15px; font-weight:800;">{{ builder.course }}</div><div style="font-size:11.5px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ builder.version }}</div></div>
+                    <span style="font-size:11.5px; font-weight:700; color:var(--warn); background:var(--warn-weak); padding:5px 11px; border-radius:99px;">{{ builder.status }}</span>
+                    <button style="padding:10px 18px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:not-allowed; opacity:.5;">Publish</button>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:13px; background:var(--danger-weak); border:1px solid color-mix(in srgb,var(--danger) 26%, transparent); animation:riseIn .5s ease both .05s;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.2" style="flex-shrink:0;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                    <div style="font-size:12.5px; font-weight:600; color:var(--text);">{{ builder.warning }}</div>
+                  </div>
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .5s ease both .1s;">
+                    <sc-for list="{{ builder.modules }}" as="m" hint-placeholder-count="3">
+                      <div style="border-bottom:1px solid var(--border);">
+                        <div style="display:flex; align-items:center; gap:11px; padding:13px 16px;">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--faint)" stroke-width="2.4" stroke-linecap="round"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg>
+                          <span style="font-size:13px; font-weight:700;">{{ m.name }}</span>
+                          <span style="font-size:11px; color:var(--faint);">{{ m.count }}</span>
+                          <div style="flex:1;"></div>
+                          <span style="font-size:10.5px; font-weight:700; color:{{ m.pubColor }}; background:{{ m.pubBg }}; padding:3px 9px; border-radius:99px;">{{ m.pubLabel }}</span>
+                        </div>
+                        <sc-for list="{{ m.items }}" as="it" hint-placeholder-count="0">
+                          <div style="display:flex; align-items:center; gap:11px; padding:10px 16px 10px 42px; border-top:1px solid var(--border);">
+                            <span style="display:grid; place-items:center; color:{{ it.iconColor }};">{{ it.iconEl }}</span>
+                            <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ it.t }}</div><div style="font-size:11px; color:var(--faint);">{{ it.type }}</div></div>
+                            <span style="font-size:10.5px; font-weight:700; color:{{ it.stColor }}; background:{{ it.stBg }}; padding:3px 9px; border-radius:99px;">{{ it.state }}</span>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </sc-for>
+                    <div style="padding:12px 16px;"><button style="display:flex; align-items:center; gap:7px; padding:9px 14px; border-radius:10px; border:1px dashed var(--border-strong); background:transparent; color:var(--muted); font-weight:700; font-size:12.5px; cursor:pointer;">＋ Add module</button></div>
+                  </div>
+                </div>
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .14s; height:max-content;">
+                  <div style="font-size:13px; font-weight:800; margin-bottom:14px;">Lesson settings</div>
+                  <div style="display:flex; flex-direction:column; gap:12px;">
+                    <sc-for list="{{ builder.settings }}" as="s" hint-placeholder-count="5">
+                      <div>
+                        <div style="font-size:11px; font-weight:700; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px;">{{ s.l }}</div>
+                        <div style="font-size:13px; font-weight:600; padding:9px 11px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border);">{{ s.v }}</div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== TEACHER · ANALYTICS ===== -->
+            <sc-if value="{{ isAnalytics }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px;">
+                <sc-for list="{{ tan.kpis }}" as="k" hint-placeholder-count="4">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow); animation:riseIn .5s ease both;">
+                    <div style="font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;">{{ k.label }}</div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; margin-top:6px; color:{{ k.color }};">{{ k.value }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .05s;">
+                  <div style="font-size:13px; font-weight:800; margin-bottom:14px;">Score distribution</div>
+                  <div style="display:flex; align-items:flex-end; gap:10px; height:120px;">
+                    <sc-for list="{{ tan.dist }}" as="x" hint-placeholder-count="6">
+                      <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; height:100%; justify-content:flex-end;">
+                        <div style="width:100%; border-radius:6px 6px 0 0; background:linear-gradient(180deg,var(--primary),var(--primary-2)); height:{{ x.h }}%; transform-origin:bottom; animation:growY .8s cubic-bezier(.2,.7,.2,1) both;"></div>
+                        <span style="font-size:10px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ x.b }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .1s;">
+                  <div style="font-size:13px; font-weight:800; margin-bottom:10px;">Completion over time</div>
+                  <svg viewBox="0 0 320 110" preserveAspectRatio="none" style="width:100%; height:120px;">
+                    <defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--success)" stop-opacity=".28"/><stop offset="1" stop-color="var(--success)" stop-opacity="0"/></linearGradient></defs>
+                    <path d="{{ aArea }}" fill="url(#lg2)"/>
+                    <path d="{{ aLine }}" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="600" stroke-dashoffset="600" style="animation:drawRing 1.4s ease both .2s; --circ:600; --off:0;"/>
+                  </svg>
+                </div>
+              </div>
+              <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .5s ease both .15s;">
+                <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:8px; padding:12px 16px; font-size:11px; font-weight:700; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border);"><span>Assignment</span><span>Submissions</span><span>Average</span><span>Median</span></div>
+                <sc-for list="{{ tan.assignments }}" as="a" hint-placeholder-count="4">
+                  <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:8px; padding:11px 16px; border-top:1px solid var(--border); font-size:12.5px; align-items:center;"><span style="font-weight:700;">{{ a.name }}</span><span style="color:var(--muted); font-family:'JetBrains Mono',monospace;">{{ a.subs }}</span><span style="font-weight:700;">{{ a.avg }}</span><span style="color:var(--muted);">{{ a.median }}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <!-- ===== ADMIN · ACCESS & ROLES ===== -->
+            <sc-if value="{{ isAccess }}" hint-placeholder-val="">
+              <div style="display:flex; flex-direction:column; gap:14px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                  <sc-for list="{{ access.requests }}" as="r" hint-placeholder-count="2">
+                    <div style="display:flex; align-items:center; gap:12px; padding:13px 15px; border-radius:14px; background:var(--primary-weak); border:1px solid color-mix(in srgb,var(--primary) 20%, transparent); animation:riseIn .5s ease both;">
+                      <div style="width:38px; height:38px; flex-shrink:0; border-radius:10px; background:{{ r.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px;">{{ r.initials }}</div>
+                      <div style="min-width:0; flex:1;"><div style="font-size:13px; font-weight:700;">{{ r.name }}</div><div style="font-size:11.5px; color:var(--muted);">{{ r.detail }}</div></div>
+                      <button style="width:34px;height:34px;border-radius:9px;border:none;background:var(--success);color:#fff;display:grid;place-items:center;cursor:pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 6"/></svg></button>
+                      <button style="width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .5s ease both .06s;">
+                    <div style="display:flex; align-items:center; padding:13px 16px; border-bottom:1px solid var(--border);"><span style="font-size:13px; font-weight:800;">Users</span><span style="margin-left:auto; font-size:11px; color:var(--faint); font-family:'JetBrains Mono',monospace;">14,210 total</span></div>
+                    <sc-for list="{{ access.users }}" as="u" hint-placeholder-count="5">
+                      <div style="display:flex; align-items:center; gap:11px; padding:11px 16px; border-top:1px solid var(--border);">
+                        <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:{{ u.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:12px;">{{ u.initials }}</div>
+                        <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ u.name }}</div><div style="font-size:11px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ u.dept }}</div></div>
+                        <span style="{{ u.roleStyle }}">{{ u.role }}</span>
+                        <span style="display:flex; align-items:center; gap:5px; font-size:11px; color:{{ u.stColor }}; font-weight:600; min-width:62px;"><span style="width:7px;height:7px;border-radius:50%;background:{{ u.stColor }};"></span>{{ u.status }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .12s;">
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.1"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z"/></svg><span style="font-size:13px; font-weight:800;">Permissions · RBAC</span></div>
+                    <sc-for list="{{ access.matrix }}" as="row" hint-placeholder-count="3">
+                      <div style="padding:10px 0; border-top:1px solid var(--border);">
+                        <div style="font-size:12.5px; font-weight:700; margin-bottom:8px;">{{ row.r }}</div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <sc-for list="{{ row.cells }}" as="c" hint-placeholder-count="5"><span style="display:flex; align-items:center; gap:4px; font-size:10.5px; font-weight:600; padding:3px 8px; border-radius:7px; background:{{ c.bg }}; color:{{ c.col }};">{{ c.mark }} {{ c.cap }}</span></sc-for>
+                        </div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== ADMIN · AUDIT LOG ===== -->
+            <sc-if value="{{ isAudit }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:14px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .5s ease both;">
+                  <div style="display:flex; align-items:center; gap:10px; padding:13px 16px; border-bottom:1px solid var(--border);">
+                    <span style="font-size:13px; font-weight:800;">Audit log</span>
+                    <span style="display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; color:var(--muted); background:var(--surface-2); padding:4px 10px; border-radius:99px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Append-only</span>
+                    <div style="flex:1;"></div>
+                    <span style="font-size:10.5px; color:var(--faint); font-family:'JetBrains Mono',monospace;">live · 24,108</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:auto auto 1fr auto; gap:10px; padding:9px 16px; font-size:10.5px; font-weight:700; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border);"><span>Time</span><span>Action</span><span>Resource</span><span>Actor</span></div>
+                  <sc-for list="{{ audit.rows }}" as="r" hint-placeholder-count="6">
+                    <div style="display:grid; grid-template-columns:auto auto 1fr auto; gap:10px; align-items:center; padding:10px 16px; border-top:1px solid var(--border); animation:riseIn .4s ease both;">
+                      <span style="font-size:11px; color:var(--muted); font-family:'JetBrains Mono',monospace;">{{ r.ts }}</span>
+                      <span style="font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px; color:{{ r.acColor }}; background:color-mix(in srgb,{{ r.acColor }} 14%, transparent); font-family:'JetBrains Mono',monospace; justify-self:start;">{{ r.ac }}</span>
+                      <span style="font-size:11.5px; color:var(--text); font-family:'JetBrains Mono',monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ r.resource }}</span>
+                      <span style="display:flex; align-items:center; gap:7px; justify-self:end;"><span style="width:24px;height:24px;border-radius:7px;background:{{ r.color }};color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700;">{{ r.ai }}</span><span style="font-size:11.5px; font-weight:600; white-space:nowrap;">{{ r.actor }}</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .08s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:12px;">Compliance</div>
+                    <div style="display:flex; flex-direction:column; gap:11px;">
+                      <sc-for list="{{ audit.compliance }}" as="c" hint-placeholder-count="4">
+                        <div style="display:flex; align-items:center; gap:11px;">
+                          <div style="width:30px; height:30px; flex-shrink:0; border-radius:8px; background:var(--success-weak); color:var(--success); display:grid; place-items:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 6"/></svg></div>
+                          <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700;">{{ c.label }}</div><div style="font-size:11px; color:var(--faint);">{{ c.sub }}</div></div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:flex-start; gap:11px; padding:14px 16px; border-radius:16px; background:var(--surface-2); border:1px solid var(--border); animation:riseIn .5s ease both .14s;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.1" style="flex-shrink:0; margin-top:1px;"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z"/></svg>
+                    <div style="font-size:11.5px; color:var(--muted); line-height:1.5;">Immutable &amp; tamper-evident via append-only triggers on <span style="font-family:'JetBrains Mono',monospace; color:var(--text);">audit_log</span>.</div>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== ADMIN · INTEGRATIONS & WEBHOOKS ===== -->
+            <sc-if value="{{ isIntegrations }}" hint-placeholder-val="">
+              <div style="display:flex; flex-direction:column; gap:14px;">
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
+                  <sc-for list="{{ integ.services }}" as="s" hint-placeholder-count="6">
+                    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:15px; box-shadow:var(--shadow); animation:popIn .5s ease both;">
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        <div style="width:36px; height:36px; border-radius:10px; background:var(--surface-2); display:grid; place-items:center; color:var(--primary);">{{ s.iconEl }}</div>
+                        <div style="min-width:0; flex:1;"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ s.name }}</div><div style="font-size:11px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ s.sub }}</div></div>
+                      </div>
+                      <div style="display:flex; align-items:center; margin-top:12px;">
+                        <span style="font-size:10.5px; font-weight:700; color:{{ s.stColor }}; background:{{ s.stBg }}; padding:4px 10px; border-radius:99px;">{{ s.status }}</span>
+                        <div style="margin-left:auto; width:36px; height:20px; border-radius:99px; background:{{ s.stColor }}; position:relative; opacity:.9;"><span style="position:absolute; top:2px; right:2px; width:16px; height:16px; border-radius:50%; background:#fff;"></span></div>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; animation:riseIn .5s ease both .1s;">
+                  <div style="display:flex; align-items:center; gap:8px; padding:13px 16px; border-bottom:1px solid var(--border);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.1"><path d="M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0z"/><path d="M12 16v6"/></svg><span style="font-size:13px; font-weight:800;">Webhooks</span><span style="margin-left:auto; font-size:10.5px; color:var(--faint); font-family:'JetBrains Mono',monospace;">OpenAPI 3.1</span></div>
+                  <sc-for list="{{ integ.webhooks }}" as="w" hint-placeholder-count="3">
+                    <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--border);">
+                      <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700; font-family:'JetBrains Mono',monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ w.url }}</div><div style="font-size:11px; color:var(--faint);">{{ w.events }}</div></div>
+                      <span style="font-size:10.5px; font-weight:700; color:{{ w.color }}; background:{{ w.bg }}; padding:4px 10px; border-radius:99px; font-family:'JetBrains Mono',monospace;">{{ w.last }}</span>
+                      <button style="width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== STUDENT · CALENDAR ===== -->
+            <sc-if value="{{ isCalendar }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; animation:riseIn .5s ease both;">
+                <span style="font-size:15px; font-weight:800;">{{ calendar.month }}</span>
+                <div style="display:flex; gap:4px; margin-left:6px;">
+                  <button style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+                </div>
+                <div style="flex:1;"></div>
+                <div style="display:flex; gap:4px; padding:3px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
+                  <span style="font-size:11.5px; font-weight:700; padding:5px 11px; border-radius:7px; background:var(--surface); color:var(--text); box-shadow:var(--shadow);">Week</span>
+                  <span style="font-size:11.5px; font-weight:600; padding:5px 11px; border-radius:7px; color:var(--muted);">Month</span>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:14px;">
+                <sc-for list="{{ calendar.days }}" as="dy" hint-placeholder-count="5">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 10px; box-shadow:var(--shadow); min-height:206px; animation:riseIn .5s ease both;">
+                    <div style="display:flex; align-items:center; gap:7px; margin-bottom:11px;">
+                      <span style="font-size:11px; font-weight:700; color:var(--faint); text-transform:uppercase;">{{ dy.day }}</span>
+                      <span style="{{ dy.dateStyle }}">{{ dy.date }}</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:7px;">
+                      <sc-for list="{{ dy.events }}" as="e" hint-placeholder-count="0">
+                        <div style="padding:8px 9px; border-radius:9px; background:color-mix(in srgb,{{ e.color }} 12%, transparent); border-left:3px solid {{ e.color }};">
+                          <div style="font-size:10px; font-weight:700; color:{{ e.color }}; font-family:'JetBrains Mono',monospace;">{{ e.time }}</div>
+                          <div style="font-size:11.5px; font-weight:700; margin-top:2px; line-height:1.25;">{{ e.title }}</div>
+                          <div style="font-size:10px; color:var(--faint); margin-top:1px;">{{ e.kind }}</div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .12s;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="font-size:13px; font-weight:800;">Upcoming</span></div>
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
+                  <sc-for list="{{ calendar.upcoming }}" as="u" hint-placeholder-count="3">
+                    <div style="display:flex; align-items:center; gap:11px; padding:11px; border-radius:12px; background:var(--surface-2);">
+                      <div style="width:6px; height:36px; border-radius:99px; background:{{ u.color }};"></div>
+                      <div style="min-width:0;"><div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ u.title }}</div><div style="font-size:11px; color:var(--faint);">{{ u.when }}</div></div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- ===== TEACHER · DISCUSSIONS ===== -->
+            <sc-if value="{{ isDiscussions }}" hint-placeholder-val="">
+              <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:16px;">
+                <div style="display:flex; flex-direction:column; gap:11px;">
+                  <sc-for list="{{ discussions.threads }}" as="t" hint-placeholder-count="4">
+                    <div style="background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:15px; box-shadow:var(--shadow); animation:riseIn .5s ease both;">
+                      <div style="display:flex; align-items:center; gap:10px; margin-bottom:9px;">
+                        <div style="width:32px; height:32px; flex-shrink:0; border-radius:9px; background:{{ t.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:12px;">{{ t.ai }}</div>
+                        <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700;">{{ t.author }}</div><div style="font-size:11px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ t.course }} · {{ t.time }}</div></div>
+                        <sc-if value="{{ t.unresolved }}" hint-placeholder-val=""><span style="font-size:10px; font-weight:700; color:var(--warn); background:var(--warn-weak); padding:3px 9px; border-radius:99px;">Needs reply</span></sc-if>
+                      </div>
+                      <div style="font-size:14px; font-weight:700; margin-bottom:4px;">{{ t.title }}</div>
+                      <div style="font-size:12.5px; color:var(--muted); line-height:1.45; margin-bottom:11px; text-wrap:pretty;">{{ t.excerpt }}</div>
+                      <div style="display:flex; align-items:center; gap:14px;">
+                        <span style="display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--muted);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>{{ t.replies }} replies</span>
+                        <button style="font-size:11.5px; font-weight:700; color:var(--primary); background:none; border:none; cursor:pointer; padding:0;">Reply</button>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .08s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:12px;">Overview</div>
+                    <div style="display:flex; flex-direction:column; gap:11px;">
+                      <sc-for list="{{ discussions.stats }}" as="s" hint-placeholder-count="3">
+                        <div style="display:flex; align-items:center; justify-content:space-between;"><span style="font-size:12.5px; color:var(--muted);">{{ s.label }}</span><span style="font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700;">{{ s.value }}</span></div>
+                      </sc-for>
+                    </div>
+                  </div>
+                  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow); animation:riseIn .5s ease both .14s;">
+                    <div style="font-size:13px; font-weight:800; margin-bottom:11px;">Filter by course</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:7px;">
+                      <sc-for list="{{ discussions.courses }}" as="c" hint-placeholder-count="4"><span style="font-size:11.5px; font-weight:600; color:var(--muted); padding:6px 11px; border-radius:99px; background:var(--surface-2); border:1px solid var(--border); font-family:'JetBrains Mono',monospace;">{{ c }}</span></sc-for>
+                    </div>
+                    <button style="margin-top:14px; width:100%; padding:11px; border-radius:11px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; cursor:pointer;">Post announcement</button>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <div style="position:absolute; left:0; right:0; bottom:0; height:46px; background:linear-gradient(180deg,transparent,var(--bg)); pointer-events:none;"></div>
+          </section>
+
+          <!-- ===== NOTIFICATIONS PANEL ===== -->
+          <sc-if value="{{ notifOpen }}" hint-placeholder-val="">
+            <div onClick="{{ toggleNotif }}" style="position:absolute; inset:0; background:rgba(6,8,15,.34); z-index:30; animation:fadeIn .25s ease both;"></div>
+            <div style="position:absolute; top:0; right:0; bottom:0; width:384px; max-width:88%; z-index:31; background:var(--surface); border-left:1px solid var(--border); box-shadow:-30px 0 60px -24px rgba(0,0,0,.4); display:flex; flex-direction:column; animation:slideL .34s cubic-bezier(.2,.7,.2,1) both;">
+              <div style="display:flex; align-items:center; gap:10px; padding:18px 18px 14px; border-bottom:1px solid var(--border);">
+                <span style="font-size:16px; font-weight:800;">Notifications</span>
+                <span style="font-size:11px; font-weight:700; color:var(--primary); background:var(--primary-weak); padding:3px 9px; border-radius:99px;">3 new</span>
+                <div style="flex:1;"></div>
+                <button style="font-size:12px; font-weight:700; color:var(--primary); background:none; border:none; cursor:pointer;">Mark all read</button>
+                <button onClick="{{ toggleNotif }}" style="width:32px; height:32px; border-radius:9px; border:1px solid var(--border); background:var(--surface); color:var(--muted); display:grid; place-items:center; cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+              </div>
+              <div style="flex:1; overflow:hidden; padding:8px 12px; display:flex; flex-direction:column; gap:4px;">
+                <sc-for list="{{ notifs }}" as="n" hint-placeholder-count="6">
+                  <div style="display:flex; gap:12px; padding:12px; border-radius:13px; background:{{ n.bg }}; animation:riseIn .4s ease both;">
+                    <div style="width:36px; height:36px; flex-shrink:0; border-radius:10px; display:grid; place-items:center; color:{{ n.color }}; background:color-mix(in srgb,{{ n.color }} 14%, transparent);">{{ n.iconEl }}</div>
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:13px; font-weight:700;">{{ n.title }}</span><span style="font-size:10.5px; color:var(--faint); margin-left:auto;">{{ n.time }}</span></div>
+                      <div style="font-size:12px; color:var(--muted); line-height:1.4; margin-top:2px;">{{ n.body }}</div>
+                      <span style="display:inline-block; margin-top:7px; font-size:9.5px; font-weight:600; color:var(--faint); font-family:'JetBrains Mono',monospace; padding:2px 7px; border-radius:6px; background:var(--surface-2);">{{ n.evt }}</span>
+                    </div>
+                    <sc-if value="{{ n.unread }}" hint-placeholder-val=""><span style="width:8px; height:8px; border-radius:50%; background:var(--primary); flex-shrink:0; margin-top:5px;"></span></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="padding:13px 16px; border-top:1px solid var(--border); display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Notification settings</div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHONE FRAME -->
+    <div style="flex:0 0 auto; align-self:center; animation:phoneIn 1s cubic-bezier(.2,.7,.2,1) both .15s;">
+      <div style="position:relative; width:308px; height:632px; border-radius:46px; padding:11px; background:linear-gradient(160deg,var(--bezel-edge),var(--bezel)); box-shadow:var(--frame-shadow), 0 0 0 1px color-mix(in srgb,var(--bezel-edge) 60%, transparent);">
+        <div key="{{ viewKey }}" style="position:relative; width:100%; height:100%; border-radius:36px; overflow:hidden; background:var(--bg); display:flex; flex-direction:column;">
+          <div style="position:absolute; top:0; left:0; right:0; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:13px 26px 6px; font-size:12px; font-weight:700; color:var(--text);">
+            <span>9:41</span>
+            <div style="position:absolute; left:50%; top:11px; transform:translateX(-50%); width:96px; height:26px; border-radius:99px; background:var(--bezel);"></div>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <svg width="16" height="11" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+              <svg width="22" height="11" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="20" height="10" rx="3" stroke="currentColor" stroke-opacity=".5"/><rect x="2.5" y="2.5" width="13" height="7" rx="1.5" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx="1" fill="currentColor" opacity=".5"/></svg>
+            </div>
+          </div>
+
+          <div style="flex:1; overflow:hidden; padding:46px 16px 78px; position:relative;">
+
+            <!-- STUDENT MOBILE -->
+            <sc-if value="{{ pSHome }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:11px; margin-bottom:16px; animation:riseIn .5s ease both;">
+                <div style="width:42px; height:42px; border-radius:13px; background:{{ me.color }}; color:#fff; display:grid; place-items:center; font-weight:700;">{{ me.initials }}</div>
+                <div style="line-height:1.2;"><div style="font-size:12px; color:var(--faint);">Welcome back</div><div style="font-size:16px; font-weight:800;">{{ me.first }}</div></div>
+                <button onClick="{{ toggleNotif }}" style="margin-left:auto; width:38px; height:38px; border-radius:11px; background:var(--surface); border:1px solid var(--border); display:grid; place-items:center; color:var(--muted); position:relative; cursor:pointer;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                  <span style="position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--danger);border:2px solid var(--surface);"></span>
+                </button>
+              </div>
+
+              <div style="position:relative; border-radius:20px; padding:18px; background:linear-gradient(135deg,var(--primary),var(--accent)); color:#fff; overflow:hidden; box-shadow:0 18px 36px -18px var(--ring); animation:popIn .55s ease both .05s; margin-bottom:14px;">
+                <div style="position:absolute; right:-26px; top:-26px; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.14);"></div>
+                <div style="position:relative; display:flex; align-items:center; gap:16px;">
+                  <svg width="66" height="66" viewBox="0 0 36 36" style="flex-shrink:0;">
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="3.4"/>
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="38" transform="rotate(-90 18 18)" style="animation:drawRing 1.1s ease both .3s; --circ:100; --off:38;"/>
+                    <text x="18" y="21.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="Space Grotesk">62%</text>
+                  </svg>
+                  <div style="min-width:0;">
+                    <div style="font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.85;">Continue</div>
+                    <div style="font-size:15px; font-weight:800; margin-top:3px; line-height:1.2;">{{ sContinue.course }}</div>
+                    <div style="font-size:11.5px; opacity:.9; margin-top:2px;">{{ sContinue.lesson }}</div>
+                  </div>
+                </div>
+                <button style="margin-top:14px; width:100%; padding:11px; border-radius:12px; border:none; background:#fff; color:var(--primary); font-weight:700; font-size:13.5px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Resume lesson
+                </button>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; animation:riseIn .5s ease both .12s;">
+                <span style="font-size:14px; font-weight:800;">Today</span>
+                <span style="font-size:11.5px; font-weight:600; color:var(--primary);">Tue, Mar 4</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:9px; margin-bottom:14px;">
+                <sc-for list="{{ sSchedule }}" as="e" hint-placeholder-count="2">
+                  <div style="display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:riseIn .45s ease both; {{ e.delay }}">
+                    <div style="text-align:center; min-width:42px;"><div style="font-size:13px; font-weight:800;">{{ e.time }}</div><div style="font-size:9.5px; color:var(--faint);">{{ e.ampm }}</div></div>
+                    <div style="width:4px; height:32px; border-radius:99px; background:{{ e.color }};"></div>
+                    <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ e.title }}</div><div style="font-size:11px; color:var(--faint);">{{ e.room }}</div></div>
+                    <sc-if value="{{ e.live }}" hint-placeholder-val=""><span style="font-size:9.5px; font-weight:800; color:var(--danger); background:var(--danger-weak); padding:3px 8px; border-radius:99px;">LIVE</span></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:12px; padding:14px; border-radius:16px; background:var(--warn-weak); border:1px solid color-mix(in srgb,var(--warn) 28%, transparent); animation:riseIn .5s ease both .2s;">
+                <div style="width:40px; height:40px; border-radius:12px; background:var(--warn); display:grid; place-items:center; color:#fff; flex-shrink:0;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </div>
+                <div style="min-width:0; flex:1;"><div style="font-size:13px; font-weight:800;">Quiz: Big-O Notation</div><div style="font-size:11px; color:var(--muted);">10 questions · due tonight</div></div>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>
+              </div>
+            </sc-if>
+
+            <!-- TEACHER MOBILE -->
+            <sc-if value="{{ pTHome }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:11px; margin-bottom:16px; animation:riseIn .5s ease both;">
+                <div style="line-height:1.15;"><div style="font-size:12px; color:var(--faint);">Grading queue</div><div style="font-size:19px; font-weight:800;">27 to grade</div></div>
+                <span style="margin-left:auto; font-size:11px; font-weight:800; color:var(--warn); background:var(--warn-weak); padding:5px 11px; border-radius:99px;">5 overdue</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <sc-for list="{{ tQueue }}" as="q" hint-placeholder-count="5">
+                  <div style="padding:13px; border-radius:15px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:riseIn .45s ease both; {{ q.delay }}">
+                    <div style="display:flex; align-items:center; gap:11px;">
+                      <div style="width:36px; height:36px; flex-shrink:0; border-radius:11px; background:{{ q.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:13px;">{{ q.initials }}</div>
+                      <div style="min-width:0; flex:1;"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ q.name }}</div><div style="font-size:11px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ q.assignment }}</div></div>
+                      <span style="font-size:10.5px; color:var(--faint);">{{ q.when }}</span>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:11px;">
+                      <button style="flex:1; padding:9px; border-radius:10px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:12.5px;">Grade now</button>
+                      <button style="padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:var(--surface-2); color:var(--muted); font-weight:700; font-size:12.5px;">Skip</button>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <!-- ADMIN MOBILE -->
+            <sc-if value="{{ pAHome }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:11px; margin-bottom:16px; animation:riseIn .5s ease both;">
+                <div style="line-height:1.15;"><div style="font-size:12px; color:var(--faint);">Platform status</div><div style="font-size:19px; font-weight:800;">System</div></div>
+                <span style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:var(--success); background:var(--success-weak); padding:5px 11px; border-radius:99px;"><span style="width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 1.6s infinite;"></span>Healthy</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+                <sc-for list="{{ aHealth }}" as="h" hint-placeholder-count="4">
+                  <div style="padding:13px; border-radius:15px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:popIn .45s ease both; {{ h.delay }}">
+                    <div style="display:flex; align-items:center; gap:7px; color:{{ h.color }};">{{ h.icon }}<span style="font-size:10.5px; font-weight:700; color:var(--muted);">{{ h.label }}</span></div>
+                    <div style="font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; margin-top:8px;">{{ h.value }}</div>
+                    <div style="font-size:10px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ h.sub }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="font-size:13px; font-weight:800; margin-bottom:9px;">Pending approvals</div>
+              <div style="display:flex; flex-direction:column; gap:9px;">
+                <sc-for list="{{ aApprovals }}" as="p" hint-placeholder-count="2">
+                  <div style="display:flex; align-items:center; gap:11px; padding:12px; border-radius:14px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:riseIn .45s ease both; {{ p.delay }}">
+                    <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; background:{{ p.color }}; color:#fff; display:grid; place-items:center; font-weight:700; font-size:12px;">{{ p.initials }}</div>
+                    <div style="min-width:0; flex:1;"><div style="font-size:12.5px; font-weight:700;">{{ p.name }}</div><div style="font-size:11px; color:var(--faint);">{{ p.detail }}</div></div>
+                    <button style="width:32px;height:32px;border-radius:9px;border:none;background:var(--success);color:#fff;display:grid;place-items:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 6"/></svg></button>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <!-- PLAYER MOBILE -->
+            <sc-if value="{{ pPlayer }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; animation:riseIn .5s ease both;">
+                <button style="width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:grid;place-items:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 6-6 6 6 6"/></svg></button>
+                <div style="min-width:0;"><div style="font-size:11px; color:var(--faint);">{{ player.course }}</div><div style="font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ player.lesson }}</div></div>
+              </div>
+              <div style="position:relative; border-radius:16px; overflow:hidden; aspect-ratio:16/10; background:linear-gradient(135deg,#1e1b4b,#0c4a6e); display:grid; place-items:center; animation:popIn .5s ease both; margin-bottom:12px;">
+                <button style="width:52px; height:52px; border-radius:50%; border:none; background:rgba(255,255,255,.94); color:var(--primary); display:grid; place-items:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+                <div style="position:absolute; left:0; right:0; bottom:0; padding:9px 12px; display:flex; align-items:center; gap:8px; color:#fff; background:linear-gradient(180deg,transparent,rgba(0,0,0,.5));"><span style="font-size:10px; font-family:'JetBrains Mono',monospace;">{{ player.elapsed }}</span><div style="flex:1; height:4px; border-radius:99px; background:rgba(255,255,255,.3); overflow:hidden;"><div style="height:100%; width:62%; background:#fff;"></div></div><span style="font-size:10px; font-family:'JetBrains Mono',monospace;">{{ player.duration }}</span></div>
+              </div>
+              <div style="font-size:13px; font-weight:800; margin-bottom:9px;">Up next</div>
+              <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:14px;">
+                <sc-for list="{{ player.items }}" as="it" hint-placeholder-count="5">
+                  <div style="display:flex; align-items:center; gap:10px; padding:10px; border-radius:11px; background:{{ it.bg }}; border:1px solid var(--border);">
+                    <span style="display:grid; place-items:center; color:{{ it.iconColor }};">{{ it.iconEl }}</span>
+                    <span style="flex:1; font-size:12px; font-weight:700; color:{{ it.tcol }}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ it.t }}</span>
+                    <span style="font-size:10px; color:var(--faint); font-family:'JetBrains Mono',monospace;">{{ it.dur }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <button style="width:100%; padding:13px; border-radius:13px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13.5px; display:flex; align-items:center; justify-content:center; gap:8px;">Mark complete &amp; continue<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></button>
+            </sc-if>
+
+            <!-- QUIZ MOBILE -->
+            <sc-if value="{{ pQuiz }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; animation:riseIn .5s ease both;">
+                <div style="min-width:0; flex:1;"><div style="font-size:11px; color:var(--faint);">{{ quiz.course }}</div><div style="font-size:15px; font-weight:800;">{{ quiz.title }}</div></div>
+                <span style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--warn); background:var(--warn-weak); padding:5px 10px; border-radius:99px; font-family:'JetBrains Mono',monospace;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ quiz.timer }}</span>
+              </div>
+              <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:8px;">Question {{ quiz.qNum }} of {{ quiz.qTotal }}</div>
+              <div style="height:5px; border-radius:99px; background:var(--inset); overflow:hidden; margin-bottom:16px;"><div style="height:100%; width:30%; background:var(--primary); border-radius:99px; transform-origin:left; animation:growX .8s ease both .2s;"></div></div>
+              <div style="font-size:15px; font-weight:700; line-height:1.45; margin-bottom:14px; text-wrap:pretty;">{{ quiz.question }}</div>
+              <div style="display:flex; flex-direction:column; gap:9px; margin-bottom:16px;">
+                <sc-for list="{{ quiz.options }}" as="o" hint-placeholder-count="4"><div style="{{ o.style }} animation:riseIn .4s ease both;"><span style="{{ o.kStyle }}">{{ o.k }}</span><span style="font-size:13px; font-weight:600;">{{ o.t }}</span></div></sc-for>
+              </div>
+              <div style="display:flex; gap:9px;">
+                <button style="padding:12px 16px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-weight:700; font-size:13px;">Previous</button>
+                <button style="flex:1; padding:12px; border-radius:12px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px;">Next question</button>
+              </div>
+            </sc-if>
+
+            <!-- NOTIFICATIONS MOBILE -->
+            <sc-if value="{{ pNotif }}" hint-placeholder-val="">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; animation:riseIn .5s ease both;">
+                <div style="min-width:0; flex:1;"><div style="font-size:11px; color:var(--faint);">Inbox</div><div style="font-size:18px; font-weight:800;">Notifications</div></div>
+                <span style="font-size:11px; font-weight:700; color:var(--primary); background:var(--primary-weak); padding:4px 10px; border-radius:99px;">3 new</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <sc-for list="{{ notifs }}" as="n" hint-placeholder-count="6">
+                  <div style="display:flex; gap:11px; padding:12px; border-radius:13px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--shadow); animation:riseIn .4s ease both;">
+                    <div style="width:34px; height:34px; flex-shrink:0; border-radius:10px; display:grid; place-items:center; color:{{ n.color }}; background:color-mix(in srgb,{{ n.color }} 14%, transparent);">{{ n.iconEl }}</div>
+                    <div style="min-width:0; flex:1;"><div style="display:flex; align-items:center; gap:6px;"><span style="font-size:12.5px; font-weight:700;">{{ n.title }}</span><span style="font-size:10px; color:var(--faint); margin-left:auto;">{{ n.time }}</span></div><div style="font-size:11.5px; color:var(--muted); line-height:1.4; margin-top:2px;">{{ n.body }}</div></div>
+                    <sc-if value="{{ n.unread }}" hint-placeholder-val=""><span style="width:7px; height:7px; border-radius:50%; background:var(--primary); flex-shrink:0; margin-top:5px;"></span></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+
+          <!-- bottom tab bar -->
+          <div style="position:absolute; bottom:0; left:0; right:0; z-index:15; display:flex; justify-content:space-around; align-items:center; padding:10px 14px 22px; background:color-mix(in srgb,var(--surface) 88%, transparent); backdrop-filter:blur(12px); border-top:1px solid var(--border);">
+            <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+              <div style="display:flex; flex-direction:column; align-items:center; gap:4px; color:{{ t.color }};">
+                {{ t.icon }}
+                <span style="font-size:9.5px; font-weight:700;">{{ t.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== CAPTION / HANDOFF STRIP ===== -->
+  <footer style="position:relative; z-index:4; max-width:1400px; margin:0 auto; padding:6px clamp(18px,4vw,48px) 30px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+    <div key="{{ viewKey }}" style="display:flex; align-items:center; gap:14px; animation:riseIn .5s ease both;">
+      <div style="width:42px; height:42px; border-radius:12px; background:var(--primary-weak); color:var(--primary); display:grid; place-items:center;">{{ caption.icon }}</div>
+      <div>
+        <div style="font-size:14.5px; font-weight:800; letter-spacing:-.01em;">{{ caption.title }}</div>
+        <div style="font-size:12.5px; color:var(--muted);">{{ caption.sub }}</div>
+      </div>
+    </div>
+    <div style="flex:1; min-width:20px;"></div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span style="font-size:11px; font-weight:700; color:var(--faint); text-transform:uppercase; letter-spacing:.1em; margin-right:2px;">Backend features</span>
+      <sc-for list="{{ caption.chips }}" as="c" hint-placeholder-count="5">
+        <span style="font-size:11.5px; font-weight:600; color:var(--muted); padding:6px 11px; border-radius:99px; background:var(--surface); border:1px solid var(--border); font-family:'JetBrains Mono',monospace;">{{ c }}</span>
+      </sc-for>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:980},&quot;defaultTheme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;},&quot;defaultRole&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;student&quot;,&quot;teacher&quot;,&quot;admin&quot;],&quot;default&quot;:&quot;student&quot;,&quot;tsType&quot;:&quot;'student'|'teacher'|'admin'&quot;},&quot;tenant&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;University of Northgate&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;userName&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Maya Chen&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    const role0 = (props && props.defaultRole) || 'student';
+    this.state = {
+      role: role0,
+      screen: role0 === 'teacher' ? 'grading' : role0 === 'admin' ? 'overview' : 'dashboard',
+      notifOpen: false,
+      theme: (props && props.defaultTheme) || 'light',
+      tick: 0,
+    };
+  }
+
+  homeScreen(r){ return r === 'teacher' ? 'grading' : r === 'admin' ? 'overview' : 'dashboard'; }
+  setRole(r){ this.setState({ role: r, screen: this.homeScreen(r), notifOpen:false, tick: this.state.tick + 1 }); }
+  setScreen(s){ this.setState({ screen: s, notifOpen:false, tick: this.state.tick + 1 }); }
+  toggleNotif(){ this.setState({ notifOpen: !this.state.notifOpen }); }
+  toggleTheme(){ this.setState({ theme: this.state.theme === 'light' ? 'dark' : 'light' }); }
+  replay(){ this.setState({ tick: this.state.tick + 1 }); }
+
+  ic(path, opts){
+    opts = opts || {};
+    return React.createElement('svg', {
+      width: opts.size || 16, height: opts.size || 16, viewBox: '0 0 24 24',
+      fill: opts.fill || 'none', stroke: opts.fill ? 'none' : 'currentColor',
+      strokeWidth: opts.sw || 2.1, strokeLinecap: 'round', strokeLinejoin: 'round'
+    }, path.map((d, i) => React.createElement('path', { key: i, d })));
+  }
+  circle(cx, cy, r){ return React.createElement('circle', { cx, cy, r }); }
+
+  navItem(icon, label, active, badge){
+    const base = 'display:flex; align-items:center; gap:11px; padding:9px 11px; border-radius:11px; cursor:pointer; color:var(--muted);';
+    const on = 'display:flex; align-items:center; gap:11px; padding:9px 11px; border-radius:11px; cursor:pointer; color:var(--primary); background:var(--primary-weak); font-weight:700;';
+    return { icon, label, active, badge, style: active ? on : base };
+  }
+
+  renderVals(){
+    const role = this.state.role;
+    const screen = this.state.screen;
+    const notifOpen = this.state.notifOpen;
+    const theme = this.state.theme;
+    const isStudent = role === 'student', isTeacher = role === 'teacher', isAdmin = role === 'admin';
+    const isDashboard = screen==='dashboard', isPlayer = screen==='player', isAssessment = screen==='assessment', isCertificates = screen==='certificates';
+    const isGrading = screen==='grading', isBuilder = screen==='builder', isAnalytics = screen==='analytics';
+    const isOverview = screen==='overview', isAccess = screen==='access', isAudit = screen==='audit', isIntegrations = screen==='integrations';
+    const isCalendar = screen==='calendar', isDiscussions = screen==='discussions';
+    const tenant = this.props.tenant || 'University of Northgate';
+    const userName = this.props.userName || 'Maya Chen';
+    const first = userName.split(' ')[0];
+    const initials = userName.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+
+    // icons (simple, functional)
+    const I = {
+      home: this.ic(['M3 11.5 12 4l9 7.5','M5 10v10h14V10']),
+      book: this.ic(['M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z','M19 3v18']),
+      cal:  this.ic(['M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z','M3 10h18M8 3v4M16 3v4']),
+      grade:this.ic(['M9 11l3 3L22 4','M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11']),
+      cert: this.ic(['M12 3 2 8l10 5 10-5z','M2 8v6a10 5 0 0 0 20 0V8']),
+      chat: this.ic(['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']),
+      users:this.ic(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2','M22 21v-2a4 4 0 0 0-3-3.87']).props ? this.ic(['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2','M23 21v-2a4 4 0 0 0-3-3.9','M16 3.1a4 4 0 0 1 0 7.8']) : null,
+      chart:this.ic(['M3 3v18h18','M7 14l3-4 3 3 4-6']),
+      shield:this.ic(['M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z']),
+      bldg: this.ic(['M3 21h18M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 21V9h3a1 1 0 0 1 1 1v11','M8 8h2M8 12h2M8 16h2']),
+      cog:  this.ic(['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.3-1.3L13.8 2h-3.6l-.4 2.4a7 7 0 0 0-2.3 1.3l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .9.1 1.3l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.3 1.3l.4 2.4h3.6l.4-2.4a7 7 0 0 0 2.3-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z']),
+      report:this.ic(['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6M9 13h6M9 17h4']),
+      flame:this.ic(['M12 2c1 4 4 5 4 9a4 4 0 1 1-8 0c0-2 1-3 1.5-4C10.5 9 11 6 12 2z']),
+      clock:[this.circle(12,12,9), React.createElement('path',{key:'p',d:'M12 7v5l3 2'})],
+      star: this.ic(['M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17.8 6.4 20l1.2-6.2L3 9.5l6.3-.8z']),
+      bolt: this.ic(['M13 2 4 14h7l-1 8 9-12h-7z']),
+      db:   this.ic(['M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z','M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6','M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3']),
+      search:this.ic(['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z','M20 20l-3-3']),
+      server:this.ic(['M4 4h16v6H4zM4 14h16v6H4z','M8 7h.01M8 17h.01']),
+      play: this.ic(['M8 5v14l11-7z'], {fill:'currentColor'}),
+      video:this.ic(['M2 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z','M17 10l5-3v10l-5-3']),
+      file: this.ic(['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6']),
+      lock: this.ic(['M5 11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z','M8 10V7a4 4 0 0 1 8 0v3']),
+      checkCircle:this.ic(['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z','M8 12l3 3 5-6']),
+      circleO:React.createElement('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2},React.createElement('circle',{cx:12,cy:12,r:8})),
+      plug: this.ic(['M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0z','M12 16v6']),
+      card: this.ic(['M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z','M2 10h20']),
+      mail: this.ic(['M3 5h18v14H3z','M3 6l9 7 9-7']),
+      alert:this.ic(['M12 9v4M12 17h.01','M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z']),
+      shieldCheck:this.ic(['M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z','M9 12l2 2 4-4']),
+      bell: this.ic(['M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9','M13.7 21a2 2 0 0 1-3.4 0']),
+      download:this.ic(['M12 3v12','M7 12l5 5 5-5','M5 21h14']),
+      share:this.ic(['M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8','M12 16V3','M8 7l4-4 4 4']),
+    };
+    const ico = (name, color, size) => React.createElement('span', { style: { color: color || 'currentColor', display:'inline-flex' } }, this.iconByName ? null : I[name]);
+
+    // role buttons
+    const baseBtn = 'display:flex; align-items:center; gap:7px; padding:9px 15px; border-radius:10px; border:none; background:transparent; color:var(--muted); font-weight:700; font-size:13px; font-family:inherit; cursor:pointer;';
+    const onBtn = 'display:flex; align-items:center; gap:7px; padding:9px 15px; border-radius:10px; border:none; background:var(--primary); color:var(--on-primary); font-weight:700; font-size:13px; font-family:inherit; cursor:pointer; box-shadow:0 8px 18px -8px var(--ring);';
+    const mk = (key, label, icon) => ({ key, label, icon, onClick: () => this.setRole(key), style: role === key ? onBtn : baseBtn });
+    const roleBtns = [
+      mk('student', 'Student', I.book),
+      mk('teacher', 'Teacher', I.grade),
+      mk('admin', 'Admin', I.shield),
+    ];
+
+    const knobStyle = `position:absolute; top:4px; left:4px; width:32px; height:32px; border-radius:50%; background:var(--primary); box-shadow:0 4px 10px -2px var(--ring); transform:translateX(${theme === 'dark' ? '34px' : '0'}); transition:transform .35s cubic-bezier(.2,.7,.2,1);`;
+
+    const d = i => `animation-delay:${0.04 * i + 0.04}s;`;
+
+    // ===== STUDENT =====
+    const sStats = [
+      { label:'Streak', value:'12d', sub:'Personal best', color:'var(--warn)', icon:I.flame, delay:d(0) },
+      { label:'This week', value:'8.5h', sub:'+1.2h vs last', color:'var(--accent)', icon:I.clock, delay:d(1) },
+      { label:'Avg grade', value:'A−', sub:'Top 15% of class', color:'var(--success)', icon:I.star, delay:d(2) },
+      { label:'Credits', value:'46', sub:'of 120 required', color:'var(--primary)', icon:I.cert, delay:d(3) },
+    ];
+    const sContinue = { course:'Data Structures & Algorithms', module:'Module 4 · Trees', lesson:'AVL Trees & Balancing', progress:62 };
+    const sCourses = [
+      { code:'CS-201', title:'Data Structures', prof:'Dr. Alan Reeve', progress:62, color:'#4f46e5', icon:I.book, delay:d(0) },
+      { code:'MATH-210', title:'Linear Algebra', prof:'Dr. Priya Nair', progress:48, color:'#0ea5e9', icon:I.chart, delay:d(1) },
+      { code:'CS-150', title:'Web Systems', prof:'Prof. Liu Wen', progress:81, color:'#16a34a', icon:I.bolt, delay:d(2) },
+      { code:'PHYS-101', title:'Mechanics', prof:'Dr. Omar Haddad', progress:34, color:'#d97706', icon:I.star, delay:d(3) },
+    ];
+    const sDeadlines = [
+      { title:'Quiz: Big-O Notation', course:'CS-201 · Algorithms', due:'Tonight', color:'var(--danger)' },
+      { title:'Problem Set 6', course:'MATH-210 · Linear Algebra', due:'2 days', color:'var(--warn)' },
+      { title:'Lab Report 3', course:'PHYS-101 · Mechanics', due:'5 days', color:'var(--accent)' },
+    ];
+    const sAnnounce = { initials:'AR', from:'Dr. Alan Reeve', time:'2h ago', text:'Reminder: tomorrow’s lecture covers red-black trees. Review §4.3 beforehand — it’s on the midterm.' };
+    const sSchedule = [
+      { time:'10', ampm:'AM', title:'Algorithms Lecture', room:'Hall B · Room 204', color:'#4f46e5', live:true, delay:d(0) },
+      { time:'2', ampm:'PM', title:'Linear Algebra Lab', room:'Science Building · L3', color:'#0ea5e9', live:false, delay:d(1) },
+    ];
+
+    // ===== TEACHER =====
+    const tStats = [
+      { label:'Students', value:'184', sub:'Across 4 classes', color:'var(--primary)', icon:I.users, delay:d(0) },
+      { label:'To grade', value:'27', sub:'5 overdue', color:'var(--warn)', icon:I.grade, delay:d(1) },
+      { label:'Avg completion', value:'78%', sub:'+6% this week', color:'var(--success)', icon:I.chart, delay:d(2) },
+      { label:'Discussions', value:'12', sub:'3 need a reply', color:'var(--accent)', icon:I.chat, delay:d(3) },
+    ];
+    const tQueue = [
+      { initials:'JL', name:'James Lin', assignment:'Essay: Recursion', course:'CS-201', when:'2h ago', color:'#4f46e5', delay:d(0) },
+      { initials:'SP', name:'Sofia Pérez', assignment:'Problem Set 6', course:'MATH-210', when:'4h ago', color:'#0ea5e9', delay:d(1) },
+      { initials:'DK', name:'Derek Khan', assignment:'Lab Report 3', course:'PHYS-101', when:'Yesterday', color:'#16a34a', delay:d(2) },
+      { initials:'MA', name:'Mira Adeyemi', assignment:'Quiz Review', course:'CS-150', when:'Yesterday', color:'#d97706', delay:d(3) },
+      { initials:'TN', name:'Tomas Novak', assignment:'Essay: Recursion', course:'CS-201', when:'2 days', color:'#db2777', delay:d(4) },
+    ];
+    const tCourses = [
+      { name:'CS-201 Data Structures', completion:78, color:'#4f46e5' },
+      { name:'MATH-210 Linear Algebra', completion:64, color:'#0ea5e9' },
+      { name:'CS-150 Web Systems', completion:91, color:'#16a34a' },
+      { name:'PHYS-101 Mechanics', completion:52, color:'#d97706' },
+    ];
+    const tRisk = [
+      { initials:'RB', name:'Ravi Banerjee', reason:'Missed 3 deadlines', score:'42%', color:'#db2777' },
+      { initials:'EC', name:'Elena Costa', reason:'Low quiz scores', score:'51%', color:'#d97706' },
+      { initials:'YK', name:'Yuki Tan', reason:'No login in 9 days', score:'38%', color:'#e11d48' },
+    ];
+
+    // ===== ADMIN =====
+    const aKpis = [
+      { label:'Active users', value:'14.2k', delta:'8.4%', color:'var(--success)', arrow:'▲', delay:d(0) },
+      { label:'Enrollments', value:'38.7k', delta:'18%', color:'var(--success)', arrow:'▲', delay:d(1) },
+      { label:'Courses', value:'612', delta:'24 new', color:'var(--success)', arrow:'▲', delay:d(2) },
+      { label:'Departments', value:'9', delta:'stable', color:'var(--muted)', arrow:'•', delay:d(3) },
+    ];
+    // sparkline path from values
+    const tv = [22, 30, 28, 44, 52, 68];
+    const W = 320, H = 110, pad = 6;
+    const max = 74, min = 16;
+    const pts = tv.map((v, i) => {
+      const x = pad + (i * (W - pad * 2)) / (tv.length - 1);
+      const y = H - pad - ((v - min) / (max - min)) * (H - pad * 2);
+      return [x, y];
+    });
+    const aLine = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const aArea = aLine + ` L${(W - pad).toFixed(1)} ${H - pad} L${pad} ${H - pad} Z`;
+    const aHealth = [
+      { label:'Background jobs', value:'1,284', sub:'queue: 12 · 0 failed', color:'var(--primary)', icon:I.server, delay:d(0) },
+      { label:'Cache hit rate', value:'96.4%', sub:'redis · p99 4ms', color:'var(--success)', icon:I.bolt, delay:d(1) },
+      { label:'Search index', value:'Synced', sub:'612 docs · 40ms', color:'var(--accent)', icon:I.search, delay:d(2) },
+      { label:'API latency', value:'82ms', sub:'p95 · 99.98% up', color:'var(--success)', icon:I.db, delay:d(3) },
+    ];
+    const aApprovals = [
+      { initials:'NF', name:'New faculty: D. Wallace', detail:'Teacher role · Physics dept', color:'#4f46e5', delay:d(0) },
+      { initials:'BC', name:'Bulk enroll: CS-201', detail:'48 students · Fall 2025', color:'#0ea5e9', delay:d(1) },
+    ];
+
+    // ===== nav + per-screen config =====
+    const navBase = 'display:flex; align-items:center; gap:11px; padding:9px 11px; border-radius:11px; cursor:pointer; color:var(--muted);';
+    const navOn = 'display:flex; align-items:center; gap:11px; padding:9px 11px; border-radius:11px; cursor:pointer; color:var(--primary); background:var(--primary-weak); font-weight:700;';
+    const navScreen = (key,label,icon,badge) => ({ key,label,icon,badge, active:screen===key, onClick:()=>this.setScreen(key), style: screen===key?navOn:navBase });
+    const navAction = (label,icon,badge,active,onClick) => ({ label,icon,badge,active,onClick, style: active?navOn:navBase });
+
+    let nav, navHeader, me, tabs;
+    if (isStudent){
+      navHeader='Learn';
+      nav=[ navScreen('dashboard','Dashboard',I.home), navScreen('player','My Courses',I.book), navScreen('assessment','Assessments',I.grade), navScreen('calendar','Calendar',I.cal), navScreen('certificates','Certificates',I.cert), navAction('Messages',I.chat,'3',notifOpen,()=>this.toggleNotif()) ];
+      me={ name:userName, sub:'Computer Science · Y2', initials, first, color:'#4f46e5' };
+      tabs=[ {icon:I.home,label:'Home',color:'var(--primary)'},{icon:I.book,label:'Courses',color:'var(--faint)'},{icon:I.cal,label:'Schedule',color:'var(--faint)'},{icon:I.chat,label:'Inbox',color:'var(--faint)'} ];
+    } else if (isTeacher){
+      navHeader='Teach';
+      nav=[ navScreen('grading','Grading',I.grade,'27'), navScreen('builder','Course builder',I.book), navScreen('analytics','Analytics',I.chart), navScreen('discussions','Discussions',I.chat,'3'), navAction('Notifications',I.bell,'4',notifOpen,()=>this.toggleNotif()) ];
+      me={ name:'Dr. Alan Reeve', sub:'Computer Science Dept', initials:'AR', first:'Alan', color:'#0ea5e9' };
+      tabs=[ {icon:I.grade,label:'Grade',color:'var(--primary)'},{icon:I.book,label:'Build',color:'var(--faint)'},{icon:I.chart,label:'Stats',color:'var(--faint)'},{icon:I.chat,label:'Inbox',color:'var(--faint)'} ];
+    } else {
+      navHeader='Administer';
+      nav=[ navScreen('overview','Overview',I.home), navScreen('access','Access & roles',I.users), navScreen('audit','Audit log',I.shield), navScreen('integrations','Integrations',I.plug), navAction('Notifications',I.bell,'2',notifOpen,()=>this.toggleNotif()) ];
+      me={ name:'Sarah Okonkwo', sub:'Platform Administrator', initials:'SO', first:'Sarah', color:'#7c3aed' };
+      tabs=[ {icon:I.home,label:'Overview',color:'var(--primary)'},{icon:I.users,label:'Users',color:'var(--faint)'},{icon:I.server,label:'System',color:'var(--faint)'},{icon:I.report,label:'Reports',color:'var(--faint)'} ];
+    }
+
+    const screenCfg = {
+      dashboard:   { eyebrow:'Spring 2025 · Week 8', title:'Good morning, '+first, search:'Search courses…', cta:'Browse catalog', url:'/dashboard' },
+      player:      { eyebrow:'CS-201 · Module 4 · Trees', title:'AVL Trees & Balancing', search:'Search lessons…', cta:'Course outline', url:'/learn/cs-201/avl' },
+      assessment:  { eyebrow:'CS-201 · Timed assessment', title:'Quiz: Big-O Notation', search:'Review flagged', cta:'Save & exit', url:'/assess/big-o' },
+      certificates:{ eyebrow:'Achievements', title:'My certificates', search:'Search credentials…', cta:'Share profile', url:'/certificates' },
+      grading:     { eyebrow:'Teaching · Fall 2025', title:'Grading & classes', search:'Search students…', cta:'New course', url:'/teach/grading' },
+      builder:     { eyebrow:'Course authoring', title:'Course builder', search:'Search content…', cta:'Preview', url:'/teach/cs-201/build' },
+      analytics:   { eyebrow:'Insights', title:'Class analytics', search:'Filter cohort…', cta:'Export CSV', url:'/teach/analytics' },
+      overview:    { eyebrow:tenant, title:'Organization overview', search:'Search users…', cta:'Invite users', url:'/admin/overview' },
+      access:      { eyebrow:'Access control', title:'Roles & permissions', search:'Search users…', cta:'Invite users', url:'/admin/access' },
+      audit:       { eyebrow:'Compliance', title:'Audit log', search:'Search events…', cta:'Export log', url:'/admin/audit' },
+      integrations:{ eyebrow:'Connections', title:'Integrations & webhooks', search:'Search services…', cta:'Add webhook', url:'/admin/integrations' },
+      calendar:    { eyebrow:'Spring 2025 · Week 8', title:'Calendar', search:'Search events…', cta:'New event', url:'/calendar' },
+      discussions: { eyebrow:'Community', title:'Discussions', search:'Search threads…', cta:'New post', url:'/teach/discussions' },
+    };
+    const head = screenCfg[screen] || screenCfg.dashboard;
+    const url = head.url;
+
+    const capCfg = {
+      dashboard:   { icon:I.home,  title:'Student · Dashboard', sub:'Personalized home, progress & deadlines', chips:['enrollment','progress','notifications','scheduling'] },
+      player:      { icon:I.play,  title:'Student · Course player', sub:'Lesson delivery, media & completion', chips:['lessons','progress','object-storage','cdn','RecordLessonCompletion'] },
+      assessment:  { icon:I.grade, title:'Student · Assessment', sub:'Timed quiz, autosave & submission', chips:['assessments','quizzes','SubmitAssessment','validation'] },
+      certificates:{ icon:I.cert,  title:'Student · Certificates', sub:'Verifiable completion credentials', chips:['certificates','IssueCertificate','completion-criteria','DigiLocker'] },
+      grading:     { icon:I.grade, title:'Teacher · Grading', sub:'Submissions, rubrics & class health', chips:['submissions','grading','GradeSubmission','fan-out'] },
+      builder:     { icon:I.book,  title:'Teacher · Course builder', sub:'Authoring, publishing & content rules', chips:['course-management','PublishCourse','invariants','scheduling'] },
+      analytics:   { icon:I.chart, title:'Teacher · Analytics', sub:'Cohort performance & reporting', chips:['reporting','analytics','read-replicas','aggregation'] },
+      overview:    { icon:I.shield,title:'Admin · Overview', sub:'Multi-tenant KPIs & system health', chips:['multi-tenant','reporting','background-jobs','caching','search'] },
+      access:      { icon:I.users, title:'Admin · Access & roles', sub:'RBAC, enrollment & provisioning', chips:['access-control','RBAC','EnrollUser','guards'] },
+      audit:       { icon:I.shield,title:'Admin · Audit & compliance', sub:'Append-only logging & compliance', chips:['audit-log','append-only','consent','DigiLocker','CRS'] },
+      integrations:{ icon:I.plug,  title:'Admin · Integrations', sub:'Third-party services & webhooks', chips:['integrations','webhooks','OpenAPI','Sentry','OpenTelemetry','billing'] },
+      calendar:    { icon:I.cal,  title:'Student · Calendar', sub:'Scheduling, deadlines & reminders', chips:['schedules','@nestjs/schedule','reminders','notifications'] },
+      discussions: { icon:I.chat, title:'Teacher · Discussions', sub:'Threaded Q&A and announcements', chips:['discussions','threads','notifications','fan-out'] },
+    };
+    const caption = capCfg[screen] || capCfg.dashboard;
+
+    // ===== Student · Course player =====
+    const player = {
+      course:'CS-201 · Data Structures', module:'Module 4 · Trees · 62% complete',
+      lesson:'AVL Trees & Balancing', duration:'14:20', elapsed:'05:12', pct:62,
+      desc:'Self-balancing search trees keep insert, delete and lookup at O(log n) by restoring a height-balance invariant after every update. We derive the four rotation cases — LL, RR, LR and RL — then trace a worked re-balance step by step.',
+      tabs:[{t:'Overview',on:true},{t:'Transcript',on:false},{t:'Resources',on:false},{t:'Q&A',on:false}],
+      items:[
+        { t:'Binary Search Trees', dur:'11:02', state:'done' },
+        { t:'Tree Traversals', dur:'09:40', state:'done' },
+        { t:'AVL Trees & Balancing', dur:'14:20', state:'current' },
+        { t:'Red-Black Trees', dur:'16:05', state:'next' },
+        { t:'Quiz: Tree Properties', dur:'10 Q', state:'locked' },
+      ],
+    };
+    player.tabs.forEach(tb=> tb.style = tb.on ? 'padding:8px 14px;border-radius:9px;border:none;background:var(--primary-weak);color:var(--primary);font-weight:700;font-size:12.5px;cursor:pointer;' : 'padding:8px 14px;border-radius:9px;border:none;background:transparent;color:var(--muted);font-weight:600;font-size:12.5px;cursor:pointer;');
+    player.items.forEach(it=>{
+      it.bg = it.state==='current'?'var(--primary-weak)':'transparent';
+      it.tcol = it.state==='current'?'var(--primary)':(it.state==='locked'?'var(--faint)':'var(--text)');
+      it.iconEl = it.state==='done'?I.checkCircle : it.state==='current'?I.play : it.state==='locked'?I.lock : I.circleO;
+      it.iconColor = it.state==='done'?'var(--success)' : it.state==='current'?'var(--primary)' : it.state==='locked'?'var(--faint)' : 'var(--muted)';
+    });
+
+    // ===== Student · Assessment =====
+    const optBase='display:flex; align-items:center; gap:13px; padding:13px 14px; border-radius:13px; border:1.5px solid var(--border); background:var(--surface); cursor:pointer;';
+    const optSel='display:flex; align-items:center; gap:13px; padding:13px 14px; border-radius:13px; border:1.5px solid var(--primary); background:var(--primary-weak); cursor:pointer;';
+    const kBase='width:28px;height:28px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--surface-2);color:var(--muted);';
+    const kSel='width:28px;height:28px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--primary);color:var(--on-primary);';
+    const quiz = {
+      title:'Quiz: Big-O Notation', course:'CS-201 · Algorithms', timer:'12:43', qNum:3, qTotal:10,
+      question:'What is the worst-case time complexity of searching for a key in a balanced binary search tree containing n nodes?',
+      options:[
+        { k:'A', t:'O(1) — constant time', sel:false },
+        { k:'B', t:'O(log n) — logarithmic time', sel:true },
+        { k:'C', t:'O(n) — linear time', sel:false },
+        { k:'D', t:'O(n log n) — linearithmic time', sel:false },
+      ],
+      nav:[ {n:1,s:'done'},{n:2,s:'done'},{n:3,s:'current'},{n:4,s:'todo'},{n:5,s:'todo'},{n:6,s:'todo'},{n:7,s:'flag'},{n:8,s:'todo'},{n:9,s:'todo'},{n:10,s:'todo'} ],
+    };
+    quiz.options.forEach(o=>{ o.style=o.sel?optSel:optBase; o.kStyle=o.sel?kSel:kBase; });
+    const qdot=(bg,col,bd)=>`width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;background:${bg};color:${col};border:1.5px solid ${bd};`;
+    quiz.nav.forEach(c=>{ c.style = c.s==='done'?qdot('var(--primary)','var(--on-primary)','var(--primary)') : c.s==='current'?qdot('var(--primary-weak)','var(--primary)','var(--primary)') : c.s==='flag'?qdot('var(--warn-weak)','var(--warn)','var(--warn)') : qdot('var(--surface-2)','var(--faint)','var(--border)'); });
+
+    // ===== Student · Certificates =====
+    const certs = {
+      featured:{ course:'Web Systems', code:'CS-150', recipient:userName, date:'Feb 28, 2025', credId:'LMN-CS150-7F3A9C', grade:'A' },
+      earned:[
+        { course:'Intro to Programming', code:'CS-101', date:'Dec 2024', color:'#4f46e5' },
+        { course:'Discrete Mathematics', code:'MATH-120', date:'Dec 2024', color:'#0ea5e9' },
+        { course:'Web Systems', code:'CS-150', date:'Feb 2025', color:'#16a34a' },
+      ],
+      progress:[
+        { course:'Data Structures', code:'CS-201', pct:62 },
+        { course:'Linear Algebra', code:'MATH-210', pct:48 },
+      ],
+    };
+
+    // ===== Teacher · Course builder =====
+    const stC = { Published:'var(--success)', Draft:'var(--warn)', Missing:'var(--danger)' };
+    const stW = { Published:'var(--success-weak)', Draft:'var(--warn-weak)', Missing:'var(--danger-weak)' };
+    const builder = {
+      course:'CS-201 · Data Structures', status:'Draft', version:'v3 · draft',
+      warning:'1 required item missing — add an assessment to “Module 4 · Trees” before this course can be published.',
+      modules:[
+        { name:'Module 1 · Foundations', count:'4 lessons', published:true, items:[] },
+        { name:'Module 2 · Linear Structures', count:'5 lessons', published:true, items:[] },
+        { name:'Module 4 · Trees', count:'4 items', published:false, items:[
+          { t:'AVL Trees & Balancing', type:'Video · 14:20', state:'Published', ik:'video' },
+          { t:'Red-Black Trees', type:'Video · 16:05', state:'Published', ik:'video' },
+          { t:'Tree Rotations — Reading', type:'Reading · 8 min', state:'Draft', ik:'file' },
+          { t:'Assessment (required)', type:'Quiz · not added', state:'Missing', ik:'alert' },
+        ]},
+      ],
+      settings:[
+        { l:'Lesson title', v:'AVL Trees & Balancing' },
+        { l:'Type', v:'Video lesson' },
+        { l:'Duration', v:'14:20' },
+        { l:'Release', v:'On module start' },
+        { l:'Prerequisite', v:'Tree Traversals' },
+      ],
+    };
+    builder.modules.forEach(m=>{ m.pubLabel=m.published?'Published':'Draft'; m.pubColor=m.published?'var(--success)':'var(--warn)'; m.pubBg=m.published?'var(--success-weak)':'var(--warn-weak)';
+      (m.items||[]).forEach(it=>{ it.stColor=stC[it.state]; it.stBg=stW[it.state]; it.iconEl = it.ik==='video'?I.video : it.ik==='file'?I.file : it.ik==='alert'?I.alert : I.book; it.iconColor = it.state==='Missing'?'var(--danger)':'var(--muted)'; }); });
+
+    // ===== Teacher · Analytics =====
+    const tan = {
+      kpis:[ {label:'Avg score',value:'82%',color:'var(--primary)'},{label:'Completion',value:'78%',color:'var(--success)'},{label:'On-time',value:'91%',color:'var(--accent)'},{label:'Active',value:'168',color:'var(--warn)'} ],
+      dist:[ {b:'<50',v:8},{b:'50',v:14},{b:'60',v:22},{b:'70',v:38},{b:'80',v:46},{b:'90+',v:28} ],
+      assignments:[
+        { name:'Essay: Recursion', subs:'42/46', avg:'84%', median:'86%' },
+        { name:'Problem Set 6', subs:'39/46', avg:'76%', median:'79%' },
+        { name:'Quiz: Big-O', subs:'45/46', avg:'88%', median:'90%' },
+        { name:'Lab Report 3', subs:'40/46', avg:'81%', median:'83%' },
+      ],
+    };
+    tan.dist.forEach(x=> x.h = Math.round(x.v/50*100));
+
+    // ===== Admin · Access & roles =====
+    const roleC = { Student:'var(--primary)', Teacher:'var(--accent)', Admin:'#7c3aed' };
+    const access = {
+      requests:[
+        { initials:'DW', name:'Dr. D. Wallace', detail:'Requesting Teacher · Physics', color:'#4f46e5' },
+        { initials:'BC', name:'Bulk enrollment', detail:'48 students → CS-201', color:'#0ea5e9' },
+      ],
+      users:[
+        { initials:'MC', name:'Maya Chen', email:'maya.chen@northgate.edu', role:'Student', dept:'Computer Science', status:'Active', color:'#4f46e5' },
+        { initials:'AR', name:'Alan Reeve', email:'a.reeve@northgate.edu', role:'Teacher', dept:'Computer Science', status:'Active', color:'#0ea5e9' },
+        { initials:'PN', name:'Priya Nair', email:'p.nair@northgate.edu', role:'Teacher', dept:'Mathematics', status:'Active', color:'#16a34a' },
+        { initials:'SO', name:'Sarah Okonkwo', email:'s.okonkwo@northgate.edu', role:'Admin', dept:'Administration', status:'Active', color:'#7c3aed' },
+        { initials:'JL', name:'James Lin', email:'j.lin@northgate.edu', role:'Student', dept:'Computer Science', status:'Invited', color:'#d97706' },
+      ],
+      caps:['View','Author','Grade','Manage users','Billing'],
+      matrix:[
+        { r:'Student', v:[true,false,false,false,false] },
+        { r:'Teacher', v:[true,true,true,false,false] },
+        { r:'Admin', v:[true,true,true,true,true] },
+      ],
+    };
+    access.users.forEach(u=>{ const c=roleC[u.role]||'var(--muted)'; u.roleStyle=`font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;color:${c};background:color-mix(in srgb,${c} 14%, transparent);`; u.stOk=u.status==='Active'; u.stColor=u.stOk?'var(--success)':'var(--warn)'; });
+    access.matrix.forEach(row=> row.cells = access.caps.map((cap,i)=>{ const on=row.v[i]; return { cap, on, bg: on?'var(--success-weak)':'var(--surface-2)', col: on?'var(--success)':'var(--faint)', mark: on?'✓':'·' }; }));
+
+    // ===== Admin · Audit log =====
+    const acC = { GRANT:'var(--primary)', PUBLISH:'var(--accent)', ISSUE:'var(--success)', SUBMIT:'#6366f1', UPDATE:'var(--warn)', DELETE:'var(--danger)' };
+    const audit = {
+      rows:[
+        { ts:'14:32:07', actor:'Sarah Okonkwo', ai:'SO', color:'#7c3aed', ac:'GRANT', resource:'role:teacher → D. Wallace', ip:'10.2.4.11' },
+        { ts:'14:18:44', actor:'Alan Reeve', ai:'AR', color:'#0ea5e9', ac:'PUBLISH', resource:'course:CS-201 / lesson:avl', ip:'10.2.7.3' },
+        { ts:'13:59:02', actor:'system', ai:'SY', color:'#16a34a', ac:'ISSUE', resource:'certificate:CS-150 / maya.chen', ip:'worker-3' },
+        { ts:'13:41:20', actor:'Maya Chen', ai:'MC', color:'#4f46e5', ac:'SUBMIT', resource:'submission:quiz / big-o', ip:'10.2.9.51' },
+        { ts:'13:22:10', actor:'Sarah Okonkwo', ai:'SO', color:'#7c3aed', ac:'UPDATE', resource:'tenant:northgate / settings', ip:'10.2.4.11' },
+        { ts:'12:58:33', actor:'system', ai:'SY', color:'#64748b', ac:'DELETE', resource:'session:expired × 214', ip:'worker-1' },
+      ],
+      compliance:[
+        { label:'DigiLocker', sub:'Verified · 1,204 records' },
+        { label:'CRS reporting', sub:'Synced · last 02:00' },
+        { label:'Consent records', sub:'Append-only · 8,910' },
+        { label:'Data retention', sub:'Policy · 7 years' },
+      ],
+    };
+    audit.rows.forEach(r=> r.acColor = acC[r.ac] || 'var(--muted)');
+
+    // ===== Admin · Integrations & webhooks =====
+    const integ = {
+      services:[
+        { name:'SSO / SAML', sub:'Okta · 14.2k users', status:'Connected', ik:'shieldCheck', ok:true },
+        { name:'Payments & Billing', sub:'Stripe · INR', status:'Connected', ik:'card', ok:true },
+        { name:'Object Storage + CDN', sub:'S3 · CloudFront', status:'Connected', ik:'db', ok:true },
+        { name:'Search service', sub:'OpenSearch · 612 docs', status:'Connected', ik:'search', ok:true },
+        { name:'Email / SMTP', sub:'Postmark', status:'Connected', ik:'mail', ok:true },
+        { name:'Sentry + OpenTelemetry', sub:'Traces · errors', status:'Action needed', ik:'alert', ok:false },
+      ],
+      webhooks:[
+        { url:'POST  /hooks/enrollment', events:'LearnerEnrolled', last:'200 · 2m ago', ok:true },
+        { url:'POST  /hooks/grading', events:'GradeCalculated', last:'200 · 6m ago', ok:true },
+        { url:'POST  /hooks/digilocker', events:'CertificateIssued', last:'Failed · retrying', ok:false },
+      ],
+    };
+    integ.services.forEach(s=>{ s.iconEl = I[s.ik]||I.plug; s.stColor=s.ok?'var(--success)':'var(--warn)'; s.stBg=s.ok?'var(--success-weak)':'var(--warn-weak)'; });
+    integ.webhooks.forEach(w=>{ w.color=w.ok?'var(--success)':'var(--danger)'; w.bg=w.ok?'var(--success-weak)':'var(--danger-weak)'; });
+
+    // ===== Notifications =====
+    const notifs = [
+      { ik:'grade', color:'var(--success)', title:'Grade posted', body:'Your CS-201 essay “Recursion” was graded A−.', time:'8m', unread:true, evt:'GradeCalculated' },
+      { ik:'cert', color:'var(--primary)', title:'Certificate issued', body:'Your Web Systems (CS-150) certificate is ready.', time:'1h', unread:true, evt:'CertificateIssued' },
+      { ik:'clock', color:'var(--warn)', title:'Deadline reminder', body:'Quiz: Big-O Notation is due in 3 hours.', time:'2h', unread:true, evt:'ScheduledReminder' },
+      { ik:'book', color:'var(--accent)', title:'Enrolled', body:'You were enrolled in MATH-210 Linear Algebra.', time:'1d', unread:false, evt:'LearnerEnrolled' },
+      { ik:'chat', color:'#6366f1', title:'New reply', body:'Dr. Reeve replied in the “Trees” discussion.', time:'1d', unread:false, evt:'NotificationQueued' },
+      { ik:'server', color:'var(--muted)', title:'Maintenance', body:'Scheduled maintenance Sat 02:00–02:30 IST.', time:'2d', unread:false, evt:'System' },
+    ];
+    notifs.forEach(n=>{ n.iconEl=I[n.ik]||I.bell; n.bg=n.unread?'color-mix(in srgb,var(--primary) 7%, var(--surface))':'transparent'; });
+
+    // ===== Student · Calendar =====
+    const calendar = {
+      month:'March 2025',
+      days:[
+        { day:'Mon', date:'3', today:true, events:[ {title:'Algorithms Lecture', time:'10:00', color:'#4f46e5', kind:'Lecture'}, {title:'Linear Algebra Lab', time:'14:00', color:'#0ea5e9', kind:'Lab'} ] },
+        { day:'Tue', date:'4', today:false, events:[ {title:'Quiz: Big-O Notation', time:'20:00', color:'#d97706', kind:'Due tonight'} ] },
+        { day:'Wed', date:'5', today:false, events:[ {title:'Web Systems', time:'11:00', color:'#16a34a', kind:'Lecture'}, {title:'Office Hours', time:'15:00', color:'#6366f1', kind:'Meeting'} ] },
+        { day:'Thu', date:'6', today:false, events:[ {title:'Mechanics', time:'09:00', color:'#d97706', kind:'Lecture'} ] },
+        { day:'Fri', date:'7', today:false, events:[ {title:'Problem Set 6', time:'23:59', color:'#e11d48', kind:'Due'}, {title:'Study Group', time:'16:00', color:'#0ea5e9', kind:'Meeting'} ] },
+      ],
+      upcoming:[
+        { title:'Midterm — Algorithms', when:'Mon, Mar 10 · 09:00', color:'#4f46e5' },
+        { title:'Project proposal due', when:'Wed, Mar 12 · 23:59', color:'#e11d48' },
+        { title:'Guest lecture: Systems', when:'Fri, Mar 14 · 13:00', color:'#16a34a' },
+      ],
+    };
+    calendar.days.forEach(dy=> dy.dateStyle = dy.today ? 'width:22px;height:22px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-size:12px;font-weight:700;' : 'font-size:13px;font-weight:800;color:var(--text);');
+
+    // ===== Teacher · Discussions =====
+    const discussions = {
+      courses:['CS-201','MATH-210','CS-150','PHYS-101'],
+      stats:[ {label:'Open threads', value:'12'}, {label:'Need a reply', value:'3'}, {label:'Resolved this week', value:'28'} ],
+      threads:[
+        { title:'Confusion about AVL rotation cases', author:'James Lin', ai:'JL', color:'#4f46e5', course:'CS-201', replies:8, time:'12m ago', unresolved:true, excerpt:'When do we use an LR rotation versus RL? The slides show the trees but I can’t tell which imbalance maps to which case.' },
+        { title:'Problem Set 6 — hint for Q4?', author:'Sofia Pérez', ai:'SP', color:'#0ea5e9', course:'MATH-210', replies:3, time:'1h ago', unresolved:true, excerpt:'Is the eigenvalue approach expected here, or should we diagonalise first? Want to be sure before going too far.' },
+        { title:'Great walkthrough of traversals!', author:'Derek Khan', ai:'DK', color:'#16a34a', course:'CS-201', replies:12, time:'3h ago', unresolved:false, excerpt:'The in-order example really clicked for me — thank you. Posting my notes here in case they help anyone else.' },
+        { title:'Lab 3 submission format', author:'Mira Adeyemi', ai:'MA', color:'#d97706', course:'PHYS-101', replies:5, time:'5h ago', unresolved:false, excerpt:'PDF or notebook? The brief says either is fine but the rubric mentions reproducibility, so just checking.' },
+      ],
+    };
+
+    // ===== phone companion selection =====
+    const phoneView = notifOpen ? 'notif' : (screen==='player'?'player' : screen==='assessment'?'quiz' : isStudent?'sHome' : isTeacher?'tHome' : 'aHome');
+    const pPlayer=phoneView==='player', pQuiz=phoneView==='quiz', pNotif=phoneView==='notif', pSHome=phoneView==='sHome', pTHome=phoneView==='tHome', pAHome=phoneView==='aHome';
+
+    return {
+      theme, tenant, notifOpen,
+      isStudent, isTeacher, isAdmin,
+      isDashboard, isPlayer, isAssessment, isCertificates,
+      isGrading, isBuilder, isAnalytics,
+      isOverview, isAccess, isAudit, isIntegrations,
+      isCalendar, isDiscussions,
+      roleBtns, knobStyle,
+      toggleTheme: () => this.toggleTheme(),
+      toggleNotif: () => this.toggleNotif(),
+      replay: () => this.replay(),
+      viewKey: role + '-' + screen + '-' + this.state.tick,
+      navHeader, nav, head, url, me, caption, tabs,
+      sStats, sContinue, sCourses, sDeadlines, sAnnounce, sSchedule,
+      tStats, tQueue, tCourses, tRisk,
+      aKpis, aLine, aArea, aHealth, aApprovals,
+      player, quiz, certs, builder, tan, access, audit, integ, notifs, calendar, discussions,
+      pPlayer, pQuiz, pNotif, pSHome, pTHome, pAHome,
+    };
+  }
+}
+</script>
+</body>
+</html>

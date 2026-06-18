@@ -1,37 +1,40 @@
+import { SidebarNavItem } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+import { ClipboardCheckIcon, CompassIcon, HomeIcon } from './icons';
 
 const STAFF_ROLES = new Set(['instructor', 'org_admin', 'org_owner', 'super_admin']);
 
-const linkStyle = ({ isActive }: { isActive: boolean }): React.CSSProperties => ({
-  padding: '6px 10px',
-  borderRadius: 8,
-  textDecoration: 'none',
-  color: isActive ? 'var(--fg)' : 'var(--muted)',
-  background: isActive ? 'var(--surface-2, rgba(127,127,127,.12))' : 'transparent',
-  fontWeight: isActive ? 600 : 500,
-});
+interface NavEntry {
+  to: string;
+  end?: boolean;
+  label: string;
+  icon: ReactNode;
+}
 
-/** Role-aware primary navigation (030). Learners get learning surfaces; staff also get Teach. */
+const reset = { textDecoration: 'none', color: 'inherit', display: 'block' } as const;
+
+/** Role-aware sidebar navigation (034). Learners get learning surfaces; staff also get Teach. */
 export const Nav = (): ReactNode => {
   const { session } = useAuth();
   if (session === null) return null;
   const isStaff = STAFF_ROLES.has(session.role);
+
+  const entries: NavEntry[] = [
+    { to: '/', end: true, label: 'Dashboard', icon: <HomeIcon /> },
+    { to: '/catalog', label: 'Catalog', icon: <CompassIcon /> },
+    ...(isStaff ? [{ to: '/teach', label: 'Teach', icon: <ClipboardCheckIcon /> }] : []),
+  ];
+
   return (
-    <nav aria-label="Primary" style={{ display: 'flex', gap: 4 }}>
-      <NavLink to="/" end style={linkStyle}>
-        Dashboard
-      </NavLink>
-      <NavLink to="/catalog" style={linkStyle}>
-        Catalog
-      </NavLink>
-      {isStaff && (
-        <NavLink to="/teach" style={linkStyle}>
-          Teach
+    <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {entries.map((e) => (
+        <NavLink key={e.to + e.label} to={e.to} end={e.end ?? false} style={reset}>
+          {({ isActive }) => <SidebarNavItem icon={e.icon} label={e.label} active={isActive} />}
         </NavLink>
-      )}
+      ))}
     </nav>
   );
 };
