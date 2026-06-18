@@ -20,6 +20,7 @@ export {
   type SendOutcome,
 } from './offline-queue';
 export { type KeyValueStore, MemoryKeyValueStore } from './storage';
+export { type CreateResult, SyncEngine, type SyncEngineOptions } from './sync-engine';
 export { FetchTransport, type HttpRequest, type HttpResponse, type Transport } from './transport';
 export type {
   ApiErrorCode,
