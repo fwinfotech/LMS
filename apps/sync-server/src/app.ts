@@ -2,12 +2,15 @@ import type { Pool } from '@novaflow/database';
 import { envelope } from '@novaflow/shared-kernel';
 import Fastify, { type FastifyInstance } from 'fastify';
 
+import { type CorsConfig, registerCors } from './cors';
 import { registerErrorHandler } from './errors';
 import { registerIdempotency } from './idempotency';
 import { registerRoutes } from './routes';
 
 export interface AppDeps {
   pool?: Pool;
+  /** CORS origins (or true to reflect). Defaults to CORS_ORIGINS env, else reflect any origin. */
+  cors?: CorsConfig;
 }
 
 /**
@@ -16,6 +19,9 @@ export interface AppDeps {
  */
 export function buildApp(deps: AppDeps = {}): FastifyInstance {
   const app = Fastify({ logger: false });
+
+  // CORS first so preflight + headers wrap every route (browser clients call cross-origin).
+  registerCors(app, deps.cors ?? {});
 
   app.decorateRequest('principal', null);
   app.decorateRequest('idempotencyKey', null);
