@@ -67,3 +67,6 @@
   (`analytics.invariant.test.ts`).
 - [x] INV-4 INJECTION-SAFE: every aggregation binds tenant/window/owner as parameters — user input
   never alters the query shape.
+
+## Run-3 note (2026-06-19)
+- [x] enrollment-trends consumed by the admin Overview sparkline; completion report drives admin Reports.

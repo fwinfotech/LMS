@@ -1,4 +1,4 @@
-import { Badge, Card } from '@repo/ui-web';
+import { Badge, Card, PageHeader } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 
 import { useAuditLog, useAuditVerify } from '../lib/api-hooks';
@@ -10,6 +10,7 @@ export const AuditCompliance = (): ReactNode => {
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
+      <PageHeader eyebrow="Compliance" title="Audit" />
       <Card>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <h2 style={{ margin: 0, flex: 1, fontFamily: 'var(--font-display)' }}>Audit trail</h2>
