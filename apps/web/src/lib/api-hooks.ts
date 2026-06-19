@@ -31,6 +31,13 @@ export interface CourseProgress {
   completedLessons?: number;
   totalLessons?: number;
 }
+export interface CertificateView {
+  id: string;
+  courseId: string;
+  serial: string;
+  status: 'issued' | 'revoked';
+  issuedAt: string;
+}
 
 export const useCatalog = (q: string) => {
   const { apiFetch } = useAuth();
@@ -67,6 +74,15 @@ export const useCourseProgress = (courseId: string) => {
   return useQuery({
     queryKey: ['progress', courseId],
     queryFn: () => json<CourseProgress>(apiFetch, `/v1/courses/${courseId}/progress`),
+  });
+};
+
+export const useMyCertificates = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['certificates', session?.accountId],
+    queryFn: () => json<CertificateView[]>(apiFetch, '/v1/me/certificates'),
+    enabled: session !== null,
   });
 };
 

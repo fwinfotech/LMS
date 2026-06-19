@@ -75,3 +75,9 @@
 - **INV-consumed-2:** A repeated enroll or mark-complete action MUST NOT create a duplicate (backend
   idempotency from 015/016); the UI surfaces the result without producing duplicates. Asserted by the
   deferred e2e suite.
+
+## Run-3 frontend implementation (2026-06-19) — Certificates
+- [x] T-R3-CERT-1 [web] `useMyCertificates` hook over `GET /v1/me/certificates` (apps/web/src/lib/api-hooks.ts).
+- [x] T-R3-CERT-2 [web] Certificates gallery screen (apps/web/src/features/certificates.tsx) — gradient
+  credential cards (course title via catalog, issued date, status badge, verify link), empty state.
+- [x] T-R3-CERT-3 [web] Route `/certificates` + sidebar nav item (router.tsx, components/nav.tsx).
