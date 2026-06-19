@@ -183,6 +183,28 @@ export const useGradeSubmission = (assessmentId: string) => {
   };
 };
 
+export interface LearnerLesson {
+  id: string;
+  position: number;
+  title: string;
+  durationMinutes: number | null;
+  available: boolean;
+  reason: 'available' | 'not_released' | 'locked';
+}
+export interface LearnerCurriculum {
+  courseId: string;
+  sections: { sectionId: string; title: string; position: number; lessons: LearnerLesson[] }[];
+}
+
+export const useCourseCurriculum = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['curriculum', courseId],
+    queryFn: () => json<LearnerCurriculum>(apiFetch, `/v1/courses/${courseId}/learn`),
+    enabled: courseId.length > 0,
+  });
+};
+
 export const useMyCertificates = () => {
   const { apiFetch, session } = useAuth();
   return useQuery({
