@@ -31,9 +31,12 @@ export class FetchTransport implements Transport {
   private readonly fetchImpl: FetchLike;
 
   constructor(fetchImpl?: FetchLike) {
-    const f = fetchImpl ?? (globalThis as { fetch?: FetchLike }).fetch;
-    if (!f) throw new Error('No fetch implementation available; pass one to FetchTransport');
-    this.fetchImpl = f;
+    const raw = fetchImpl ?? (globalThis as { fetch?: FetchLike }).fetch;
+    if (!raw) throw new Error('No fetch implementation available; pass one to FetchTransport');
+    // Bind to globalThis. Browser `fetch` throws "Illegal invocation" if `this` is the transport
+    // instance rather than the Window; Node/undici and jsdom tolerate it, so only a real browser
+    // surfaces it. Binding here keeps every call site safe.
+    this.fetchImpl = raw.bind(globalThis);
   }
 
   async send(req: HttpRequest): Promise<HttpResponse> {
