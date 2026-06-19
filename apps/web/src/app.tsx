@@ -1,4 +1,4 @@
-import { AppLayout, Brand, Card, IconButton, Sidebar, UserChip, useTheme } from '@repo/ui-web';
+import { AppLayout, Brand, IconButton, Sidebar, UserChip, useTheme } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router-dom';
@@ -78,18 +78,5 @@ export const AppShell = (): ReactNode => {
     >
       <Outlet />
     </AppLayout>
-  );
-};
-
-/** Staff-only placeholder surface — the full course-builder UX is its own slice. */
-export const Teach = (): ReactNode => {
-  const { t } = useTranslation();
-  return (
-    <Card>
-      <h1 style={{ marginTop: 0, fontFamily: 'var(--font-display)' }}>{t('appName')} · Teach</h1>
-      <p style={{ color: 'var(--muted)' }}>
-        Course authoring and the grading queue surface here for instructors and admins.
-      </p>
-    </Card>
   );
 };

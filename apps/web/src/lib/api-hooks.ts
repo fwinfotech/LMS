@@ -141,6 +141,48 @@ export const useSubmitAssessment = (assessmentId: string) => {
   });
 };
 
+export interface SubmissionView {
+  id: string;
+  assessmentId: string;
+  attemptNumber: number;
+  status: string;
+  score: number | null;
+  maxScore: number | null;
+  feedback: string | null;
+  submittedAt: string;
+}
+
+export const useAssessmentSubmissions = (assessmentId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['submissions', assessmentId],
+    queryFn: () => json<SubmissionView[]>(apiFetch, `/v1/assessments/${assessmentId}/submissions`),
+    enabled: assessmentId.length > 0,
+  });
+};
+
+export const useGradeSubmission = (assessmentId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  const invalidate = () => void qc.invalidateQueries({ queryKey: ['submissions', assessmentId] });
+  return {
+    auto: useMutation({
+      mutationFn: (submissionId: string) =>
+        json<SubmissionView>(apiFetch, `/v1/grading/submissions/${submissionId}/auto`, post()),
+      onSuccess: invalidate,
+    }),
+    manual: useMutation({
+      mutationFn: (vars: { submissionId: string; score: number; feedback?: string }) =>
+        json<SubmissionView>(
+          apiFetch,
+          `/v1/grading/submissions/${vars.submissionId}/grade`,
+          post({ score: vars.score, feedback: vars.feedback }),
+        ),
+      onSuccess: invalidate,
+    }),
+  };
+};
+
 export const useMyCertificates = () => {
   const { apiFetch, session } = useAuth();
   return useQuery({

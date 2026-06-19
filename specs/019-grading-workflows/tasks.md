@@ -70,3 +70,7 @@
 - [ ] G-6 Structured rubric for manual grading.
 - [ ] G-7 Learner-facing `GET /v1/grades` / `:id` (finalized-only) and instructor/learner web UIs.
 - [ ] G-8 OpenAPI doc entries + regenerated `@repo/api-client` for the grading routes; `Idempotency-Key`.
+
+## Run-3 note (2026-06-19)
+- [x] Teacher grading UI built in apps/web (see specs/030) over POST /grading/submissions/:id/{auto,grade}.
+  Backend grading was already complete. Follow-up: surface learnerId in the submissions-for-grading view.
