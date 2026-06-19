@@ -6,6 +6,10 @@ import { CourseSlug } from './slug';
 
 export type CourseState = 'draft' | 'published';
 
+/** The minimal free/paid access marking owned by 011 (035). Default `free`. The 035 entitlement guard
+ * reads it to decide whether to constrain access; pricing/entitlements proper stay in 029. */
+export type CourseAccessRequirement = 'free' | 'paid';
+
 export interface SectionData {
   id: string;
   title: string;
@@ -21,6 +25,7 @@ export interface CourseSnapshot {
   description: string;
   metadata: Record<string, unknown>;
   lifecycleState: CourseState;
+  accessRequirement: CourseAccessRequirement;
   publishedAt: Date | null;
   version: number;
   sections: SectionData[];
@@ -80,6 +85,7 @@ export class Course extends AggregateRoot<string> {
       description: assertDescription(input.description),
       metadata: input.metadata ?? {},
       lifecycleState: 'draft',
+      accessRequirement: 'free', // 035: courses are free by default
       publishedAt: null,
       version: 0,
       sections: [],
@@ -100,6 +106,15 @@ export class Course extends AggregateRoot<string> {
   }
   get state(): CourseState {
     return this.s.lifecycleState;
+  }
+  get accessRequirement(): CourseAccessRequirement {
+    return this.s.accessRequirement;
+  }
+
+  /** Mark the course free or paid (035). The 035 guard enforces the consequence; courses just owns the
+   * marking. Allowed in any lifecycle state (an admin may price a published course). */
+  setAccessRequirement(requirement: CourseAccessRequirement): void {
+    this.s.accessRequirement = requirement;
   }
 
   editMetadata(patch: {

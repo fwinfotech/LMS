@@ -16,6 +16,9 @@ export const envSchema = z.object({
   // Dev defaults so the app boots locally; MUST be overridden in production (Art. V — secrets via env).
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-change-me-please'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-change-me-please'),
+  // 035: operator override for the interim entitlement fallback. When UNSET the policy is environment-
+  // driven — `deny` in production (fail closed), `allow` otherwise. Only constrains paid-marked courses.
+  ENTITLEMENT_FALLBACK_POLICY: z.enum(['allow', 'deny']).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

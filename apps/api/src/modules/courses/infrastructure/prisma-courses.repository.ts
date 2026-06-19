@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { getClient, Prisma } from '@repo/database';
 import { appendToOutbox } from '@repo/jobs';
 
-import { Course, type CourseSnapshot, type CourseState } from '../domain/course';
+import {
+  Course,
+  type CourseAccessRequirement,
+  type CourseSnapshot,
+  type CourseState,
+} from '../domain/course';
 import { CourseConcurrencyError, SlugTakenError } from '../domain/errors';
 import type { CoursePage, CourseRepository } from '../domain/ports';
 
@@ -19,6 +24,7 @@ const courseRow = (s: CourseSnapshot) => ({
   description: s.description,
   metadata: s.metadata as Prisma.InputJsonValue,
   lifecycleState: s.lifecycleState,
+  accessRequirement: s.accessRequirement,
   publishedAt: s.publishedAt,
 });
 
@@ -31,6 +37,7 @@ const rehydrate = (r: {
   description: string;
   metadata: unknown;
   lifecycleState: string;
+  accessRequirement: string;
   publishedAt: Date | null;
   version: number;
   sections: { id: string; title: string; position: number }[];
@@ -44,6 +51,9 @@ const rehydrate = (r: {
     description: r.description,
     metadata: (r.metadata ?? {}) as Record<string, unknown>,
     lifecycleState: r.lifecycleState as CourseState,
+    accessRequirement: (r.accessRequirement === 'paid'
+      ? 'paid'
+      : 'free') as CourseAccessRequirement,
     publishedAt: r.publishedAt,
     version: r.version,
     sections: [...r.sections]

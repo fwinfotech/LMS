@@ -19,11 +19,14 @@ import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validato
 import { CLOCK, ID_GENERATOR } from '../../common/tokens';
 import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
+import { ENTITLEMENT } from '../auth/auth.tokens';
+import type { EntitlementPort } from '../auth/domain/ports';
 import { atLeast } from '../auth/domain/role';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
 import { EnrollmentsService } from '../enrollments/application/enrollments.service';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
+import { EntitlementModule } from '../entitlement/entitlement.module';
 
 const db = () => getClient('primary');
 
@@ -43,6 +46,7 @@ export class DiscussionsService {
     private readonly enrollments: EnrollmentsService,
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENTITLEMENT) private readonly entitlement: EntitlementPort,
   ) {}
 
   async createThread(
@@ -138,7 +142,14 @@ export class DiscussionsService {
     if (!course) throw new NotFoundError('Course not found');
     const staff = course.ownerId === actor.accountId || atLeast(actor.role, 'org_admin');
     if (staff) return true;
-    if (await this.enrollments.isEnrolled(actor.tenantId, actor.accountId, courseId)) return false;
+    if (await this.enrollments.isEnrolled(actor.tenantId, actor.accountId, courseId)) {
+      // 035 (FR-001): participation consults the SAME entitlement decision point as enrollment, live on
+      // every read — not the stale enrollment row. A paid course whose fallback flipped to deny (or whose
+      // 029 provider now refuses an unpaid buyer) throws EntitlementUnavailableError, so a learner cannot
+      // read or post in a paid discussion they are no longer entitled to.
+      await this.entitlement.isAllowed(actor.tenantId, actor.accountId, courseId);
+      return false;
+    }
     throw new ForbiddenError('You must be enrolled to participate in this discussion');
   }
 }
@@ -186,7 +197,8 @@ class DiscussionsController {
 }
 
 @Module({
-  imports: [AuthModule, EnrollmentsModule],
+  // EntitlementModule supplies the rebound ENTITLEMENT guard (035) consulted live on participation.
+  imports: [AuthModule, EnrollmentsModule, EntitlementModule],
   controllers: [DiscussionsController],
   providers: [DiscussionsService],
   exports: [DiscussionsService],

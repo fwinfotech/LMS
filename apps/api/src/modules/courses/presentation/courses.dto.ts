@@ -60,6 +60,12 @@ export class UpdateCourseDto {
   slug?: string;
 }
 
+export class SetAccessRequirementDto {
+  @ApiProperty({ enum: ['free', 'paid'] })
+  @IsIn(['free', 'paid'])
+  accessRequirement!: 'free' | 'paid';
+}
+
 export class SectionInputDto {
   @ApiProperty({ required: false })
   @IsOptional()

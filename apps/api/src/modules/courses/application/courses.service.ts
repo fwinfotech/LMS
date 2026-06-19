@@ -26,6 +26,7 @@ const toView = (s: CourseSnapshot): CourseView => ({
   description: s.description,
   metadata: s.metadata,
   lifecycleState: s.lifecycleState,
+  accessRequirement: s.accessRequirement,
   publishedAt: s.publishedAt?.toISOString() ?? null,
   ownerId: s.ownerId,
   sections: s.sections.map((x) => ({ id: x.id, title: x.title, position: x.position })),
@@ -126,6 +127,27 @@ export class CoursesService {
       course.changeSlug(patch.slug);
     }
     await this.repo.save(course);
+    return toView(course.snapshot());
+  }
+
+  /** Mark a course free or paid (035; owned by 011). Resource-scoped to the owner/admin via load(). */
+  async setAccessRequirement(
+    actor: Principal,
+    id: string,
+    requirement: 'free' | 'paid',
+  ): Promise<CourseView> {
+    const course = await this.load(actor, id);
+    course.setAccessRequirement(requirement);
+    await this.repo.save(course);
+    await this.audit.record({
+      action: 'course.access_requirement.set',
+      tenantId: actor.tenantId,
+      actorId: actor.accountId,
+      resource: 'course',
+      resourceId: id,
+      metadata: { accessRequirement: requirement },
+      occurredAt: this.clock.now(),
+    });
     return toView(course.snapshot());
   }
 

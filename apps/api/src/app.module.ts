@@ -15,6 +15,7 @@ import { ConsentModule } from './modules/consent/consent.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { DiscussionsModule } from './modules/discussions/discussions.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
+import { EntitlementModule } from './modules/entitlement/entitlement.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { GradingModule } from './modules/grading/grading.module';
 import { HealthModule } from './modules/health/health.module';
@@ -48,6 +49,7 @@ import { buildPinoOptions } from './observability/logger.config';
     LessonsModule,
     MediaModule,
     CatalogModule,
+    EntitlementModule,
     EnrollmentsModule,
     ProgressModule,
     AssessmentsModule,

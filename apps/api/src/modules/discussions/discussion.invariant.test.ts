@@ -41,7 +41,9 @@ const enrollments = new EnrollmentsService(
   clock,
   audit,
 );
-const discussions = new DiscussionsService(enrollments, ids, clock);
+const discussions = new DiscussionsService(enrollments, ids, clock, {
+  isAllowed: async () => true, // 035: default-allow entitlement; deny-mode gating covered in the entitlement-gate test
+});
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
   tenantId,

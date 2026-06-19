@@ -4,6 +4,8 @@ import { NotFoundError, ValidationFailedError } from '@repo/shared-kernel';
 
 import { CLOCK, ID_GENERATOR } from '../../../common/tokens';
 import type { Principal } from '../../auth/application/policy.service';
+import { ENTITLEMENT } from '../../auth/auth.tokens';
+import type { EntitlementPort } from '../../auth/domain/ports';
 import { CoursesService } from '../../courses/application/courses.service';
 import type { BlockInput } from '../domain/content-block';
 import { LessonNotFoundError, PrerequisiteCycleError } from '../domain/errors';
@@ -43,6 +45,7 @@ export class LessonsService {
     private readonly courseReader: CourseReader,
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENTITLEMENT) private readonly entitlement: EntitlementPort,
   ) {}
 
   async createLesson(
@@ -208,6 +211,10 @@ export class LessonsService {
   async getLearnerCurriculum(actor: Principal, courseId: string): Promise<LearnerCurriculumView> {
     const course = await this.courseReader.read(actor.tenantId, courseId);
     if (!course || !course.published) throw new NotFoundError('Course not found');
+    // 035: course-content access consults the SAME entitlement decision point as enrollment (FR-001).
+    // For a paid-marked course with no real provider in deny mode this throws EntitlementUnavailableError
+    // (403 ENTITLEMENT_UNAVAILABLE); a free course or a provider grant proceeds unchanged.
+    await this.entitlement.isAllowed(actor.tenantId, actor.accountId, courseId);
     const lessons = await this.repo.listByCourse(actor.tenantId, courseId);
     const completed = await this.completion.completedLessonIds(
       actor.tenantId,

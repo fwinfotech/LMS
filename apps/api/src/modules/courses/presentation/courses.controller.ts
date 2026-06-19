@@ -20,6 +20,7 @@ import { CoursesService } from '../application/courses.service';
 import {
   CreateCourseDto,
   ListCoursesQueryDto,
+  SetAccessRequirementDto,
   SetSectionsDto,
   UpdateCourseDto,
 } from './courses.dto';
@@ -58,6 +59,17 @@ export class CoursesController {
   @Patch(':id')
   update(@CurrentUser() user: Principal, @Param('id') id: string, @Body() dto: UpdateCourseDto) {
     return this.courses.update(user, id, dto);
+  }
+
+  /** 035: mark a course free or paid; the entitlement guard enforces the consequence. */
+  @Put(':id/access-requirement')
+  @HttpCode(200)
+  setAccessRequirement(
+    @CurrentUser() user: Principal,
+    @Param('id') id: string,
+    @Body() dto: SetAccessRequirementDto,
+  ) {
+    return this.courses.setAccessRequirement(user, id, dto.accessRequirement);
   }
 
   @Put(':id/sections')

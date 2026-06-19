@@ -49,6 +49,7 @@ const assessments = new AssessmentsService(
   ids,
   clock,
   audit,
+  { isAllowed: async () => true }, // 035: default-allow entitlement; deny-mode gating covered in the entitlement-gate test
 );
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
