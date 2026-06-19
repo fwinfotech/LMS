@@ -2,6 +2,7 @@ export * from './badge';
 export * from './button';
 export * from './card';
 export * from './cards';
+export * from './charts';
 export * from './progress-bar';
 export * from './shell';
 export * from './stat-tile';
