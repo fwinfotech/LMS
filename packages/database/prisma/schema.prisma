@@ -356,6 +356,21 @@ model LessonCompletion {
   @@map("lesson_completion")
 }
 
+/// A learner's first completion of a course (034) — the one-time latch. Set when 016 progress first
+/// reaches 100%; never deleted or re-fired when the countable set later changes (one-time-latch policy).
+/// Establishing this row emits exactly one CourseCompleted event via the 003 outbox in the same tx.
+model CourseCompletion {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  learnerId   String   @map("learner_id") @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  @@unique([tenantId, learnerId, courseId])
+  @@index([tenantId, learnerId])
+  @@map("course_completion")
+}
+
 /// An assessment/quiz within a course (017). Authoring + attempt rules; submissions owned by 018.
 model Assessment {
   id               String    @id @default(uuid(7)) @db.Uuid

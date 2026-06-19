@@ -21,6 +21,7 @@ import { AllAssetsAvailable, NoCompletions } from '../lessons/infrastructure/def
 import { PrismaLessonRepository } from '../lessons/infrastructure/prisma-lessons.repository';
 import { ProgressService } from './application/progress.service';
 import { ProgressForbiddenError } from './domain/errors';
+import { PrismaCourseCompletionRepository } from './infrastructure/prisma-course-completion.repository';
 import {
   PrismaCompletionRepository,
   PrismaPublishedLessonLookup,
@@ -64,6 +65,7 @@ const progress = new ProgressService(
   enrollments,
   ids,
   clock,
+  new PrismaCourseCompletionRepository(),
 );
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),

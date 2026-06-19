@@ -21,6 +21,10 @@ import { AllAssetsAvailable, NoCompletions } from '../lessons/infrastructure/def
 import { PrismaLessonRepository } from '../lessons/infrastructure/prisma-lessons.repository';
 import { ProgressService } from '../progress/application/progress.service';
 import {
+  CourseCompletionAdapter,
+  PrismaCourseCompletionRepository,
+} from '../progress/infrastructure/prisma-course-completion.repository';
+import {
   PrismaCompletionRepository,
   PrismaPublishedLessonLookup,
 } from '../progress/infrastructure/prisma-progress.repository';
@@ -60,12 +64,14 @@ const enrollments = new EnrollmentsService(
   clock,
   audit,
 );
+const completionRepo = new PrismaCourseCompletionRepository();
 const progress = new ProgressService(
   new PrismaCompletionRepository(),
   new PrismaPublishedLessonLookup(),
   enrollments,
   ids,
   clock,
+  completionRepo,
 );
 const certificates = new CertificatesService(
   new PrismaCertificateRepository(),
@@ -74,6 +80,7 @@ const certificates = new CertificatesService(
   ids,
   clock,
   audit,
+  new CourseCompletionAdapter(completionRepo),
 );
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),

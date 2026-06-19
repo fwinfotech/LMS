@@ -26,4 +26,14 @@ export class ProgressController {
   get(@CurrentUser() user: Principal, @Param('courseId') courseId: string) {
     return this.progress.getProgress(user, courseId);
   }
+
+  /**
+   * The authoritative course-completion fact for the authenticated learner (034). `completed` reflects
+   * the durable latch, not the live percentage — it stays `true` even if newly added lessons drop the
+   * percentage below 100. No 404: an uncompleted course returns `{ completed: false, completedAt: null }`.
+   */
+  @Get(':courseId/completion')
+  completion(@CurrentUser() user: Principal, @Param('courseId') courseId: string) {
+    return this.progress.getCompletion(user, courseId);
+  }
 }
