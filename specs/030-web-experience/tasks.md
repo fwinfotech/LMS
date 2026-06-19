@@ -88,3 +88,11 @@
 - [x] T-R3-ASMT-2 [web] Assessment quiz screen (apps/web/src/features/assessment.tsx) — question card
   (prompt, A–D single-select or short-text), progress, question navigator, submit + submitted state.
 - [x] T-R3-ASMT-3 [web] Route /assessments/:assessmentId; course page lists course assessments with Start.
+
+## Run-3 frontend implementation (2026-06-19) — Teacher grading
+- [x] T-R3-GRD-1 [web] hooks: useAssessmentSubmissions, useGradeSubmission (auto + manual)
+  (GET /v1/assessments/:id/submissions, POST /v1/grading/submissions/:id/{auto,grade}).
+- [x] T-R3-GRD-2 [web] Teacher grading console (apps/web/src/features/teach.tsx) — course→assessment
+  selectors → submissions queue with Auto-grade + manual score/Grade. Replaces the Teach stub.
+- NOTE: submission view omits learnerId, so the queue is anonymous (id+attempt). Backend follow-up:
+  include learnerId/name in the grading list view.

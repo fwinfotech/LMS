@@ -1,6 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 
-import { AppShell, Teach } from './app';
+import { AppShell } from './app';
 import { RequireAuth } from './components/guard';
 import { Assessment } from './features/assessment';
 import { Catalog } from './features/catalog';
@@ -8,6 +8,7 @@ import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
 import { Dashboard } from './features/dashboard';
 import { Login } from './features/login';
+import { Teach } from './features/teach';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
