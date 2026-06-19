@@ -69,3 +69,7 @@
 - [x] INV-2: An assessment is invisible across organizations (tenant isolation — Art. IV).
 - [x] INV-3: An assessment cannot be published without at least one question.
 - [x] INV-4: A choice question cannot be saved without a valid correct option.
+
+## Run-3 note (2026-06-19)
+- [x] Learner take/submit UI built in apps/web (see specs/030; GET /assessments/:id/take + POST submissions).
+  Backend authoring + take + grading were already complete.

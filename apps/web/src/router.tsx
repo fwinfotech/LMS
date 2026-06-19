@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 
 import { AppShell, Teach } from './app';
 import { RequireAuth } from './components/guard';
+import { Assessment } from './features/assessment';
 import { Catalog } from './features/catalog';
 import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
           { path: 'catalog', element: <Catalog /> },
           { path: 'certificates', element: <Certificates /> },
           { path: 'courses/:courseId', element: <CourseView /> },
+          { path: 'assessments/:assessmentId', element: <Assessment /> },
           { path: 'teach', element: <Teach /> },
         ],
       },

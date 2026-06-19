@@ -1,9 +1,9 @@
 import { PageHeader } from '@repo/ui-web';
 import type { ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
-import { PlayIcon } from '../components/icons';
-import { useCatalog, useCourseProgress } from '../lib/api-hooks';
+import { ClipboardCheckIcon, PlayIcon } from '../components/icons';
+import { useCatalog, useCourseAssessments, useCourseProgress } from '../lib/api-hooks';
 
 const CheckIcon = (): ReactNode => (
   <svg
@@ -33,6 +33,7 @@ export const CourseView = (): ReactNode => {
   const { courseId = '' } = useParams();
   const { data, isLoading, isError } = useCourseProgress(courseId);
   const { data: catalog } = useCatalog('');
+  const { data: assessments } = useCourseAssessments(courseId);
   const title =
     catalog?.items.find((c) => c.id === courseId)?.title ?? `Course ${courseId.slice(0, 8)}`;
 
@@ -263,6 +264,62 @@ export const CourseView = (): ReactNode => {
           )}
         </div>
       </div>
+
+      {assessments !== undefined && assessments.length > 0 ? (
+        <div
+          style={{
+            marginTop: 14,
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 16,
+            padding: 16,
+            boxShadow: 'var(--shadow)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <span style={{ color: 'var(--primary)' }}>
+              <ClipboardCheckIcon size={16} />
+            </span>
+            <span style={{ fontSize: 13.5, fontWeight: 800 }}>Assessments</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {assessments.map((a) => (
+              <div
+                key={a.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 11,
+                  padding: 11,
+                  borderRadius: 11,
+                  background: 'var(--surface-2)',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{a.title}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--faint)' }}>
+                    {a.questionCount} question{a.questionCount === 1 ? '' : 's'}
+                  </div>
+                </div>
+                <Link
+                  to={`/assessments/${a.id}`}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 9,
+                    background: 'var(--primary)',
+                    color: 'var(--on-primary)',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Start
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };
