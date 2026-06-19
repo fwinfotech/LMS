@@ -81,3 +81,10 @@
 - [x] T-R3-CERT-2 [web] Certificates gallery screen (apps/web/src/features/certificates.tsx) — gradient
   credential cards (course title via catalog, issued date, status badge, verify link), empty state.
 - [x] T-R3-CERT-3 [web] Route `/certificates` + sidebar nav item (router.tsx, components/nav.tsx).
+
+## Run-3 frontend implementation (2026-06-19) — Assessment
+- [x] T-R3-ASMT-1 [web] hooks: useCourseAssessments, useAssessmentTake, useSubmitAssessment
+  (GET /v1/courses/:id/assessments, GET /v1/assessments/:id/take, POST .../submissions).
+- [x] T-R3-ASMT-2 [web] Assessment quiz screen (apps/web/src/features/assessment.tsx) — question card
+  (prompt, A–D single-select or short-text), progress, question navigator, submit + submitted state.
+- [x] T-R3-ASMT-3 [web] Route /assessments/:assessmentId; course page lists course assessments with Start.

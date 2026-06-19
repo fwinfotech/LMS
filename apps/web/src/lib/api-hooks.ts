@@ -77,6 +77,70 @@ export const useCourseProgress = (courseId: string) => {
   });
 };
 
+export interface AssessmentListItem {
+  id: string;
+  title: string;
+  questionCount: number;
+  dueAt?: string | null;
+  timeLimitMinutes?: number | null;
+}
+export interface TakeQuestion {
+  id: string;
+  position: number;
+  type: string;
+  prompt: string;
+  options: string[];
+  points: number;
+}
+export interface AssessmentTake {
+  id: string;
+  courseId: string;
+  title: string;
+  dueAt: string | null;
+  timeLimitMinutes: number | null;
+  maxAttempts: number;
+  closed: boolean;
+  questions: TakeQuestion[];
+}
+export interface AnswerEntry {
+  questionId: string;
+  response: (number | string)[];
+}
+
+export const useCourseAssessments = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['assessments', courseId],
+    queryFn: () => json<AssessmentListItem[]>(apiFetch, `/v1/courses/${courseId}/assessments`),
+    enabled: courseId.length > 0,
+  });
+};
+
+export const useAssessmentTake = (assessmentId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['assessment-take', assessmentId],
+    queryFn: () => json<AssessmentTake>(apiFetch, `/v1/assessments/${assessmentId}/take`),
+    enabled: assessmentId.length > 0,
+  });
+};
+
+export const useSubmitAssessment = (assessmentId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (answers: AnswerEntry[]) =>
+      json<{ id: string; status: string }>(
+        apiFetch,
+        `/v1/assessments/${assessmentId}/submissions`,
+        post({ answers }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['assessment-take', assessmentId] });
+    },
+  });
+};
+
 export const useMyCertificates = () => {
   const { apiFetch, session } = useAuth();
   return useQuery({
