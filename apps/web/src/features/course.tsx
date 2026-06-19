@@ -3,25 +3,38 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { ClipboardCheckIcon, PlayIcon } from '../components/icons';
-import { useCatalog, useCourseAssessments, useCourseProgress } from '../lib/api-hooks';
+import {
+  useCatalog,
+  useCompleteLesson,
+  useCourseAssessments,
+  useCourseCurriculum,
+  useCourseProgress,
+} from '../lib/api-hooks';
 
-const CheckIcon = (): ReactNode => (
+const LockIcon = (): ReactNode => (
   <svg
-    width="15"
-    height="15"
+    width="14"
+    height="14"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
+    strokeWidth="2.2"
   >
-    <path d="m20 6-11 11-5-5" />
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </svg>
 );
-const DotIcon = (): ReactNode => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <circle cx="12" cy="12" r="8" />
+const ClockIcon = (): ReactNode => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
   </svg>
 );
 
@@ -34,6 +47,8 @@ export const CourseView = (): ReactNode => {
   const { data, isLoading, isError } = useCourseProgress(courseId);
   const { data: catalog } = useCatalog('');
   const { data: assessments } = useCourseAssessments(courseId);
+  const { data: curriculum } = useCourseCurriculum(courseId);
+  const complete = useCompleteLesson(courseId);
   const title =
     catalog?.items.find((c) => c.id === courseId)?.title ?? `Course ${courseId.slice(0, 8)}`;
 
@@ -212,50 +227,99 @@ export const CourseView = (): ReactNode => {
               {pct}%
             </span>
           </div>
-          {total > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              {Array.from({ length: total }, (_, k) => {
-                const n = k + 1;
-                const isDone = n <= done;
-                const isCurrent = n === done + 1;
-                const color = isDone
-                  ? 'var(--success)'
-                  : isCurrent
-                    ? 'var(--primary)'
-                    : 'var(--faint)';
-                return (
+          {curriculum && curriculum.sections.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {curriculum.sections.map((sec) => (
+                <div key={sec.sectionId}>
                   <div
-                    key={n}
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 11,
-                      padding: 10,
-                      borderRadius: 11,
-                      background: isCurrent ? 'var(--primary-weak)' : 'var(--surface-2)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '.06em',
+                      color: 'var(--faint)',
+                      marginBottom: 6,
                     }}
                   >
-                    <span style={{ display: 'grid', placeItems: 'center', color }}>
-                      {isDone ? <CheckIcon /> : isCurrent ? <PlayIcon size={14} /> : <DotIcon />}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: isCurrent ? 'var(--primary)' : 'var(--text)',
-                        flex: 1,
-                      }}
-                    >
-                      Lesson {n}
-                    </span>
-                    {isDone ? (
-                      <span style={{ fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
-                        Done
-                      </span>
-                    ) : null}
+                    {sec.title}
                   </div>
-                );
-              })}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {sec.lessons.map((l) => {
+                      const color = l.available
+                        ? 'var(--primary)'
+                        : l.reason === 'locked'
+                          ? 'var(--faint)'
+                          : 'var(--warn)';
+                      return (
+                        <div
+                          key={l.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 11,
+                            padding: 10,
+                            borderRadius: 11,
+                            background: 'var(--surface-2)',
+                          }}
+                        >
+                          <span style={{ display: 'grid', placeItems: 'center', color }}>
+                            {l.available ? (
+                              <PlayIcon size={14} />
+                            ) : l.reason === 'locked' ? (
+                              <LockIcon />
+                            ) : (
+                              <ClockIcon />
+                            )}
+                          </span>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {l.title}
+                            </div>
+                            {l.durationMinutes ? (
+                              <div style={{ fontSize: 10.5, color: 'var(--faint)' }}>
+                                {l.durationMinutes} min
+                              </div>
+                            ) : null}
+                          </div>
+                          {l.available ? (
+                            <button
+                              type="button"
+                              onClick={() => complete.mutate(l.id)}
+                              disabled={complete.isPending}
+                              style={{
+                                border: '1px solid var(--border)',
+                                background: 'var(--surface)',
+                                color: 'var(--primary)',
+                                fontWeight: 700,
+                                fontSize: 11,
+                                padding: '5px 10px',
+                                borderRadius: 8,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Mark done
+                            </button>
+                          ) : (
+                            <span
+                              style={{ fontSize: 10.5, color: 'var(--faint)', fontWeight: 700 }}
+                            >
+                              {l.reason === 'locked' ? 'Locked' : 'Soon'}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             <p style={{ fontSize: 12.5, color: 'var(--faint)', margin: 0 }}>

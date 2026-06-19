@@ -62,3 +62,7 @@
 - [x] INV-1 NO PUBLISH WITHOUT CONTENT: an empty lesson cannot be published and stays unpublished.
 - [x] INV-2 NO PUBLISH WITH UNAVAILABLE ASSET: a lesson referencing an undeliverable asset cannot publish.
 - [x] INV-3 ISOLATION: lessons are invisible/uneditable across organizations and to non-owner instructors (Art. IV/V).
+
+## Run-3 note (2026-06-19)
+- [x] Learner curriculum (GET /courses/:id/learn) consumed by the web course player outline (specs/030):
+  per-lesson availability (available/not_released/locked) + mark-complete. Backend was already complete.

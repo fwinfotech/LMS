@@ -96,3 +96,9 @@
   selectors → submissions queue with Auto-grade + manual score/Grade. Replaces the Teach stub.
 - NOTE: submission view omits learnerId, so the queue is anonymous (id+attempt). Backend follow-up:
   include learnerId/name in the grading list view.
+
+## Run-3 frontend implementation (2026-06-19) — Course player real curriculum
+- [x] T-R3-CURR-1 [web] useCourseCurriculum hook (GET /v1/courses/:id/learn).
+- [x] T-R3-CURR-2 [web] Course player outline now renders the REAL curriculum (sections + lessons with
+  title/duration/availability: available→play+Mark-done, not_released→clock/Soon, locked→lock/Locked),
+  replacing the synthetic Lesson-N list. Mark-done wired to useCompleteLesson.
