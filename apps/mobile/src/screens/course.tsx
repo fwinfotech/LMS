@@ -16,8 +16,8 @@ const LESSONS = [
 ];
 
 /**
- * Course player (032). Lessons can be marked complete OFFLINE — the tap captures locally and is queued
- * for idempotent replay; a synced state shows once it reaches the server.
+ * Mobile course player (036) — handoff §5.4: video poster + lesson list. Lessons mark complete
+ * OFFLINE (captured locally, queued for idempotent replay; turns green once queued).
  */
 export const CourseScreen = ({ route, navigation }: Props) => {
   const { courseId, title } = route.params;
@@ -30,27 +30,90 @@ export const CourseScreen = ({ route, navigation }: Props) => {
   }, [navigation, title]);
 
   const queuedKeys = new Set(pending.map(completionKey));
+  const doneCount = LESSONS.filter((l) =>
+    queuedKeys.has(completionKey({ courseId, lessonId: l.id })),
+  ).length;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '800', color: c.text }}>{title}</Text>
+    <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 14 }}>
+      {/* Video poster */}
+      <View
+        style={{
+          aspectRatio: 16 / 10,
+          borderRadius: 16,
+          backgroundColor: '#1e1b4b',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <View
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            backgroundColor: 'rgba(255,255,255,0.94)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ color: c.primary, fontSize: 20 }}>▶</Text>
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>
+            {doneCount}/{LESSONS.length}
+          </Text>
+          <View
+            style={{
+              flex: 1,
+              height: 4,
+              borderRadius: 99,
+              backgroundColor: 'rgba(255,255,255,0.3)',
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                height: '100%',
+                width: `${Math.round((doneCount / LESSONS.length) * 100)}%`,
+                backgroundColor: '#fff',
+                borderRadius: 99,
+              }}
+            />
+          </View>
+        </View>
+      </View>
+
+      <Text style={s.sectionTitle}>Lessons</Text>
       {LESSONS.map((lesson) => {
         const queued = queuedKeys.has(completionKey({ courseId, lessonId: lesson.id }));
         return (
-          <View key={lesson.id} style={[s.card, { gap: 8 }]}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: c.text }}>{lesson.title}</Text>
+          <View key={lesson.id} style={[s.card, { gap: 10 }]}>
+            <Text style={s.rowTitle}>{lesson.title}</Text>
             <Pressable
               style={[s.buttonPrimary, queued ? { backgroundColor: c.success } : null]}
               disabled={queued}
               onPress={() => markComplete(courseId, lesson.id)}
             >
               <Text style={s.buttonPrimaryLabel}>
-                {queued ? 'Completed (queued)' : 'Mark complete'}
+                {queued ? '✓  Completed (queued)' : 'Mark complete'}
               </Text>
             </Pressable>
           </View>
         );
       })}
+
       <Text style={{ color: c.muted, fontSize: 13 }}>
         Completions are saved on-device and sync automatically when you’re back online.
       </Text>
