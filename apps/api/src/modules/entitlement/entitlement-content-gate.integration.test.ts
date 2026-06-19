@@ -22,6 +22,7 @@ import {
 import { EntitlementGuard } from './application/entitlement.guard';
 import { EntitlementUnavailableError } from './domain/entitlement.errors';
 import type { FallbackPolicy } from './domain/entitlement-decision';
+import { EntitlementRequiredError } from './domain/resolver-errors';
 import { PrismaCourseAccessRequirement } from './infrastructure/prisma-course-access-requirement';
 import { RegistryProviderProbe } from './infrastructure/registry-provider-probe';
 
@@ -232,9 +233,10 @@ describe.skipIf(!hasTestDb)(
       const quiz = await publishedQuiz(assessments, me, course);
       const buyer = learnerOf(tenantId);
 
-      // Unpaid: provider wins over the 'free' marking → enrollment AND content denied.
+      // Unpaid: provider wins over the 'free' marking → enrollment AND content denied. A provider
+      // (resolver) deny now carries the distinct ENTITLEMENT_REQUIRED code (039).
       await expect(enrollments.enroll(buyer, course)).rejects.toBeInstanceOf(
-        EntitlementUnavailableError,
+        EntitlementRequiredError,
       );
 
       // Entitle the buyer (029 settles a payment), then both enrollment and content succeed.

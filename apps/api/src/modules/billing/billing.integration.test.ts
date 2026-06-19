@@ -5,7 +5,7 @@ import type { AuditRecordPort } from '@repo/shared-kernel';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { PolicyService, type Principal } from '../auth/application/policy.service';
-import { BillingEntitlementService, BillingService } from './billing.module';
+import { BillingEntitlementService, BillingGrantHooks, BillingService } from './billing.module';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -15,7 +15,7 @@ const audit: AuditRecordPort = { record: async () => {} };
 
 describe.skipIf(!hasTestDb)('BillingService (029)', () => {
   const db = createTestClient();
-  const svc = new BillingService(new PolicyService(), clock, audit);
+  const svc = new BillingService(new PolicyService(), clock, audit, new BillingGrantHooks());
   const ent = new BillingEntitlementService(clock);
   const admin: Principal = { accountId: randomUUID(), tenantId: randomUUID(), role: 'org_admin' };
   const learner = (): Principal => ({

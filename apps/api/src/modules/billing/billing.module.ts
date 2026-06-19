@@ -5,7 +5,6 @@ import {
   Inject,
   Injectable,
   Module,
-  type OnModuleInit,
   Param,
   Post,
   UseGuards,
@@ -32,7 +31,6 @@ import {
 } from 'class-validator';
 
 import { AUDIT_RECORD, CLOCK } from '../../common/tokens';
-import { EntitlementRegistry } from '../auth/application/entitlement.registry';
 import { PolicyService, type Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
@@ -71,6 +69,57 @@ export class BillingEntitlementService {
 }
 
 /**
+ * Hook seam (029 → 039) so billing can announce a first-settle of a course/subscription invoice WITHOUT
+ * importing the entitlement module (which would invert the layering — entitlement imports billing). The
+ * 039 `EntitlementModule` registers `onPurchasePaid`/`onSubscriptionActivated` at `onModuleInit`; until
+ * then they are no-ops. Billing calls them inside `pay()` after the first settlement only, so a retried
+ * webhook (duplicate payment) does not re-grant. Mirrors the 008 `EntitlementRegistry` indirection.
+ *
+ * NOTE (039 scope): only the GRANT seam (pay / subscription-activate) is wired here. The billing-side
+ * refund/cancel TRIGGER — which would call 039's `revokeForRefundedResources` / `revokeSubscription` — is
+ * wired in feature 042-refund-renewal-dunning, because 029 billing has no refund/cancel operation yet.
+ * 039 provides the revoke CAPABILITY (lifecycle methods) + the read-time fail-closed liveness that closes
+ * a canceled-but-unexpired subscription immediately; 042 adds the billing event that fires the revoke.
+ */
+@Injectable()
+export class BillingGrantHooks {
+  private onPurchasePaid:
+    | ((tenantId: string, accountId: string, courseId: string, invoiceId: string) => Promise<void>)
+    | null = null;
+  private onSubscriptionActivated:
+    | ((tenantId: string, accountId: string, subscriptionId: string) => Promise<void>)
+    | null = null;
+
+  registerPurchaseHook(
+    fn: (tenantId: string, accountId: string, courseId: string, invoiceId: string) => Promise<void>,
+  ): void {
+    this.onPurchasePaid = fn;
+  }
+  registerSubscriptionHook(
+    fn: (tenantId: string, accountId: string, subscriptionId: string) => Promise<void>,
+  ): void {
+    this.onSubscriptionActivated = fn;
+  }
+
+  async purchasePaid(
+    tenantId: string,
+    accountId: string,
+    courseId: string,
+    invoiceId: string,
+  ): Promise<void> {
+    if (this.onPurchasePaid) await this.onPurchasePaid(tenantId, accountId, courseId, invoiceId);
+  }
+  async subscriptionActivated(
+    tenantId: string,
+    accountId: string,
+    subscriptionId: string,
+  ): Promise<void> {
+    if (this.onSubscriptionActivated)
+      await this.onSubscriptionActivated(tenantId, accountId, subscriptionId);
+  }
+}
+
+/**
  * Billing & payments (029, Art. X/XII/XVIII). Plans/products, course & subscription checkout, and an
  * exactly-once settlement path (a given tenant+idempotency-key settles at most one payment, so a retried
  * provider webhook never double-charges). Money writes are idempotent; entitlement is granted on settle.
@@ -81,6 +130,7 @@ export class BillingService {
     private readonly policy: PolicyService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
+    private readonly grantHooks: BillingGrantHooks,
   ) {}
 
   // ── Catalog (admin) ──────────────────────────────────────────────────────────────────────────--─
@@ -235,7 +285,7 @@ export class BillingService {
       if (invoice.kind === 'subscription' && invoice.planId) {
         const plan = await db().billingPlan.findUnique({ where: { id: invoice.planId } });
         const days = plan?.interval === 'year' ? 365 : 30;
-        await db().billingSubscription.create({
+        const subscription = await db().billingSubscription.create({
           data: {
             tenantId: input.tenantId,
             subscriberId: invoice.subscriberId,
@@ -244,6 +294,20 @@ export class BillingService {
             currentPeriodEnd: new Date(now.getTime() + days * 24 * 60 * 60 * 1000),
           },
         });
+        // 029 → 039: announce the activation so the entitlement resolver grants the plan's courses.
+        await this.grantHooks.subscriptionActivated(
+          input.tenantId,
+          invoice.subscriberId,
+          subscription.id,
+        );
+      } else if (invoice.kind === 'course' && invoice.courseId) {
+        // 029 → 039: announce the first-settle so the entitlement resolver grants the course.
+        await this.grantHooks.purchasePaid(
+          input.tenantId,
+          invoice.subscriberId,
+          invoice.courseId,
+          invoice.id,
+        );
       }
     }
     await this.audit.record({
@@ -325,22 +389,20 @@ class BillingController {
   }
 }
 
-/** Wire the billing entitlement check into the 008 registry so 015's paywall goes live (Art. XII). */
+/**
+ * Billing & payments module (029, Art. XII). Owns money state and the exactly-once settlement path.
+ *
+ * Entitlement composition with 039: this module NO LONGER registers a derived entitlement check into the
+ * 008 `EntitlementRegistry`. The authoritative paid-entitlement resolver is now 039's
+ * `EntitlementResolverService` (registered by `EntitlementModule`), backed by explicit, revocable grant
+ * rows. Billing instead exposes the `BillingGrantHooks` seam (filled by 039 at init) and calls it on the
+ * first settle of a course/subscription invoice so a grant is created exactly once. `BillingEntitlementService`
+ * is retained for backward compatibility but is no longer the registry provider (superseded, not extended).
+ */
 @Module({
   imports: [AuthModule],
   controllers: [BillingController],
-  providers: [BillingService, BillingEntitlementService],
-  exports: [BillingService, BillingEntitlementService],
+  providers: [BillingService, BillingEntitlementService, BillingGrantHooks],
+  exports: [BillingService, BillingEntitlementService, BillingGrantHooks],
 })
-export class BillingModule implements OnModuleInit {
-  constructor(
-    private readonly registry: EntitlementRegistry,
-    private readonly entitlement: BillingEntitlementService,
-  ) {}
-
-  onModuleInit(): void {
-    this.registry.register((tenantId, accountId, resource) =>
-      this.entitlement.isEntitled(tenantId, accountId, resource),
-    );
-  }
-}
+export class BillingModule {}

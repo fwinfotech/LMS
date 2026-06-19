@@ -9,6 +9,7 @@ import type {
   FallbackGrantSignalPort,
   ProviderProbe,
 } from '../domain/ports';
+import { EntitlementRequiredError } from '../domain/resolver-errors';
 import { EntitlementGuard } from './entitlement.guard';
 
 interface ProbeOpts {
@@ -82,8 +83,10 @@ describe('EntitlementGuard (035, FR-001/002/004/005/006)', () => {
           nodeEnv,
           provider: { hasProvider: true, answer: false },
         });
+        // 039: a real provider (resolver) refusing a paid course now carries the distinct
+        // ENTITLEMENT_REQUIRED code, not the interim ENTITLEMENT_UNAVAILABLE. Still a 403 deny.
         await expect(denied.guard.isAllowed('t', 'a', 'c')).rejects.toBeInstanceOf(
-          EntitlementUnavailableError,
+          EntitlementRequiredError,
         );
         expect(denied.grants).toHaveLength(0);
         expect(denied.counter.count()).toBe(0);
@@ -141,8 +144,9 @@ describe('EntitlementGuard (035, FR-001/002/004/005/006)', () => {
       nodeEnv: 'development', // even though dev would "allow" by fallback, the provider wins
       provider: { hasProvider: true, answer: false },
     });
+    // 039: provider-deny → distinct ENTITLEMENT_REQUIRED.
     await expect(refused.guard.isAllowed('t', 'a', 'c')).rejects.toBeInstanceOf(
-      EntitlementUnavailableError,
+      EntitlementRequiredError,
     );
     expect(refused.grants).toHaveLength(0);
     expect(refused.counter.count()).toBe(0);

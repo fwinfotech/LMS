@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 
 import { CommonModule } from './common/common.module';
@@ -34,6 +35,7 @@ import { buildPinoOptions } from './observability/logger.config';
 @Module({
   imports: [
     CommonModule,
+    ScheduleModule.forRoot(), // 039: drives the subscription-expiry sweep (@Interval)
     LoggerModule.forRootAsync({
       imports: [CommonModule],
       inject: [AppConfigService],
