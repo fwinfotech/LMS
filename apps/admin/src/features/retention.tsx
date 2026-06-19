@@ -1,4 +1,4 @@
-import { Badge, Card } from '@repo/ui-web';
+import { Badge, Card, PageHeader } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 
 import { useRetentionPolicy } from '../lib/api-hooks';
@@ -9,6 +9,7 @@ export const Retention = (): ReactNode => {
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
+      <PageHeader eyebrow="Compliance" title="Retention" />
       <Card>
         <h2 style={{ marginTop: 0, fontFamily: 'var(--font-display)' }}>Retention windows</h2>
         {isLoading && <p style={{ color: 'var(--muted)' }}>Loading…</p>}

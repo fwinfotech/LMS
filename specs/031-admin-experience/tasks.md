@@ -63,3 +63,9 @@
 - Playwright + axe e2e admin journeys (non-admin-denied, cross-org-isolation, redaction renders).
 - Users / Access-&-Roles editing UI (role change, invite, session revoke) and report-export UX.
 - Reconcile admin read types with the generated `@repo/api-client` (XI) instead of local view interfaces.
+
+## Run-3 frontend implementation (2026-06-19) — admin re-skin + charts
+- [x] T-R3-ADM-1 [admin] Overview: enrollment-trend Sparkline (GET /v1/analytics/enrollment-trends)
+  alongside the role-distribution Donut + platform-health KPIs.
+- [x] T-R3-ADM-2 [admin] Re-skinned reports/audit/integrations/retention with PageHeader in the sidebar shell.
+- [x] T-R3-ADM-3 [ui-web] Sparkline (area+line SVG) component added.

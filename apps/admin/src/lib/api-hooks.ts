@@ -41,6 +41,19 @@ export interface RetentionPolicy {
   neverPurged: string[];
 }
 
+export interface EnrollmentTrendPoint {
+  date: string;
+  enrollments: number;
+}
+
+export const useEnrollmentTrends = () => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['enrollment-trends'],
+    queryFn: () => json<EnrollmentTrendPoint[]>(apiFetch, '/v1/analytics/enrollment-trends'),
+  });
+};
+
 export const usePlatformHealth = () => {
   const { apiFetch } = useAuth();
   return useQuery({

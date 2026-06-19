@@ -1,4 +1,4 @@
-import { Badge, Card } from '@repo/ui-web';
+import { Badge, Card, PageHeader } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 
 import { useApiKeys, useWebhookEndpoints } from '../lib/api-hooks';
@@ -10,6 +10,7 @@ export const Integrations = (): ReactNode => {
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
+      <PageHeader eyebrow="Integrations" title="Webhooks & API keys" />
       <Card>
         <h2 style={{ marginTop: 0, fontFamily: 'var(--font-display)' }}>Webhook endpoints</h2>
         {endpoints.isLoading && <p style={{ color: 'var(--muted)' }}>Loading…</p>}

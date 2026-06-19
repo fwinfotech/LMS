@@ -1,7 +1,7 @@
-import { Card, Donut, type DonutSegment, PageHeader, StatTile } from '@repo/ui-web';
+import { Card, Donut, type DonutSegment, PageHeader, Sparkline, StatTile } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 
-import { usePlatformHealth, useRoleDistribution } from '../lib/api-hooks';
+import { useEnrollmentTrends, usePlatformHealth, useRoleDistribution } from '../lib/api-hooks';
 
 const ROLE_COLORS = [
   'var(--primary)',
@@ -16,6 +16,7 @@ const ROLE_COLORS = [
 export const Overview = (): ReactNode => {
   const health = usePlatformHealth();
   const roles = useRoleDistribution();
+  const trends = useEnrollmentTrends();
   const roleEntries = Object.entries(roles.data ?? {});
   const segments: DonutSegment[] = roleEntries.map(([role, count], i) => ({
     label: role.replace(/_/g, ' '),
@@ -48,27 +49,19 @@ export const Overview = (): ReactNode => {
         style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)', gap: 14 }}
       >
         <Card>
-          <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 12 }}>Platform health</div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: 12.5,
-              color: 'var(--muted)',
-            }}
-          >
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 800 }}>Enrollment trend</span>
             <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: 'var(--success)',
-                animation: 'pulse 1.6s ease-in-out infinite',
-              }}
-            />
-            Operational signals from the analytics service.
+              style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}
+            >
+              last {trends.data?.length ?? 0} days
+            </span>
           </div>
+          {trends.isLoading ? (
+            <p style={{ color: 'var(--muted)' }}>Loading…</p>
+          ) : (
+            <Sparkline values={(trends.data ?? []).map((p) => p.enrollments)} />
+          )}
         </Card>
 
         <Card>
