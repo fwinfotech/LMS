@@ -4,10 +4,19 @@ import type { Clock, IdGenerator } from '@repo/shared-kernel';
 import { CLOCK, ID_GENERATOR } from '../../../common/tokens';
 import type { Principal } from '../../auth/application/policy.service';
 import { EnrollmentsService } from '../../enrollments/application/enrollments.service';
+import {
+  type CourseCompletionFact,
+  type CourseCompletionRepository,
+  shouldLatch,
+} from '../domain/course-completion';
 import { LessonNotCompletableError, ProgressForbiddenError } from '../domain/errors';
 import type { CompletionRepository, PublishedLessonLookup } from '../domain/ports';
 import { type CourseProgress, percentage } from '../domain/progress';
-import { COMPLETION_REPOSITORY, LESSON_LOOKUP } from '../progress.tokens';
+import {
+  COMPLETION_REPOSITORY,
+  COURSE_COMPLETION_REPOSITORY,
+  LESSON_LOOKUP,
+} from '../progress.tokens';
 
 /** Progress tracking (Art. II/III). Records lesson completion (idempotent, enrolled-only) + computes %. */
 @Injectable()
@@ -18,6 +27,8 @@ export class ProgressService {
     private readonly enrollments: EnrollmentsService,
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(COURSE_COMPLETION_REPOSITORY)
+    private readonly completions: CourseCompletionRepository,
   ) {}
 
   /** Record (idempotently) that the learner completed a lesson. Safe to call from offline replay. */
@@ -40,7 +51,36 @@ export class ProgressService {
       lessonId,
       occurredAt: this.clock.now(),
     });
-    return this.getProgress(actor, courseId);
+    const progress = await this.getProgress(actor, courseId);
+    await this.maybeLatchCourseCompletion(actor, courseId, progress);
+    return progress;
+  }
+
+  /**
+   * Establish the durable course-completion latch (and emit one CourseCompleted event) the first time
+   * progress reaches 100%. The latch decision is pure; the idempotent insert + outbox write live in the
+   * repository (no SQL here, Art. III). A repeat/concurrent latch is a swallowed P2002 no-op — no second
+   * row, no second event (one-time-latch policy).
+   */
+  private async maybeLatchCourseCompletion(
+    actor: Principal,
+    courseId: string,
+    progress: CourseProgress,
+  ): Promise<void> {
+    const fact = await this.completions.findFact(actor.tenantId, actor.accountId, courseId);
+    if (!shouldLatch(progress.percentage, fact.completed)) return;
+    await this.completions.latch({
+      id: this.ids.uuid(),
+      tenantId: actor.tenantId,
+      learnerId: actor.accountId,
+      courseId,
+      completedAt: this.clock.now(),
+    });
+  }
+
+  /** The authoritative completion fact for the actor's own (tenant, learner, course). */
+  async getCompletion(actor: Principal, courseId: string): Promise<CourseCompletionFact> {
+    return this.completions.findFact(actor.tenantId, actor.accountId, courseId);
   }
 
   async getProgress(actor: Principal, courseId: string): Promise<CourseProgress> {

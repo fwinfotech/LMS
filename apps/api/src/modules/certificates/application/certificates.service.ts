@@ -8,6 +8,8 @@ import { AUDIT_RECORD, CLOCK, ID_GENERATOR } from '../../../common/tokens';
 import type { Principal } from '../../auth/application/policy.service';
 import { PolicyService } from '../../auth/application/policy.service';
 import { ProgressService } from '../../progress/application/progress.service';
+import type { CourseCompletionPort } from '../../progress/domain/course-completion';
+import { COURSE_COMPLETION_PORT } from '../../progress/progress.tokens';
 import {
   Certificate,
   CertificateNotEarnedError,
@@ -38,6 +40,7 @@ export class CertificatesService {
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
+    @Inject(COURSE_COMPLETION_PORT) private readonly completion: CourseCompletionPort,
   ) {}
 
   async issue(actor: Principal, courseId: string, learnerId?: string) {
@@ -45,8 +48,15 @@ export class CertificatesService {
     if (learner !== actor.accountId && !this.policy.canManageMembers(actor, actor.tenantId)) {
       throw new ForbiddenError('Not allowed to issue certificates for others');
     }
+    // 034: issuance is driven by CourseCompleted but still verifies the durable completion fact — the
+    // latch is the authoritative "completed" answer (FR-006). `computeFor` is retained as defense in
+    // depth so a learner who reached 100% but is not yet latched (e.g. pre-034 history) can still earn
+    // their certificate. The GATE invariant (no cert before completion, Art. II) holds: both checks are
+    // false before completion.
+    const latched = await this.completion.isCompleted(actor.tenantId, learner, courseId);
     const p = await this.progress.computeFor(actor.tenantId, learner, courseId);
-    if (p.total === 0 || p.percentage < 100) throw new CertificateNotEarnedError(); // GATE invariant
+    const earned = latched || (p.total > 0 && p.percentage >= 100);
+    if (!earned) throw new CertificateNotEarnedError(); // GATE invariant
 
     const existing = await this.repo.findByLearnerCourse(actor.tenantId, courseId, learner);
     if (existing) return view(existing.snapshot());

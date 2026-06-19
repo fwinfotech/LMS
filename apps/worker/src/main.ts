@@ -1,6 +1,8 @@
 import { disconnectAll, getClient } from '@repo/database';
 import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs';
 
+import { handleCourseCompleted } from './subscribers/course-completed';
+
 /**
  * Deployable worker process units (§23). One image, mode-selected via WORKER_MODE:
  * worker | scheduler | webhook-consumer | search-indexer | analytics-ingestion.
@@ -20,14 +22,26 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const startOutboxRelay = (): (() => Promise<void>) => {
   const bus = new InMemoryEventBus();
+  // Single-owner subscribers (Art. XIV). A second registration for the same event type throws by design.
+  bus.register('CourseCompleted', handleCourseCompleted()); // 034 → cert (020) + gamification (024) + notify (021/033)
+
   const dispatcher = new OutboxDispatcher(
     new OutboxRepository(getClient('primary')),
     async (row) => {
       try {
-        await bus.dispatch(row.envelope);
-      } catch {
-        // No single-owner subscriber registered yet (features register theirs as they ship).
-        log(`no subscriber for ${row.envelope.eventType} — skipping`);
+        // Stamp the outbox row id into correlationId so the subscriber's runOnce dedup key is the row id.
+        await bus.dispatch({
+          ...row.envelope,
+          correlationId: row.envelope.correlationId ?? row.id,
+        });
+      } catch (e) {
+        // Unknown event types have no owner yet (features register theirs as they ship); skip them, but
+        // re-throw a known subscriber's failure so the dispatcher retries/DLQs it (Art. VII).
+        if (e instanceof Error && e.message.startsWith('No subscriber registered')) {
+          log(`no subscriber for ${row.envelope.eventType} — skipping`);
+          return;
+        }
+        throw e;
       }
     },
   );
