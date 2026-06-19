@@ -46,4 +46,8 @@ export class AppConfigService {
   get entitlementFallbackPolicy(): Env['ENTITLEMENT_FALLBACK_POLICY'] {
     return this.get('ENTITLEMENT_FALLBACK_POLICY');
   }
+  /** 039: grace hours past a subscription period end before its entitlement is revoked (default 0). */
+  get entitlementGraceWindowHours(): number {
+    return this.get('ENTITLEMENT_GRACE_WINDOW_HOURS');
+  }
 }

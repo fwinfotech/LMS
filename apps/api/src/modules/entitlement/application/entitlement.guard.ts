@@ -14,6 +14,7 @@ import type {
   ProviderProbe,
 } from '../domain/ports';
 import { resolveFallback } from '../domain/resolve-fallback';
+import { EntitlementRequiredError } from '../domain/resolver-errors';
 import {
   COURSE_ACCESS_REQUIREMENT,
   FALLBACK_GRANT_SIGNAL,
@@ -52,13 +53,22 @@ export class EntitlementGuard implements EntitlementPort {
   ) {}
 
   /**
-   * Boolean port surface (008 `EntitlementPort`). Returns `true` when access is granted; throws
-   * `EntitlementUnavailableError` on a deny-mode refusal so 015's `if (!allowed) throw …` boundary and
-   * the distinct-code requirement both hold.
+   * Boolean port surface (008 `EntitlementPort`). Returns `true` when access is granted; throws on a
+   * refusal so 015's `if (!allowed) throw …` boundary and the distinct-code requirement both hold. The
+   * code distinguishes WHO refused:
+   *   - the real 039 resolver refused (no live entitlement) → `EntitlementRequiredError`
+   *     (`ENTITLEMENT_REQUIRED`, "you don't have access to this paid course").
+   *   - the interim fallback refused (no provider, deny mode) → `EntitlementUnavailableError`
+   *     (`ENTITLEMENT_UNAVAILABLE`, "purchasing isn't available yet").
+   * Both are 403 and distinct from not-enrolled (404) and not-authorized (403 FORBIDDEN).
    */
   async isAllowed(tenantId: string, accountId: string, resource: string): Promise<boolean> {
     const decision = await this.decide(tenantId, accountId, resource);
-    if (!decision.allowed) throw new EntitlementUnavailableError();
+    if (!decision.allowed) {
+      throw decision.source === 'provider'
+        ? new EntitlementRequiredError()
+        : new EntitlementUnavailableError();
+    }
     return true;
   }
 

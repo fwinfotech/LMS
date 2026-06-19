@@ -1,6 +1,6 @@
 import { AggregateRoot, type DomainEvent } from '@repo/shared-kernel';
 
-export type EnrollmentStatus = 'active' | 'withdrawn';
+export type EnrollmentStatus = 'active' | 'withdrawn' | 'access_suspended';
 
 export interface EnrollmentSnapshot {
   id: string;

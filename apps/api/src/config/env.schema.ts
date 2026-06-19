@@ -19,6 +19,9 @@ export const envSchema = z.object({
   // 035: operator override for the interim entitlement fallback. When UNSET the policy is environment-
   // driven — `deny` in production (fail closed), `allow` otherwise. Only constrains paid-marked courses.
   ENTITLEMENT_FALLBACK_POLICY: z.enum(['allow', 'deny']).optional(),
+  // 039: operator-configurable grace window (hours) past a subscription period end before its entitlement
+  // is revoked. Default 0 = immediate close at period end (fail-closed, FR-014).
+  ENTITLEMENT_GRACE_WINDOW_HOURS: z.coerce.number().int().min(0).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;

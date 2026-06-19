@@ -773,3 +773,39 @@ model BillingPayment {
   @@index([tenantId, invoiceId])
   @@map("billing_payment")
 }
+
+/// An account's explicit, revocable entitlement to a paid course (039). One per (tenant, account, course,
+/// source). Granted on payment/subscription/seat becoming valid; revoked on refund/expiry/cancellation/
+/// seat release. Supersedes 029's derived live entitlement check; backs the 008 ENTITLEMENT port.
+model Entitlement {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  courseId     String    @map("course_id") @db.Uuid
+  sourceKind   String    @map("source_kind") // purchase | subscription | seat
+  sourceRef    String    @map("source_ref") @db.Uuid
+  state        String    @default("live") // live | revoked
+  grantedAt    DateTime  @default(now()) @map("granted_at")
+  revokedAt    DateTime? @map("revoked_at")
+  revokeReason String?   @map("revoke_reason")
+
+  @@unique([tenantId, accountId, courseId, sourceKind, sourceRef])
+  @@index([tenantId, accountId, courseId, state])
+  @@map("entitlement")
+}
+
+/// An organization seat assigned to a learner (039, P4 thin slice). Backs a `seat` entitlement while
+/// assigned; the B2B seat-block PURCHASE flow is owned by 029 (out of scope here).
+model SeatGrant {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  accountId  String    @map("account_id") @db.Uuid
+  courseId   String    @map("course_id") @db.Uuid
+  assignedBy String    @map("assigned_by") @db.Uuid
+  state      String    @default("assigned") // assigned | released
+  assignedAt DateTime  @default(now()) @map("assigned_at")
+  releasedAt DateTime? @map("released_at")
+
+  @@index([tenantId, accountId, courseId])
+  @@map("seat_grant")
+}

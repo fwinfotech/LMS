@@ -13,6 +13,7 @@ import type {
   FallbackGrantCounter,
   FallbackGrantSignalPort,
 } from './domain/ports';
+import { EntitlementRequiredError } from './domain/resolver-errors';
 import { InProcessFallbackGrantCounter } from './infrastructure/pino-fallback-grant-signal';
 import { PrismaCourseAccessRequirement } from './infrastructure/prisma-course-access-requirement';
 import { RegistryProviderProbe } from './infrastructure/registry-provider-probe';
@@ -75,10 +76,11 @@ describe('entitlement guard safety invariants (Art. II/IV/V/X — GATE, 035)', (
     // left at the default accessRequirement='free' must still be refused for an unpaid buyer.
     for (const requirement of ['free', 'paid'] as const) {
       const refusing = new EntitlementRegistry();
-      refusing.register(async () => false); // an unpaid buyer per 029's resolver
+      refusing.register(async () => false); // an unpaid buyer per the 039 resolver
       const denied = buildGuard({ requirement, nodeEnv: 'development', registry: refusing });
+      // 039: provider-deny carries the distinct ENTITLEMENT_REQUIRED code (still a 403 deny).
       await expect(denied.guard.isAllowed('t', 'a', 'c')).rejects.toBeInstanceOf(
-        EntitlementUnavailableError,
+        EntitlementRequiredError,
       );
       expect(denied.grants).toHaveLength(0);
       expect(denied.counter.count()).toBe(0);
