@@ -7,13 +7,6 @@ export class CourseNotEnrollableError extends NotFoundError {
   }
 }
 
-/** Billing/entitlement (008 port, 029 fills it) denied access to this course. */
-export class EntitlementDeniedError extends ForbiddenError {
-  constructor() {
-    super('You are not entitled to enroll in this course');
-  }
-}
-
 export class EnrollmentNotFoundError extends NotFoundError {
   constructor() {
     super('Enrollment not found');

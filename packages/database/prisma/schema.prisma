@@ -536,6 +536,7 @@ model Course {
   description    String    @default("")
   metadata       Json      @default("{}")
   lifecycleState String    @default("draft") @map("lifecycle_state") // draft | published
+  accessRequirement String @default("free") @map("access_requirement") // free | paid (035 entitlement guard; default free)
   publishedAt    DateTime? @map("published_at")
   version        Int       @default(0) // optimistic concurrency — guards lifecycle/edit races
   createdAt      DateTime  @default(now()) @map("created_at")

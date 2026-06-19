@@ -11,6 +11,7 @@ export interface CourseView {
   description: string;
   metadata: Record<string, unknown>;
   lifecycleState: string;
+  accessRequirement: string; // 'free' | 'paid' (035)
   publishedAt: string | null;
   ownerId: string;
   sections: CourseSectionView[];

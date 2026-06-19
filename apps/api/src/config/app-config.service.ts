@@ -42,4 +42,8 @@ export class AppConfigService {
   get jwtRefreshSecret(): string {
     return this.get('JWT_REFRESH_SECRET');
   }
+  /** 035: operator override for the entitlement fallback; `undefined` means env-driven (see guard). */
+  get entitlementFallbackPolicy(): Env['ENTITLEMENT_FALLBACK_POLICY'] {
+    return this.get('ENTITLEMENT_FALLBACK_POLICY');
+  }
 }

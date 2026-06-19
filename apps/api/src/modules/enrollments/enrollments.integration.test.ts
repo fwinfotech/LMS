@@ -11,16 +11,26 @@ import { DefaultEntitlementAdapter } from '../auth/infrastructure/default-entitl
 import { CourseContentRegistry } from '../courses/application/course-content.registry';
 import { CoursesService } from '../courses/application/courses.service';
 import { PrismaCourseRepository } from '../courses/infrastructure/prisma-courses.repository';
+import { EntitlementGuard } from '../entitlement/application/entitlement.guard';
+import { EntitlementUnavailableError } from '../entitlement/domain/entitlement.errors';
+import type {
+  CourseAccessRequirementPort,
+  FallbackGrantSignalPort,
+} from '../entitlement/domain/ports';
+import { PrismaCourseAccessRequirement } from '../entitlement/infrastructure/prisma-course-access-requirement';
+import { RegistryProviderProbe } from '../entitlement/infrastructure/registry-provider-probe';
 import { EnrollmentsService } from './application/enrollments.service';
-import {
-  CourseNotEnrollableError,
-  EnrollForbiddenError,
-  EntitlementDeniedError,
-} from './domain/errors';
+import { CourseNotEnrollableError, EnrollForbiddenError } from './domain/errors';
 import {
   PrismaCourseLookup,
   PrismaEnrollmentRepository,
 } from './infrastructure/prisma-enrollment.repository';
+
+// A no-op fallback-grant signal for tests (the guard's signal/counter behavior is covered elsewhere).
+const noopSignal: FallbackGrantSignalPort = { emitGrant: () => {} };
+// A fake config so the test drives the fallback policy explicitly (no global env reads).
+const fakeConfig = (nodeEnv: string, override?: 'allow' | 'deny') =>
+  ({ nodeEnv, entitlementFallbackPolicy: override }) as never;
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -42,6 +52,28 @@ const make = (
   entitlement: EntitlementPort = new DefaultEntitlementAdapter(new EntitlementRegistry()),
 ) => new EnrollmentsService(enrollRepo, lookup, entitlement, policy, ids, clock, audit);
 const enrollments = make();
+
+// Build a guard-backed enrollments service (the real production wiring): the 035 guard is bound onto the
+// ENTITLEMENT port and consulted by enroll().
+const access = new PrismaCourseAccessRequirement();
+const makeGuarded = (
+  registry: EntitlementRegistry,
+  nodeEnv: string,
+  override?: 'allow' | 'deny',
+  courseAccess: CourseAccessRequirementPort = access,
+) => {
+  const guard = new EntitlementGuard(
+    courseAccess,
+    new RegistryProviderProbe(registry),
+    noopSignal,
+    fakeConfig(nodeEnv, override),
+  );
+  return make(guard);
+};
+
+const markPaid = async (db: ReturnType<typeof createTestClient>, courseId: string) => {
+  await db.course.update({ where: { id: courseId }, data: { accessRequirement: 'paid' } });
+};
 
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
@@ -97,8 +129,49 @@ describe.skipIf(!hasTestDb)('enrollments (integration)', () => {
     const tenantId = randomUUID();
     const courseId = await publishedCourse(tenantId);
     const learner = learnerOf(tenantId);
+    // A provider answering "no" surfaces the distinct ENTITLEMENT_UNAVAILABLE code (re-coded by 035).
     const denied = make({ isAllowed: async () => false });
-    await expect(denied.enroll(learner, courseId)).rejects.toBeInstanceOf(EntitlementDeniedError);
+    await expect(denied.enroll(learner, courseId)).rejects.toBeInstanceOf(
+      EntitlementUnavailableError,
+    );
+  });
+
+  it('035: deny mode + no provider → a PAID course is refused ENTITLEMENT_UNAVAILABLE, a FREE course enrolls', async () => {
+    const tenantId = randomUUID();
+    const paidCourse = await publishedCourse(tenantId);
+    const freeCourse = await publishedCourse(tenantId);
+    await markPaid(db, paidCourse);
+    const learner = learnerOf(tenantId);
+    // No resolver registered in this registry → fallback applies; deny mode is forced.
+    const guarded = makeGuarded(new EntitlementRegistry(), 'production', 'deny');
+
+    await expect(guarded.enroll(learner, paidCourse)).rejects.toBeInstanceOf(
+      EntitlementUnavailableError,
+    );
+    const free = await guarded.enroll(learner, freeCourse); // free is never constrained
+    expect(free.status).toBe('active');
+  });
+
+  it('035: allow mode + no provider → a PAID course enrolls (today’s behavior)', async () => {
+    const tenantId = randomUUID();
+    const paidCourse = await publishedCourse(tenantId);
+    await markPaid(db, paidCourse);
+    const learner = learnerOf(tenantId);
+    const guarded = makeGuarded(new EntitlementRegistry(), 'development', 'allow');
+    const enrolled = await guarded.enroll(learner, paidCourse);
+    expect(enrolled.status).toBe('active');
+  });
+
+  it('035: a registered provider WINS — the guard defers to it, deny mode notwithstanding', async () => {
+    const tenantId = randomUUID();
+    const paidCourse = await publishedCourse(tenantId);
+    await markPaid(db, paidCourse);
+    const learner = learnerOf(tenantId);
+    const registry = new EntitlementRegistry();
+    registry.register(async () => true); // 029-style resolver grants this learner
+    const guarded = makeGuarded(registry, 'production', 'deny'); // would deny via fallback, but provider wins
+    const enrolled = await guarded.enroll(learner, paidCourse);
+    expect(enrolled.status).toBe('active');
   });
 
   it('an admin can enroll a learner; a learner cannot enroll someone else', async () => {

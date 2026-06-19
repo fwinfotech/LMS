@@ -6,12 +6,12 @@ import type { Principal } from '../../auth/application/policy.service';
 import { PolicyService } from '../../auth/application/policy.service';
 import { ENTITLEMENT } from '../../auth/auth.tokens';
 import type { EntitlementPort } from '../../auth/domain/ports';
+import { EntitlementUnavailableError } from '../../entitlement/domain/entitlement.errors';
 import { Enrollment, type EnrollmentSnapshot } from '../domain/enrollment';
 import {
   CourseNotEnrollableError,
   EnrollForbiddenError,
   EnrollmentNotFoundError,
-  EntitlementDeniedError,
 } from '../domain/errors';
 import type { CourseLookupPort, EnrollmentRepository } from '../domain/ports';
 import { COURSE_LOOKUP, ENROLLMENT_REPOSITORY } from '../enrollments.tokens';
@@ -50,8 +50,12 @@ export class EnrollmentsService {
     this.assertCanManage(actor, learner);
     if (!(await this.courses.isPublished(actor.tenantId, courseId)))
       throw new CourseNotEnrollableError();
+    // The entitlement port is the 035 guard (rebound onto the 008 ENTITLEMENT token): a deny-mode
+    // refusal throws EntitlementUnavailableError from inside isAllowed, which propagates here. A
+    // boolean-style `false` (a real provider answering "no") is mapped to the same distinct code so the
+    // refusal is always ENTITLEMENT_UNAVAILABLE, never the generic FORBIDDEN.
     if (!(await this.entitlement.isAllowed(actor.tenantId, learner, courseId))) {
-      throw new EntitlementDeniedError();
+      throw new EntitlementUnavailableError();
     }
     const now = this.clock.now();
 

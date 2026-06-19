@@ -3,6 +3,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CourseContentRegistry } from '../courses/application/course-content.registry';
 import { CoursesModule } from '../courses/courses.module';
+import { EntitlementModule } from '../entitlement/entitlement.module';
 import { MediaAvailabilityAdapter } from '../media/infrastructure/default-adapters';
 import { MediaModule } from '../media/media.module';
 import { CompletionAdapter } from '../progress/infrastructure/prisma-progress.repository';
@@ -16,7 +17,8 @@ import { LessonsController } from './presentation/lessons.controller';
 
 /** Lessons & content (012). Lessons + content blocks beneath 011's sections; extends the publish rule. */
 @Module({
-  imports: [AuthModule, CoursesModule, MediaModule, ProgressModule],
+  // EntitlementModule supplies the rebound ENTITLEMENT guard (035) consulted on content access.
+  imports: [AuthModule, CoursesModule, MediaModule, ProgressModule, EntitlementModule],
   controllers: [LessonsController],
   providers: [
     LessonsService,

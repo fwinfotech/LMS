@@ -20,6 +20,15 @@ export class EntitlementRegistry {
     this.resolver = resolver;
   }
 
+  /**
+   * Whether a real resolver has been registered (035). Lets the entitlement guard tell "no provider yet
+   * → apply the fallback policy" apart from "029's resolver answered". Additive; the default-allow
+   * behavior of `isAllowed` is unchanged.
+   */
+  hasProvider(): boolean {
+    return this.resolver !== null;
+  }
+
   async isAllowed(tenantId: string, accountId: string, resource: string): Promise<boolean> {
     return this.resolver ? this.resolver(tenantId, accountId, resource) : true;
   }

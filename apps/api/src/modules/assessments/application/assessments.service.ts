@@ -4,6 +4,8 @@ import { ForbiddenError, NotFoundError } from '@repo/shared-kernel';
 
 import { AUDIT_RECORD, CLOCK, ID_GENERATOR } from '../../../common/tokens';
 import type { Principal } from '../../auth/application/policy.service';
+import { ENTITLEMENT } from '../../auth/auth.tokens';
+import type { EntitlementPort } from '../../auth/domain/ports';
 import { CoursesService } from '../../courses/application/courses.service';
 import { EnrollmentsService } from '../../enrollments/application/enrollments.service';
 import { Assessment, type AssessmentSnapshot, type AttemptRules } from '../domain/assessment';
@@ -52,6 +54,7 @@ export class AssessmentsService {
     @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
+    @Inject(ENTITLEMENT) private readonly entitlement: EntitlementPort,
   ) {}
 
   async create(actor: Principal, courseId: string, title: string) {
@@ -142,6 +145,11 @@ export class AssessmentsService {
     if (!(await this.enrollments.isEnrolled(actor.tenantId, actor.accountId, s.courseId))) {
       throw new ForbiddenError('You must be enrolled to take this assessment');
     }
+    // 035 (FR-001): course-content access consults the SAME entitlement decision point as enrollment, on
+    // EVERY read — not the stale enrollment row. A paid course whose fallback flipped to deny (or whose
+    // 029 provider now refuses an unpaid buyer) throws EntitlementUnavailableError here, so quiz-question
+    // delivery is gated live. SubmissionsService delegates to this method, so submission inherits the gate.
+    await this.entitlement.isAllowed(actor.tenantId, actor.accountId, s.courseId);
     return learnerView(s, this.clock.now());
   }
 

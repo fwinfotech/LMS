@@ -36,6 +36,7 @@ const lessons = new LessonsService(
   new CourseReader(),
   ids,
   clock,
+  { isAllowed: async () => true }, // 035: default-allow entitlement
 );
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
@@ -82,6 +83,7 @@ describe.skipIf(!hasTestDb)('lesson safety invariants (Art. II/IV/V)', () => {
       new CourseReader(),
       ids,
       clock,
+      { isAllowed: async () => true }, // 035: default-allow entitlement
     );
     await expect(strict.publishLesson(me, courseId, lessonId)).rejects.toBeInstanceOf(
       LessonNotPublishableError,

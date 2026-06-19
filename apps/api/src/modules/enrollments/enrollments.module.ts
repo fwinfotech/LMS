@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { EntitlementModule } from '../entitlement/entitlement.module';
 import { EnrollmentsService } from './application/enrollments.service';
 import { COURSE_LOOKUP, ENROLLMENT_REPOSITORY } from './enrollments.tokens';
 import {
@@ -11,7 +12,8 @@ import { EnrollmentsController } from './presentation/enrollments.controller';
 
 /** Enrollment & access (015). Idempotent, entitlement-gated, one-tenant enrollment (Art. II/IV). */
 @Module({
-  imports: [AuthModule], // ENTITLEMENT + PolicyService + JwtAuthGuard
+  // AuthModule → PolicyService + JwtAuthGuard; EntitlementModule → the rebound ENTITLEMENT guard (035).
+  imports: [AuthModule, EntitlementModule],
   controllers: [EnrollmentsController],
   providers: [
     EnrollmentsService,

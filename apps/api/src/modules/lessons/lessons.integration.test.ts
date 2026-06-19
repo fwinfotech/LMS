@@ -39,7 +39,10 @@ const reader = new CourseReader();
 const makeLessons = (
   media: MediaAvailabilityPort,
   completion: CompletionPort = new NoCompletions(),
-) => new LessonsService(lessonRepo, media, completion, courses, reader, ids, clock);
+) =>
+  new LessonsService(lessonRepo, media, completion, courses, reader, ids, clock, {
+    isAllowed: async () => true, // 035: default-allow entitlement; content gating is covered in entitlement tests
+  });
 const lessons = makeLessons(new AllAssetsAvailable());
 
 const instructor = (tenantId: string, accountId = randomUUID()): Principal => ({

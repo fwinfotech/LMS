@@ -49,6 +49,7 @@ const lessons = new LessonsService(
   new CourseReader(),
   ids,
   clock,
+  { isAllowed: async () => true }, // 035: default-allow entitlement
 );
 const enrollments = new EnrollmentsService(
   new PrismaEnrollmentRepository(),
