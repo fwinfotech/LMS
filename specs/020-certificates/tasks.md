@@ -71,3 +71,7 @@
   certificate; the unique (tenant, course, learner) constraint guarantees no duplicate even under a race.
 - [x] INV-3 — **Non-enumerable, revocation-honoring public verification:** an unknown serial reveals only
   "not valid"; a revoked certificate verifies as not valid; verification is rate-limited (30/min/source).
+
+## Run-3 note (2026-06-19)
+- [x] Learner-facing certificates gallery consumer built in apps/web (see specs/030-web-experience,
+  `/v1/me/certificates`). Backend was already complete (020 merge).

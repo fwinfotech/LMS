@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { AppShell, Teach } from './app';
 import { RequireAuth } from './components/guard';
 import { Catalog } from './features/catalog';
+import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
 import { Dashboard } from './features/dashboard';
 import { Login } from './features/login';
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Dashboard /> },
           { path: 'catalog', element: <Catalog /> },
+          { path: 'certificates', element: <Certificates /> },
           { path: 'courses/:courseId', element: <CourseView /> },
           { path: 'teach', element: <Teach /> },
         ],
