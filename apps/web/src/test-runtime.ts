@@ -5,9 +5,8 @@ import { createRuntime, type Runtime } from './lib/runtime';
 
 /**
  * A transport that answers POST /v1/query with a fixed node list and POST /v1/analytics/summary by
- * running the SAME shared `computeAnalytics` projection over those nodes — so the web InsightsView
- * (which now sources its numbers from the route) renders exactly what the server would (048,
- * single-source-of-math). 404s anything else.
+ * running the SAME shared `computeAnalytics` projection over those nodes — so analytics-backed web
+ * components render exactly what the server would (048, single-source-of-math). 404s anything else.
  */
 export function nodesTransport(nodes: GraphNode[]): Transport {
   return {

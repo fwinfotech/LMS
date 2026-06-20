@@ -53,6 +53,9 @@ importers:
       '@novaflow/presence':
         specifier: workspace:*
         version: link:../../packages/presence
+      '@novaflow/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@novaflow/view-blocks':
         specifier: workspace:*
         version: link:../../packages/view-blocks
@@ -119,6 +122,9 @@ importers:
       '@novaflow/presence':
         specifier: workspace:*
         version: link:../../packages/presence
+      '@novaflow/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@novaflow/rollups':
         specifier: workspace:*
         version: link:../../packages/rollups
@@ -137,6 +143,9 @@ importers:
       '@novaflow/temporal':
         specifier: workspace:*
         version: link:../../packages/temporal
+      '@novaflow/view-blocks':
+        specifier: workspace:*
+        version: link:../../packages/view-blocks
       '@novaflow/workflow-engine':
         specifier: workspace:*
         version: link:../../packages/workflow-engine
@@ -182,6 +191,9 @@ importers:
       '@novaflow/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@novaflow/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@novaflow/rich-text':
         specifier: workspace:*
         version: link:../../packages/rich-text
@@ -472,6 +484,15 @@ importers:
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel
+
+  packages/reporting:
+    dependencies:
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+      '@novaflow/view-blocks':
+        specifier: workspace:*
+        version: link:../view-blocks
 
   packages/rich-text:
     dependencies:

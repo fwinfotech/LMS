@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -87,14 +87,11 @@ describe('INVARIANT single-source-of-math', () => {
   });
 
   it('the web app no longer holds a second copy of the metric math (exactly one implementation)', () => {
-    // SC-004: the old app-local source is a thin re-export shim from @novaflow/analytics, not the math.
+    // SC-004 + 049 T056: the old app-local `lib/insights.ts` re-export shim has been RETIRED entirely
+    // now that dashboards source analytics from the server. Its absence is an even stronger
+    // single-source guarantee — there is no app-local analytics module to drift from this package.
     const here = dirname(fileURLToPath(import.meta.url));
     const insightsPath = join(here, '..', '..', '..', 'apps', 'web', 'src', 'lib', 'insights.ts');
-    const src = readFileSync(insightsPath, 'utf8');
-    // The shim re-exports from the shared package and contains none of the math bodies.
-    expect(src).toContain('@novaflow/analytics');
-    expect(src).not.toMatch(/function\s+backlogCount/);
-    expect(src).not.toMatch(/function\s+throughputByPeriod/);
-    expect(src).not.toMatch(/function\s+cycleTimes/);
+    expect(existsSync(insightsPath)).toBe(false);
   });
 });

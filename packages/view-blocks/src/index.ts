@@ -30,6 +30,16 @@ export {
   type ConnectorRow,
 } from './connectors';
 export {
+  clampCell,
+  collides,
+  COLUMNS,
+  type GridCell,
+  move,
+  normalize,
+  place,
+  resize,
+} from './dashboard-layout';
+export {
   buildEntitlementsView,
   buildUsageView,
   type EntitlementsInput,

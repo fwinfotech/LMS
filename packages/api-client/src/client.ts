@@ -7,6 +7,7 @@ import { FetchTransport, type Transport } from './transport';
 import type {
   ActivityItem,
   ActivityPage,
+  AddWidgetInput,
   ApiKey,
   Attachment,
   AuditEntry,
@@ -18,12 +19,16 @@ import type {
   ConflictCard,
   ConflictStatus,
   Connector,
+  CreateDashboardInput,
   CreateEdgeInput,
   CreateNodeInput,
+  Dashboard,
   DocState,
   DownloadUrl,
   EffectivePermission,
   Entitlements,
+  ExportArtifact,
+  ExportInput,
   GoalProgress,
   Grant,
   GraphEdge,
@@ -34,6 +39,7 @@ import type {
   MarketplacePackage,
   Me,
   Member,
+  MoveWidgetInput,
   PackageInstallation,
   PermissionLevel,
   PlanTier,
@@ -56,6 +62,7 @@ import type {
   SprintSummary,
   StoredOp,
   Subscription,
+  UpdateDashboardInput,
   UploadFileMeta,
   UsageReport,
   VerifyResult,
@@ -63,6 +70,7 @@ import type {
   WebhookEndpoint,
   WhatIfInput,
   WhatIfResult,
+  Widget,
   WorkloadRow,
 } from './types';
 
@@ -449,6 +457,100 @@ export class NovaFlowClient {
    */
   getAnalyticsSummary(req: AnalyticsRequestInput = {}): Promise<AnalyticsSummary> {
     return this.request('POST', '/v1/analytics/summary', { body: req });
+  }
+
+  /** 049: the workspace CPM/critical-path schedule, optionally scoped to a selection (analytics surface). */
+  getCpm(opts?: { atRiskThreshold?: number; selection?: string[] }): Promise<ScheduleResult & { scoped: boolean }> {
+    return this.request('POST', '/v1/analytics/cpm', { body: opts ?? {}, safeRead: true });
+  }
+
+  /** 049: board contents (one row per task), optionally scoped to a selection. */
+  getBoard(opts?: {
+    collection?: string;
+    selection?: string[];
+  }): Promise<{ rows: Array<{ id: string; title: string; status: string; assignee: string; estimate: string }>; scoped: boolean }> {
+    return this.request('POST', '/v1/analytics/board', { body: opts ?? {}, safeRead: true });
+  }
+
+  // --- 049 dashboards & reporting ----------------------------------------------------------
+
+  /** Create a dashboard (POST /v1/dashboards). Returns the unwrapped Dashboard. */
+  createDashboard(input: CreateDashboardInput, opts?: { idempotencyKey?: string }): Promise<Dashboard> {
+    return this.request('POST', '/v1/dashboards', { body: input, ...(opts ?? {}) });
+  }
+
+  /** Read one dashboard with its widgets/layout (GET /v1/dashboards/:id). */
+  getDashboard(id: string): Promise<Dashboard> {
+    return this.request('GET', `/v1/dashboards/${encodeURIComponent(id)}`);
+  }
+
+  /** List the workspace's dashboards (GET /v1/dashboards). */
+  listDashboards(): Promise<Dashboard[]> {
+    return this.request('GET', '/v1/dashboards');
+  }
+
+  /** Rename / set default selection (PATCH /v1/dashboards/:id). */
+  updateDashboard(id: string, input: UpdateDashboardInput): Promise<Dashboard> {
+    return this.request('PATCH', `/v1/dashboards/${encodeURIComponent(id)}`, { body: input });
+  }
+
+  /** Delete a dashboard (DELETE /v1/dashboards/:id) — never deletes the referenced sources. */
+  deleteDashboard(id: string): Promise<void> {
+    return this.request('DELETE', `/v1/dashboards/${encodeURIComponent(id)}`);
+  }
+
+  /** Add a widget to a dashboard (POST /v1/dashboards/:id/widgets). */
+  addWidget(dashboardId: string, input: AddWidgetInput): Promise<Widget> {
+    return this.request('POST', `/v1/dashboards/${encodeURIComponent(dashboardId)}/widgets`, { body: input });
+  }
+
+  /** Remove a widget (DELETE /v1/dashboards/:id/widgets/:widgetId). */
+  removeWidget(dashboardId: string, widgetId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/v1/dashboards/${encodeURIComponent(dashboardId)}/widgets/${encodeURIComponent(widgetId)}`,
+    );
+  }
+
+  /** Move/resize a widget (PATCH /v1/dashboards/:id/widgets/:widgetId). */
+  moveWidget(dashboardId: string, widgetId: string, input: MoveWidgetInput): Promise<Widget> {
+    return this.request(
+      'PATCH',
+      `/v1/dashboards/${encodeURIComponent(dashboardId)}/widgets/${encodeURIComponent(widgetId)}`,
+      { body: input },
+    );
+  }
+
+  /** Clone a dashboard into a new owned copy (POST /v1/dashboards/:id/clone). Idempotency-keyed. */
+  cloneDashboard(id: string, opts?: { title?: string; idempotencyKey?: string }): Promise<Dashboard> {
+    return this.request('POST', `/v1/dashboards/${encodeURIComponent(id)}/clone`, {
+      body: opts?.title ? { title: opts.title } : {},
+      ...(opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : {}),
+    });
+  }
+
+  /** Share a dashboard read-only with a member (POST /v1/dashboards/:id/share). */
+  shareDashboard(id: string, recipient: string, opts?: { idempotencyKey?: string }): Promise<{ id: string }> {
+    return this.request('POST', `/v1/dashboards/${encodeURIComponent(id)}/share`, {
+      body: { recipient },
+      ...(opts ?? {}),
+    });
+  }
+
+  /** Export a single widget to CSV or PDF (POST /v1/dashboards/:id/export, widgetId set). */
+  exportWidget(dashboardId: string, widgetId: string, input: Omit<ExportInput, 'widgetId'>): Promise<ExportArtifact> {
+    return this.request('POST', `/v1/dashboards/${encodeURIComponent(dashboardId)}/export`, {
+      body: { ...input, widgetId },
+      safeRead: true,
+    });
+  }
+
+  /** Export a whole dashboard to CSV or PDF (POST /v1/dashboards/:id/export). */
+  exportDashboard(dashboardId: string, input: Omit<ExportInput, 'widgetId'>): Promise<ExportArtifact> {
+    return this.request('POST', `/v1/dashboards/${encodeURIComponent(dashboardId)}/export`, {
+      body: input,
+      safeRead: true,
+    });
   }
 
   // --- 047 critical-path & scheduling (read-only) ------------------------------------------
