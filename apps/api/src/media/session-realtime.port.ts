@@ -1,4 +1,5 @@
 import type {
+  AbuseReportedPayload,
   BreakoutClosingWarningPayload,
   BreakoutMovedPayload,
   BreakoutReturnedPayload,
@@ -6,6 +7,7 @@ import type {
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
+  HandRaisePayload,
   ParticipantStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
@@ -116,6 +118,23 @@ export interface SessionRealtimePort {
    * (FR-002/FR-003). The indicator is NEVER suppressed while recording is active.
    */
   recordingState(meetingId: string, delta: RecordingStateDelta): void;
+  // --- Feature 027 — in-meeting moderation push events ------------------------
+  /**
+   * A participant raised their hand → the STAFF room ONLY (default-deny on the
+   * wire — only the host/assistant queue sees the raise, FR-004). Force-mute and
+   * eject reuse the existing participantState/participantLeft deltas.
+   */
+  handRaised(meetingId: string, payload: HandRaisePayload): void;
+  /**
+   * A hand-raise was lowered/acknowledged/dismissed → the WHOLE room (the raiser
+   * + everyone learns the queue state changed; carries no PII).
+   */
+  handLowered(meetingId: string, payload: HandRaisePayload): void;
+  /**
+   * An abuse report was filed → the STAFF room ONLY (the note is NEVER on the wire;
+   * only ids + category, FR-006).
+   */
+  abuseReported(meetingId: string, payload: AbuseReportedPayload): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

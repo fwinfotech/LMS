@@ -510,6 +510,11 @@ export class LobbyService {
       orderBy: { createdAt: 'desc' },
     });
     if (last === null) return null;
+    // Feature 027 — an EJECTED arrival is NON-LIVE and must NEVER auto-readmit
+    // (FR-003): a host removal is deliberate. The participant may re-arrive (a
+    // fresh WAITING row a host could admit), but the fast-path is closed; a locked
+    // room then refuses the fresh arrival via the decision engine (ROOM_LOCKED).
+    if (last.state === 'EJECTED') return null;
     // A WAITING row is handled by de-dup; only a dropped ADMITTED row (the
     // connection-lost state owned by 004 — set via droppedAt) fast-paths.
     const droppedAdmitted =

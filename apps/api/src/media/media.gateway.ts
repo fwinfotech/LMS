@@ -14,6 +14,7 @@ import { TokenService } from '../auth/token.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
 import type {
+  AbuseReportedPayload,
   BreakoutClosingWarningPayload,
   BreakoutMovedPayload,
   BreakoutReturnedPayload,
@@ -21,6 +22,7 @@ import type {
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
+  HandRaisePayload,
   ParticipantStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
@@ -280,6 +282,21 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
    */
   recordingState(meetingId: string, delta: RecordingStateDelta): void {
     this.emit(sessionRoom(meetingId), 'recording_state', delta);
+  }
+
+  // --- Feature 027 — in-meeting moderation push events ------------------------
+
+  /** A raised hand → the STAFF room ONLY (a participant never sees another's raise). */
+  handRaised(meetingId: string, payload: HandRaisePayload): void {
+    this.emit(staffRoom(meetingId), 'session:hand_raised', payload);
+  }
+  /** A lowered/acknowledged/dismissed raise → the WHOLE room (queue state changed). */
+  handLowered(meetingId: string, payload: HandRaisePayload): void {
+    this.emit(sessionRoom(meetingId), 'session:hand_lowered', payload);
+  }
+  /** An abuse report → the STAFF room ONLY (ids + category, NEVER the note). */
+  abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
+    this.emit(staffRoom(meetingId), 'session:abuse_reported', payload);
   }
 
   // --- internals ------------------------------------------------------------

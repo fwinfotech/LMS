@@ -392,6 +392,12 @@ export class MediaService {
     ) {
       throw invalidMediaState('Observers cannot publish media');
     }
+    // Feature 027 — a self-unmute is REFUSED while a host force-mute is in effect
+    // (FR-002): forceMutedAt is SEPARATE from micMuted so a self-unmute cannot clear
+    // a host mute. The host lifts it via the moderation unmute endpoint. 409 FORCE_MUTED.
+    if (input.micMuted === false && row.forceMutedAt !== null) {
+      throw forceMuted();
+    }
 
     const data: Prisma.ParticipantMediaStateUpdateInput = { lastSeenAt: new Date() };
     if (input.micMuted !== undefined) data.micMuted = input.micMuted;
@@ -875,6 +881,15 @@ function notFound(): AppException {
 
 function invalidMediaState(message: string): AppException {
   return new AppException(HttpStatus.CONFLICT, 'INVALID_MEDIA_STATE', message);
+}
+
+/** Feature 027 — a self-unmute while host-force-muted (FR-002). */
+function forceMuted(): AppException {
+  return new AppException(
+    HttpStatus.CONFLICT,
+    'FORCE_MUTED',
+    'You have been muted by the host and cannot unmute yourself',
+  );
 }
 
 function occurrenceRefOrNull(meetingRef: string, meetingId: string): string | null {

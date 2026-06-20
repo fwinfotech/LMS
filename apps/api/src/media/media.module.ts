@@ -13,6 +13,18 @@ import { ScreenShareController } from './screen-share.controller.js';
 import { ScreenShareRequestService } from './screen-share-request.service.js';
 import { ScreenShareService } from './screen-share.service.js';
 import { ScreenShareSpotlightService } from './screen-share-spotlight.service.js';
+// Feature 027 — in-meeting moderation controls (lands inside MediaModule; no new module).
+import { ModerationController } from './moderation.controller.js';
+import { ModerationService } from './moderation.service.js';
+import { HandRaiseController } from './hand-raise.controller.js';
+import { HandRaiseService } from './hand-raise.service.js';
+import { AbuseReportController } from './abuse-report.controller.js';
+import { AbuseReportAdminController } from './abuse-report-admin.controller.js';
+import { AbuseReportService } from './abuse-report.service.js';
+import {
+  MODERATION_MEDIA_PORT,
+  MockModerationMediaAdapter,
+} from './moderation-media.port.js';
 import { SessionAdminController } from './session-admin.controller.js';
 import { SessionAdminService } from './session-admin.service.js';
 import { SessionReconcileSweeper } from './session-reconcile.sweeper.js';
@@ -119,6 +131,11 @@ function realtimeProviders(): Provider[] {
     SessionAdminController,
     ScreenShareController,
     ScreenShareAdminController,
+    // Feature 027 — moderation surfaces (@Public participant/host + @OrgScoped staff review).
+    ModerationController,
+    HandRaiseController,
+    AbuseReportController,
+    AbuseReportAdminController,
   ],
   providers: [
     MediaService,
@@ -128,6 +145,11 @@ function realtimeProviders(): Provider[] {
     ScreenShareService,
     ScreenShareRequestService,
     ScreenShareSpotlightService,
+    // Feature 027 — moderation services + the mock media-effect port (no live SFU).
+    ModerationService,
+    HandRaiseService,
+    AbuseReportService,
+    { provide: MODERATION_MEDIA_PORT, useClass: MockModerationMediaAdapter },
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
     // Feature 015 (T037): MEDIA_CAPACITY_PORT is provided by the imported BillingModule
     // (bound to MediaCapacityAdapter) — no local binding. UnlimitedMediaCapacityAdapter

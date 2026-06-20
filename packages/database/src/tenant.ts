@@ -205,6 +205,19 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'LegalAgreement',
   'LegalAgreementVersion',
   'LegalAgreementAcceptance',
+  // Feature 027 — in-meeting moderation controls (Article VII). The append-only abuse-report
+  // evidence + its review history, and the mutable hand-raise queue + its append-only event
+  // trail, are all organizationId-scoped so the request-scoped staff abuse-review plane
+  // (TenantPrismaService) is tenant-bounded and a foreign org/id is NOT_FOUND by construction.
+  // The @Public participant surfaces (file report / raise-lower hand / force-mute / eject) run
+  // OUTSIDE any HTTP member request and use the RAW global client scoping by the session
+  // token's org claim explicitly (the 004/005 media split — a guest has no membership).
+  // Registering all four keeps the catalog complete + defends the request-scoped reads against
+  // a forgotten orgId.
+  'AbuseReport',
+  'AbuseReportEvent',
+  'HandRaiseRequest',
+  'HandRaiseEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

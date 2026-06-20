@@ -127,8 +127,8 @@ export class ArrivalViewDto {
   @ApiProperty({ type: Number, description: 'Milliseconds spent waiting so far' })
   waitingMs!: number;
 
-  @ApiProperty({ type: String, enum: ['WAITING', 'ADMITTED', 'DENIED', 'LEFT'] })
-  state!: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT';
+  @ApiProperty({ type: String, enum: ['WAITING', 'ADMITTED', 'DENIED', 'LEFT', 'EJECTED'] })
+  state!: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT' | 'EJECTED';
 
   @ApiProperty({
     type: IntakeSummaryViewDto,

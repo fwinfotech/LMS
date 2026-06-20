@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AbuseReportedPayload,
   BreakoutClosingWarningPayload,
   BreakoutMovedPayload,
   BreakoutReturnedPayload,
@@ -7,6 +8,7 @@ import type {
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
+  HandRaisePayload,
   ParticipantStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
@@ -99,6 +101,10 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }[] = [];
   // Feature 008 — recording-indicator captures (every recordingState broadcast).
   readonly recordingStates: { meetingId: string; delta: RecordingStateDelta }[] = [];
+  // Feature 027 — moderation captures (staff-room hand-raise + abuse-report; whole-room lower).
+  readonly handRaises: { meetingId: string; payload: HandRaisePayload }[] = [];
+  readonly handLowers: { meetingId: string; payload: HandRaisePayload }[] = [];
+  readonly abuseReports: { meetingId: string; payload: AbuseReportedPayload }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -182,6 +188,15 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }
   recordingState(meetingId: string, delta: RecordingStateDelta): void {
     this.recordingStates.push({ meetingId, delta });
+  }
+  handRaised(meetingId: string, payload: HandRaisePayload): void {
+    this.handRaises.push({ meetingId, payload });
+  }
+  handLowered(meetingId: string, payload: HandRaisePayload): void {
+    this.handLowers.push({ meetingId, payload });
+  }
+  abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
+    this.abuseReports.push({ meetingId, payload });
   }
 }
 

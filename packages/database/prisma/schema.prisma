@@ -283,6 +283,13 @@ model Organization {
   legalAgreements          LegalAgreement[]
   legalAgreementVersions   LegalAgreementVersion[]
   legalAgreementAcceptances LegalAgreementAcceptance[]
+  // Feature 027 back-relations (additive) — in-meeting moderation controls. The
+  // append-only abuse-report evidence + its review-history events, and the mutable
+  // hand-raise queue + its append-only event trail, all organizationId-scoped.
+  abuseReports             AbuseReport[]
+  abuseReportEvents        AbuseReportEvent[]
+  handRaiseRequests        HandRaiseRequest[]
+  handRaiseEvents          HandRaiseEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -647,6 +654,7 @@ enum LobbyArrivalState {
   ADMITTED // admission decided yes; handed off toward media (feature 004, C7)
   DENIED // refused; needs a fresh explicit approval to return (FR-008/FR-009)
   LEFT // abandoned the waiting room or swept idle (FR-005, R12)
+  EJECTED // feature 027 — host/assistant removed this arrival from the meeting (FR-003). NON-LIVE: never auto-readmitted; a fresh arrival is a new WAITING row a host may re-admit, but a LOCKED room refuses (ROOM_LOCKED).
 }
 
 enum LobbyAdmissionKind {
@@ -883,6 +891,19 @@ model ParticipantMediaState {
   hasMicCapability Boolean              @default(true) // false = listen-only (no mic device, FR-002)
   qualityLevel     String               @default("UNKNOWN") // coarse quality bucket: GOOD|FAIR|POOR|UNKNOWN (FR-013) — non-PII, non-content
   audioFirst       Boolean              @default(false) // true = low-bandwidth audio-first state (FR-015)
+
+  // Feature 027 — host-moderation markers (additive, nullable). forceMutedAt is
+  // SEPARATE from the self-controlled micMuted so a self-unmute (updateSelf) can
+  // NEVER clear a host force-mute (FR-002): a force-mute sets BOTH micMuted=true
+  // AND forceMutedAt; updateSelf refuses micMuted:false while forceMutedAt is set
+  // (409 FORCE_MUTED); an unmute clears forceMutedAt and restores self-control.
+  // ejectedAt marks a host eviction (FR-003): the row goes DISCONNECTED and the
+  // owning LobbyArrival flips to EJECTED. Attribution columns carry the moderator's
+  // account id (a host or host-delegated assistant). NEVER PII beyond the account id.
+  forceMutedAt          DateTime? // set on host force-mute; null = self-controlled (FR-002)
+  forceMutedByAccountId String? // the moderator (host/assistant) who force-muted
+  ejectedAt             DateTime? // set on host eject; the row is DISCONNECTED (FR-003)
+  ejectedByAccountId    String? // the moderator (host/assistant) who ejected
 
   credentialIssuedAt  DateTime? // when the latest media token was minted (FR-024) — token itself is never stored
   credentialExpiresAt DateTime? // expiry of the latest token (FR-025)
@@ -4068,4 +4089,181 @@ model LegalAgreementAcceptance {
   @@index([organizationId, agreementId, acceptedAt(sort: Desc)])
   @@index([organizationId, agreementVersionId, acceptedAt(sort: Desc)])
   @@map("legal_agreement_acceptance") // MUST match the 009 trigger's unquoted identifier
+}
+
+// ============================================================================
+// Feature 027 — in-meeting moderation controls (spec FR-001..FR-007). Additive
+// only. AbuseReport + AbuseReportEvent + HandRaiseEvent are APPEND-ONLY at the DB
+// level (the audit_event/consent_record template; reuses audit_append_only()).
+// HandRaiseRequest is INTENTIONALLY MUTABLE (the RAISED→ACKNOWLEDGED|LOWERED|
+// DISMISSED lifecycle via per-row CAS updateMany) so it gets NO trigger — its
+// history lives in the append-only HandRaiseEvent. All tenant-scoped, with
+// meetingId/mediaSessionId denormalized for the in-session queries.
+// ============================================================================
+
+/// The abuse-report category the reporter chose (FR-005). PII-free taxonomy.
+enum AbuseReportCategory {
+  HARASSMENT
+  HATE_SPEECH
+  SEXUAL_CONTENT
+  SELF_HARM
+  SPAM
+  OTHER
+}
+
+/// The staff review lifecycle of one report (FR-005). The report ROW stays
+/// immutable evidence; the state lives here AND each transition is an append-only
+/// AbuseReportEvent (the audit row never carries the free-text note).
+enum AbuseReportState {
+  OPEN // filed; awaiting staff triage
+  REVIEWING // staff is reviewing
+  RESOLVED // staff confirmed + resolved
+  DISMISSED // staff dismissed (not actionable)
+}
+
+/// AbuseReport — one participant's report of abuse (FR-005). APPEND-ONLY evidence:
+/// the row is never updated or deleted (DB trigger). The current reportState is a
+/// denormalized convenience kept in sync via AbuseReportEvent appends performed in
+/// the SAME transaction; auditors read the event history for the authoritative
+/// trail. `note` is the ONLY free-text PII field and is NEVER copied into an audit
+/// payload or a realtime delta. Maps to the lowercase physical table so the 009
+/// append-only trigger (unquoted identifier) binds.
+model AbuseReport {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-005)
+  meetingId      String // denormalized for the staff list query
+  mediaSessionId String // denormalized — the live room the report was filed in
+
+  // The reporter (the filing participant) — resolved identity (feature 001).
+  reporterResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  reporterAccountId           String?
+  reporterGuestIdentityId     String?
+  reporterParticipantId       String? // the reporter's ParticipantMediaState row (if known)
+
+  // The reported subject — OPTIONAL (a general meeting report carries none, FR-005).
+  reportedParticipantId       String?
+  reportedResolvedIdentityKey String?
+
+  category AbuseReportCategory // the chosen category (required, FR-005)
+
+  /// The ONLY free-text PII field (optional). Retained as evidence; NEVER copied
+  /// into an audit payload or a realtime delta (the FORBIDDEN_KEY scrub does NOT
+  /// catch a 'note' key, so the typed builders omit it structurally — FR-006).
+  note String?
+
+  // Denormalized current review state (kept in sync via AbuseReportEvent appends).
+  reportState AbuseReportState @default(OPEN)
+
+  correlationId String // Article XIII; flows from x-correlation-id
+  createdAt     DateTime @default(now())
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       AbuseReportEvent[]
+
+  @@index([organizationId, meetingId, reportState, createdAt(sort: Desc)]) // staff list (newest-first)
+  @@index([organizationId, reportState])
+  @@map("abuse_report") // MUST match the 009 trigger's unquoted identifier
+}
+
+/// AbuseReportEvent — the APPEND-ONLY review-state history of a report (FR-005).
+/// Each staff transition (start review / resolve / dismiss) is a new row; the
+/// report row itself is never mutated. PII-free: carries ids + before/after state
+/// only, NEVER the note. Maps to the lowercase physical table so the 009
+/// append-only trigger (unquoted identifier) binds.
+model AbuseReportEvent {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary
+  abuseReportId  String
+
+  // The acting reviewer (staff — account actor). null = the filing event (SYSTEM/reporter).
+  actorAccountId String?
+
+  previousState AbuseReportState? // null on the FILED event
+  newState      AbuseReportState // the resulting state
+
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  report       AbuseReport  @relation(fields: [abuseReportId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, abuseReportId, createdAt])
+  @@map("abuse_report_event") // MUST match the 009 trigger's unquoted identifier
+}
+
+/// The hand-raise lifecycle (FR-004). RAISED → ACKNOWLEDGED | LOWERED | DISMISSED.
+/// One LIVE (RAISED) raise per identity is enforced by a partial unique index
+/// (raise while RAISED → 409); a per-row CAS guards each transition.
+enum HandRaiseState {
+  RAISED // the participant has a live hand-raise (request-to-speak)
+  ACKNOWLEDGED // the host/assistant acknowledged it (still in the queue history)
+  LOWERED // the raiser lowered their own hand
+  DISMISSED // the host/assistant dismissed it
+}
+
+/// HandRaiseRequest — one participant's request-to-speak (FR-004). MUTABLE
+/// lifecycle (the screen-share-request precedent): created RAISED, transitioned to
+/// a terminal state via per-row CAS updateMany. The FIFO queue orders by raisedAt.
+/// History lives in the append-only HandRaiseEvent. Tenant-scoped, meetingId/
+/// mediaSessionId denormalized.
+model HandRaiseRequest {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-004)
+  meetingId      String // denormalized for the host queue query
+  mediaSessionId String
+
+  // The raiser — resolved identity (feature 001).
+  raiserResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  raiserAccountId           String?
+  raiserGuestIdentityId     String?
+  raiserParticipantId       String? // the raiser's ParticipantMediaState row (if known)
+
+  state HandRaiseState @default(RAISED)
+
+  // Decision attribution (set on ACKNOWLEDGED/DISMISSED by host/assistant).
+  decidedByAccountId String?
+  decidedAt          DateTime?
+
+  raisedAt      DateTime @default(now()) // FIFO ordering key (FR-004)
+  loweredAt     DateTime? // set on LOWERED/ACKNOWLEDGED/DISMISSED (terminal)
+  correlationId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       HandRaiseEvent[]
+
+  // ONE live RAISED raise per identity per session is enforced by a PARTIAL unique
+  // index `WHERE state = 'RAISED'` (hand-added in the 027 migration — Prisma cannot
+  // express a partial unique). A duplicate live raise → P2002 → 409. Terminal rows
+  // (LOWERED/ACKNOWLEDGED/DISMISSED) are unconstrained, so the same identity may
+  // raise → lower → raise repeatedly without colliding on a prior terminal row.
+  @@index([organizationId, meetingId, state, raisedAt]) // host FIFO queue render
+  @@index([mediaSessionId, state, raisedAt])
+  @@map("hand_raise_request")
+}
+
+/// HandRaiseEvent — the APPEND-ONLY audit trail of the hand-raise lifecycle
+/// (FR-004/FR-006). Each transition is a new row; PII-free (ids + before/after
+/// state only). Maps to the lowercase physical table so the 009 append-only
+/// trigger (unquoted identifier) binds.
+model HandRaiseEvent {
+  id               String @id @default(uuid())
+  organizationId   String // tenant boundary
+  handRaiseRequestId String
+
+  // The acting actor — an account (host/assistant/self-member) or null for a guest self-action.
+  actorAccountId String?
+
+  previousState HandRaiseState? // null on the RAISED event
+  newState      HandRaiseState
+
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  request      HandRaiseRequest @relation(fields: [handRaiseRequestId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, handRaiseRequestId, createdAt])
+  @@map("hand_raise_event") // MUST match the 009 trigger's unquoted identifier
 }

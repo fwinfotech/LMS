@@ -3094,6 +3094,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/moderation/force-mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Force-mute a participant — host/assistant only, sticky (FR-002) */
+        post: operations["ModerationController_forceMute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/moderation/unmute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift a force-mute — host/assistant only, restores self-control (FR-002) */
+        post: operations["ModerationController_unmute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/moderation/eject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Eject a participant — host/assistant only; cannot rejoin a locked room (FR-003) */
+        post: operations["ModerationController_eject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/hand-raises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the FIFO hand-raise queue — host/assistant only (FR-004) */
+        get: operations["HandRaiseController_getQueue"];
+        put?: never;
+        /** Raise a hand — one live raise per identity, duplicate 409 (FR-004) */
+        post: operations["HandRaiseController_raise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/hand-raises/{handRaiseId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge or dismiss one raise — host/assistant, per-row (FR-004) */
+        post: operations["HandRaiseController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/hand-raises/{handRaiseId}/lower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lower your own hand — only the raiser (FR-004) */
+        post: operations["HandRaiseController_lower"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/abuse-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** File an abuse report — append-only, tenant-isolated, note is PII (FR-005) */
+        post: operations["AbuseReportController_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/abuse-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List abuse reports — session:moderate (Owner/Admin org-wide, Host own-scope) */
+        get: operations["AbuseReportAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/abuse-reports/{reportId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review a report (start review / resolve / dismiss) — session:moderate, append-only (FR-005) */
+        post: operations["AbuseReportAdminController_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/recording/start": {
         parameters: {
             query?: never;
@@ -6489,7 +6643,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT";
+            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT" | "EJECTED";
             /** @enum {string} */
             inviteStatus: "INVITED" | "UNKNOWN";
             reasonForVisit: string | null;
@@ -6545,7 +6699,7 @@ export interface components {
             /** @description Milliseconds spent waiting so far */
             waitingMs: number;
             /** @enum {string} */
-            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT";
+            state: "WAITING" | "ADMITTED" | "DENIED" | "LEFT" | "EJECTED";
             /** @description Host-only; omitted from the assistant projection (FR-024) */
             intakeSummary?: components["schemas"]["IntakeSummaryViewDto"] | null;
             /** @description true in the assistant projection (host-only fields withheld) */
@@ -6945,6 +7099,123 @@ export interface components {
             sessionToken: string;
             /** Format: uuid */
             participantId: string;
+        };
+        ForceMuteDto: {
+            /** @description host/assistant guest_session or meeting_host JWT */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description the participant to force-mute
+             */
+            participantId: string;
+        };
+        ModerationActionResultDto: {
+            /** Format: uuid */
+            participantId: string;
+            /** @description the connection state after the action */
+            connectionState: string;
+            micMuted: boolean;
+            /** @description true while a host force-mute is in effect */
+            forceMuted: boolean;
+            /** @description true once ejected */
+            ejected: boolean;
+        };
+        EjectParticipantDto: {
+            /** @description host/assistant guest_session or meeting_host JWT */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description the participant to eject
+             */
+            participantId: string;
+        };
+        HandRaiseDto: {
+            /** Format: uuid */
+            handRaiseId: string;
+            /** Format: uuid */
+            raiserParticipantId: string | null;
+            /** @enum {string} */
+            state: "RAISED" | "ACKNOWLEDGED" | "LOWERED" | "DISMISSED";
+            /** Format: date-time */
+            raisedAt: string;
+            /** @description host:<accountId> who decided */
+            decidedByActor?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        HandRaiseQueueDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @description the live RAISED queue, FIFO (oldest first) */
+            queue: components["schemas"]["HandRaiseDto"][];
+        };
+        RaiseHandDto: {
+            /** @description guest_session or meeting_host JWT */
+            sessionToken: string;
+        };
+        DecideHandRaiseDto: {
+            /** @description host/assistant token */
+            sessionToken: string;
+            /** @enum {string} */
+            decision: "ACKNOWLEDGE" | "DISMISS";
+        };
+        LowerHandDto: {
+            /** @description the raiser lowers their own hand */
+            sessionToken: string;
+        };
+        FileAbuseReportDto: {
+            /** @description the reporting participant token */
+            sessionToken: string;
+            /**
+             * @description the abuse category (required)
+             * @enum {string}
+             */
+            category: "HARASSMENT" | "HATE_SPEECH" | "SEXUAL_CONTENT" | "SELF_HARM" | "SPAM" | "OTHER";
+            /**
+             * Format: uuid
+             * @description the reported participant (omit for a general meeting report)
+             */
+            reportedParticipantId?: string;
+            /** @description optional free-text note (PII — never audited) */
+            note?: string;
+        };
+        AbuseReportReceiptDto: {
+            /** Format: uuid */
+            reportId: string;
+            /** @enum {string} */
+            category: "HARASSMENT" | "HATE_SPEECH" | "SEXUAL_CONTENT" | "SELF_HARM" | "SPAM" | "OTHER";
+            /** @enum {string} */
+            reportState: "OPEN" | "REVIEWING" | "RESOLVED" | "DISMISSED";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AbuseReportItemDto: {
+            /** Format: uuid */
+            reportId: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            category: "HARASSMENT" | "HATE_SPEECH" | "SEXUAL_CONTENT" | "SELF_HARM" | "SPAM" | "OTHER";
+            /** @enum {string} */
+            reportState: "OPEN" | "REVIEWING" | "RESOLVED" | "DISMISSED";
+            /** @description the reporter identity key */
+            reporterResolvedIdentityKey: string | null;
+            /** Format: uuid */
+            reportedParticipantId: string | null;
+            /** @description free-text note shown to the reviewer (PII — never in audit) */
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AbuseReportListDto: {
+            reports: components["schemas"]["AbuseReportItemDto"][];
+        };
+        ReviewAbuseReportDto: {
+            /**
+             * @description the review transition
+             * @enum {string}
+             */
+            decision: "REVIEW" | "RESOLVE" | "DISMISS";
         };
         StartRecordingDto: {
             /** @description the 002 meeting_host session token (in-body) */
@@ -13312,6 +13583,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharePermissionGrantDto"];
+                };
+            };
+        };
+    };
+    ModerationController_forceMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForceMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResultDto"];
+                };
+            };
+        };
+    };
+    ModerationController_unmute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForceMuteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResultDto"];
+                };
+            };
+        };
+    };
+    ModerationController_eject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EjectParticipantDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResultDto"];
+                };
+            };
+        };
+    };
+    HandRaiseController_getQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandRaiseQueueDto"];
+                };
+            };
+        };
+    };
+    HandRaiseController_raise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RaiseHandDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandRaiseDto"];
+                };
+            };
+        };
+    };
+    HandRaiseController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                handRaiseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideHandRaiseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandRaiseDto"];
+                };
+            };
+        };
+    };
+    HandRaiseController_lower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                handRaiseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LowerHandDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandRaiseDto"];
+                };
+            };
+        };
+    };
+    AbuseReportController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileAbuseReportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbuseReportReceiptDto"];
+                };
+            };
+        };
+    };
+    AbuseReportAdminController_list: {
+        parameters: {
+            query?: {
+                /** @description filter by meeting */
+                meetingId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbuseReportListDto"];
+                };
+            };
+        };
+    };
+    AbuseReportAdminController_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAbuseReportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbuseReportItemDto"];
                 };
             };
         };
