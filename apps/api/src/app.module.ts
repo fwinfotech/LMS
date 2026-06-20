@@ -36,6 +36,7 @@ import { MediaModule } from './modules/media/media.module';
 import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OfflineModule } from './modules/offline/offline.module';
+import { OperatorRecoveryModule } from './modules/operator-recovery/operator-recovery.module';
 import { ProgramsModule } from './modules/programs/programs.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { QuestionBankModule } from './modules/question-bank/question-bank.module';
@@ -97,6 +98,7 @@ import { buildPinoOptions } from './observability/logger.config';
     CouponsSeatsModule,
     ProgramsModule,
     ContentStandardsModule,
+    OperatorRecoveryModule,
   ],
 })
 export class AppModule {}

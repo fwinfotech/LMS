@@ -48,4 +48,17 @@ export class PolicyService {
     if (atLeast(actor.role, 'instructor')) return true;
     return isEnrolled;
   }
+
+  /**
+   * 053 operator recovery: the platform-operator authority, fail-closed. It is DELIBERATELY NOT a rung in
+   * the role ladder and is NOT implied by org_admin — recovery touches DLQ replay, data-subject erasure,
+   * and legal holds, so it is gated to either the platform-level `super_admin` role or an EXPLICIT,
+   * non-revoked operator grant (`hasLiveGrant`). Every other actor — including an org_admin without the
+   * grant — is denied (FR-014, SC-007). The grant existence is resolved by the caller from the operator-
+   * grant store; this method keeps the decision pure.
+   */
+  canOperateRecovery(actor: Principal, hasLiveGrant: boolean): boolean {
+    if (actor.role === 'super_admin') return true;
+    return hasLiveGrant;
+  }
 }
