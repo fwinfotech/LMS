@@ -33,6 +33,7 @@ import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
 import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OfflineModule } from './modules/offline/offline.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { QuestionBankModule } from './modules/question-bank/question-bank.module';
 import { RetentionModule } from './modules/retention/retention.module';
@@ -68,6 +69,7 @@ import { buildPinoOptions } from './observability/logger.config';
     EntitlementModule,
     EnrollmentsModule,
     ProgressModule,
+    OfflineModule,
     AssessmentsModule,
     SubmissionsModule,
     RubricsModule,

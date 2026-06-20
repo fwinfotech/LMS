@@ -7,6 +7,8 @@ import type { PendingCompletion } from './sync';
 export interface KeyValueStore {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  /** Remove a single key. Optional for back-compat with 032 callers; used by the 050 sign-out wipe. */
+  removeItem?(key: string): Promise<void>;
 }
 
 const QUEUE_KEY = 'lumen.offline.completions';
@@ -34,6 +36,9 @@ export const createMemoryStore = (): KeyValueStore => {
     getItem: async (k) => map.get(k) ?? null,
     setItem: async (k, v) => {
       map.set(k, v);
+    },
+    removeItem: async (k) => {
+      map.delete(k);
     },
   };
 };
