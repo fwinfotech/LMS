@@ -420,4 +420,71 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     await map();
     await expect(map()).rejects.toMatchObject({ code: '23505' });
   });
+
+  it('0014_notifications: the prefs + deliveries tables and the due-poll index exist (T007)', async () => {
+    const tables = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name = ANY($1)`,
+        [['notification_preferences', 'notification_deliveries']],
+      )
+    ).rows.map((r) => r.table_name).sort();
+    expect(tables).toEqual(['notification_deliveries', 'notification_preferences']);
+
+    // notification_preferences PK is the natural (workspace_id, account_id).
+    const prefPk = (
+      await pool.query<{ column_name: string }>(
+        `SELECT a.attname AS column_name
+         FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+         WHERE i.indrelid = 'notification_preferences'::regclass AND i.indisprimary`,
+      )
+    ).rows.map((r) => r.column_name).sort();
+    expect(prefPk).toEqual(['account_id', 'workspace_id']);
+
+    // notification_deliveries PK is the natural (notification_id, channel) — exactly-once per channel.
+    const delPk = (
+      await pool.query<{ column_name: string }>(
+        `SELECT a.attname AS column_name
+         FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+         WHERE i.indrelid = 'notification_deliveries'::regclass AND i.indisprimary`,
+      )
+    ).rows.map((r) => r.column_name).sort();
+    expect(delPk).toEqual(['channel', 'notification_id']);
+
+    // The due-poll partial index over the notification NODES exists with the right predicate.
+    const nodeIdx = (
+      await pool.query<{ indexname: string; indexdef: string }>(
+        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='nodes'`,
+      )
+    ).rows;
+    const due = nodeIdx.find((i) => i.indexname === 'notifications_due_poll_idx');
+    expect(due).toBeDefined();
+    expect(due!.indexdef).toMatch(/type = 'notification'/);
+    expect(due!.indexdef).toMatch(/'pending'/);
+  });
+
+  it('0014_notifications: the deliveries natural key rejects a duplicate (notification_id, channel) (INV-051-B storage)', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('NT') RETURNING id`)).rows[0]!.id;
+    const notif = (await pool.query<{ id: string }>(`INSERT INTO nodes(workspace_id, type) VALUES($1,'notification') RETURNING id`, [ws])).rows[0]!.id;
+    const ins = () =>
+      pool.query(
+        `INSERT INTO notification_deliveries(notification_id, channel, workspace_id) VALUES($1,'in_app',$2)`,
+        [notif, ws],
+      );
+    await ins();
+    // A retried delivery to the same channel collapses (exactly-once per channel).
+    await expect(ins()).rejects.toMatchObject({ code: '23505' });
+    // A different channel for the same notification is allowed (one effect per channel).
+    await expect(
+      pool.query(`INSERT INTO notification_deliveries(notification_id, channel, workspace_id) VALUES($1,'email',$2)`, [notif, ws]),
+    ).resolves.toBeDefined();
+  });
+
+  it('0014_notifications: a member has exactly one preference row per workspace (upsert key)', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('NP') RETURNING id`)).rows[0]!.id;
+    const ins = () =>
+      pool.query(`INSERT INTO notification_preferences(workspace_id, account_id) VALUES($1,'acctA')`, [ws]);
+    await ins();
+    await expect(ins()).rejects.toMatchObject({ code: '23505' });
+  });
 });

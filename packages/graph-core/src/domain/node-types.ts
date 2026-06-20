@@ -96,6 +96,25 @@ export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
     checksum: { type: 'string' },
     finalizedAt: { type: 'date' },
   }),
+  // 051 notifications: a notification is a first-class graph node (Art. I — no shadow store). One node
+  // per delivered/pending signal for ONE recipient. The routing trace (`decide()` output) and the
+  // recipient/actor/source references ride node properties; the link to the subject is a `notified_about`
+  // edge. status moves pending → sent/read → failed. These properties are denormalized convenience kept
+  // consistent by the notification service; the canonical subject link is the edge.
+  def('notification', {
+    recipientId: { type: 'string', required: true },
+    actorId: { type: 'string' },
+    kind: { type: 'string', required: true },
+    importance: { type: 'enum', enum: ['low', 'normal', 'high', 'urgent'], default: 'normal' },
+    channel: { type: 'enum', enum: ['in_app', 'email', 'push'], default: 'in_app' },
+    status: { type: 'enum', enum: ['pending', 'sent', 'read', 'failed'], default: 'pending' },
+    action: { type: 'enum', enum: ['deliver', 'batch', 'defer'] },
+    scheduledFor: { type: 'date' },
+    reasons: { type: 'json' },
+    summary: { type: 'string' },
+    sourceId: { type: 'string' },
+    dedupKey: { type: 'string' },
+  }),
 ];
 
 function checkType(schema: PropertySchema, value: unknown): string | null {

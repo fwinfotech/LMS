@@ -25,11 +25,13 @@ import { DashboardCanvas } from './dashboard-canvas';
 import { DocEditor } from './doc-editor';
 import { EntitlementsUsagePage } from './entitlements-usage-page';
 import { ErrorBoundary } from './error-boundary';
+import { InboxView } from './inbox-view';
 import { MarketplacePage } from './marketplace-page';
 import { MembersView } from './members-view';
 import { MentionsInbox } from './mentions-inbox';
 import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
+import { NotificationPreferences } from './notification-preferences';
 import { QueryConsole } from './query-console';
 import { ScheduleView } from './schedule-view';
 import { SearchBox } from './search-box';
@@ -82,6 +84,8 @@ const NAV: Array<[path: string, msgId: string]> = [
   ['/history', 'nav.query'],
   ['/activity', 'nav.query'],
   ['/mentions', 'nav.query'],
+  ['/inbox', 'nav.query'],
+  ['/notification-preferences', 'nav.query'],
   ['/conflicts', 'nav.conflicts'],
   ['/members', 'nav.members'],
   ['/api-keys', 'nav.members'],
@@ -110,6 +114,8 @@ const RAW_LABEL: Record<string, string> = {
   '/history': 'History',
   '/activity': 'Activity',
   '/mentions': 'Mentions',
+  '/inbox': 'Inbox',
+  '/notification-preferences': 'Notifications',
   '/audit': 'Audit',
   '/trust': 'Trust',
   '/api-keys': 'API Keys',
@@ -282,6 +288,8 @@ export function AppShell() {
             <Route path="/history" element={<TimeTravel />} />
             <Route path="/activity" element={<ActivityFeed />} />
             <Route path="/mentions" element={<MentionsInbox onOpen={openNode} />} />
+            <Route path="/inbox" element={<InboxView onOpen={openNode} />} />
+            <Route path="/notification-preferences" element={<NotificationPreferences />} />
             {AUDIT_ROLES.has(role) && <Route path="/audit" element={<AuditViewer />} />}
             {AUDIT_ROLES.has(role) && <Route path="/trust" element={<TrustPage />} />}
             <Route path="/conflicts" element={<ConflictInbox />} />

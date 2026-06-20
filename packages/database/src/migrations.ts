@@ -519,6 +519,62 @@ CREATE INDEX IF NOT EXISTS package_install_grants_install_idx
   ON package_install_grants (workspace_id, installation_id);
 `;
 
+// 051 notifications — delivery, inbox & routing. Additive only. A Notification is a graph \`node\`
+// (\`type='notification'\`) and its subject link is a \`notified_about\` edge (Art. I — no shadow store),
+// so the only NEW relational schema is durable operational state the graph is the wrong home for:
+// per-recipient preferences (consumed by decide() as UserRules) and the per-notification-per-channel
+// delivery ledger (bounded-retry + exactly-once). The producer's natural-event idempotency reuses the
+// existing \`idempotency_keys\` table; follower resolution reads the Epic-050 \`subscribed_to\` edges.
+// Note: the plan named this \`0004_notifications\`, but 0004 was already taken by \`0004_auth\`; migrations
+// are append-only and numbered sequentially, so the real next slot is 0014.
+const NOTIFICATIONS = `
+-- T006: per-recipient, per-workspace notification preferences (FR-012). Consumed by decide() as a
+-- UserRules shape: quiet-hours window (start/end UTC hour), a daily digest hour, an urgent-bypass flag,
+-- and a per-category channel-selection map (jsonb: category -> ['in_app'|'email'|'push'][]). PK is the
+-- natural (workspace_id, account_id) so a member has exactly one preference row per workspace and a
+-- PATCH is an upsert. Mutable operational state, deliberately NOT append-only; carries workspace_id for
+-- tenant isolation (Art. II). All hour columns are UTC, consistent with the engine.
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  workspace_id      uuid NOT NULL,
+  account_id        text NOT NULL,
+  quiet_start_hour  int,
+  quiet_end_hour    int,
+  digest_hour       int,
+  urgent_bypass     boolean NOT NULL DEFAULT true,
+  category_channels jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, account_id)
+);
+
+-- T006: the per-notification-per-channel delivery ledger (FR-017/018, DeliveryAttempt entity). The
+-- NATURAL KEY (notification_id, channel) is the PRIMARY KEY, so a retried delivery of the same
+-- notification to the same channel collapses to ONE row (exactly-once per channel, INV-051-B). The
+-- worker rolls attempt_count forward, records last_error, and flips status to a terminal value
+-- (sent | failed) on success/exhaustion. Mutable operational state, NOT append-only; the meaningful
+-- activity is reconcilable with the append-only audit (FR-030). Carries workspace_id (Art. II).
+CREATE TABLE IF NOT EXISTS notification_deliveries (
+  notification_id uuid NOT NULL,
+  channel         text NOT NULL,
+  workspace_id    uuid NOT NULL,
+  status          text NOT NULL DEFAULT 'pending',
+  attempt_count   int NOT NULL DEFAULT 0,
+  last_error      text,
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (notification_id, channel)
+);
+CREATE INDEX IF NOT EXISTS notification_deliveries_ws_idx
+  ON notification_deliveries (workspace_id);
+
+-- T006: due-notification polling index over the notification NODES. The worker scans for due items —
+-- a notification whose status is still pending and whose scheduled_for (an extracted property) has
+-- arrived. A partial expression index on (workspace_id, scheduled_for) over live, pending notification
+-- nodes keeps the worker's "due now" scan tight even on a large workspace (SC-002 ≤5s poll). The
+-- scheduled_for property is stored on the node's jsonb \`properties\` as an ISO UTC string.
+CREATE INDEX IF NOT EXISTS notifications_due_poll_idx
+  ON nodes (workspace_id, (properties->>'scheduledFor'))
+  WHERE type = 'notification' AND deleted IS NULL AND properties->>'status' = 'pending';
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -533,4 +589,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0011_view_shares', sql: VIEW_SHARES },
   { name: '0012_collaboration', sql: COLLABORATION },
   { name: '0013_monetization', sql: MONETIZATION },
+  { name: '0014_notifications', sql: NOTIFICATIONS },
 ];

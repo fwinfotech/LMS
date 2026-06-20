@@ -57,3 +57,20 @@ describe('edge-types: 050 collaboration registrations (reacted_to / subscribed_t
     expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('subscribed_to')).toBe(false);
   });
 });
+
+describe('edge-types: 051 notified_about registration (T005)', () => {
+  it('registers notified_about as a durable system + recognized edge type', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('notified_about')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('notified_about');
+    expect(new EdgeTypeRegistry().has('notified_about')).toBe(true);
+  });
+
+  it('does NOT re-register subscribed_to (owned by Epic 050 — appears exactly once)', () => {
+    const occurrences = (SYSTEM_EDGE_TYPES as readonly string[]).filter((t) => t === 'subscribed_to');
+    expect(occurrences).toHaveLength(1);
+  });
+
+  it('excludes notified_about from dependency traversal (a notification link is not a scheduling edge)', () => {
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('notified_about')).toBe(false);
+  });
+});

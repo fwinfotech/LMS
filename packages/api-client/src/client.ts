@@ -3,6 +3,12 @@ import type { AnalyticsRequestInput, AnalyticsSummary } from '@novaflow/analytic
 import { authHeaders, type AuthProvider } from './auth';
 import { apiErrorFromEnvelope, isApiError, networkError } from './errors';
 import { type IdGenerator, uuidGenerator } from './ids';
+import {
+  type ListNotificationsOptions,
+  type NotificationItem,
+  type NotificationPreferences,
+  notificationsQuery,
+} from './notifications';
 import { FetchTransport, type Transport } from './transport';
 import type {
   ActivityItem,
@@ -884,6 +890,45 @@ export class NovaFlowClient {
   /** List the nodes the requester follows, workspace-scoped (FR-018). */
   listSubscriptions(): Promise<Subscription[]> {
     return this.request('GET', '/v1/subscriptions');
+  }
+
+  // --- 051 notifications: inbox + preferences (shared logic in ./notifications) ------------------
+
+  /** The requester's own inbox, newest-first, optionally unread-only, paginated (FR-020/025). */
+  listNotifications(opts: ListNotificationsOptions = {}): Promise<NotificationItem[]> {
+    return this.request('GET', `/v1/notifications${notificationsQuery(opts)}`);
+  }
+
+  /** The requester's unread badge count. */
+  async getUnreadCount(): Promise<number> {
+    const data = await this.request<{ count: number }>('GET', '/v1/notifications/unread-count');
+    return data.count;
+  }
+
+  /** Mark one of the requester's notifications read (idempotent no-op if already read). */
+  markNotificationRead(id: string, opts?: { idempotencyKey?: string }): Promise<NotificationItem> {
+    return this.request('POST', `/v1/notifications/${encodeURIComponent(id)}/read`, { body: {}, ...(opts ?? {}) });
+  }
+
+  /** Mark all of the requester's notifications read; returns the number changed. */
+  async markAllNotificationsRead(opts?: { idempotencyKey?: string }): Promise<number> {
+    const data = await this.request<{ changed: number }>('POST', '/v1/notifications/read-all', { body: {}, ...(opts ?? {}) });
+    return data.changed;
+  }
+
+  /** Read the requester's notification preferences (defaults when none persisted). */
+  getNotificationPreferences(): Promise<NotificationPreferences> {
+    return this.request('GET', '/v1/notifications/preferences');
+  }
+
+  /** Update the requester's notification preferences (PATCH — only provided fields change). */
+  updateNotificationPreferences(patch: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+    return this.request('PATCH', '/v1/notifications/preferences', { body: patch });
+  }
+
+  /** Mute/enable notifications for a node the requester already follows (T046; 050 owns follow). */
+  setNodeNotificationMuted(nodeId: string, muted: boolean): Promise<{ nodeId: string; muted: boolean }> {
+    return this.request('PATCH', `/v1/nodes/${encodeURIComponent(nodeId)}/notification-preference`, { body: { muted } });
   }
 
   // --- 050 collaboration: reactions -------------------------------------------------------------

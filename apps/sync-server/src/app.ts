@@ -41,6 +41,14 @@ export interface AppDeps {
   storage?: StoragePort;
   /** 058: when true (default outside tests) start the pending-attachment reaper interval. */
   enableReaper?: boolean;
+  /** 051: when true (default outside tests) start the notification delivery worker interval. */
+  enableNotificationWorker?: boolean;
+  /** 051: inject a notifications email adapter (tests pass the capturing fake). */
+  notificationEmailAdapter?: import('./notifications/email-transport').EmailAdapter;
+  /** 051: callback exposing the constructed notification service + worker (tests drive deterministically). */
+  onNotifications?: import('./routes').RegisterRoutesOptions['onNotifications'];
+  /** 051: inject the clock used by the notification service + worker (tests advance it deterministically). */
+  notificationClock?: import('@novaflow/shared-kernel').Clock;
   /**
    * Test seam: register extra routes synchronously here (same load position as the real routes, i.e.
    * after the limiter is registered) so they are subject to the same limiter/observability hooks.
@@ -135,6 +143,11 @@ export function buildAppFull(deps: AppDeps = {}): BuiltApp {
         ...(deps.storage ? { storage: deps.storage } : {}),
         // The reaper runs outside tests by default; tests leave it off for determinism.
         enableReaper: deps.enableReaper ?? process.env.NODE_ENV !== 'test',
+        // 051: the delivery worker interval runs outside tests by default; tests drive runOnce() by hand.
+        enableNotificationWorker: deps.enableNotificationWorker ?? process.env.NODE_ENV !== 'test',
+        ...(deps.notificationEmailAdapter ? { notificationEmailAdapter: deps.notificationEmailAdapter } : {}),
+        ...(deps.onNotifications ? { onNotifications: deps.onNotifications } : {}),
+        ...(deps.notificationClock ? { notificationClock: deps.notificationClock } : {}),
         // 060: thread the resolved config so monetization reads the same validated boundary.
         config,
       });

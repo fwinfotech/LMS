@@ -97,3 +97,43 @@ describe('node-types: 050 Comment registration', () => {
     expect(reg.validate('Task', { title: 'x' })).toEqual({ title: 'x', status: 'open' });
   });
 });
+
+describe('node-types: 051 notification registration (T004)', () => {
+  const reg = new NodeTypeRegistry();
+
+  it('registers `notification` as a system node type', () => {
+    expect(reg.has('notification')).toBe(true);
+  });
+
+  it('defaults status → pending, importance → normal, channel → in_app', () => {
+    expect(reg.validate('notification', { recipientId: 'r1', kind: 'mention' })).toEqual({
+      recipientId: 'r1',
+      kind: 'mention',
+      status: 'pending',
+      importance: 'normal',
+      channel: 'in_app',
+    });
+  });
+
+  it('requires recipientId + kind (never a 500 on bad input)', () => {
+    expect(() => reg.validate('notification', {})).toThrow(ValidationFailedError);
+  });
+
+  it('passes the reasons[] trace through as json and accepts the routing action', () => {
+    const out = reg.validate('notification', {
+      recipientId: 'r1',
+      kind: 'mention',
+      action: 'defer',
+      reasons: ['quiet hours: deferred to window end'],
+      scheduledFor: '2026-06-21T07:00:00.000Z',
+    });
+    expect(out['action']).toBe('defer');
+    expect(out['reasons']).toEqual(['quiet hours: deferred to window end']);
+  });
+
+  it('rejects an out-of-enum status (no silent corruption of lifecycle state)', () => {
+    expect(() =>
+      reg.validate('notification', { recipientId: 'r1', kind: 'mention', status: 'bogus' }),
+    ).toThrow(ValidationFailedError);
+  });
+});
