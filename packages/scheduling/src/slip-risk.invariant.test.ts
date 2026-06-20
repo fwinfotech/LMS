@@ -15,6 +15,7 @@ const node = (id: string, estimate: number): GraphNode => ({
   workspaceId: 'ws',
   type: 'Task',
   properties: { estimate },
+  createdBy: null,
   created: 't',
   updated: 't',
   deleted: null,

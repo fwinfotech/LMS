@@ -1,7 +1,15 @@
-import type { CreateNodeInput, ImpactResult } from '@novaflow/api-client';
+import type { CreateNodeInput, ImpactResult, PermissionLevel } from '@novaflow/api-client';
 import { useEffect, useState } from 'react';
 
-import { useCreateNode, useDeleteNode, useImpact, useNode, useUpdateNode } from '../hooks/use-node';
+import {
+  useCreateNode,
+  useDeleteNode,
+  useEffectivePermission,
+  useGrantAccess,
+  useImpact,
+  useNode,
+  useUpdateNode,
+} from '../hooks/use-node';
 import { button, input, theme } from '../theme';
 import { LinkEdge } from './link-edge';
 import { Empty, ErrorBanner, Loading } from './status';
@@ -127,6 +135,15 @@ function NodePanel({
       <div style={{ ...mono, color: theme.muted, marginBottom: 8 }}>
         <span style={{ color: theme.accent }}>{node.data.type}</span> · {node.data.id}
       </div>
+      {/* 056 FR-002: show the recorded creator so ownership is visible. */}
+      <div aria-label="Creator" style={{ ...mono, color: theme.muted, marginBottom: 8 }}>
+        creator: {node.data.createdBy ?? '— (workspace-administered)'}
+      </div>
+      {/* 056 FR-021/FR-027: the effective-level affordance + Share/Grant control. Client level gates
+          the UI ONLY; the server is the sole authority. */}
+      <AccessPanel id={id} />
+      <ShareControl id={id} />
+      {/* 056 (debug-free): explanation cited under the affordance is rendered by AccessPanel. */}
       <textarea
         aria-label="Properties JSON"
         value={value}
@@ -152,6 +169,65 @@ function NodePanel({
       <LinkEdge from={id} onLinked={() => void impact.refetch()} />
 
       {impact.data && <ImpactPanel impact={impact.data} onNavigate={onRetarget} />}
+    </div>
+  );
+}
+
+/**
+ * 056 (FR-021/FR-027): the "you can: <level>" affordance, read from the server's effective-permission
+ * preview. Authority is NEVER derived from the client role — only the API result drives it.
+ */
+function AccessPanel({ id }: { id: string }) {
+  const ep = useEffectivePermission(id);
+  if (ep.isLoading) return <div style={{ ...mono, color: theme.muted }}>checking access…</div>;
+  if (ep.error || !ep.data) return null;
+  return (
+    <div aria-label="Your access" style={{ ...mono, color: theme.muted, marginBottom: 8 }}>
+      you can: <span style={{ color: theme.accent }}>{ep.data.level}</span>
+      {ep.data.explanation[0]?.reason || ep.data.explanation[0]?.kind ? (
+        <span style={{ opacity: 0.7 }}>
+          {' '}
+          ({ep.data.explanation[0]?.reason ?? ep.data.explanation[0]?.kind})
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 056 (US2, FR-010): a minimal Share/Grant control. Issues a grant edge to a named subject at a chosen
+ * level. The server enforces no-escalation + workspace isolation; this is purely the affordance.
+ */
+const LEVELS: PermissionLevel[] = ['read', 'comment', 'write', 'admin'];
+function ShareControl({ id }: { id: string }) {
+  const grant = useGrantAccess();
+  const [subject, setSubject] = useState('');
+  const [level, setLevel] = useState<PermissionLevel>('read');
+  return (
+    <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+      <input
+        aria-label="Grant subject"
+        style={{ ...input, ...mono, flex: 1 }}
+        placeholder="subject id"
+        value={subject}
+        onChange={(e) => setSubject(e.target.value)}
+      />
+      <select aria-label="Grant level" style={input} value={level} onChange={(e) => setLevel(e.target.value as PermissionLevel)}>
+        {LEVELS.map((l) => (
+          <option key={l} value={l}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        style={button}
+        disabled={grant.isPending || subject === ''}
+        onClick={() => grant.mutate({ nodeId: id, subject, level }, { onSuccess: () => setSubject('') })}
+      >
+        Share
+      </button>
+      {grant.error != null && <ErrorBanner error={grant.error} />}
     </div>
   );
 }

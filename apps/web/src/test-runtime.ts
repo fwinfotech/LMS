@@ -64,6 +64,7 @@ export const tnode = (id: string, properties: Record<string, unknown>, type = 'T
   workspaceId: 'ws-1',
   type,
   properties,
+  createdBy: null,
   created: 't',
   updated: 't',
   deleted: null,

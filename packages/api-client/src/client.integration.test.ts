@@ -46,6 +46,30 @@ beforeAll(async () => {
     if (req.method === 'GET' && url === '/v1/nodes/missing') {
       return send(res, 404, { error: { code: 'NOT_FOUND', message: 'Node missing not found' }, meta: {} });
     }
+    // 056 grant → preview → revoke roundtrip.
+    if (req.method === 'POST' && url === '/v1/nodes/n1/grants') {
+      const body = JSON.parse((await readBody(req)) || '{}') as { subject: string; level: string };
+      return send(res, 201, {
+        data: { id: 'g1', workspaceId: 'w', from: body.subject, to: 'n1', type: 'granted_access', properties: { level: body.level }, created: 't', deleted: null },
+        meta: {},
+      });
+    }
+    if (req.method === 'GET' && url === '/v1/nodes/n1/effective-permission?subject=sub-1') {
+      return send(res, 200, {
+        data: { level: 'write', explanation: [{ kind: 'direct-grant', level: 'write', grantEdgeId: 'g1', grantedOn: 'n1', subject: 'sub-1', containmentPath: [] }] },
+        meta: {},
+      });
+    }
+    if (req.method === 'GET' && url === '/v1/nodes/n1/grants') {
+      return send(res, 200, {
+        data: [{ id: 'g1', workspaceId: 'w', from: 'sub-1', to: 'n1', type: 'granted_access', properties: { level: 'write' }, created: 't', deleted: null }],
+        meta: {},
+      });
+    }
+    if (req.method === 'DELETE' && url === '/v1/nodes/n1/grants/g1') {
+      res.writeHead(204);
+      return res.end();
+    }
     if (req.method === 'POST' && url === '/v1/query') {
       return send(res, 422, { error: { code: 'PARSE_ERROR', message: 'bad', details: { line: 1, column: 3 } }, meta: {} });
     }
@@ -87,5 +111,22 @@ describe('NovaFlowClient (integration, real socket)', () => {
       expect((err as { code: string }).code).toBe('PARSE_ERROR');
       expect((err as { position: unknown }).position).toEqual({ line: 1, column: 3 });
     }
+  });
+
+  // 056 (FR-010/FR-011/FR-021): the grant → preview → revoke methods round-trip over the wire.
+  it('grantAccess → effectivePermission → listGrants → revokeGrant round-trip', async () => {
+    const c = mk();
+    const grant = await c.grantAccess('n1', { subject: 'sub-1', level: 'write' });
+    expect(grant.type).toBe('granted_access');
+    expect(grant.properties.level).toBe('write');
+
+    const ep = await c.effectivePermission('n1', 'sub-1');
+    expect(ep.level).toBe('write');
+    expect(ep.explanation[0]?.kind).toBe('direct-grant');
+
+    const grants = await c.listGrants('n1');
+    expect(grants.map((g) => g.id)).toEqual(['g1']);
+
+    await expect(c.revokeGrant('n1', 'g1')).resolves.toBeUndefined();
   });
 });

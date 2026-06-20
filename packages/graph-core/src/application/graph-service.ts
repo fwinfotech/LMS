@@ -1,7 +1,7 @@
 import type { Queryable } from '@novaflow/database';
-import { NotFoundError, uuidv7, ValidationFailedError } from '@novaflow/shared-kernel';
+import { ForbiddenError, NotFoundError, uuidv7, ValidationFailedError } from '@novaflow/shared-kernel';
 
-import { DEPENDENCY_EDGE_TYPES, EdgeTypeRegistry } from '../domain/edge-types';
+import { DEPENDENCY_EDGE_TYPES, EdgeTypeRegistry, isReservedEdgeType } from '../domain/edge-types';
 import { computeImpact, type ImpactOptions, type ImpactResult, toNeedsEdges } from '../domain/impact';
 import { NodeTypeRegistry } from '../domain/node-types';
 import type { EdgeRepository, NodeRepository } from '../domain/ports';
@@ -51,6 +51,8 @@ export class GraphService {
   async createNode(input: CreateNodeInput, executor?: Queryable): Promise<GraphNode> {
     const properties = this.nodeTypes.validate(input.type, input.properties ?? {});
     const id = input.id ?? this.idGen();
+    // 056 FR-001: createdBy is threaded through to persistence verbatim (the server sets it from the
+    // resolved Principal; it is never client-supplied at the route).
     return this.nodes.create({ ...input, id, properties }, executor);
   }
 
@@ -86,6 +88,16 @@ export class GraphService {
     if (!this.edgeTypes.has(input.type)) {
       throw new ValidationFailedError(`Unknown edge type: ${input.type}`, { type: input.type });
     }
+    // CRITICAL-1 (056 FR-012/SC-007, AUTHZ-TRUST-SPINE): privileged authorization edges (e.g.
+    // `granted_access`) MUST NOT be forged through the generic edge surface. They confer effective
+    // permission and are trusted indiscriminately by the effective-permission engine, so the generic
+    // path would bypass the dedicated grant route's no-escalation gate. Only `createGrant` may
+    // construct them. Refuse here by construction — closes the self-grant-admin privilege-escalation.
+    if (isReservedEdgeType(input.type)) {
+      throw new ForbiddenError(`Edge type '${input.type}' may not be created through the generic edge surface`, {
+        type: input.type,
+      });
+    }
     const [from, to] = await Promise.all([
       this.nodes.findById(input.workspaceId, input.from),
       this.nodes.findById(input.workspaceId, input.to),
@@ -119,6 +131,53 @@ export class GraphService {
 
   async incoming(workspaceId: ID, to: ID, type?: string): Promise<GraphEdge[]> {
     return this.edges.incoming(workspaceId, to, type);
+  }
+
+  // --- 056: grant edges (permissions ARE edges). All go through the edge port only — no SQL in the
+  // domain (Art. X). The grant edge type is `granted_access`; level + grantor live in properties. The
+  // engine in @novaflow/authz reads these via the standard incoming/outgoing/byType edge port methods.
+
+  /**
+   * Create a grant edge after validating subject + target existence and same-workspace membership
+   * (FR-008, FR-013). `subjectId`/`targetId` must both be live nodes in the workspace. The caller
+   * (the route) performs the no-escalation authorization check (FR-012) BEFORE calling this.
+   */
+  async createGrant(
+    input: { workspaceId: ID; subjectId: ID; targetId: ID; properties: Properties; id?: ID },
+    executor?: Queryable,
+  ): Promise<GraphEdge> {
+    const [subject, target] = await Promise.all([
+      this.nodes.findById(input.workspaceId, input.subjectId),
+      this.nodes.findById(input.workspaceId, input.targetId),
+    ]);
+    if (!subject || !target) {
+      throw new NotFoundError('Grant subject and target must both exist in the workspace', {
+        subject: input.subjectId,
+        target: input.targetId,
+      });
+    }
+    const id = input.id ?? this.idGen();
+    return this.edges.create(
+      {
+        id,
+        workspaceId: input.workspaceId,
+        from: input.subjectId,
+        to: input.targetId,
+        type: 'granted_access',
+        properties: input.properties,
+      },
+      executor,
+    );
+  }
+
+  /** Soft-delete a grant edge (Art. V — revocation is a soft-delete, never a destructive rewrite). */
+  async revokeGrant(workspaceId: ID, grantId: ID): Promise<boolean> {
+    return this.edges.softDelete(workspaceId, grantId);
+  }
+
+  /** List active grant edges targeting a node, workspace-scoped (FR-008, FR-024). */
+  async listGrants(workspaceId: ID, targetId: ID): Promise<GraphEdge[]> {
+    return this.edges.incoming(workspaceId, targetId, 'granted_access');
   }
 
   /** Impact analysis (PRD §6.1): upstream + downstream dependency sets + marked cycles. */

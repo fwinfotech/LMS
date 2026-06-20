@@ -37,6 +37,29 @@ describe('AUTHZ: role hierarchy + ownership are enforced', () => {
     expect(policy.canModifyNode(P('guest', 'u1'), node)).toBe(false);
   });
 
+  // 056 US1 (FR-003/FR-004/FR-006): ownership-hole closure at the policy layer. A non-creator,
+  // non-admin member cannot modify another member's node; the creator and org_admin can; and a node
+  // with NO recorded creator (backfill-null) is workspace-administered — org_admin+ only, never
+  // member-open.
+  it('OWNERSHIP-HOLE-CLOSURE: non-creator member denied; creator + org_admin allowed', () => {
+    const owned = { id: 'n', workspaceId: 'w', ownerId: 'creator' };
+    expect(policy.canModifyNode(P('member', 'creator'), owned)).toBe(true); // creator
+    expect(policy.canModifyNode(P('member', 'other'), owned)).toBe(false); // non-creator member
+    expect(policy.canModifyNode(P('org_admin', 'other'), owned)).toBe(true); // admin override
+    expect(() => policy.assertCanModifyNode(P('member', 'other'), owned)).toThrow(ForbiddenError);
+    expect(() => policy.assertCanModifyNode(P('member', 'creator'), owned)).not.toThrow();
+  });
+
+  it('OWNERSHIP-HOLE-CLOSURE: a backfill-null node is workspace-administered (org_admin+ only)', () => {
+    const orphan = { id: 'n', workspaceId: 'w', ownerId: null };
+    // No member (even formerly the "any member edits any node" hole) may modify a creatorless node.
+    expect(policy.canModifyNode(P('member', 'm1'), orphan)).toBe(false);
+    expect(policy.canModifyNode(P('member', 'm2'), orphan)).toBe(false);
+    // Only org_admin and above may.
+    expect(policy.canModifyNode(P('org_admin', 'm1'), orphan)).toBe(true);
+    expect(policy.canModifyNode(P('org_owner', 'm1'), orphan)).toBe(true);
+  });
+
   it('access never crosses workspaces, even for super_admin', () => {
     const foreign = { id: 'n', workspaceId: 'OTHER', ownerId: 'u1' };
     expect(policy.canReadNode(P('super_admin', 'u1', 'w'), foreign)).toBe(false);

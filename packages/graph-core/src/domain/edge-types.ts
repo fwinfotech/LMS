@@ -9,7 +9,26 @@ export const SYSTEM_EDGE_TYPES = [
   'assigned_to',
   'child_of',
   'relates_to',
+  // 056: fine-grained authorization grant edge (permissions ARE edges). Subject (from) → target (to),
+  // level in properties. A system type so it validates and is protected from arbitrary client mutation.
+  'granted_access',
 ] as const;
+
+/**
+ * Privileged edge types that carry authorization semantics and must NEVER be created through the
+ * generic edge surface (CRITICAL-1, 056 FR-012/SC-007). A `granted_access` edge confers an effective
+ * permission level, and the effective-permission engine trusts ANY live one indiscriminately — so
+ * creating one via the generic `linkNodes` path (member-allowed `edge:create`) would bypass the
+ * dedicated grant route's no-escalation gate and let any member self-grant admin. These types may only
+ * be created through their dedicated, separately-authorized path (e.g. `createGrant`), which is the sole
+ * caller permitted to construct them. `linkNodes` refuses them by construction (AUTHZ-TRUST-SPINE).
+ */
+export const RESERVED_EDGE_TYPES = ['granted_access'] as const;
+
+/** True when an edge type is reserved/privileged and forbidden on the generic edge surface. */
+export function isReservedEdgeType(type: string): boolean {
+  return (RESERVED_EDGE_TYPES as readonly string[]).includes(type);
+}
 
 /** Edge types that participate in dependency/impact analysis (PRD §6.1, §8.4). */
 export const DEPENDENCY_EDGE_TYPES = ['depends_on', 'blocks'] as const;
