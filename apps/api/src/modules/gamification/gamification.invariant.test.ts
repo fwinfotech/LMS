@@ -8,7 +8,7 @@ import { GamificationService } from './gamification.module';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
-const svc = new GamificationService({ uuid: () => randomUUID() });
+const svc = new GamificationService({ uuid: () => randomUUID() }, { now: () => new Date() });
 const learner = (tenantId: string, accountId: string): Principal => ({
   accountId,
   tenantId,

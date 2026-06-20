@@ -39,6 +39,11 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   invitation: 'invitation',
   // notifications (notifications store, NotificationsPiiAdapter) — per-recipient free-text + JSON
   notification: 'notifications',
+  // 033 contact-bearing delivery records: delivery_attempt holds the rendered destination address
+  // (email/push token) keyed by recipientId; suppression_entry holds a suppressed contact address. Both
+  // are scrubbed on erasure by the extended NotificationsPiiAdapter under the `notifications` store.
+  delivery_attempt: 'notifications',
+  suppression_entry: 'notifications',
   // consent ledger (consent_ledger store) — append-only, preserved + pseudonymized on read
   consent_record: 'consent_ledger',
   // guardian linkage for minors (036) — minor PII; crypto-shredded + resolved on read under user_profile
@@ -109,6 +114,12 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'seller_tax_profile',
   'product_tax_rule',
   'invoice_number_series',
+  // 033 notifications config / scheduling — no subject contact PII. notification_preference is a
+  // per-recipient on/off matrix (category × channel booleans, no address); notification_template is
+  // org/platform copy; reminder_schedule is a recipient×assessment timer (ids + timestamps, no address).
+  'notification_preference',
+  'notification_template',
+  'reminder_schedule',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>
