@@ -25,6 +25,15 @@ DROP TRIGGER IF EXISTS consent_record_no_delete ON consent_record;
 CREATE TRIGGER consent_record_no_delete BEFORE DELETE ON consent_record
   FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
 
+-- 049: moderation_action is an immutable hide/remove/restore history (Art. II/IX). No update/delete.
+DROP TRIGGER IF EXISTS moderation_action_no_update ON moderation_action;
+CREATE TRIGGER moderation_action_no_update BEFORE UPDATE ON moderation_action
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
+DROP TRIGGER IF EXISTS moderation_action_no_delete ON moderation_action;
+CREATE TRIGGER moderation_action_no_delete BEFORE DELETE ON moderation_action
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
+
 -- Safety-delay: a scheduled purge cannot be back-dated (destructive lifecycle, owned by 026).
 -- purge_after, when set, must be at least the minimum safety window after the record was created.
 ALTER TABLE consent_record DROP CONSTRAINT IF EXISTS consent_purge_safety_delay;

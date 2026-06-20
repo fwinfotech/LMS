@@ -16,7 +16,13 @@ import {
   PrismaCourseLookup,
   PrismaEnrollmentRepository,
 } from '../enrollments/infrastructure/prisma-enrollment.repository';
-import { DiscussionsService } from './discussions.module';
+import { DiscussionSettingsService } from './application/discussion-settings.service';
+import { DiscussionsService } from './application/discussions.service';
+import { MentionParser } from './application/mention-parser';
+import {
+  PrismaDiscussionSettingsRepository,
+  PrismaPostRepository,
+} from './infrastructure/prisma-post.repository';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -41,9 +47,18 @@ const enrollments = new EnrollmentsService(
   clock,
   audit,
 );
-const discussions = new DiscussionsService(enrollments, ids, clock, {
-  isAllowed: async () => true, // 035: default-allow entitlement; deny-mode gating covered in the entitlement-gate test
-});
+const discussions = new DiscussionsService(
+  enrollments,
+  ids,
+  clock,
+  {
+    isAllowed: async () => true, // 035: default-allow entitlement; deny-mode gating covered in the entitlement-gate test
+  },
+  new PrismaPostRepository(),
+  new DiscussionSettingsService(new PrismaDiscussionSettingsRepository()),
+  new MentionParser({ resolve: async () => [] }), // no mentions in these access/isolation cases
+  audit,
+);
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
   tenantId,
@@ -83,7 +98,7 @@ describe.skipIf(!hasTestDb)('discussions (access + isolation)', () => {
     ).rejects.toBeInstanceOf(ForbiddenError); // not enrolled
     await enrollments.enroll(learner, courseId);
     await discussions.addPost(learner, courseId, thread.id, 'me too');
-    expect(await discussions.listPosts(learner, courseId, thread.id)).toHaveLength(2);
+    expect((await discussions.listThreadTree(learner, courseId, thread.id)).items).toHaveLength(2);
 
     // learners cannot post announcements
     await expect(

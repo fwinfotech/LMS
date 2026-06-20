@@ -13,7 +13,13 @@ import type { EntitlementPort } from '../auth/domain/ports';
 import { CourseContentRegistry } from '../courses/application/course-content.registry';
 import { CoursesService } from '../courses/application/courses.service';
 import { PrismaCourseRepository } from '../courses/infrastructure/prisma-courses.repository';
-import { DiscussionsService } from '../discussions/discussions.module';
+import { DiscussionSettingsService } from '../discussions/application/discussion-settings.service';
+import { DiscussionsService } from '../discussions/application/discussions.service';
+import { MentionParser } from '../discussions/application/mention-parser';
+import {
+  PrismaDiscussionSettingsRepository,
+  PrismaPostRepository,
+} from '../discussions/infrastructure/prisma-post.repository';
 import { EnrollmentsService } from '../enrollments/application/enrollments.service';
 import {
   PrismaCourseLookup,
@@ -78,7 +84,16 @@ const buildStack = (entitlement: EntitlementPort) => {
     audit,
     entitlement,
   );
-  const discussions = new DiscussionsService(enrollments, ids, clock, entitlement);
+  const discussions = new DiscussionsService(
+    enrollments,
+    ids,
+    clock,
+    entitlement, // the rebound 035 guard — its deny-mode refusal must still gate discussion participation
+    new PrismaPostRepository(),
+    new DiscussionSettingsService(new PrismaDiscussionSettingsRepository()),
+    new MentionParser({ resolve: async () => [] }),
+    audit,
+  );
   return { enrollments, assessments, discussions };
 };
 
@@ -165,7 +180,7 @@ describe.skipIf(!hasTestDb)(
       );
       // discussions participation (read + post)
       await expect(
-        discussions.listPosts(learner, paidCourse, paidThread.id),
+        discussions.listThreadTree(learner, paidCourse, paidThread.id),
       ).rejects.toBeInstanceOf(EntitlementUnavailableError);
       await expect(
         discussions.addPost(learner, paidCourse, paidThread.id, 'after deny'),
@@ -175,7 +190,7 @@ describe.skipIf(!hasTestDb)(
       await assessments.getForLearner(learner, freeQuiz);
       await discussions.addPost(learner, freeCourse, freeThread.id, 'free stays open');
       expect(
-        (await discussions.listPosts(learner, freeCourse, freeThread.id)).length,
+        (await discussions.listThreadTree(learner, freeCourse, freeThread.id)).items.length,
       ).toBeGreaterThan(0);
     });
 
