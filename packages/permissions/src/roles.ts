@@ -22,7 +22,8 @@ export type Action =
   | 'share:create'
   | 'member:manage'
   | 'role:manage'
-  | 'workspace:manage';
+  | 'workspace:manage'
+  | 'analytics:read';
 
 /** Minimum role required for each action. */
 export const MIN_ROLE: Record<Action, Role> = {
@@ -36,6 +37,9 @@ export const MIN_ROLE: Record<Action, Role> = {
   'member:manage': 'org_admin',
   'role:manage': 'org_admin',
   'workspace:manage': 'org_owner',
+  // Read-only delivery-analytics aggregate (048). Gated at `member` so it can be granted/denied
+  // independently of node mutation; a `guest` (share-scoped reader) is denied (FR-008, FR-015).
+  'analytics:read': 'member',
 };
 
 export function can(role: Role, action: Action): boolean {

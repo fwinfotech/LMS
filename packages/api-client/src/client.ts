@@ -1,3 +1,5 @@
+import type { AnalyticsRequestInput, AnalyticsSummary } from '@novaflow/analytics';
+
 import { authHeaders, type AuthProvider } from './auth';
 import { apiErrorFromEnvelope, isApiError, networkError } from './errors';
 import { type IdGenerator, uuidGenerator } from './ids';
@@ -163,6 +165,20 @@ export class NovaFlowClient {
     return this.request('GET', '/v1/search', {
       query: { term, limit: opts?.limit, offset: opts?.offset },
     });
+  }
+
+  // --- 048 delivery analytics --------------------------------------------------------------
+
+  /**
+   * Fetch the server-computed delivery-analytics summary for the caller's active workspace
+   * (POST /v1/analytics/summary). The request/response shapes are the shared `@novaflow/analytics`
+   * contract — no re-implementation of the metric math on the client (FR-004, SC-005). The workspace
+   * is taken from the authenticated principal server-side; the body never carries a workspace id.
+   * A single metric or the full summary may be requested via `req.metrics` (FR-016). Returns the
+   * unwrapped `.data`; maps `{ error: { code } }` to a typed ApiError like every other method.
+   */
+  getAnalyticsSummary(req: AnalyticsRequestInput = {}): Promise<AnalyticsSummary> {
+    return this.request('POST', '/v1/analytics/summary', { body: req });
   }
 
   // --- CRDT documents ----------------------------------------------------------------------

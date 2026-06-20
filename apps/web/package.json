@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@novaflow/analytics": "workspace:*",
     "@novaflow/api-client": "workspace:*",
     "@novaflow/crdt": "workspace:*",
     "@novaflow/forecasting": "workspace:*",

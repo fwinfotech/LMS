@@ -19,6 +19,13 @@ describe('roles', () => {
     expect(can('member', 'member:manage')).toBe(false);
   });
 
+  it('gates analytics:read at member (guest denied, member+ allowed) — 048 FR-008/FR-015', () => {
+    expect(can('guest', 'analytics:read')).toBe(false);
+    expect(can('member', 'analytics:read')).toBe(true);
+    expect(can('org_admin', 'analytics:read')).toBe(true);
+    expect(can('org_owner', 'analytics:read')).toBe(true);
+  });
+
   it('isRole validates role strings', () => {
     expect(isRole('member')).toBe(true);
     expect(isRole('root')).toBe(false);

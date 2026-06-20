@@ -1,13 +1,24 @@
+import { computeAnalytics, parseAnalyticsRequest } from '@novaflow/analytics';
 import type { GraphNode, Transport } from '@novaflow/api-client';
 
 import { createRuntime, type Runtime } from './lib/runtime';
 
-/** A transport that answers POST /v1/query with a fixed node list; 404s anything else. */
+/**
+ * A transport that answers POST /v1/query with a fixed node list and POST /v1/analytics/summary by
+ * running the SAME shared `computeAnalytics` projection over those nodes — so the web InsightsView
+ * (which now sources its numbers from the route) renders exactly what the server would (048,
+ * single-source-of-math). 404s anything else.
+ */
 export function nodesTransport(nodes: GraphNode[]): Transport {
   return {
     send(req) {
       if (req.url.endsWith('/v1/query')) {
         return Promise.resolve({ status: 200, headers: {}, body: { data: { kind: 'nodes', query: {}, nodes }, meta: {} } });
+      }
+      if (req.url.endsWith('/v1/analytics/summary')) {
+        const body = req.body ? (JSON.parse(req.body) as unknown) : {};
+        const summary = computeAnalytics(nodes, parseAnalyticsRequest(body));
+        return Promise.resolve({ status: 200, headers: {}, body: { data: summary, meta: {} } });
       }
       return Promise.resolve({ status: 404, headers: {}, body: { error: { code: 'NOT_FOUND', message: 'no route' }, meta: {} } });
     },

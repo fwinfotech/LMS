@@ -1,7 +1,4 @@
-import { cycleTimeStats, type Forecast, monteCarloCompletion } from '@novaflow/forecasting';
-
-import { useNodes } from '../hooks/use-nodes';
-import { backlogCount, cycleTimes, throughputByPeriod } from '../lib/insights';
+import { useAnalytics } from '../hooks/use-analytics';
 import { theme } from '../theme';
 import { ErrorBanner, Loading } from './status';
 
@@ -9,26 +6,21 @@ const panel = { background: theme.panel, border: `1px solid ${theme.border}`, bo
 const big = { fontSize: 28, fontVariantNumeric: 'tabular-nums' } as const;
 const muted = { color: theme.muted, fontSize: 12 } as const;
 
-/** Delivery analytics dashboard: Monte Carlo forecast, cycle-time percentiles, throughput. */
-export function InsightsView({ now = Date.now() }: { now?: number }) {
-  const { data, isLoading, error } = useNodes('tasks');
+/**
+ * Delivery analytics dashboard. The numbers are computed SERVER-SIDE and fetched via the shared
+ * `@novaflow/analytics` contract (048) — this component no longer downloads every node or runs the
+ * metric math locally (FR-003/FR-005). On error it renders a banner, never a blank screen (Art. IX).
+ */
+export function InsightsView({ now }: { now?: number }) {
+  const { data, isLoading, error } = useAnalytics(now !== undefined ? { now } : {});
   if (isLoading) return <Loading label="Loading insights…" />;
   if (error) return <ErrorBanner error={error} />;
+  if (!data) return <Loading label="Loading insights…" />;
 
-  const tasks = data ?? [];
-  const backlog = backlogCount(tasks);
-  const samples = throughputByPeriod(tasks, { periods: 12, now });
-
-  let forecast: Forecast | null = null;
-  let forecastMsg = '';
-  try {
-    forecast = monteCarloCompletion({ backlog, throughputSamples: samples });
-  } catch {
-    forecastMsg = 'Not enough completed-task history to forecast yet (needs weeks with completions).';
-  }
-
-  const cts = cycleTimes(tasks);
-  const cycle = cts.length ? cycleTimeStats(cts) : null;
+  const backlog = data.backlog;
+  const forecast = data.forecast && 'p50' in data.forecast ? data.forecast : null;
+  const cycle = data.cycleTime && data.cycleTime.count > 0 ? data.cycleTime : null;
+  const samples = data.throughput?.counts ?? [];
   const maxThroughput = Math.max(1, ...samples);
 
   return (
@@ -50,7 +42,9 @@ export function InsightsView({ now = Date.now() }: { now?: number }) {
             </div>
           </div>
         ) : (
-          <div style={{ ...muted, marginTop: 8 }}>{forecastMsg}</div>
+          <div style={{ ...muted, marginTop: 8 }}>
+            Not enough completed-task history to forecast yet (needs weeks with completions).
+          </div>
         )}
       </div>
 
@@ -72,7 +66,7 @@ export function InsightsView({ now = Date.now() }: { now?: number }) {
       </div>
 
       <div style={panel}>
-        <h3 style={{ marginTop: 0, fontSize: 14 }}>Throughput (last 12 weeks)</h3>
+        <h3 style={{ marginTop: 0, fontSize: 14 }}>Throughput (last {samples.length} weeks)</h3>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 60, marginTop: 8 }}>
           {samples.map((v, i) => (
             <div

@@ -1,3 +1,5 @@
+// 048: re-export the shared analytics contract so a client imports the request/response shapes from
+// one place (the api-client surface) alongside getAnalyticsSummary — no per-client redefinition.
 export {
   authHeaders,
   type AuthProvider,
@@ -42,3 +44,16 @@ export type {
   Session,
   StoredOp,
 } from './types';
+export type {
+  AgeBand,
+  AgingWipItem,
+  AgingWipSummary,
+  AnalyticsRequestInput,
+  AnalyticsSummary,
+  CfdBucket,
+  CfdSeries,
+  CycleTimeStats,
+  ForecastMetric,
+  MetricKey,
+  ThroughputSeries,
+} from '@novaflow/analytics';
