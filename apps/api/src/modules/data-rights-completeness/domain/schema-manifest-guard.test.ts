@@ -60,6 +60,16 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   course_completion: 'progress',
   discussion_thread: 'discussions',
   discussion_post: 'discussions',
+  // 049 discussions-depth PII tables (all under the existing `discussions` store, scrubbed by the
+  // extended DiscussionsSubjectDataAdapter): direct_message.body is a person's free-text message,
+  // abuse_report.reason is reporter free text, moderation_action.reason is moderator free text.
+  direct_message: 'discussions',
+  abuse_report: 'discussions',
+  moderation_action: 'discussions',
+  // 049 conversation linkage: member_id / participant_key link a subject (no free text). The adapter
+  // exports a person's conversations and tombstones their sent messages on erasure under `discussions`.
+  direct_conversation: 'discussions',
+  conversation_participant: 'discussions',
   gamification_award: 'gamification',
   certificate: 'certificates',
   media_asset: 'user_profile', // owner_id is a person; uploads are owned PII, scrubbed with the owner
@@ -120,6 +130,8 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'notification_preference',
   'notification_template',
   'reminder_schedule',
+  // 049 per-org discussion policy (nesting cap / DM scope / edit window) — org config, no subject PII.
+  'discussion_settings',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

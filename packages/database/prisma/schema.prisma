@@ -647,19 +647,117 @@ model DiscussionThread {
   @@map("discussion_thread")
 }
 
-/// A post within a discussion thread (022).
+/// A post within a discussion thread (022); EXTENDED by 049 with reply nesting, edit + moderation state.
 model DiscussionPost {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  threadId  String   @map("thread_id") @db.Uuid
-  authorId  String   @map("author_id") @db.Uuid
-  body      String
-  createdAt DateTime @default(now()) @map("created_at")
+  id           String           @id @default(uuid(7)) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  threadId     String           @map("thread_id") @db.Uuid
+  authorId     String           @map("author_id") @db.Uuid
+  body         String
+  createdAt    DateTime         @default(now()) @map("created_at")
+  parentPostId String?          @map("parent_post_id") @db.Uuid // 049 — null = top-level
+  depth        Int              @default(0) // 049 — 0 top-level; min(parent.depth+1, maxDepth)
+  editedAt     DateTime?        @map("edited_at") // 049 — author edit within the window
+  hiddenAt     DateTime?        @map("hidden_at") // 049 — moderator hide (tombstoned for members)
+  removedAt    DateTime?        @map("removed_at") // 049 — author/moderator delete-with-tombstone
+  deletedAt    DateTime?        @map("deleted_at") // 049 — soft-delete (Art. IX)
 
-  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread  DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  parent  DiscussionPost?  @relation("PostReplies", fields: [parentPostId], references: [id])
+  replies DiscussionPost[] @relation("PostReplies")
 
   @@index([threadId])
+  @@index([tenantId, threadId, parentPostId, createdAt]) // 049 — paged tree read
   @@map("discussion_post")
+}
+
+/// 049 — per-org discussion policy (nesting cap, DM scope, edit window). One row per org; defaults apply absent.
+model DiscussionSettings {
+  tenantId          String   @id @map("tenant_id") @db.Uuid
+  maxReplyDepth     Int      @default(3) @map("max_reply_depth")
+  dmScope           String   @default("share_course") @map("dm_scope") // share_course | org
+  editWindowMinutes Int      @default(15) @map("edit_window_minutes")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("discussion_settings")
+}
+
+/// 049 — a private one-to-one conversation between two members of one org.
+model DirectConversation {
+  id             String                    @id @default(uuid(7)) @db.Uuid
+  tenantId       String                    @map("tenant_id") @db.Uuid
+  participantKey String                    @map("participant_key")
+  lastMessageAt  DateTime?                 @map("last_message_at")
+  createdAt      DateTime                  @default(now()) @map("created_at")
+  participants   ConversationParticipant[]
+  messages       DirectMessage[]
+
+  @@unique([tenantId, participantKey])
+  @@map("direct_conversation")
+}
+
+/// 049 — one member's membership of a conversation + private read state.
+model ConversationParticipant {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  conversationId String             @map("conversation_id") @db.Uuid
+  memberId       String             @map("member_id") @db.Uuid
+  lastReadAt     DateTime?          @map("last_read_at")
+  archivedAt     DateTime?          @map("archived_at")
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, conversationId, memberId])
+  @@index([tenantId, memberId, archivedAt])
+  @@map("conversation_participant")
+}
+
+/// 049 — a single direct message within a conversation.
+model DirectMessage {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  conversationId String             @map("conversation_id") @db.Uuid
+  senderId       String             @map("sender_id") @db.Uuid
+  body           String
+  createdAt      DateTime           @default(now()) @map("created_at")
+  editedAt       DateTime?          @map("edited_at")
+  removedAt      DateTime?          @map("removed_at")
+  deletedAt      DateTime?          @map("deleted_at")
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, conversationId, createdAt])
+  @@map("direct_message")
+}
+
+/// 049 — append-only moderation history (hide/remove/restore); original content retained on the target.
+model ModerationAction {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  moderatorId String   @map("moderator_id") @db.Uuid
+  targetType  String   @map("target_type") // post | direct_message
+  targetId    String   @map("target_id") @db.Uuid
+  action      String // hide | remove | restore
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, targetType, targetId, createdAt])
+  @@map("moderation_action")
+}
+
+/// 049 — a member's abuse report; one per (reporter, item) to prevent inflation.
+model AbuseReport {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  reporterId   String   @map("reporter_id") @db.Uuid
+  targetType   String   @map("target_type") // post | direct_message
+  targetId     String   @map("target_id") @db.Uuid
+  reason       String
+  status       String   @default("open") // open | resolved | dismissed
+  resolvedById String?  @map("resolved_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, reporterId, targetType, targetId]) // INV-9 dedup
+  @@index([tenantId, status, targetType, targetId]) // moderator queue
+  @@map("abuse_report")
 }
 
 /// Idempotent gamification award (024). One per (learner, source event); drives points + badges.
