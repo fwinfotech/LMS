@@ -10,7 +10,11 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PollResultsPayload,
+  PollStatePayload,
   PrivilegeStateDelta,
+  QaQuestionPayload,
+  ReactionBurstPayload,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -155,5 +159,21 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
     void meetingId;
     void delta;
+  }
+  pollState(meetingId: string, payload: PollStatePayload): void {
+    void meetingId;
+    void payload;
+  }
+  pollResults(meetingId: string, payload: PollResultsPayload): void {
+    void meetingId;
+    void payload;
+  }
+  qaQuestion(meetingId: string, payload: QaQuestionPayload): void {
+    void meetingId;
+    void payload;
+  }
+  reactionBurst(meetingId: string, payload: ReactionBurstPayload): void {
+    void meetingId;
+    void payload;
   }
 }

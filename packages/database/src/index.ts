@@ -485,6 +485,22 @@ export type {
   CohortCompletion,
 } from './generated/prisma/client.js';
 
+// Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions).
+export {
+  PollKind,
+  PollState,
+  QaQuestionState,
+  ReactionKind,
+} from './generated/prisma/client.js';
+export type {
+  Poll,
+  PollOption,
+  PollVote,
+  QaQuestion,
+  QaUpvote,
+  ReactionWindow,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

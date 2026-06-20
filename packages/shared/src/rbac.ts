@@ -151,6 +151,16 @@ export const PERMISSIONS = [
   // accountId) is a service-layer gate, not a guard cell.
   'course:read',
   'course:manage',
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). engagement:manage =
+  // the host-side post-session staff READ of a meeting's polls/quizzes/Q&A/reaction aggregates
+  // (Owner/Admin org-wide + Host own-scope via Meeting.hostAccountId). The LIVE host open/close/
+  // answer/dismiss actions run on the @Public session-token path (host-vs-participant authz from
+  // the token, NO permission — the 027 moderation precedent); the participant vote/ask/upvote/
+  // react actions are @Public session-token actions with NO permission either. Mirrors
+  // session:moderate / attendance:manage EXACTLY: mutating (a host engagement action mutates the
+  // poll/Q&A lifecycle), NOT privileged (the Host holds it own-scope). Own-scope is a service-layer
+  // gate, not a guard cell.
+  'engagement:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -240,6 +250,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 037 — courses: Owner holds both the read and the org-wide manage.
     'course:read',
     'course:manage',
+    // Feature 038 — engagement: Owner holds the org-wide staff read of session engagement.
+    'engagement:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -314,6 +326,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 037 — courses: Admin holds both the read and the org-wide manage.
     'course:read',
     'course:manage',
+    // Feature 038 — engagement: Admin holds the org-wide staff read of session engagement.
+    'engagement:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -355,6 +369,10 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // precedent.
     'course:read',
     'course:manage',
+    // Feature 038 — HOST reviews engagement (polls/quizzes/Q&A/reaction aggregates) for OWN
+    // sessions (own-scope at the service layer via Meeting.hostAccountId, like session:moderate /
+    // attendance:manage; FR-007). Mutating but NOT privileged — the Host holds it own-scope.
+    'engagement:manage',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -555,6 +573,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // is intentionally ABSENT (the Auditor read-only invariant — the Auditor views the education
   // trail but mutates nothing, FR-008).
   'course:manage',
+  // Feature 038 — a host engagement action (open/close a poll, answer/dismiss a Q&A question)
+  // mutates the poll/Q&A lifecycle; the staff post-session read reuses the same gate. NOT
+  // privileged (no MFA step-up): the Host holds it own-scope, the session:moderate / attendance:
+  // manage precedent. The Auditor does NOT hold engagement:manage (the read-only invariant).
+  'engagement:manage',
 ]);
 
 /**

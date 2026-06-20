@@ -9,7 +9,11 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PollResultsPayload,
+  PollStatePayload,
   PrivilegeStateDelta,
+  QaQuestionPayload,
+  ReactionBurstPayload,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -143,6 +147,28 @@ export interface SessionRealtimePort {
    * precedent). PII-free: ids + booleans only, never the privilege label.
    */
   privilegeState(meetingId: string, delta: PrivilegeStateDelta): void;
+  // --- Feature 038 — in-session engagement push events ------------------------
+  /**
+   * A poll's lifecycle changed (opened/closed) → the WHOLE room. The OPEN delta
+   * carries the prompt + option labels but NEVER the quiz `isCorrect` flag (stripped
+   * until CLOSED, FR-004). The gateway adapter is responsible for that stripping.
+   */
+  pollState(meetingId: string, payload: PollStatePayload): void;
+  /**
+   * A poll closed → the WHOLE room learns the results (the per-option tally + the
+   * revealed correct answers, FR-004). Emitted only on CLOSE.
+   */
+  pollResults(meetingId: string, payload: PollResultsPayload): void;
+  /**
+   * A Q&A question delta (asked / upvoted / answered / dismissed) → the WHOLE room.
+   * Carries the body + the upvote count + (when ANSWERED) the answer text.
+   */
+  qaQuestion(meetingId: string, payload: QaQuestionPayload): void;
+  /**
+   * A reaction burst → the WHOLE room. Carries the AGGREGATE window count only —
+   * there is NO per-participant frame (reaction-aggregate-only, FR-006).
+   */
+  reactionBurst(meetingId: string, payload: ReactionBurstPayload): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

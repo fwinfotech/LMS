@@ -3386,6 +3386,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the session polls/quizzes — isCorrect/tally hidden while OPEN (FR-004) */
+        get: operations["EngagementController_listPolls"];
+        put?: never;
+        /** Open a poll/quiz — host/assistant only, default-deny (FR-001) */
+        post: operations["EngagementController_openPoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/polls/{pollId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a poll — host/assistant, per-row CAS; reveals results (FR-003/FR-004) */
+        post: operations["EngagementController_closePoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/polls/{pollId}/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cast ONE vote — one per identity (409 ALREADY_VOTED), only while OPEN (FR-002/FR-003) */
+        post: operations["EngagementController_castVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the Q&A questions — top by upvotes then newest (FR-005) */
+        get: operations["EngagementController_listQuestions"];
+        put?: never;
+        /** Ask a Q&A question — any participant (FR-005) */
+        post: operations["EngagementController_askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/questions/{questionId}/upvote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upvote a question — one per identity (409 ALREADY_UPVOTED), idempotent (FR-005) */
+        post: operations["EngagementController_upvoteQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/questions/{questionId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a question — host/assistant, per-row CAS (FR-005) */
+        post: operations["EngagementController_answerQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/questions/{questionId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss a question — host/assistant, per-row CAS (FR-005) */
+        post: operations["EngagementController_dismissQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a reaction — rate-limited (429), aggregate-only (FR-006) */
+        post: operations["EngagementController_react"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a meeting engagement summary — engagement:manage (Owner/Admin org-wide, Host own-scope) */
+        get: operations["EngagementAdminController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/recording/start": {
         parameters: {
             query?: never;
@@ -8543,6 +8698,149 @@ export interface components {
              * @enum {string}
              */
             decision: "REVIEW" | "RESOLVE" | "DISMISS";
+        };
+        PollOptionDto: {
+            /** Format: uuid */
+            optionId: string;
+            label: string;
+            /** @description stable 0-based display order */
+            ordinal: number;
+            /** @description the vote tally for this option — present only when CLOSED (results) */
+            voteCount?: number;
+            /** @description a quiz correct option — present ONLY when CLOSED (FR-004) */
+            isCorrect?: boolean;
+        };
+        PollDto: {
+            /** Format: uuid */
+            pollId: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            kind: "POLL" | "QUIZ";
+            /** @enum {string} */
+            state: "DRAFT" | "OPEN" | "CLOSED";
+            prompt: string;
+            options: components["schemas"]["PollOptionDto"][];
+            /** @description total votes — present only when CLOSED */
+            totalVotes?: number;
+            /** @description true once THIS caller (identity) has voted (FR-002) */
+            hasVoted?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PollListDto: {
+            /** Format: uuid */
+            meetingId: string;
+            polls: components["schemas"]["PollDto"][];
+        };
+        OpenPollOptionDto: {
+            /** @description the option text (free text) */
+            label: string;
+            /** @description for a QUIZ — marks the correct option (revealed only on CLOSED, FR-004) */
+            isCorrect?: boolean;
+        };
+        OpenPollDto: {
+            /** @description the host meeting_host/assistant JWT */
+            sessionToken: string;
+            /**
+             * @description POLL (no correct answer) or QUIZ (FR-001/FR-004)
+             * @enum {string}
+             */
+            kind: "POLL" | "QUIZ";
+            /** @description the question text (free text — never audited) */
+            prompt: string;
+            /** @description the selectable options (2..10) */
+            options: components["schemas"]["OpenPollOptionDto"][];
+        };
+        ClosePollDto: {
+            /** @description the host meeting_host/assistant JWT */
+            sessionToken: string;
+        };
+        CastVoteDto: {
+            /** @description the voting participant guest_session/meeting_host JWT */
+            sessionToken: string;
+            /**
+             * Format: uuid
+             * @description the chosen option of THIS poll
+             */
+            pollOptionId: string;
+        };
+        QaQuestionDto: {
+            /** Format: uuid */
+            questionId: string;
+            /** Format: uuid */
+            meetingId: string;
+            body: string;
+            /** @enum {string} */
+            state: "OPEN" | "ANSWERED" | "DISMISSED";
+            upvoteCount: number;
+            /** @description the host answer — present only when ANSWERED */
+            answerText?: string;
+            /** @description true once THIS caller (identity) has upvoted (FR-005) */
+            hasUpvoted?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        QaQuestionListDto: {
+            /** Format: uuid */
+            meetingId: string;
+            questions: components["schemas"]["QaQuestionDto"][];
+        };
+        AskQuestionDto: {
+            /** @description the asking participant guest_session/meeting_host JWT */
+            sessionToken: string;
+            /** @description the question text (free text — never audited) */
+            body: string;
+        };
+        UpvoteQuestionDto: {
+            /** @description the upvoting participant guest_session/meeting_host JWT */
+            sessionToken: string;
+        };
+        AnswerQuestionDto: {
+            /** @description the host meeting_host/assistant JWT */
+            sessionToken: string;
+            /** @description the host answer text (free text — never audited) */
+            answerText: string;
+        };
+        DismissQuestionDto: {
+            /** @description the host meeting_host/assistant JWT */
+            sessionToken: string;
+        };
+        SendReactionDto: {
+            /** @description the reacting participant guest_session/meeting_host JWT */
+            sessionToken: string;
+            /**
+             * @description a reaction from the fixed vocabulary (FR-006)
+             * @enum {string}
+             */
+            reaction: "THUMBS_UP" | "HEART" | "CLAP" | "LAUGH" | "SURPRISED" | "CONFUSED";
+        };
+        ReactionReceiptDto: {
+            /** @enum {string} */
+            reaction: "THUMBS_UP" | "HEART" | "CLAP" | "LAUGH" | "SURPRISED" | "CONFUSED";
+            /** @description the aggregate count of the current window (FR-006) */
+            windowCount: number;
+            /**
+             * Format: date-time
+             * @description the current window start
+             */
+            windowStartedAt: string;
+        };
+        ReactionWindowDto: {
+            /** @enum {string} */
+            reaction: "THUMBS_UP" | "HEART" | "CLAP" | "LAUGH" | "SURPRISED" | "CONFUSED";
+            /** Format: date-time */
+            windowStartedAt: string;
+            count: number;
+        };
+        EngagementSummaryDto: {
+            /** Format: uuid */
+            meetingId: string;
+            /** @description all polls (CLOSED ones carry full results) */
+            polls: components["schemas"]["PollDto"][];
+            questions: components["schemas"]["QaQuestionDto"][];
+            /** @description reaction aggregates by window (counts only) */
+            reactions: components["schemas"]["ReactionWindowDto"][];
         };
         StartRecordingDto: {
             /** @description the 002 meeting_host session token (in-body) */
@@ -16276,6 +16574,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AbuseReportItemDto"];
+                };
+            };
+        };
+    };
+    EngagementController_listPolls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PollListDto"];
+                };
+            };
+        };
+    };
+    EngagementController_openPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenPollDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PollDto"];
+                };
+            };
+        };
+    };
+    EngagementController_closePoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosePollDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PollDto"];
+                };
+            };
+        };
+    };
+    EngagementController_castVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                pollId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastVoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PollDto"];
+                };
+            };
+        };
+    };
+    EngagementController_listQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QaQuestionListDto"];
+                };
+            };
+        };
+    };
+    EngagementController_askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskQuestionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QaQuestionDto"];
+                };
+            };
+        };
+    };
+    EngagementController_upvoteQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpvoteQuestionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QaQuestionDto"];
+                };
+            };
+        };
+    };
+    EngagementController_answerQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerQuestionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QaQuestionDto"];
+                };
+            };
+        };
+    };
+    EngagementController_dismissQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissQuestionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QaQuestionDto"];
+                };
+            };
+        };
+    };
+    EngagementController_react: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendReactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionReceiptDto"];
+                };
+            };
+        };
+    };
+    EngagementAdminController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngagementSummaryDto"];
                 };
             };
         };

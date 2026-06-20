@@ -463,6 +463,18 @@ describe('createTenantClient', () => {
       'CohortSession',
       'Enrollment',
       'CohortCompletion',
+      // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). The MUTABLE Poll
+      // lifecycle + its PollOption set + the MUTABLE QaQuestion + the MUTABLE ReactionWindow
+      // aggregate, and the APPEND-ONLY PollVote + QaUpvote ledgers, are all organizationId-scoped
+      // (the @OrgScoped staff read plane — @RequirePermission('engagement:manage')). The @Public
+      // participant/host surfaces use the RAW global client scoping by the token's org claim (the
+      // 004/005/027 media split). Registered for catalog completeness + forced tenant scoping.
+      'Poll',
+      'PollOption',
+      'PollVote',
+      'QaQuestion',
+      'QaUpvote',
+      'ReactionWindow',
     ].sort());
   });
 

@@ -21,6 +21,12 @@ import { HandRaiseService } from './hand-raise.service.js';
 import { AbuseReportController } from './abuse-report.controller.js';
 import { AbuseReportAdminController } from './abuse-report-admin.controller.js';
 import { AbuseReportService } from './abuse-report.service.js';
+// Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions; lands inside MediaModule).
+import { EngagementController } from './engagement.controller.js';
+import { EngagementAdminController } from './engagement-admin.controller.js';
+import { EngagementService } from './engagement.service.js';
+import { EngagementAdminService } from './engagement-admin.service.js';
+import { ReactionService } from './reaction.service.js';
 import {
   MODERATION_MEDIA_PORT,
   MockModerationMediaAdapter,
@@ -161,6 +167,9 @@ function realtimeProviders(): Provider[] {
     HandRaiseController,
     AbuseReportController,
     AbuseReportAdminController,
+    // Feature 038 — engagement surfaces (@Public participant/host + @OrgScoped staff read).
+    EngagementController,
+    EngagementAdminController,
   ],
   providers: [
     MediaService,
@@ -174,6 +183,10 @@ function realtimeProviders(): Provider[] {
     ModerationService,
     HandRaiseService,
     AbuseReportService,
+    // Feature 038 — engagement services (reuse ModerationService for principal + default-deny).
+    EngagementService,
+    EngagementAdminService,
+    ReactionService,
     { provide: MODERATION_MEDIA_PORT, useClass: MockModerationMediaAdapter },
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
     // Feature 028 (T11) — the HOST-ROLE read-model seam (US4). HOST_ROLE_PORT is provided by
