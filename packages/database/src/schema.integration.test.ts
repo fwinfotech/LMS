@@ -372,4 +372,52 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     await enqueue();
     await expect(enqueue()).rejects.toMatchObject({ code: '23505' });
   });
+
+  it('0013_monetization: all new tables exist (T011)', async () => {
+    const expected = [
+      'provider_events',
+      'usage_records',
+      'webhook_deliveries',
+      'external_object_mappings',
+      'package_blobs',
+      'package_install_grants',
+    ];
+    const { rows } = await pool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema='public' AND table_name = ANY($1)`,
+      [expected],
+    );
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...expected].sort());
+  });
+
+  it('0013_monetization: unique indexes enforce exactly-once / one-node-per-external-object', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('M') RETURNING id`)).rows[0]!.id;
+
+    // provider_events: same (provider, provider_event_id) applies once.
+    const ev = () =>
+      pool.query(`INSERT INTO provider_events(provider, provider_event_id, workspace_id) VALUES('stripe','evt_1',$1)`, [ws]);
+    await ev();
+    await expect(ev()).rejects.toMatchObject({ code: '23505' });
+
+    // usage_records: same (workspace, idempotency_key) records once.
+    const usage = () =>
+      pool.query(`INSERT INTO usage_records(workspace_id, metric, period, idempotency_key) VALUES($1,'api_call','2026-06','uk1')`, [ws]);
+    await usage();
+    await expect(usage()).rejects.toMatchObject({ code: '23505' });
+
+    // webhook_deliveries: same (endpoint_id, logical_event_id) delivered once.
+    const endpoint = (await pool.query<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
+    const del = () =>
+      pool.query(`INSERT INTO webhook_deliveries(workspace_id, endpoint_id, logical_event_id, idempotency_key) VALUES($1,$2,'le_1','ik_1')`, [ws, endpoint]);
+    await del();
+    await expect(del()).rejects.toMatchObject({ code: '23505' });
+
+    // external_object_mappings: same (workspace, connector, external_id) maps once.
+    const connector = (await pool.query<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
+    const node = (await pool.query<{ id: string }>(`INSERT INTO nodes(workspace_id, type) VALUES($1,'GithubIssue') RETURNING id`, [ws])).rows[0]!.id;
+    const map = () =>
+      pool.query(`INSERT INTO external_object_mappings(workspace_id, connector_id, external_id, node_id) VALUES($1,$2,'ext_1',$3)`, [ws, connector, node]);
+    await map();
+    await expect(map()).rejects.toMatchObject({ code: '23505' });
+  });
 });

@@ -20,8 +20,18 @@ import { ForbiddenError, QuotaExceededError } from '@novaflow/shared-kernel';
  * synchronous loop blocks the event loop, so the Promise.race timeout below can
  * never fire. The wall-clock guard therefore applies to ASYNC steps — I/O-bound
  * runaways (e.g. an `await` that never resolves) — which is exactly what the
- * tests exercise. A real CPU-bound kill switch needs the isolated runtime noted
- * above.
+ * tests exercise.
+ *
+ * 060 RESOLUTION OF THAT LIMITATION (plan Complexity Tracking): the CPU-bound
+ * kill switch the comment above called a follow-up now exists as
+ * {@link ./sandbox-host | WorkerSandboxHost} — a `worker_threads` host that runs
+ * code OFF the API event loop, so a synchronous runaway is killed by
+ * `worker.terminate()` on a host-thread timer (SC-015). This in-process
+ * `WorkflowRunner` is retained for TRUSTED first-party workflow steps that hand
+ * the caller a live JS closure (a closure cannot cross the worker boundary). All
+ * THIRD-PARTY / untrusted code in 060 — connectors, marketplace packages, and
+ * webhook payload templating — runs through the worker-isolated `SandboxHost`
+ * instead, never through this in-process path (Art. VII: isolate before exposing).
  */
 
 export interface Quotas {

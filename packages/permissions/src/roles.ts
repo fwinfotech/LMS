@@ -30,7 +30,12 @@ export type Action =
   | 'audit:read'
   | 'attachment:create'
   | 'attachment:read'
-  | 'attachment:remove';
+  | 'attachment:remove'
+  // 060 monetization & ecosystem. Billing/commerce administration (subscribe/change/cancel, manage
+  // webhook endpoints, connectors, marketplace installs) is gated at org_owner — the workspace's
+  // billing administrator. The server stays the sole authority (Art. III); entitlement gates layer on
+  // top of this role gate via PolicyService.assertCan(..., { entitlement }).
+  | 'billing:manage';
 
 /** Minimum role required for each action. */
 export const MIN_ROLE: Record<Action, Role> = {
@@ -67,6 +72,9 @@ export const MIN_ROLE: Record<Action, Role> = {
   'attachment:create': 'member',
   'attachment:read': 'member',
   'attachment:remove': 'member',
+  // 060: billing/commerce administration. org_owner is the workspace billing administrator (FR-007);
+  // a non-owner (member/admin/guest) is denied 403. Owners/super-admins inherit it.
+  'billing:manage': 'org_owner',
 };
 
 export function can(role: Role, action: Action): boolean {

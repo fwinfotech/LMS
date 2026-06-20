@@ -21,6 +21,17 @@ export const CONFIG_ENV_VARS = [
   'RATE_LIMIT_WINDOW',
   'METRICS_ENABLED',
   'SHUTDOWN_TIMEOUT_MS',
+  // 060 monetization & ecosystem (T022). All validated at the boundary; never a 500 on missing/bad.
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'WEBHOOK_MAX_ATTEMPTS',
+  'WEBHOOK_RETRY_BASE_MS',
+  'WEBHOOK_QUARANTINE_THRESHOLD',
+  'WEBHOOK_DELIVERY_TIMEOUT_MS',
+  'EGRESS_ADMIN_ALLOWLIST',
+  'SANDBOX_WALL_CLOCK_MS',
+  'SANDBOX_MAX_EXTERNAL_CALLS',
+  'SANDBOX_MAX_HEAP_MB',
 ] as const;
 
 export type ConfigEnvVar = (typeof CONFIG_ENV_VARS)[number];
@@ -46,6 +57,27 @@ export interface ServerConfig {
   metricsEnabled: boolean;
   /** Bounded graceful-shutdown window in milliseconds (FR-027, SC-008). */
   shutdownTimeoutMs: number;
+  // 060 monetization & ecosystem (T022).
+  /** Stripe secret key (server-only, used only inside the StripeBillingAdapter). Undefined → fake. */
+  stripeSecretKey: string | undefined;
+  /** Stripe webhook signing secret; provider events without a valid signature are rejected (FR-003). */
+  stripeWebhookSecret: string | undefined;
+  /** Max delivery attempts before a webhook delivery is given up / endpoint quarantined (FR-025). */
+  webhookMaxAttempts: number;
+  /** Base backoff in ms for webhook retries (exponential). */
+  webhookRetryBaseMs: number;
+  /** Consecutive-failure count past which an endpoint is quarantined (FR-025). */
+  webhookQuarantineThreshold: number;
+  /** Per-delivery wall-clock budget in ms (sandbox quota). */
+  webhookDeliveryTimeoutMs: number;
+  /** Admin egress allow-list: the ceiling connector/package declared egress is intersected with. */
+  egressAdminAllowlist: string[];
+  /** Sandbox wall-clock quota (ms) for connector/package/template runs (Art. VII). */
+  sandboxWallClockMs: number;
+  /** Sandbox max external calls per run. */
+  sandboxMaxExternalCalls: number;
+  /** Sandbox worker heap cap (MB), best-effort. */
+  sandboxMaxHeapMb: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -98,5 +130,38 @@ export function loadConfig(env: Env = process.env): ServerConfig {
     rateLimitWindow: env.RATE_LIMIT_WINDOW?.trim() || '1 minute',
     metricsEnabled: parseBool(env.METRICS_ENABLED, true),
     shutdownTimeoutMs: parseIntStrict('SHUTDOWN_TIMEOUT_MS', env.SHUTDOWN_TIMEOUT_MS, 10_000),
+    // 060 monetization & ecosystem (T022). Numeric/list values validated; missing → safe defaults.
+    stripeSecretKey: env.STRIPE_SECRET_KEY?.trim() || undefined,
+    stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || undefined,
+    webhookMaxAttempts: parseIntStrict('WEBHOOK_MAX_ATTEMPTS', env.WEBHOOK_MAX_ATTEMPTS, 5),
+    webhookRetryBaseMs: parseIntStrict('WEBHOOK_RETRY_BASE_MS', env.WEBHOOK_RETRY_BASE_MS, 1000),
+    webhookQuarantineThreshold: parseIntStrict(
+      'WEBHOOK_QUARANTINE_THRESHOLD',
+      env.WEBHOOK_QUARANTINE_THRESHOLD,
+      5,
+    ),
+    webhookDeliveryTimeoutMs: parseIntStrict(
+      'WEBHOOK_DELIVERY_TIMEOUT_MS',
+      env.WEBHOOK_DELIVERY_TIMEOUT_MS,
+      5000,
+    ),
+    egressAdminAllowlist: parseList(env.EGRESS_ADMIN_ALLOWLIST),
+    sandboxWallClockMs: parseIntStrict('SANDBOX_WALL_CLOCK_MS', env.SANDBOX_WALL_CLOCK_MS, 5000),
+    sandboxMaxExternalCalls: parseIntStrict(
+      'SANDBOX_MAX_EXTERNAL_CALLS',
+      env.SANDBOX_MAX_EXTERNAL_CALLS,
+      50,
+    ),
+    sandboxMaxHeapMb: parseIntStrict('SANDBOX_MAX_HEAP_MB', env.SANDBOX_MAX_HEAP_MB, 128),
   };
+}
+
+/** Parse a comma-separated allow-list into a trimmed, non-empty string array (empty → []). */
+function parseList(raw: string | undefined): string[] {
+  return (
+    raw
+      ?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean) ?? []
+  );
 }

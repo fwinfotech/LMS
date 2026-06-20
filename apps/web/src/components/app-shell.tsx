@@ -15,13 +15,17 @@ import { IconButton, SkipLink, t } from '../ui';
 import { ActivityFeed } from './activity-feed';
 import { ApiKeysView } from './api-keys-view';
 import { AuditViewer } from './audit-viewer';
+import { BillingPage } from './billing-page';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { CommandPalette } from './command-palette';
 import { ConflictInbox } from './conflict-card';
+import { ConnectorsPage } from './connectors-page';
 import { DocEditor } from './doc-editor';
+import { EntitlementsUsagePage } from './entitlements-usage-page';
 import { ErrorBoundary } from './error-boundary';
 import { InsightsView } from './insights-view';
+import { MarketplacePage } from './marketplace-page';
 import { MembersView } from './members-view';
 import { MentionsInbox } from './mentions-inbox';
 import { MyDayPage } from './my-day-page';
@@ -35,6 +39,7 @@ import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
 import { TrustPage } from './trust-page';
 import { type Renderer, ViewShell } from './view-shell';
+import { WebhooksPage } from './webhooks-page';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 /**
@@ -89,6 +94,12 @@ const NAV: Array<[path: string, msgId: string]> = [
 const ADMIN_NAV: Array<[path: string, msgId: string]> = [
   ['/audit', 'nav.query'],
   ['/trust', 'nav.query'],
+  // 060 monetization & ecosystem (admin/owner affordances; the server is the sole authority).
+  ['/billing', 'nav.query'],
+  ['/plan', 'nav.query'],
+  ['/webhooks', 'nav.query'],
+  ['/connectors', 'nav.query'],
+  ['/marketplace', 'nav.query'],
 ];
 const AUDIT_ROLES = new Set(['org_admin', 'org_owner', 'super_admin']);
 
@@ -103,6 +114,11 @@ const RAW_LABEL: Record<string, string> = {
   '/trust': 'Trust',
   '/api-keys': 'API Keys',
   '/schedule': 'Schedule',
+  '/billing': 'Billing',
+  '/plan': 'Plan & Usage',
+  '/webhooks': 'Webhooks',
+  '/connectors': 'Connectors',
+  '/marketplace': 'Marketplace',
 };
 
 const selectStyle: React.CSSProperties = {
@@ -271,6 +287,12 @@ export function AppShell() {
             <Route path="/conflicts" element={<ConflictInbox />} />
             <Route path="/members" element={<MembersView />} />
             <Route path="/api-keys" element={<ApiKeysView />} />
+            {/* 060 monetization & ecosystem surfaces. */}
+            <Route path="/billing" element={<BillingPage />} />
+            <Route path="/plan" element={<EntitlementsUsagePage />} />
+            <Route path="/webhooks" element={<WebhooksPage />} />
+            <Route path="/connectors" element={<ConnectorsPage />} />
+            <Route path="/marketplace" element={<MarketplacePage />} />
             <Route path="*" element={<Navigate to="/board" replace />} />
           </Routes>
         </ErrorBoundary>

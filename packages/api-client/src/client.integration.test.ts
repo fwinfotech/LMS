@@ -73,6 +73,19 @@ beforeAll(async () => {
     if (req.method === 'POST' && url === '/v1/query') {
       return send(res, 422, { error: { code: 'PARSE_ERROR', message: 'bad', details: { line: 1, column: 3 } }, meta: {} });
     }
+    // 060 monetization & ecosystem.
+    if (req.method === 'GET' && url === '/v1/billing') {
+      return send(res, 200, { data: { id: 's1', workspaceId: 'w', planTier: 'pro', status: 'active', providerSubscriptionId: 'sub', currentPeriodStart: null, currentPeriodEnd: '2026-07', seatsPurchased: 10, seatsInUse: 2 }, meta: {} });
+    }
+    if (req.method === 'POST' && url === '/v1/webhooks') {
+      return send(res, 403, { error: { code: 'LIMIT_REACHED', message: 'limit', details: { limit: 0, current: 0 } }, meta: {} });
+    }
+    if (req.method === 'GET' && url === '/v1/entitlements') {
+      return send(res, 200, { data: { tier: 'pro', flags: { webhooks: true }, limits: { max_webhook_endpoints: { limit: 5, current: 1 } } }, meta: {} });
+    }
+    if (req.method === 'POST' && url === '/v1/marketplace/install') {
+      return send(res, 400, { error: { code: 'SIGNATURE_INVALID', message: 'bad sig' }, meta: {} });
+    }
     return send(res, 404, { error: { code: 'NOT_FOUND', message: 'Route not found' }, meta: {} });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -128,5 +141,37 @@ describe('NovaFlowClient (integration, real socket)', () => {
     expect(grants.map((g) => g.id)).toEqual(['g1']);
 
     await expect(c.revokeGrant('n1', 'g1')).resolves.toBeUndefined();
+  });
+
+  // 060 monetization & ecosystem methods + error-code mapping.
+  it('getBilling unwraps the subscription view', async () => {
+    const b = await mk().getBilling();
+    expect(b.planTier).toBe('pro');
+    expect(b.seatsPurchased).toBe(10);
+  });
+
+  it('getEntitlements unwraps flags + limits', async () => {
+    const e = await mk().getEntitlements();
+    expect(e.flags['webhooks']).toBe(true);
+    expect(e.limits['max_webhook_endpoints']?.limit).toBe(5);
+  });
+
+  it('createWebhook maps a 403 LIMIT_REACHED to a typed ApiError with counts', async () => {
+    try {
+      await mk().createWebhook('https://h.example.com/x', ['node.created']);
+      throw new Error('should have thrown');
+    } catch (err) {
+      expect((err as { code: string }).code).toBe('LIMIT_REACHED');
+      expect((err as { details?: { limit?: number } }).details?.limit).toBe(0);
+    }
+  });
+
+  it('installPackage maps a 400 SIGNATURE_INVALID to a typed ApiError', async () => {
+    try {
+      await mk().installPackage('pkg-1');
+      throw new Error('should have thrown');
+    } catch (err) {
+      expect((err as { code: string }).code).toBe('SIGNATURE_INVALID');
+    }
   });
 });

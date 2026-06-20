@@ -16,6 +16,11 @@ export type ApiErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'PARSE_ERROR'
   | 'STORAGE_UNAVAILABLE'
+  // 060 monetization & ecosystem codes (mirror shared-kernel).
+  | 'ENTITLEMENT_DENIED'
+  | 'LIMIT_REACHED'
+  | 'SIGNATURE_INVALID'
+  | 'EGRESS_DENIED'
   | 'INTERNAL'
   | 'REQUEST_ERROR'
   | 'NETWORK_ERROR';
@@ -520,4 +525,83 @@ export interface Reaction {
   emoji: string;
   count: number;
   reactors: string[];
+}
+
+// --- 060 monetization & ecosystem wire types ---
+
+export type PlanTier = 'free' | 'pro' | 'business' | 'enterprise';
+export type BillingStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'free';
+
+/** The workspace's billing/subscription view (GET /v1/billing). */
+export interface BillingSubscription {
+  id: string | null;
+  workspaceId: string;
+  planTier: PlanTier;
+  status: BillingStatus;
+  providerSubscriptionId: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  seatsPurchased: number;
+  seatsInUse: number;
+}
+
+/** Granted entitlements + per-limit consumption-vs-limit (GET /v1/entitlements). */
+export interface Entitlements {
+  tier: PlanTier;
+  flags: Record<string, boolean>;
+  limits: Record<string, { limit: number; current: number }>;
+}
+
+export interface UsageTotal {
+  metric: string;
+  period: string;
+  total: number;
+}
+export interface UsageReport {
+  period: string;
+  totals: UsageTotal[];
+}
+
+export interface WebhookEndpoint {
+  id: string;
+  url: string;
+  events: string[];
+  status: 'active' | 'disabled' | 'quarantined';
+  consecutiveFailures: number;
+}
+export interface WebhookDelivery {
+  id: string;
+  endpoint_id: string;
+  logical_event_id: string;
+  attempt: number;
+  status: string;
+  response_code: number | null;
+  next_retry: string | null;
+  created: string;
+}
+
+export interface Connector {
+  id: string;
+  provider: string;
+  status: 'active' | 'error' | 'quarantined';
+  lastSync: string | null;
+  itemCount: number;
+  declaredEgress: string[];
+}
+
+export interface MarketplacePackage {
+  id: string;
+  name: string;
+  version: string;
+  publisher: string;
+  permissions: string[];
+  declaredEgress: string[];
+  scanOk: boolean;
+  scanReason: string | null;
+  installable: boolean;
+}
+export interface PackageInstallation {
+  installationId: string;
+  contributedDomains: string[];
+  effectiveEgress: string[];
 }

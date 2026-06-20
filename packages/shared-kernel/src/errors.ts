@@ -15,6 +15,13 @@ export type ErrorCode =
   | 'QUOTA_EXCEEDED'
   | 'PARSE_ERROR'
   | 'STORAGE_UNAVAILABLE'
+  // 060 monetization & ecosystem (FR-012/045, SC-013). Distinct, machine-readable codes so a plan
+  // denial is not confused with a role denial, a forged signature is not a 500, a blocked egress host
+  // is typed, and an exhausted numeric limit reports current-vs-limit.
+  | 'ENTITLEMENT_DENIED'
+  | 'LIMIT_REACHED'
+  | 'SIGNATURE_INVALID'
+  | 'EGRESS_DENIED'
   | 'INTERNAL';
 
 export abstract class DomainError extends Error {
@@ -82,6 +89,44 @@ export class QuotaExceededError extends DomainError {
 export class StorageUnavailableError extends DomainError {
   readonly code = 'STORAGE_UNAVAILABLE';
   readonly httpStatus = 503;
+}
+
+/**
+ * 060 (FR-012, SC-003): a plan-gated action denied because the workspace's PLAN does not grant the
+ * entitlement (a boolean feature flag is off). Distinct from {@link ForbiddenError} (a ROLE denial)
+ * so the client can tell "upgrade your plan" from "you lack permission". 403.
+ */
+export class EntitlementDeniedError extends DomainError {
+  readonly code = 'ENTITLEMENT_DENIED';
+  readonly httpStatus = 403;
+}
+
+/**
+ * 060 (FR-012, SC-003): a numeric plan limit is exhausted (e.g. max_webhook_endpoints reached). The
+ * details carry `{ limit, current }` so the UI can report consumption-vs-limit. 403.
+ */
+export class LimitReachedError extends DomainError {
+  readonly code = 'LIMIT_REACHED';
+  readonly httpStatus = 403;
+}
+
+/**
+ * 060 (FR-003, SC-002/SC-013): an inbound provider event / outbound payload whose cryptographic
+ * signature does not verify. NEVER a 500 — a forged/unsigned event is a typed 400 that changes no
+ * state.
+ */
+export class SignatureInvalidError extends DomainError {
+  readonly code = 'SIGNATURE_INVALID';
+  readonly httpStatus = 400;
+}
+
+/**
+ * 060 (FR-023/031/039, SC-007/SC-010): an outbound call to a host outside the deny-by-default egress
+ * allow-list (including a private/loopback/link-local SSRF target). 403; no network call leaves.
+ */
+export class EgressDeniedError extends DomainError {
+  readonly code = 'EGRESS_DENIED';
+  readonly httpStatus = 403;
 }
 
 /** Parser/query errors carry a precise position so the API never 500s on bad input (§6.1). */

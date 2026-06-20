@@ -42,8 +42,11 @@ import { AttachmentsService } from './attachments-service';
 import { AuditServiceAdapter } from './audit-port';
 import { registerAuditRoutes } from './audit-routes';
 import { auditSummary } from './audit-summary';
+import { registerBillingWebhook } from './billing-webhook';
+import { loadConfig } from './config';
 import { registerConflictRoutes } from './conflict-routes';
 import { assertScope, authorize, policyPrincipal, requirePrincipal } from './guards';
+import { buildMonetizationDeps } from './monetization-deps';
 import { TokenBucketRateLimiter } from './presence-rate-limit';
 import { registerPresenceRoutes } from './presence-routes';
 import { registerApiKeyRoutes } from './routes-api-keys';
@@ -51,6 +54,7 @@ import { registerAttachmentRoutes } from './routes-attachments';
 import { registerAuthRoutes } from './routes-auth';
 import { registerCollaborationRoutes } from './routes-collaboration';
 import { registerMemberRoutes } from './routes-members';
+import { registerMonetizationRoutes } from './routes-monetization';
 import { isSecurityNodeType } from './security-nodes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
@@ -102,6 +106,8 @@ export interface RegisterRoutesOptions {
   storage?: StoragePort;
   /** 058: when true, start the pending-attachment reaper interval (off in tests). */
   enableReaper?: boolean;
+  /** 060: the validated server config (STRIPE_*, WEBHOOK_*, EGRESS_*, sandbox opts). Defaults to loadConfig(). */
+  config?: import('./config').ServerConfig;
 }
 
 /** Mounts the graph / NovaQL / CRDT routes onto the app (PRD §6.1–6.2, §7). */
@@ -217,6 +223,43 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
     limiter: new TokenBucketRateLimiter(),
     windowMs: presenceWindowMs,
     clock: systemClock,
+  });
+
+  // 060 monetization & ecosystem: billing, entitlements/usage, webhooks, connectors, marketplace. The
+  // composition root builds the billing/entitlement/connector/marketplace services behind their ports;
+  // the routes go through the one PolicyService.assertCan seam + the audit ledger. The signed provider-
+  // webhook receiver is registered in its own encapsulated scope (raw-body parser, no principal).
+  const monetizationConfig = options.config ?? loadConfig();
+  const monetization = buildMonetizationDeps(pool, monetizationConfig);
+  registerMonetizationRoutes(app, pool, monetization, monetizationConfig);
+  registerBillingWebhook(app, { billing: monetization.billing, subscriptions: monetization.subscriptions, audit: monetization.audit });
+
+  // 060 T049/T083: meter successful public `/v1` API calls per workspace+period, idempotently (one
+  // record per request id, record-on-success). Append-only + idempotent so a retry never double-counts
+  // (Art. V/VI). Best-effort: a metering failure never affects the response. The webhook receiver +
+  // metrics endpoint are excluded (not billable API usage).
+  app.addHook('onResponse', async (req, reply) => {
+    try {
+      const p = req.principal;
+      if (!p) return;
+      const url = req.url.split('?')[0] ?? '';
+      if (!url.startsWith('/v1/') || url === '/v1/billing/webhook' || url === '/v1/health') return;
+      if (reply.statusCode >= 200 && reply.statusCode < 400) {
+        await monetization.metering.record({
+          workspaceId: p.workspaceId,
+          metric: 'api_call',
+          period: monetization.currentPeriod(),
+          idempotencyKey: `api:${String(req.id)}`,
+          source: url,
+        });
+      }
+    } catch {
+      // Metering is best-effort; never let it affect the served response.
+    }
+  });
+
+  app.addHook('onClose', async () => {
+    // Sandbox workers are spawned per-run and terminated on completion; nothing persistent to close.
   });
   const sweepTimer = setInterval(() => {
     void presence.sweep(systemClock.now(), presenceWindowMs).catch(() => undefined);
