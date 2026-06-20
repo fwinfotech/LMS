@@ -1,3 +1,4 @@
+import { computeAnalytics, parseAnalyticsRequest } from '@novaflow/analytics';
 import { AuditService } from '@novaflow/audit';
 import { PgAttemptCounter, PgSessionStore } from '@novaflow/auth';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
@@ -268,6 +269,49 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
           policy.canReadNode(principal, { id: hit.id, workspaceId: p.workspaceId }),
       );
       return envelope(result);
+    },
+  );
+
+  // --- delivery analytics (048, FR-001) ---
+  // POST /v1/analytics/summary computes the forecast / cycle-time / throughput / CFD / aging-WIP
+  // summary server-side from the caller's workspace graph, returning ONLY the metric payload (never
+  // the raw nodes, FR-003). The workspace id comes from the resolved principal, NEVER the body
+  // (Art. II workspace isolation, FR-009). Authorization (analytics:read) is enforced BEFORE any
+  // compute (FR-008). A safe read: deterministic given inputs, no side effects → no Idempotency-Key.
+  app.post(
+    '/v1/analytics/summary',
+    {
+      schema: {
+        // A permissive JSON-schema gate; the precise validation + clamping + machine-readable codes
+        // live in the shared Zod boundary (parseAnalyticsRequest) so the contract is the one source.
+        body: { type: 'object', additionalProperties: true },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      // Authorize BEFORE any compute (FR-008): a role/key lacking analytics:read gets a typed
+      // ForbiddenError and nothing is read or computed.
+      authorize(p, 'analytics:read');
+      // Validate at the boundary (FR-011): a malformed request → typed VALIDATION_FAILED (422),
+      // never a 500. parseAnalyticsRequest throws ValidationFailedError on a bad body.
+      const request = parseAnalyticsRequest(req.body ?? {});
+      const startedAt = Date.now();
+      // Workspace-scoped read (FR-009): the type/collection comes from the body, the workspace from
+      // the principal only.
+      const nodes = await graph.query(p.workspaceId, { type: request.collection });
+      const summary = computeAnalytics(nodes, request);
+      // Structured, request-scoped logging (FR-014): no raw node contents — only the matched count
+      // and compute duration.
+      req.log.info(
+        {
+          workspaceId: p.workspaceId,
+          collection: request.collection,
+          matchedNodes: nodes.length,
+          computeMs: Date.now() - startedAt,
+        },
+        'analytics.summary',
+      );
+      return envelope(summary);
     },
   );
 

@@ -15,5 +15,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "build": "tsup"
+  },
+  "dependencies": {
+    "@novaflow/analytics": "workspace:*"
   }
 }
