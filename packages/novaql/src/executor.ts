@@ -1,10 +1,11 @@
 import type { Pool } from '@novaflow/database';
-import { type GraphNode, PgEdgeRepository, PgNodeRepository } from '@novaflow/graph-core';
+import type { GraphNode } from '@novaflow/graph-core';
 
-import type { Query, Traversal } from './ast';
+import type { Query } from './ast';
 import type { QueryContext } from './context';
+import { assertWithinVisitedCap, MAX_VISITED_NODES } from './cost-guard';
 import { parse } from './parser';
-import { plan } from './planner';
+import { plan, planMultiHop } from './planner';
 
 interface NodeRow {
   id: string;
@@ -43,50 +44,44 @@ export interface AggregateResult {
 export type NovaqlResult = NodesResult | AggregateResult;
 
 /**
- * Executes a NovaQL string against Postgres. Base filter/sort/limit/aggregate run as a single
- * indexed query; traversals (`->edge->`) are resolved one hop at a time via graph-core repos
- * (multi-hop recursive planning is a noted follow-up).
+ * Executes a NovaQL string against Postgres. Base filter/sort/limit/aggregate run as a single indexed
+ * query (the `plan` path). Any traversal (`->edge->`, `<-edge<-`, recursive `*`, optional `depth(n)`)
+ * is compiled (the `planMultiHop` path) into ONE recursive-CTE statement so cycle-safety,
+ * de-duplication, workspace scoping, soft-delete exclusion, the depth/visited cost guard, and the
+ * post-traversal aggregate are all enforced inside a single indexed query (046: replaces the former
+ * per-hop in-app loop / N+1 round trips).
  */
 export class NovaqlExecutor {
-  private readonly nodes: PgNodeRepository;
-  private readonly edges: PgEdgeRepository;
-
-  constructor(private readonly pool: Pool) {
-    this.nodes = new PgNodeRepository(pool);
-    this.edges = new PgEdgeRepository(pool);
-  }
+  constructor(private readonly pool: Pool) {}
 
   async run(workspaceId: string, source: string, ctx: QueryContext): Promise<NovaqlResult> {
     const query = parse(source);
-    const planned = plan(query, workspaceId, ctx);
+
+    // No traversal → the original single-statement base path (unchanged behavior).
+    if (query.traversals.length === 0) {
+      const planned = plan(query, workspaceId, ctx);
+      const { rows } = await this.pool.query(planned.sql, planned.params as unknown[]);
+      if (planned.kind === 'aggregate') {
+        return { kind: 'aggregate', query, rows: rows as Array<Record<string, unknown>> };
+      }
+      return { kind: 'nodes', query, nodes: (rows as NodeRow[]).map(rowToNode) };
+    }
+
+    // Multi-hop → one recursive-CTE statement. effectiveDepth (cost guard) may throw a typed
+    // TraversalLimitError during planning for a bad/oversized depth — surfaced as a machine-readable
+    // code, never a 500.
+    const planned = planMultiHop(query, workspaceId, ctx);
     const { rows } = await this.pool.query(planned.sql, planned.params as unknown[]);
 
     if (planned.kind === 'aggregate') {
       return { kind: 'aggregate', query, rows: rows as Array<Record<string, unknown>> };
     }
 
-    let nodes = (rows as NodeRow[]).map(rowToNode);
-    for (const traversal of query.traversals) {
-      nodes = await this.traverse(workspaceId, nodes, traversal);
-    }
-    return { kind: 'nodes', query, nodes };
-  }
-
-  private async traverse(
-    workspaceId: string,
-    nodes: GraphNode[],
-    traversal: Traversal,
-  ): Promise<GraphNode[]> {
-    const result = new Map<string, GraphNode>();
-    for (const node of nodes) {
-      const edges = await this.edges.outgoing(workspaceId, node.id, traversal.edgeType);
-      for (const edge of edges) {
-        const target = await this.nodes.findById(workspaceId, edge.to);
-        if (target && (!traversal.targetType || target.type === traversal.targetType)) {
-          result.set(target.id, target);
-        }
-      }
-    }
-    return [...result.values()];
+    const nodeRows = rows as NodeRow[];
+    // Re-check the visited cap: the SQL fetches at most MAX_VISITED_NODES + 1 rows, so hitting the
+    // ceiling means the traversal overran and we raise the typed limit error rather than returning a
+    // silently-truncated set (FR-009, SC-010).
+    assertWithinVisitedCap(nodeRows.length > MAX_VISITED_NODES ? nodeRows.length : 0);
+    return { kind: 'nodes', query, nodes: nodeRows.map(rowToNode) };
   }
 }

@@ -185,6 +185,139 @@ describe.skipIf(!hasTestDb)('sync-server routes (integration)', () => {
     expect(res.json().error.code).toBe('PARSE_ERROR');
   });
 
+  // --- 046 T012: multi-hop NovaQL over POST /v1/query ---
+  it('serves a recursive reverse traverse-then-aggregate over POST /v1/query', async () => {
+    const ws = await newWs();
+    const mk = async (type: string, props: Record<string, unknown>) =>
+      (
+        await app.inject({ method: 'POST', url: '/v1/nodes', headers: h(ws), payload: { type, properties: props } })
+      ).json().data.id as string;
+    const link = (from: string, to: string, type: string) =>
+      app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from, to, type } });
+
+    const person = await mk('Person', { name: 'P' });
+    for (const e of [2, 3, 5]) {
+      const t = await mk('Task', { title: `t${e}`, estimate: e });
+      await link(t, person, 'assigned_to');
+    }
+
+    // nodes shape: recursive reverse traversal returns the assigned tasks.
+    const nodesRes = await app.inject({
+      method: 'POST',
+      url: '/v1/query',
+      headers: h(ws),
+      payload: { query: `people(filter: {id: "${person}"}) <-assigned_to<- tasks` },
+    });
+    expect(nodesRes.statusCode).toBe(200);
+    expect(nodesRes.json().data.kind).toBe('nodes');
+    expect(nodesRes.json().data.nodes).toHaveLength(3);
+
+    // aggregate shape: sum estimate.
+    const aggRes = await app.inject({
+      method: 'POST',
+      url: '/v1/query',
+      headers: h(ws),
+      payload: { query: `people(filter: {id: "${person}"}) <-assigned_to<- tasks aggregate: sum estimate` },
+    });
+    expect(aggRes.statusCode).toBe(200);
+    expect(aggRes.json().data.kind).toBe('aggregate');
+    expect(Number(aggRes.json().data.rows[0].sum)).toBe(10);
+  });
+
+  // --- 046 T022/T032/T040: roll-up read routes ---
+  const mkNode = (
+    app: FastifyInstance,
+    ws: string,
+    type: string,
+    props: Record<string, unknown>,
+  ) =>
+    app
+      .inject({ method: 'POST', url: '/v1/nodes', headers: { 'x-account-id': 'acct', 'x-workspace-id': ws }, payload: { type, properties: props } })
+      .then((r) => r.json().data.id as string);
+
+  it('GET /v1/goals/:id/progress returns the derived fraction + explainability', async () => {
+    const ws = await newWs();
+    const goal = await mkNode(app, ws, 'Goal', { title: 'G' });
+    const link = (from: string, to: string) =>
+      app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from, to, type: 'part_of' } });
+    const t1 = await mkNode(app, ws, 'Task', { title: 't1', status: 'done' });
+    const t2 = await mkNode(app, ws, 'Task', { title: 't2', status: 'open' });
+    await link(t1, goal);
+    await link(t2, goal);
+
+    const res = await app.inject({ method: 'GET', url: `/v1/goals/${goal}/progress`, headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    const d = res.json().data;
+    expect(d.fraction).toBe(0.5);
+    expect(d.completeCount).toBe(1);
+    expect(d.totalCount).toBe(2);
+    expect(d.contributingNodeIds.sort()).toEqual([t1, t2].sort());
+  });
+
+  it('GET /v1/goals/:id/progress on a goal with no children returns a 0 fraction (no error)', async () => {
+    const ws = await newWs();
+    const goal = await mkNode(app, ws, 'Goal', { title: 'lonely' });
+    const res = await app.inject({ method: 'GET', url: `/v1/goals/${goal}/progress`, headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toMatchObject({ fraction: 0, completeCount: 0, totalCount: 0 });
+  });
+
+  it('GET /v1/workload returns per-person totals, scopes by team, and sorts by total', async () => {
+    const ws = await newWs();
+    const p1 = await mkNode(app, ws, 'Person', { name: 'P1' });
+    const p2 = await mkNode(app, ws, 'Person', { name: 'P2' });
+    const assign = (task: string, person: string) =>
+      app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: task, to: person, type: 'assigned_to' } });
+    const t1 = await mkNode(app, ws, 'Task', { title: 't1', estimate: 3 });
+    const t2 = await mkNode(app, ws, 'Task', { title: 't2', estimate: 5 });
+    const t3 = await mkNode(app, ws, 'Task', { title: 't3', estimate: 2 });
+    await assign(t1, p1);
+    await assign(t2, p1);
+    await assign(t3, p2);
+
+    const res = await app.inject({ method: 'GET', url: '/v1/workload', headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    const rows = res.json().data.rows as Array<{ groupId: string; totalEstimate: number; itemCount: number }>;
+    expect(rows[0]).toEqual({ groupId: p1, totalEstimate: 8, itemCount: 2 });
+    expect(rows[1]).toEqual({ groupId: p2, totalEstimate: 2, itemCount: 1 });
+
+    // team scope: p1 part_of team.
+    const team = await mkNode(app, ws, 'Team', { name: 'T' });
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: p1, to: team, type: 'part_of' } });
+    const scoped = await app.inject({ method: 'GET', url: `/v1/workload?team=${team}`, headers: h(ws) });
+    const scopedRows = scoped.json().data.rows as Array<{ groupId: string }>;
+    expect(scopedRows.map((r) => r.groupId)).toEqual([p1]);
+  });
+
+  it('GET /v1/sprints/:id returns summary | forecast and reflects membership changes', async () => {
+    const ws = await newWs();
+    const sprint = await mkNode(app, ws, 'Sprint', {
+      name: 'S1',
+      start: '2026-06-01T00:00:00.000Z',
+      end: '2026-06-14T00:00:00.000Z',
+    });
+    const member = (task: string) =>
+      app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: task, to: sprint, type: 'part_of' } });
+    const done = await mkNode(app, ws, 'Task', { title: 'done', status: 'done', estimate: 2 });
+    const open = await mkNode(app, ws, 'Task', { title: 'open', status: 'open', estimate: 5 });
+    await member(done);
+    await member(open);
+
+    const summary = await app.inject({ method: 'GET', url: `/v1/sprints/${sprint}?view=summary`, headers: h(ws) });
+    expect(summary.statusCode).toBe(200);
+    expect(summary.json().data).toMatchObject({ total: 2, complete: 1, remaining: 1, remainingEstimate: 5 });
+
+    const forecast = await app.inject({ method: 'GET', url: `/v1/sprints/${sprint}?view=forecast`, headers: h(ws) });
+    expect(forecast.statusCode).toBe(200);
+    expect(typeof forecast.json().data.insufficientData).toBe('boolean');
+
+    // Add another open member; summary reflects it on the next read (no manual recalculation).
+    const extra = await mkNode(app, ws, 'Task', { title: 'extra', status: 'open', estimate: 3 });
+    await member(extra);
+    const after = await app.inject({ method: 'GET', url: `/v1/sprints/${sprint}`, headers: h(ws) });
+    expect(after.json().data).toMatchObject({ total: 3, remaining: 2, remainingEstimate: 8 });
+  });
+
   it('commits a CRDT op and reloads the merged document state', async () => {
     const ws = await newWs();
     const docId = (await pool.query<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;

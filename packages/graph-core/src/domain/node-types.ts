@@ -48,7 +48,17 @@ export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
   def('Goal', {
     title: { type: 'string', required: true },
     target: { type: 'date' },
+    // 046: `progress` stays registered as a LEGACY/derived field. It is no longer the source of
+    // truth — Goal progress is computed on read as a downstream roll-up (see @novaflow/rollups).
+    // The registry entry is preserved so existing nodes/tests that set it keep validating.
     progress: { type: 'number', default: 0 },
+  }),
+  // 046: Sprint (Iteration) — a time-boxed container. Member Tasks join via `part_of` edges
+  // (Task part_of Sprint); no DDL, additive registry entry only (FR-023).
+  def('Sprint', {
+    name: { type: 'string', required: true },
+    start: { type: 'date' },
+    end: { type: 'date' },
   }),
   def('Person', {
     name: { type: 'string', required: true },

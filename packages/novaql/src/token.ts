@@ -11,6 +11,8 @@ export type TokenType =
   | 'COLON'
   | 'COMMA'
   | 'ARROW'
+  | 'RARROW'
+  | 'STAR'
   | 'EOF';
 
 export interface Token {

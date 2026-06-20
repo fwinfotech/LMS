@@ -53,6 +53,50 @@ export type QueryResult =
   | { kind: 'nodes'; query: unknown; nodes: GraphNode[] }
   | { kind: 'aggregate'; query: unknown; rows: Array<{ group: string; count: number }> };
 
+// --- 046 multi-hop roll-up DTOs (read-only) ---
+
+/** Derived Goal/OKR progress (GET /v1/goals/:id/progress). */
+export interface GoalProgress {
+  goalId: string;
+  fraction: number;
+  completeCount: number;
+  totalCount: number;
+  contributingNodeIds: string[];
+}
+
+/** One row of the workload/capacity board (GET /v1/workload). */
+export interface WorkloadRow {
+  groupId: string;
+  totalEstimate: number;
+  itemCount: number;
+}
+
+/** Sprint summary (GET /v1/sprints/:id?view=summary). */
+export interface SprintSummary {
+  sprintId: string;
+  total: number;
+  complete: number;
+  remaining: number;
+  remainingEstimate: number;
+}
+
+/** Sprint burndown series (GET /v1/sprints/:id?view=burndown). */
+export interface SprintBurndown {
+  sprintId: string;
+  points: Array<{ date: string; remaining: number }>;
+}
+
+/** Sprint Monte-Carlo forecast (GET /v1/sprints/:id?view=forecast). */
+export interface SprintForecast {
+  sprintId: string;
+  total: number;
+  remaining: number;
+  p50: number | null;
+  p85: number | null;
+  label: string;
+  insufficientData: boolean;
+}
+
 export interface DocState {
   docId: string;
   /** base64-encoded Yjs document state. */

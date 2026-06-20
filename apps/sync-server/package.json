@@ -23,6 +23,7 @@
     "@novaflow/graph-core": "workspace:*",
     "@novaflow/novaql": "workspace:*",
     "@novaflow/permissions": "workspace:*",
+    "@novaflow/rollups": "workspace:*",
     "@novaflow/search": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*",
     "@novaflow/temporal": "workspace:*",

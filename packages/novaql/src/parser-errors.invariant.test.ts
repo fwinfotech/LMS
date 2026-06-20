@@ -29,6 +29,14 @@ describe('NEVER-500: malformed queries yield precise ParseError, not crashes', (
     'tasks(filter: {f: me(})',
     '123abc',
     'tasks() render: kanban(columns:)',
+    // 046: malformed multi-hop syntax → ParseError with line/col, never a crash.
+    'goals ->part_of<- tasks',
+    'goals <-part_of-> tasks',
+    'goals ->part_of-> depth(2)',
+    'goals ->part_of*-> depth(0)',
+    'goals ->part_of*-> depth(abc)',
+    'goals <-',
+    'goals ->*->',
   ];
 
   it('every malformed query throws a ParseError with line/column and status 422', () => {

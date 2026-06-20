@@ -29,7 +29,10 @@ describe('parse', () => {
 
   it('parses traversal and aggregation', () => {
     const q = parse('tasks(filter: {status: "open"}) ->depends_on-> tasks aggregate: count by status');
-    expect(q.traversals).toEqual([{ edgeType: 'depends_on', targetType: 'Task' }]);
+    // 046: traversals now carry direction (default 'out') + recursive (default false), additive.
+    expect(q.traversals).toEqual([
+      { edgeType: 'depends_on', targetType: 'Task', direction: 'out', recursive: false },
+    ]);
     expect(q.aggregate).toEqual({ fn: 'count', by: 'status' });
   });
 
@@ -37,5 +40,48 @@ describe('parse', () => {
     const q = parse('tasks() sort: title limit: 25');
     expect(q.sort).toEqual({ field: 'title', direction: 'asc' });
     expect(q.limit).toBe(25);
+  });
+
+  // --- 046 T009: recursive / reverse / depth traversal + post-traversal aggregate ---
+
+  it('parses a forward recursive traversal', () => {
+    const q = parse('goals ->part_of*-> tasks');
+    expect(q.traversals).toEqual([
+      { edgeType: 'part_of', targetType: 'Task', direction: 'out', recursive: true },
+    ]);
+  });
+
+  it('parses a reverse single-hop traversal', () => {
+    const q = parse('people <-assigned_to<- tasks');
+    expect(q.traversals).toEqual([
+      { edgeType: 'assigned_to', targetType: 'Task', direction: 'in', recursive: false },
+    ]);
+  });
+
+  it('parses a reverse recursive traversal with a depth bound', () => {
+    const q = parse('epics <-part_of*<- depth(2)');
+    expect(q.traversals).toEqual([
+      { edgeType: 'part_of', direction: 'in', recursive: true, depth: 2 },
+    ]);
+  });
+
+  it('parses a reverse traversal then sum aggregate (workload shape)', () => {
+    const q = parse('people <-assigned_to<- tasks aggregate: sum estimate');
+    expect(q.traversals[0]).toMatchObject({ edgeType: 'assigned_to', direction: 'in' });
+    expect(q.aggregate).toEqual({ fn: 'sum', field: 'estimate' });
+  });
+
+  it('rejects a mismatched closing arrow', () => {
+    expect(() => parse('goals ->part_of<- tasks')).toThrow(/close the forward traversal/);
+    expect(() => parse('goals <-part_of-> tasks')).toThrow(/close the reverse traversal/);
+  });
+
+  it('rejects depth on a non-recursive traversal', () => {
+    expect(() => parse('goals ->part_of-> depth(2)')).toThrow(/only valid on a recursive/);
+  });
+
+  it('rejects a non-positive depth', () => {
+    expect(() => parse('goals ->part_of*-> depth(0)')).toThrow(/positive integer/);
+    expect(() => parse('goals ->part_of*-> depth(-1)')).toThrow();
   });
 });
