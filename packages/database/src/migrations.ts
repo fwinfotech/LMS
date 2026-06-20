@@ -281,6 +281,34 @@ CREATE INDEX IF NOT EXISTS edges_granted_access_in_idx
   WHERE type = 'granted_access' AND deleted IS NULL;
 `;
 
+const ATTACHMENTS = `
+-- 058 files & attachments. Additive only; reuses nodes/edges/audit_log/idempotency_keys for all
+-- attachment metadata, links, and history (Art. I/II/V/VI). No bytea file storage — bytes live in
+-- object storage behind the StoragePort, reached only via signed URLs (FR-002).
+
+-- Partial index backing the reaper (FR-017): abandoned 'pending' attachments (presigned but never
+-- finalized past the upload TTL) are swept by a durable scan over THIS index, so it stays cheap and
+-- only matches pending attachment nodes (never ready/removed). Ordered by created so the reaper picks
+-- the oldest first.
+CREATE INDEX IF NOT EXISTS nodes_pending_attachments_idx
+  ON nodes (workspace_id, created)
+  WHERE type = 'attachment' AND properties->>'status' = 'pending' AND deleted IS NULL;
+
+-- Per-workspace storage configuration (FR-018): bucket/prefix and optional overrides. The runtime
+-- credentials/endpoint always come from server env (never the DB or client); this table only records
+-- the per-workspace bucket/prefix binding so different tenants can route to different buckets without a
+-- code change. PK on workspace_id = at most one config row per workspace.
+CREATE TABLE IF NOT EXISTS storage_config (
+  workspace_id     uuid NOT NULL,
+  bucket           text NOT NULL,
+  prefix           text NOT NULL,
+  endpoint         text,
+  region           text,
+  max_file_size    bigint,
+  PRIMARY KEY (workspace_id)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -291,4 +319,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0007_audit_filter_index', sql: AUDIT_FILTER_INDEX },
   { name: '0008_audit_actor_text', sql: AUDIT_ACTOR_TEXT },
   { name: '0009_node_created_by_and_grants', sql: NODE_CREATED_BY_AND_GRANTS },
+  { name: '0010_attachments', sql: ATTACHMENTS },
 ];

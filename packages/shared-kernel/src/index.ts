@@ -19,6 +19,7 @@ export {
   ParseError,
   QuotaExceededError,
   RateLimitedError,
+  StorageUnavailableError,
   UnauthorizedError,
   ValidationFailedError,
 } from './errors';

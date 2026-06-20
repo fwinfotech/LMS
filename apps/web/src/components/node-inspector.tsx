@@ -11,6 +11,8 @@ import {
   useUpdateNode,
 } from '../hooks/use-node';
 import { button, input, theme } from '../theme';
+import { AttachmentList } from './attachment-list';
+import { AttachmentUploader } from './attachment-uploader';
 import { LinkEdge } from './link-edge';
 import { Empty, ErrorBanner, Loading } from './status';
 
@@ -167,6 +169,17 @@ function NodePanel({
       {update.error != null && <ErrorBanner error={update.error} />}
 
       <LinkEdge from={id} onLinked={() => void impact.refetch()} />
+
+      {/* 058: attachments section — upload (drag/drop or picker) + the list with download/remove. The
+          remove affordance is shown when the client believes the viewer can modify the node; the
+          server is the sole authority. Failures render inline banners, never a blank screen. */}
+      <section aria-label="Attachments" style={{ marginTop: 16 }}>
+        <h4 style={{ fontSize: 13, margin: '0 0 8px' }}>Attachments</h4>
+        <AttachmentUploader entityId={id} />
+        <div style={{ marginTop: 10 }}>
+          <AttachmentList entityId={id} canRemove />
+        </div>
+      </section>
 
       {impact.data && <ImpactPanel impact={impact.data} onNavigate={onRetarget} />}
     </div>

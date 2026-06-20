@@ -1,3 +1,5 @@
+export { listNodeAttachments, openAttachment } from './attachments/attachment-list';
+export { type PickedAsset, type UploadAssetOptions, uploadPickedAsset } from './attachments/attachment-picker';
 export { createMobileSession, type MobileSession } from './auth/session';
 export { myDay,type MyDaySections } from './selectors/my-day';
 export { type NodeAccessView, nodeAccessView } from './selectors/node-access';

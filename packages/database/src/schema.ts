@@ -13,6 +13,7 @@ export const TABLES = {
   authAttempts: 'auth_attempts',
   conflictCards: 'conflict_cards',
   presence: 'presence',
+  storageConfig: 'storage_config',
 } as const;
 
 /**
@@ -30,6 +31,7 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'auth_attempts',
   'conflict_cards',
   'presence',
+  'storage_config',
   'workspace_members',
   'accounts',
   'workspaces',

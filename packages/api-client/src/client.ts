@@ -8,6 +8,7 @@ import type {
   ActivityItem,
   ActivityPage,
   ApiKey,
+  Attachment,
   AuditEntry,
   AuditFilters,
   AuditPage,
@@ -17,6 +18,7 @@ import type {
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
+  DownloadUrl,
   EffectivePermission,
   GoalProgress,
   Grant,
@@ -29,6 +31,7 @@ import type {
   Member,
   PermissionLevel,
   PresenceViewer,
+  PresignResult,
   Properties,
   QueryResult,
   ResolveChoice,
@@ -39,6 +42,7 @@ import type {
   SprintForecast,
   SprintSummary,
   StoredOp,
+  UploadFileMeta,
   VerifyResult,
   WhatIfInput,
   WhatIfResult,
@@ -490,6 +494,57 @@ export class NovaFlowClient {
   /** Recompute + verify the chain (GET /v1/audit/verify, FR-017). */
   verifyAudit(): Promise<VerifyResult> {
     return this.request('GET', '/v1/audit/verify');
+  }
+
+  // --- 058 files & attachments ------------------------------------------------------------
+
+  /**
+   * Request an upload for a target entity (POST /v1/attachments). Returns a pending attachment id + a
+   * single-object signed upload URL. The bytes are then PUT directly to the store via {@link putBytes}
+   * (never through the API, FR-002), and {@link finalizeAttachment} confirms. Carries an Idempotency-Key
+   * like every unsafe write.
+   */
+  requestUpload(
+    targetId: string,
+    file: UploadFileMeta,
+    opts?: { idempotencyKey?: string },
+  ): Promise<PresignResult> {
+    return this.request('POST', '/v1/attachments', {
+      body: { targetId, filename: file.filename, contentType: file.contentType, declaredSize: file.size },
+      ...(opts ?? {}),
+    });
+  }
+
+  /**
+   * Finalize/confirm an upload (POST /v1/attachments/:id/finalize). Idempotent under retry with the
+   * same Idempotency-Key AND naturally idempotent on an already-ready attachment (exactly-once, FR-009).
+   */
+  finalizeAttachment(attachmentId: string, opts?: { idempotencyKey?: string }): Promise<Attachment> {
+    return this.request('POST', `/v1/attachments/${encodeURIComponent(attachmentId)}/finalize`, {
+      body: {},
+      ...(opts ?? {}),
+    });
+  }
+
+  /**
+   * Mint a short-lived single-object signed download URL for a ready attachment (POST
+   * /v1/attachments/:id/download-url). A safe read (no node mutation) → no Idempotency-Key effect.
+   */
+  attachmentDownloadUrl(attachmentId: string): Promise<DownloadUrl> {
+    return this.request('POST', `/v1/attachments/${encodeURIComponent(attachmentId)}/download-url`, {
+      body: {},
+      safeRead: true,
+    });
+  }
+
+  /** List the ready attachments on an entity (GET /v1/nodes/:id/attachments), newest first. */
+  listAttachments(entityId: string): Promise<Attachment[]> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(entityId)}/attachments`);
+  }
+
+  /** Remove an attachment when permitted (DELETE /v1/attachments/:id). */
+  removeAttachment(attachmentId: string): Promise<void> {
+    return this.request('DELETE', `/v1/attachments/${encodeURIComponent(attachmentId)}`);
   }
 
   /**

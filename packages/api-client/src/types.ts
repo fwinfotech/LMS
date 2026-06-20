@@ -15,6 +15,7 @@ export type ApiErrorCode =
   | 'RATE_LIMITED'
   | 'QUOTA_EXCEEDED'
   | 'PARSE_ERROR'
+  | 'STORAGE_UNAVAILABLE'
   | 'INTERNAL'
   | 'REQUEST_ERROR'
   | 'NETWORK_ERROR';
@@ -386,4 +387,50 @@ export interface ActivityItem {
 export interface ActivityPage {
   items: ActivityItem[];
   nextCursor: string | null;
+}
+
+// --- 058 files & attachments (shared web + mobile DTOs) ---
+
+/** Attachment status: forward-only pending → ready → removed (FR-003). */
+export type AttachmentStatus = 'pending' | 'ready' | 'removed';
+
+/** An attachment as returned by list/finalize (metadata only; bytes live in object storage). */
+export interface Attachment {
+  id: string;
+  targetId: string;
+  filename: string;
+  contentType: string;
+  declaredSize: number;
+  storedSize: number | null;
+  checksum: string | null;
+  status: AttachmentStatus;
+  uploadedBy: string | null;
+  createdAt: string;
+  finalizedAt: string | null;
+}
+
+/** Result of POST /v1/attachments — a pending node + a single-object signed upload URL (FR-006). */
+export interface PresignResult {
+  attachmentId: string;
+  uploadUrl: string;
+  expiresAt: number;
+  storageKey: string;
+  filename: string;
+  contentType: string;
+  status: 'pending';
+}
+
+/** Result of POST /v1/attachments/:id/download-url — a short-lived single-object signed URL (FR-010). */
+export interface DownloadUrl {
+  url: string;
+  expiresAt: number;
+  filename: string;
+  contentType: string;
+}
+
+/** Metadata describing a file to upload (platform-agnostic — web Blob/File or RN asset). */
+export interface UploadFileMeta {
+  filename: string;
+  contentType: string;
+  size: number;
 }

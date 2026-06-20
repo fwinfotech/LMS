@@ -1,5 +1,6 @@
 import type { Pool } from '@novaflow/database';
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from '@novaflow/database/testing';
+import { MemoryStorageAdapter } from '@novaflow/storage';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -275,5 +276,90 @@ describe.skipIf(!hasTestDb)('API-TENANT-SCOPE: roll-up routes never cross worksp
 
     const res = await app.inject({ method: 'GET', url: `/v1/sprints/${sprint}`, headers: h(wsA) });
     expect(res.json().data).toMatchObject({ total: 1, remaining: 1, remainingEstimate: 3 });
+  });
+});
+
+/**
+ * INVARIANT INV-WORKSPACE-ISOLATION (058, Art. II, FR-005, SC-002): no attachment node, attached_to
+ * edge, signed URL, listing, or removal crosses a workspace boundary. A cross-workspace target id or
+ * attachment id responds as if it does not exist — no existence/content leak across the five routes.
+ */
+describe.skipIf(!hasTestDb)('INVARIANT INV-WORKSPACE-ISOLATION: attachment routes never cross workspaces', () => {
+  let pool: Pool;
+  let app: FastifyInstance;
+  let storage: MemoryStorageAdapter;
+
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+    storage = new MemoryStorageAdapter();
+    app = buildApp({ pool, storage, enableReaper: false });
+    await app.ready();
+  });
+  beforeEach(() => resetDatabase(pool));
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  const newWs = async () =>
+    (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('W') RETURNING id`)).rows[0]!.id;
+  const h = (ws: string) => ({ 'x-account-id': 'u1', 'x-workspace-id': ws, 'x-role': 'member' });
+
+  const mkTask = (ws: string) =>
+    app
+      .inject({ method: 'POST', url: '/v1/nodes', headers: h(ws), payload: { type: 'Task', properties: { title: 'T' } } })
+      .then((r) => r.json().data.id as string);
+
+  const attachReady = async (ws: string, target: string) => {
+    const pre = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/attachments',
+        headers: h(ws),
+        payload: { targetId: target, filename: 'a.txt', contentType: 'text/plain', declaredSize: 3 },
+      })
+    ).json().data as { attachmentId: string; uploadUrl: string; storageKey: string };
+    storage.putBytes(pre.uploadUrl, pre.storageKey, new Uint8Array([1, 2, 3]), 'text/plain');
+    await app.inject({ method: 'POST', url: `/v1/attachments/${pre.attachmentId}/finalize`, headers: h(ws) });
+    return pre.attachmentId;
+  };
+
+  it('presign against a cross-workspace target responds as if it does not exist (Acc / SC-002)', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const targetA = await mkTask(wsA);
+    // Workspace B presigns against A's target id → 404 (no existence leak).
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/attachments',
+      headers: h(wsB),
+      payload: { targetId: targetA, filename: 'a.txt', contentType: 'text/plain', declaredSize: 3 },
+    });
+    expect(res.statusCode).toBe(404);
+    // No attachment node was created in B.
+    const count = (await pool.query(`SELECT count(*)::int n FROM nodes WHERE type='attachment' AND workspace_id=$1`, [wsB])).rows[0] as { n: number };
+    expect(count.n).toBe(0);
+  });
+
+  it('finalize / download / remove of a cross-workspace attachment id is a 404', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const targetA = await mkTask(wsA);
+    const att = await attachReady(wsA, targetA);
+
+    expect((await app.inject({ method: 'POST', url: `/v1/attachments/${att}/finalize`, headers: h(wsB) })).statusCode).toBe(404);
+    const dl = await app.inject({ method: 'POST', url: `/v1/attachments/${att}/download-url`, headers: h(wsB) });
+    expect(dl.statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: `/v1/attachments/${att}`, headers: h(wsB) })).statusCode).toBe(404);
+  });
+
+  it('list of a cross-workspace entity returns 404 and never another workspace attachments', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const targetA = await mkTask(wsA);
+    await attachReady(wsA, targetA);
+    const res = await app.inject({ method: 'GET', url: `/v1/nodes/${targetA}/attachments`, headers: h(wsB) });
+    expect(res.statusCode).toBe(404);
   });
 });

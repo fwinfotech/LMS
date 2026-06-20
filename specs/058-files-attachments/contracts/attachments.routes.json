@@ -1,0 +1,82 @@
+{
+  "$comment": "JSON-schema request bodies/params + envelope responses for the five attachment routes (058). Every response is wrapped in { data, meta }; every error is { error: { code, message, details? }, meta }.",
+  "routes": {
+    "POST /v1/attachments": {
+      "summary": "Presign an upload + create the pending attachment node (FR-006).",
+      "auth": "attachment:create (member+); modify rights on the target entity",
+      "body": {
+        "type": "object",
+        "required": ["targetId", "filename", "contentType", "declaredSize"],
+        "additionalProperties": false,
+        "properties": {
+          "targetId": { "type": "string", "minLength": 1 },
+          "filename": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "contentType": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "declaredSize": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "data": {
+        "attachmentId": "string",
+        "uploadUrl": "string",
+        "expiresAt": "number (epoch ms)",
+        "storageKey": "string",
+        "filename": "string",
+        "contentType": "string",
+        "status": "\"pending\""
+      },
+      "errors": ["VALIDATION_FAILED", "QUOTA_EXCEEDED", "FORBIDDEN", "NOT_FOUND", "STORAGE_UNAVAILABLE"]
+    },
+    "POST /v1/attachments/:id/finalize": {
+      "summary": "Verify the stored object + flip to ready (FR-008, FR-009, idempotent).",
+      "auth": "attachment:create (member+); modify rights on the target",
+      "params": { "id": "string" },
+      "headers": { "idempotency-key": "string (optional, recommended)" },
+      "data": { "$ref": "#/components/Attachment" },
+      "errors": ["INVALID_STATE_TRANSITION", "QUOTA_EXCEEDED", "VALIDATION_FAILED", "NOT_FOUND", "STORAGE_UNAVAILABLE"]
+    },
+    "POST /v1/attachments/:id/download-url": {
+      "summary": "Mint a short-lived single-object signed download URL for a ready attachment (FR-010).",
+      "auth": "attachment:read (member+); read rights on the target",
+      "params": { "id": "string" },
+      "data": {
+        "url": "string",
+        "expiresAt": "number (epoch ms)",
+        "filename": "string",
+        "contentType": "string"
+      },
+      "errors": ["INVALID_STATE_TRANSITION", "FORBIDDEN", "NOT_FOUND", "STORAGE_UNAVAILABLE"]
+    },
+    "GET /v1/nodes/:id/attachments": {
+      "summary": "List ready attachments on an entity, newest first (FR-012).",
+      "auth": "attachment:read (member+); read rights on the entity",
+      "params": { "id": "string" },
+      "data": { "type": "array", "items": { "$ref": "#/components/Attachment" } },
+      "errors": ["FORBIDDEN", "NOT_FOUND"]
+    },
+    "DELETE /v1/attachments/:id": {
+      "summary": "Detach + soft-delete + delete object + audit (FR-013).",
+      "auth": "attachment:remove (member+); uploader OR admin/owner",
+      "params": { "id": "string" },
+      "status": 204,
+      "errors": ["FORBIDDEN", "NOT_FOUND", "STORAGE_UNAVAILABLE"]
+    }
+  },
+  "components": {
+    "Attachment": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "targetId": { "type": "string" },
+        "filename": { "type": "string" },
+        "contentType": { "type": "string" },
+        "declaredSize": { "type": "integer" },
+        "storedSize": { "type": ["integer", "null"] },
+        "checksum": { "type": ["string", "null"] },
+        "status": { "type": "string", "enum": ["pending", "ready", "removed"] },
+        "uploadedBy": { "type": ["string", "null"] },
+        "createdAt": { "type": "string" },
+        "finalizedAt": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -225,4 +225,44 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     ).rows.map((r) => r.indexname);
     expect(edgeIdx).toContain('edges_granted_access_in_idx'); // inbound grant traversal (FR-015)
   });
+
+  it('0010_attachments: the storage_config table + the pending-attachment partial index exist', async () => {
+    const table = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name='storage_config'`,
+      )
+    ).rows[0];
+    expect(table?.table_name).toBe('storage_config');
+
+    const nodeIdx = (
+      await pool.query<{ indexname: string; indexdef: string }>(
+        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='nodes'`,
+      )
+    ).rows;
+    const pending = nodeIdx.find((i) => i.indexname === 'nodes_pending_attachments_idx');
+    expect(pending).toBeDefined();
+    // The partial predicate matches only pending attachment nodes (FR-017).
+    expect(pending!.indexdef).toMatch(/type = 'attachment'/);
+    expect(pending!.indexdef).toMatch(/'pending'/);
+  });
+
+  it('0010_attachments: the pending-attachment index covers only pending attachments', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('SC') RETURNING id`)).rows[0]!.id;
+    await pool.query(
+      `INSERT INTO nodes(workspace_id, type, properties) VALUES
+        ($1,'attachment','{"status":"pending"}'::jsonb),
+        ($1,'attachment','{"status":"ready"}'::jsonb),
+        ($1,'Task','{"title":"t"}'::jsonb)`,
+      [ws],
+    );
+    // The reaper's query (scoped by the partial index predicate) returns only the pending attachment.
+    const { rows } = await pool.query<{ status: string }>(
+      `SELECT properties->>'status' AS status FROM nodes
+       WHERE type='attachment' AND properties->>'status'='pending' AND deleted IS NULL AND workspace_id=$1`,
+      [ws],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.status).toBe('pending');
+  });
 });

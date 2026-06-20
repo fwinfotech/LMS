@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'QUOTA_EXCEEDED'
   | 'PARSE_ERROR'
+  | 'STORAGE_UNAVAILABLE'
   | 'INTERNAL';
 
 export abstract class DomainError extends Error {
@@ -71,6 +72,16 @@ export class RateLimitedError extends DomainError {
 export class QuotaExceededError extends DomainError {
   readonly code = 'QUOTA_EXCEEDED';
   readonly httpStatus = 429;
+}
+
+/**
+ * A foreseeable object-storage outage (058, FR-015, edge case "Storage backend unavailable"). A typed
+ * 503 with a machine-readable code so a presign/finalize/download against an unreachable store is never
+ * a 500, and the caller can retry. Distinct from INTERNAL (an unexpected bug).
+ */
+export class StorageUnavailableError extends DomainError {
+  readonly code = 'STORAGE_UNAVAILABLE';
+  readonly httpStatus = 503;
 }
 
 /** Parser/query errors carry a precise position so the API never 500s on bad input (§6.1). */

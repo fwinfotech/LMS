@@ -75,4 +75,32 @@ export class PolicyService {
       });
     }
   }
+
+  // --- 058 files & attachments: target-scoped gates (Art. III, FR-014) ---
+
+  /**
+   * Presign/finalize gate: the principal must be able to MODIFY the target entity an attachment is
+   * linked to (a member can attach to a node they can modify; a guest never). Workspace-scoped. The
+   * caller loads the target node first so this reflects ownership-aware modify rights, not a coarse
+   * role check alone.
+   */
+  assertCanModifyTarget(principal: Principal, target: NodeRef): void {
+    if (!can(principal.role, 'attachment:create')) {
+      throw new ForbiddenError(`Role '${principal.role}' may not attach files`, { role: principal.role });
+    }
+    this.assertCanModifyNode(principal, target);
+  }
+
+  /**
+   * Download/list gate: the principal must be able to READ the target entity the attachment is linked
+   * to. Workspace-scoped; a guest reads only within an explicit readable scope.
+   */
+  assertCanReadTarget(principal: Principal, target: NodeRef, scope?: ReadableScope): void {
+    if (!this.canReadNode(principal, target, scope)) {
+      throw new ForbiddenError('You may not read this resource', {
+        role: principal.role,
+        node: target.id,
+      });
+    }
+  }
 }

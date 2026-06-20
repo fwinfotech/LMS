@@ -26,3 +26,16 @@ describe('edge-types: viewing is recognized but never a durable/dependency edge 
     expect(EPHEMERAL_EDGE_TYPES).toEqual(['viewing']);
   });
 });
+
+describe('edge-types: attached_to is a durable link but never a dependency edge (058, FR-004)', () => {
+  it('registers attached_to as a recognized + durable system edge type', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('attached_to')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('attached_to');
+    expect(new EdgeTypeRegistry().has('attached_to')).toBe(true);
+  });
+
+  it('excludes attached_to from the dependency/impact-traversal edge set', () => {
+    // An attached file is not a scheduling dependency — it must not enter cycle/impact traversal.
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('attached_to')).toBe(false);
+  });
+});

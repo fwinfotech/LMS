@@ -72,6 +72,20 @@ export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
     externalId: { type: 'string', required: true },
     url: { type: 'string' },
   }),
+  // 058: an attachment is a first-class graph node (FR-003); its bytes live in object storage, never
+  // in the node. status moves forward pending → ready → removed. storedSize/checksum/finalizedAt are
+  // recorded at finalize (not present on a pending node, so they are optional).
+  def('attachment', {
+    filename: { type: 'string', required: true },
+    contentType: { type: 'string', required: true },
+    declaredSize: { type: 'number', required: true },
+    storageKey: { type: 'string', required: true },
+    status: { type: 'enum', enum: ['pending', 'ready', 'removed'], default: 'pending' },
+    uploadedBy: { type: 'string' },
+    storedSize: { type: 'number' },
+    checksum: { type: 'string' },
+    finalizedAt: { type: 'date' },
+  }),
 ];
 
 function checkType(schema: PropertySchema, value: unknown): string | null {
