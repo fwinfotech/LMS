@@ -97,6 +97,43 @@ export interface SprintForecast {
   insufficientData: boolean;
 }
 
+// --- 047 critical-path & scheduling DTOs (read-only; mirror the server wire shape) ---
+
+/** Per-task slip-risk classification derived from CPM slack (047, FR-005). */
+export type SlipRisk = 'critical' | 'at-risk' | 'safe';
+
+/** One scheduled task: engine ES/EF/LS/LF + slack, slip-risk flag, default-duration marker. */
+export interface ScheduledTask {
+  id: string;
+  es: number;
+  ef: number;
+  ls: number;
+  lf: number;
+  slack: number;
+  slipRisk: SlipRisk;
+  usedDefaultDuration: boolean;
+}
+
+/** Computed CPM schedule (GET /v1/schedule). Derived live; never persisted. */
+export interface ScheduleResult {
+  duration: number;
+  criticalPath: string[];
+  tasks: ScheduledTask[];
+}
+
+/** What-if input (POST /v1/schedule/whatif). */
+export interface WhatIfInput {
+  taskId: string;
+  duration: number;
+}
+
+/** What-if result: baseline vs recomputed duration and whether the milestone moved. */
+export interface WhatIfResult {
+  baselineDuration: number;
+  newDuration: number;
+  movedMilestone: boolean;
+}
+
 export interface DocState {
   docId: string;
   /** base64-encoded Yjs document state. */

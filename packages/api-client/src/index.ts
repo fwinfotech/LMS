@@ -40,13 +40,18 @@ export type {
   Member,
   Properties,
   QueryResult,
+  ScheduledTask,
+  ScheduleResult,
   SearchHit,
   SearchResult,
   Session,
+  SlipRisk,
   SprintBurndown,
   SprintForecast,
   SprintSummary,
   StoredOp,
+  WhatIfInput,
+  WhatIfResult,
   WorkloadRow,
 } from './types';
 export type {

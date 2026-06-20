@@ -123,3 +123,61 @@ describe.skipIf(!hasTestDb)('INV-NO-500-ON-BAD-INPUT (multi-hop + roll-up routes
     expect(badSort.json().error.code).toBe('VALIDATION_FAILED');
   });
 });
+
+/**
+ * CYCLE-NEVER-500 (047, FR-006, SC-004): a `depends_on` cycle — including a self-dependency — on the
+ * scheduling endpoints yields a typed VALIDATION_FAILED / DEPENDENCY_CYCLE error and never a 500.
+ */
+describe.skipIf(!hasTestDb)('INVARIANT CYCLE-NEVER-500 (scheduling endpoints)', () => {
+  let pool: Pool;
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+    app = buildApp({ pool });
+    await app.ready();
+  });
+  beforeEach(() => resetDatabase(pool));
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  const newWs = async () =>
+    (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('W') RETURNING id`)).rows[0]!.id;
+  const h = (ws: string) => ({ 'x-account-id': 'acct', 'x-workspace-id': ws });
+  const mk = (ws: string, title: string) =>
+    app
+      .inject({ method: 'POST', url: '/v1/nodes', headers: h(ws), payload: { type: 'Task', properties: { title, estimate: 1 } } })
+      .then((r) => r.json().data.id as string);
+  const edge = (ws: string, from: string, to: string) =>
+    app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from, to, type: 'depends_on' } });
+
+  const expectCycle = (res: { statusCode: number; json: () => { error: { code: string; details?: { reason?: string } } } }) => {
+    expect(res.statusCode).not.toBe(500);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('VALIDATION_FAILED');
+    expect(res.json().error.details?.reason).toBe('DEPENDENCY_CYCLE');
+  };
+
+  it('a two-node cycle (A→B→A) yields VALIDATION_FAILED/DEPENDENCY_CYCLE on schedule + what-if, 0×500', async () => {
+    const ws = await newWs();
+    const a = await mk(ws, 'A');
+    const b = await mk(ws, 'B');
+    await edge(ws, a, b);
+    await edge(ws, b, a);
+
+    expectCycle(await app.inject({ method: 'GET', url: '/v1/schedule', headers: h(ws) }));
+    expectCycle(
+      await app.inject({ method: 'POST', url: '/v1/schedule/whatif', headers: h(ws), payload: { taskId: a, duration: 2 } }),
+    );
+  });
+
+  it('a self-dependency (A→A) is a degenerate cycle and yields the same typed error, 0×500', async () => {
+    const ws = await newWs();
+    const a = await mk(ws, 'A');
+    await edge(ws, a, a);
+    expectCycle(await app.inject({ method: 'GET', url: '/v1/schedule', headers: h(ws) }));
+  });
+});

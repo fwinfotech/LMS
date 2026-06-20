@@ -24,6 +24,7 @@
     "@novaflow/novaql": "workspace:*",
     "@novaflow/permissions": "workspace:*",
     "@novaflow/rollups": "workspace:*",
+    "@novaflow/scheduling": "workspace:*",
     "@novaflow/search": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*",
     "@novaflow/temporal": "workspace:*",

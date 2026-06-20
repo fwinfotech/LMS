@@ -318,6 +318,142 @@ describe.skipIf(!hasTestDb)('sync-server routes (integration)', () => {
     expect(after.json().data).toMatchObject({ total: 3, remaining: 2, remainingEstimate: 8 });
   });
 
+  // --- 047 critical-path & scheduling (read-only) ---
+
+  const edge = (ws: string, from: string, to: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/edges',
+      headers: h(ws),
+      payload: { from, to, type: 'depends_on' },
+    });
+
+  // A(2)→B(3)→C(1) + A→D(1)→C : from depends_on to means to precedes from. So C depends_on B,
+  // B depends_on A, C depends_on D, D depends_on A.
+  const seedDiamond = async (ws: string) => {
+    const a = await mkNode(app, ws, 'Task', { title: 'A', estimate: 2 });
+    const b = await mkNode(app, ws, 'Task', { title: 'B', estimate: 3 });
+    const c = await mkNode(app, ws, 'Task', { title: 'C', estimate: 1 });
+    const d = await mkNode(app, ws, 'Task', { title: 'D', estimate: 1 });
+    await edge(ws, b, a);
+    await edge(ws, c, b);
+    await edge(ws, d, a);
+    await edge(ws, c, d);
+    return { a, b, c, d };
+  };
+
+  it('GET /v1/schedule returns duration 6, critical [A,B,C], per-task fields, D positive slack (US1)', async () => {
+    const ws = await newWs();
+    const { a, b, c, d } = await seedDiamond(ws);
+    const res = await app.inject({ method: 'GET', url: '/v1/schedule', headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.meta).toBeDefined();
+    const data = body.data as {
+      duration: number;
+      criticalPath: string[];
+      tasks: Array<{ id: string; es: number; ef: number; ls: number; lf: number; slack: number; slipRisk: string }>;
+    };
+    expect(data.duration).toBe(6);
+    expect(data.criticalPath).toEqual([a, b, c]);
+    const dRow = data.tasks.find((t) => t.id === d)!;
+    expect(dRow.slack).toBeGreaterThan(0);
+    expect(dRow.slipRisk).not.toBe('critical');
+    const aRow = data.tasks.find((t) => t.id === a)!;
+    for (const k of ['es', 'ef', 'ls', 'lf', 'slack'] as const) expect(typeof aRow[k]).toBe('number');
+  });
+
+  it('GET /v1/schedule on an empty project returns duration 0 and an empty critical path', async () => {
+    const ws = await newWs();
+    const res = await app.inject({ method: 'GET', url: '/v1/schedule', headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toMatchObject({ duration: 0, criticalPath: [], tasks: [] });
+  });
+
+  it('GET /v1/schedule denies a caller without read scope with a FORBIDDEN envelope and no data (US1 AS-5)', async () => {
+    const ws = await newWs();
+    await seedDiamond(ws);
+    // The only deny path for node:read is a scoped API key whose scopes exclude it (every role has
+    // node:read). Mint a key bound to this workspace scoped to edge:create only.
+    const { mintApiKey } = await import('@novaflow/auth');
+    const key = mintApiKey();
+    await pool.query(
+      `INSERT INTO nodes(workspace_id, type, properties) VALUES ($1,'ApiKey',$2::jsonb)`,
+      [
+        ws,
+        JSON.stringify({
+          name: 'k',
+          prefix: key.prefix,
+          digest: key.digest,
+          role: 'member',
+          scopes: ['edge:create'],
+          revoked: false,
+          accountId: ws,
+        }),
+      ],
+    );
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/schedule',
+      headers: { authorization: `Bearer ${key.plaintext}` },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('FORBIDDEN');
+    expect(res.json().data).toBeUndefined();
+  });
+
+  it('POST /v1/schedule/whatif B@6d returns baseline 6 / new 9 / moved true (US3 AS-1)', async () => {
+    const ws = await newWs();
+    const { b } = await seedDiamond(ws);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/schedule/whatif',
+      headers: h(ws),
+      payload: { taskId: b, duration: 6 },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual({ baselineDuration: 6, newDuration: 9, movedMilestone: true });
+  });
+
+  it('POST /v1/schedule/whatif rejects a negative duration with VALIDATION_FAILED, never a 500', async () => {
+    const ws = await newWs();
+    const { b } = await seedDiamond(ws);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/schedule/whatif',
+      headers: h(ws),
+      payload: { taskId: b, duration: -2 },
+    });
+    expect(res.statusCode).not.toBe(500);
+    expect(res.json().error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('POST /v1/schedule/whatif on an unknown task id returns NOT_FOUND', async () => {
+    const ws = await newWs();
+    await seedDiamond(ws);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/schedule/whatif',
+      headers: h(ws),
+      payload: { taskId: '00000000-0000-0000-0000-000000000000', duration: 4 },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('NOT_FOUND');
+  });
+
+  it('GET /v1/schedule on a depends_on cycle returns VALIDATION_FAILED / DEPENDENCY_CYCLE, never a 500', async () => {
+    const ws = await newWs();
+    const a = await mkNode(app, ws, 'Task', { title: 'A', estimate: 1 });
+    const b = await mkNode(app, ws, 'Task', { title: 'B', estimate: 1 });
+    await edge(ws, a, b);
+    await edge(ws, b, a);
+    const res = await app.inject({ method: 'GET', url: '/v1/schedule', headers: h(ws) });
+    expect(res.statusCode).not.toBe(500);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('VALIDATION_FAILED');
+    expect(res.json().error.details.reason).toBe('DEPENDENCY_CYCLE');
+  });
+
   it('commits a CRDT op and reloads the merged document state', async () => {
     const ws = await newWs();
     const docId = (await pool.query<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
