@@ -114,6 +114,14 @@ export const PERMISSIONS = [
   // an incident (Owner/Admin only; mutating + privileged → MFA-gated).
   'breach:read',
   'breach:manage',
+  // Feature 026 — versioned legal agreements + Trust Center.
+  // legal:read = view the org's legal-agreement catalog + a single agreement + its
+  // acceptance evidence (list + export) (Owner/Admin/Auditor; mirrors audit:read; never
+  // mutating). legal:manage = author an agreement, publish a new version, retire an
+  // agreement, and record the org's acceptance of a version (Owner/Admin only; mutating +
+  // privileged → MFA-gated). The @Public Trust-Center read needs NO permission.
+  'legal:read',
+  'legal:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -189,6 +197,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 022 — breach notification: Owner holds both the read and the manage.
     'breach:read',
     'breach:manage',
+    // Feature 026 — legal agreements: Owner holds both the read and the manage.
+    'legal:read',
+    'legal:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -249,6 +260,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 022 — breach notification: Admin holds both the read and the manage.
     'breach:read',
     'breach:manage',
+    // Feature 026 — legal agreements: Admin holds both the read and the manage.
+    'legal:read',
+    'legal:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -363,6 +377,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // matrix test proves the Auditor can view the breach trail but file/assess/notify/close
     // nothing. The AUDITOR does NOT hold breach:manage (Owner/Admin-only mutating + privileged).
     'breach:read',
+    // Feature 026 — legal:read is a READ (the legal-agreement catalog + a single agreement +
+    // its acceptance evidence list/export) — the AUDITOR holds it read-only; NOT in
+    // MUTATING_PERMISSIONS so the matrix test proves the Auditor can view the agreement trail
+    // but author/version/retire/accept nothing (SC-004). The AUDITOR does NOT hold legal:manage
+    // (Owner/Admin-only mutating + privileged).
+    'legal:read',
   ]),
 };
 
@@ -424,6 +444,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // and closing an incident all mutate org breach state. breach:read is intentionally ABSENT
   // (the Auditor read-only invariant — the Auditor views the trail but mutates nothing).
   'breach:manage',
+  // Feature 026 — authoring an agreement, publishing a version, retiring an agreement, and
+  // recording the org's acceptance all mutate org legal state. legal:read is intentionally
+  // ABSENT (the Auditor read-only invariant — the Auditor views the agreement trail but
+  // author/version/retire/accept nothing, SC-004).
+  'legal:manage',
 ]);
 
 /**
@@ -470,6 +495,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // breach) is an Owner/Admin-only org compliance mutation, MFA-gated like the other
     // privileged rows.
     'breach:manage',
+    // Feature 026 — managing legal agreements (author/version/retire/accept a TOS/Privacy/DPA)
+    // is an Owner/Admin-only org compliance mutation (the procurement gate), MFA-gated like the
+    // other privileged rows.
+    'legal:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

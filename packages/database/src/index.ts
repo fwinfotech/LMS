@@ -354,6 +354,17 @@ export type {
   BreachNotification,
 } from './generated/prisma/client.js';
 
+// Feature 026 — versioned legal agreements + Trust Center.
+export {
+  LegalAgreementType,
+  LegalAgreementStatus,
+} from './generated/prisma/client.js';
+export type {
+  LegalAgreement,
+  LegalAgreementVersion,
+  LegalAgreementAcceptance,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

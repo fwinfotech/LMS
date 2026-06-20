@@ -14,6 +14,7 @@ import {
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   INTEGRATION_ACTIONS,
+  LEGAL_AGREEMENT_ACTIONS,
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
@@ -96,6 +97,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // "Unknown audit action" at runtime, so the lifecycle write (and the s.8(6) transition
   // it records) fails — the no-unaudited-path guarantee.
   ...BREACH_ACTIONS,
+  // Feature 026 — legal-agreement actions (legal.*) emit through the unchanged recorder
+  // and are hash-chained by 009. WITHOUT this every legal.* emission throws "Unknown audit
+  // action" at runtime, so the lifecycle/acceptance write fails — the no-unaudited-path
+  // guarantee (SC-006).
+  ...LEGAL_AGREEMENT_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

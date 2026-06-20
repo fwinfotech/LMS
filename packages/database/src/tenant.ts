@@ -194,6 +194,17 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'InvoiceSequence',
   'CreditNote',
   'InvoiceIrn',
+  // Feature 026 — versioned legal agreements + Trust Center (Article VII). The mutable
+  // agreement + its immutable versions + the APPEND-ONLY org acceptance trail are all
+  // organizationId-scoped so every request-scoped admin read/write through TenantPrismaService
+  // is tenant-bounded and a foreign org/id is NOT_FOUND by construction. The @Public Trust-
+  // Center read path uses the RAW global client scoping by the path orgId explicitly (the
+  // branding-public split — a public route has no actor/membership), so it is NOT reached
+  // through the tenant client. Registering all three keeps the catalog complete + defends the
+  // request-scoped admin reads against a forgotten orgId.
+  'LegalAgreement',
+  'LegalAgreementVersion',
+  'LegalAgreementAcceptance',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by
