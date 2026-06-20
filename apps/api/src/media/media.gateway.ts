@@ -24,6 +24,7 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PrivilegeStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -297,6 +298,13 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
   /** An abuse report → the STAFF room ONLY (ids + category, NEVER the note). */
   abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
     this.emit(staffRoom(meetingId), 'session:abuse_reported', payload);
+  }
+
+  // --- Feature 030 — privilege/seal indicator push event ----------------------
+
+  /** The privilege/seal indicator changed → the WHOLE room (never silent, PII-free). */
+  privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
+    this.emit(sessionRoom(meetingId), 'session:privilege_state', delta);
   }
 
   // --- internals ------------------------------------------------------------

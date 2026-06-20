@@ -10,6 +10,7 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PrivilegeStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -150,5 +151,9 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
     void meetingId;
     void payload;
+  }
+  privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
+    void meetingId;
+    void delta;
   }
 }

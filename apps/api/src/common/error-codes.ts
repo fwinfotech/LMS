@@ -190,6 +190,13 @@ export const ERROR_CODES = [
   'INVITEE_LABEL_TAKEN', // 409 — an invitee with this label already exists for the meeting (@@unique)
   // Feature 029 — verified party/witness identity.
   'IDENTITY_REQUIRED', // 403 — the media NO-ADMIT gate denies a credential; the meeting carries an IDENTITY_CHECK step and the subject has no standing VERIFIED record (default-deny); records identity_verification.join_denied
+  // Feature 030 — tele-law privilege & evidence.
+  'PRIVILEGE_NOT_PERMITTED', // 403 — a non-host privilege mark attempt (default-deny); records privilege.mark_denied
+  'PRIVILEGE_ALREADY_OPEN', // 409 — a second mark-start while one interval is OPEN (one-open guard, FR-002)
+  'PRIVILEGE_NOT_OPEN', // 409 — a mark-stop with no OPEN interval to close
+  'SEAL_NOT_PERMITTED', // 403 — a non-host seal/unseal attempt (default-deny, FR-005)
+  'SESSION_NOT_SEALED', // 409 — an unseal of a session that is not sealed
+  'SEALED_SESSION_ACCESS_DENIED', // 403 — a non-host non-admin read of a sealed session's manifest (default-deny, FR-005); records privilege.seal_access_denied
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -22,6 +22,7 @@ import {
   MEETING_ACCESS_ACTIONS,
   MODERATION_ACTIONS,
   NOTIFICATION_ACTIONS,
+  PRIVILEGE_ACTIONS,
   RECORDING_ACTIONS,
   RIGHTS_REQUEST_ACTIONS,
   SCREEN_SHARE_ACTIONS,
@@ -121,6 +122,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // write (and the verification/join-gate state change it records) fails — the no-unaudited-
   // path guarantee (FR-005).
   ...IDENTITY_VERIFICATION_ACTIONS,
+  // Feature 030 — tele-law privilege & evidence actions (privilege.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every privilege.* emission
+  // throws "Unknown audit action" at runtime, so the in-tx audit write (and the privilege/
+  // seal state change it records) fails — the no-unaudited-path guarantee (FR-007).
+  ...PRIVILEGE_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

@@ -380,6 +380,16 @@ describe('createTenantClient', () => {
       // 004/005/012/027/028 media split), but the model is registered for catalog completeness
       // + the request-scoped admin read plane (@RequirePermission('consent:read')).
       'IdentityVerification',
+      // Feature 030 — tele-law privilege & evidence. The MUTABLE privilege intervals + their
+      // APPEND-ONLY event ledger, and the MUTABLE sealed-session construct + its APPEND-ONLY
+      // access ledger, are organizationId-scoped; the @Public host mark/seal surface + the
+      // manifest serve path use the raw client scoping by the token org claim (the
+      // 004/005/008/027/028/029 media split), registered for catalog completeness + the
+      // request-scoped admin read plane (@RequirePermission('recording:read')).
+      'RecordingPrivilegeInterval',
+      'PrivilegeIntervalEvent',
+      'SealedSession',
+      'SealedSessionAccessEvent',
     ].sort());
   });
 

@@ -553,3 +553,33 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION identity_verification_immutable()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 030 — tele-law privilege & evidence. The two custody EVENT ledgers are
+-- APPEND-ONLY: privilege_interval_event + sealed_session_access_event refuse ANY
+-- UPDATE/DELETE (reuse audit_append_only's RAISE — the % refused message names the
+-- op). NOTE: recording_privilege_interval is deliberately NOT triggered — its
+-- endedAt is set ONCE on close by an app-level guarded CAS (open→closed), a
+-- legitimate UPDATE that a hard no_update trigger would wrongly refuse. sealed_session
+-- is likewise NOT triggered — it has a legitimate SEALED↔UNSEALED status lifecycle.
+-- No-op until 030 has created the tables; binds thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.privilege_interval_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS privilege_interval_event_no_update ON privilege_interval_event';
+    EXECUTE 'CREATE TRIGGER privilege_interval_event_no_update BEFORE UPDATE ON privilege_interval_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS privilege_interval_event_no_delete ON privilege_interval_event';
+    EXECUTE 'CREATE TRIGGER privilege_interval_event_no_delete BEFORE DELETE ON privilege_interval_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.sealed_session_access_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS sealed_session_access_event_no_update ON sealed_session_access_event';
+    EXECUTE 'CREATE TRIGGER sealed_session_access_event_no_update BEFORE UPDATE ON sealed_session_access_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS sealed_session_access_event_no_delete ON sealed_session_access_event';
+    EXECUTE 'CREATE TRIGGER sealed_session_access_event_no_delete BEFORE DELETE ON sealed_session_access_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;
