@@ -11,6 +11,8 @@ export const TABLES = {
   idempotencyKeys: 'idempotency_keys',
   sessions: 'sessions',
   authAttempts: 'auth_attempts',
+  conflictCards: 'conflict_cards',
+  presence: 'presence',
 } as const;
 
 /**
@@ -26,6 +28,8 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'idempotency_keys',
   'sessions',
   'auth_attempts',
+  'conflict_cards',
+  'presence',
   'workspace_members',
   'accounts',
   'workspaces',

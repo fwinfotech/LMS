@@ -6,6 +6,8 @@ import { type IdGenerator, uuidGenerator } from './ids';
 import { FetchTransport, type Transport } from './transport';
 import type {
   ApiKey,
+  ConflictCard,
+  ConflictStatus,
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
@@ -17,8 +19,10 @@ import type {
   Invitation,
   Me,
   Member,
+  PresenceViewer,
   Properties,
   QueryResult,
+  ResolveChoice,
   ScheduleResult,
   SearchResult,
   Session,
@@ -339,6 +343,59 @@ export class NovaFlowClient {
 
   revokeApiKey(workspaceId: string, keyId: string): Promise<void> {
     return this.request('DELETE', `/v1/workspaces/${encodeURIComponent(workspaceId)}/api-keys/${encodeURIComponent(keyId)}`);
+  }
+
+  // --- 052 durable conflict inbox ----------------------------------------------------------
+
+  /**
+   * List the workspace's conflict cards (GET /v1/conflicts), defaulting to open cards (FR-003). The
+   * workspace is taken from the authenticated principal server-side. Returns the unwrapped `.data` and
+   * maps `{ error: { code } }` to a typed ApiError like every other method.
+   */
+  listConflicts(status: ConflictStatus = 'open'): Promise<ConflictCard[]> {
+    return this.request('GET', '/v1/conflicts', { query: { status } });
+  }
+
+  /**
+   * Resolve a conflict card (POST /v1/conflicts/:id/resolve). `value` is required for a `merge` choice
+   * (it may be a new value outside the candidate set) and ignored for mine/theirs (the server derives
+   * it). Idempotent server-side: a re-resolve returns the existing resolution without a second audit
+   * entry (FR-005). Carries an Idempotency-Key like every unsafe write (Principle VI).
+   */
+  resolveConflict(
+    id: string,
+    choice: ResolveChoice,
+    value?: unknown,
+    opts?: { idempotencyKey?: string },
+  ): Promise<ConflictCard> {
+    return this.request('POST', `/v1/conflicts/${encodeURIComponent(id)}/resolve`, {
+      body: value === undefined ? { choice } : { choice, value },
+      ...(opts ?? {}),
+    });
+  }
+
+  // --- 052 presence (REST heartbeat) -------------------------------------------------------
+
+  /**
+   * Post a presence heartbeat for a node the caller is viewing (POST /v1/nodes/:id/presence). The
+   * last-seen timestamp is assigned by the SERVER clock, never the client (clock-skew safety). Returns
+   * the current viewers of the node. Rejected with a typed error if the node is missing/unreadable.
+   */
+  heartbeat(nodeId: string, opts?: { idempotencyKey?: string }): Promise<PresenceViewer[]> {
+    return this.request('POST', `/v1/nodes/${encodeURIComponent(nodeId)}/presence`, {
+      body: {},
+      ...(opts ?? {}),
+    });
+  }
+
+  /** Query the current (unexpired) viewers of a node (GET /v1/nodes/:id/presence). */
+  getPresence(nodeId: string): Promise<PresenceViewer[]> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/presence`);
+  }
+
+  /** Explicitly clear the caller's presence on a node (DELETE /v1/nodes/:id/presence). */
+  leavePresence(nodeId: string): Promise<void> {
+    return this.request('DELETE', `/v1/nodes/${encodeURIComponent(nodeId)}/presence`);
   }
 }
 

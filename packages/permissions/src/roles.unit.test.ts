@@ -26,6 +26,15 @@ describe('roles', () => {
     expect(can('org_owner', 'analytics:read')).toBe(true);
   });
 
+  it('gates conflict:read/conflict:resolve at member (guest denied, member+ allowed) — 052 FR-008/FR-009', () => {
+    for (const action of ['conflict:read', 'conflict:resolve'] as const) {
+      expect(can('guest', action)).toBe(false);
+      expect(can('member', action)).toBe(true);
+      expect(can('org_admin', action)).toBe(true);
+      expect(can('org_owner', action)).toBe(true);
+    }
+  });
+
   it('isRole validates role strings', () => {
     expect(isRole('member')).toBe(true);
     expect(isRole('root')).toBe(false);

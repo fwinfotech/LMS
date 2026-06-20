@@ -1,6 +1,8 @@
 import { computeAnalytics, parseAnalyticsRequest } from '@novaflow/analytics';
 import { AuditService } from '@novaflow/audit';
 import { PgAttemptCounter, PgSessionStore } from '@novaflow/auth';
+import { ConflictService } from '@novaflow/conflicts';
+import { PgConflictStore } from '@novaflow/conflicts-pg';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
 import type { Pool } from '@novaflow/database';
 import {
@@ -13,6 +15,8 @@ import {
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
 import { PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
+import { DEFAULT_EXPIRY_WINDOW_MS } from '@novaflow/presence';
+import { PgPresenceStore } from '@novaflow/presence/pg';
 import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
 import { SchedulingService } from '@novaflow/scheduling';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
@@ -20,7 +24,10 @@ import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@no
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
+import { registerConflictRoutes } from './conflict-routes';
 import { assertScope, authorize, policyPrincipal, requirePrincipal } from './guards';
+import { TokenBucketRateLimiter } from './presence-rate-limit';
+import { registerPresenceRoutes } from './presence-routes';
 import { registerApiKeyRoutes } from './routes-api-keys';
 import { registerAuthRoutes } from './routes-auth';
 import { registerMemberRoutes } from './routes-members';
@@ -62,6 +69,46 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   registerAuthRoutes(app, { pool, sessions, audit, attempts });
   registerApiKeyRoutes(app, { graph, policy, audit });
   registerMemberRoutes(app, { pool, graph, memberships, policy, audit });
+
+  // 052: durable conflict inbox. The ConflictService is backed by the Postgres ConflictStore (cards
+  // survive a restart, FR-001) and writes the single `conflict.resolved` entry through the existing
+  // append-only audit ledger (FR-005). The composition root is the only place that names the concrete
+  // pg adapter (Principle X).
+  const conflicts = new ConflictService({
+    store: new PgConflictStore(pool),
+    audit: {
+      record: async (e) => {
+        await audit.append({
+          workspaceId: e.workspaceId,
+          action: e.action,
+          target: e.target,
+          payload: e.payload,
+        });
+      },
+    },
+  });
+  registerConflictRoutes(app, { conflicts });
+
+  // 052: lightweight REST presence (US2). The PgPresenceStore over the dedicated `presence` table keeps
+  // presence OUT of every graph traversal by construction (INV-PRESENCE-NOT-IN-GRAPH). A bounded
+  // periodic sweep deletes expired rows so the store stays proportional to active viewers (FR-019); the
+  // timer is unref'd and cleared on close so it never keeps the process (or a test) alive.
+  const presence = new PgPresenceStore(pool);
+  const presenceWindowMs = DEFAULT_EXPIRY_WINDOW_MS;
+  registerPresenceRoutes(app, {
+    presence,
+    graph,
+    limiter: new TokenBucketRateLimiter(),
+    windowMs: presenceWindowMs,
+    clock: systemClock,
+  });
+  const sweepTimer = setInterval(() => {
+    void presence.sweep(systemClock.now(), presenceWindowMs).catch(() => undefined);
+  }, presenceWindowMs);
+  sweepTimer.unref?.();
+  app.addHook('onClose', async () => {
+    clearInterval(sweepTimer);
+  });
 
   // --- nodes ---
   app.post(
