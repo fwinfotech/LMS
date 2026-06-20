@@ -25,6 +25,12 @@ export {
   type WorkloadRowInput,
 } from './capacity';
 export {
+  type Celebration,
+  CelebrationTracker,
+  detectCompletions,
+  type StatusSnapshot,
+} from './celebrations';
+export {
   buildConnectorRows,
   type ConnectorInput,
   type ConnectorRow,
@@ -105,6 +111,14 @@ export {
   type TableRow,
   type TableView,
 } from './table';
+export {
+  MAX_TIME_ENTRY_SECONDS,
+  type TimeEntryInput,
+  type TimeEntryReason,
+  type TimeEntrySource,
+  totalTrackedSeconds,
+  validateTimeEntry,
+} from './time-tracking';
 export { buildTimeline, type TimelineBar, type TimelineOptions, type TimelineView } from './timeline';
 export { parseDate, readComparable, readDate, readString, type ViewNode } from './types';
 export {
@@ -115,3 +129,8 @@ export {
   type WebhookEndpointInput,
   type WebhookEndpointRow,
 } from './webhooks';
+export {
+  evaluateWip,
+  type WipConfig,
+  type WipWarning,
+} from './wip';

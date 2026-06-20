@@ -695,3 +695,74 @@ export interface PackageInstallation {
   contributedDomains: string[];
   effectiveEgress: string[];
 }
+
+// --- 054 productivity: time-tracking, WIP limits, throughput (shared web + mobile + epic 048) ---
+
+/** The source of a tracked-time record: a focus/Pomodoro session vs. a manually logged entry. */
+export type TimeEntrySource = 'focus' | 'manual';
+
+/**
+ * A durable TimeEntry node's properties on the wire. `durationSeconds` is non-negative and capped at
+ * 24h server-side; cross-field validity (end≥start) is enforced by the server, never a 500 on bad input.
+ */
+export interface TimeEntryProperties {
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  source: TimeEntrySource;
+  note?: string;
+}
+
+/** Input to create a TimeEntry against a task (the client links it via a `tracked_for` edge). */
+export interface CreateTimeEntryInput {
+  taskId: string;
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  source?: TimeEntrySource;
+  note?: string;
+}
+
+/** A TimeEntry as read back: the node plus its tracked task (resolved from the `tracked_for` edge). */
+export interface TimeEntry {
+  id: string;
+  taskId: string;
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  source: TimeEntrySource;
+  note?: string;
+  createdBy: string | null;
+}
+
+/**
+ * WIP-limit configuration: a per-workspace status→limit map, with an optional per-user override map.
+ * Stored as jsonb on the workspace; absent/zero/negative limits mean "no limit" (silent). Single source
+ * consumed by web, mobile, and the read-side WIP derivation in @novaflow/view-blocks.
+ */
+export interface WipLimitConfig {
+  wipLimits: Record<string, number>;
+  wipLimitsByUser?: Record<string, Record<string, number>>;
+}
+
+/** Throughput bucketing period. */
+export type ThroughputPeriod = 'day' | 'week';
+
+/** One period bucket in a throughput series. */
+export interface ThroughputBucket {
+  /** ISO date of the bucket start (timezone-consistent). */
+  start: string;
+  /** Completed-task count in this period (reopen-safe: counted once). */
+  count: number;
+}
+
+/**
+ * Empirical throughput over a window, shaped so `samples` plugs directly into forecasting's
+ * `ForecastInput.throughputSamples` (epic 048). An empty window yields a well-formed zero series.
+ */
+export interface ThroughputProjection {
+  period: ThroughputPeriod;
+  timezoneOffsetMinutes: number;
+  buckets: ThroughputBucket[];
+  samples: number[];
+}

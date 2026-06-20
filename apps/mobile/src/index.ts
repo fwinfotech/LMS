@@ -12,6 +12,21 @@ export {
   type ViewingPresence,
 } from './selectors/presence';
 export {
+  type Celebration,
+  CelebrationTracker,
+  evaluateWip,
+  type MobileProductivityView,
+  mobileProductivityView,
+  type TimeEntry as MobileTimeEntry,
+  type ThroughputProjection,
+  type TimeEntryInput,
+  totalTrackedSeconds,
+  validateTimeEntry,
+  type WipConfig,
+  type WipLimitConfig,
+  type WipWarning,
+} from './selectors/productivity';
+export {
   addPredicate,
   buildNovaQL,
   COLLECTIONS,

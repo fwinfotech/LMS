@@ -69,6 +69,7 @@ export type {
   CreateDashboardInput,
   CreateEdgeInput,
   CreateNodeInput,
+  CreateTimeEntryInput,
   Dashboard,
   DocState,
   DownloadUrl,
@@ -118,6 +119,12 @@ export type {
   SprintSummary,
   StoredOp,
   Subscription,
+  ThroughputBucket,
+  ThroughputPeriod,
+  ThroughputProjection,
+  TimeEntry,
+  TimeEntryProperties,
+  TimeEntrySource,
   UpdateDashboardInput,
   UploadFileMeta,
   UsageReport,
@@ -130,6 +137,7 @@ export type {
   Widget,
   WidgetKind,
   WidgetLayout,
+  WipLimitConfig,
   WorkloadRow,
 } from './types';
 export type {

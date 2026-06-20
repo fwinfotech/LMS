@@ -77,6 +77,18 @@ export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
   def('Team', {
     name: { type: 'string', required: true },
   }),
+  // 054 time-tracking: a durable record of tracked work (replaces the evaporating Pomodoro component
+  // state). startedAt/endedAt/durationSeconds are scalar facts; `source` distinguishes a focus session
+  // from a manual log. Cross-field validity (end≥start, dur≥0, ≤24h) is enforced by the route's pure
+  // validateTimeEntry guard (machine-readable codes, never a 500) — this registry only type-checks the
+  // individual fields. Ownership rides nodes.created_by; the task link rides a `tracked_for` edge.
+  def('TimeEntry', {
+    startedAt: { type: 'date', required: true },
+    endedAt: { type: 'date', required: true },
+    durationSeconds: { type: 'number', required: true },
+    source: { type: 'enum', enum: ['focus', 'manual'], default: 'manual' },
+    note: { type: 'string' },
+  }),
   def('ExternalObject', {
     source: { type: 'string', required: true },
     externalId: { type: 'string', required: true },

@@ -137,3 +137,42 @@ describe('node-types: 051 notification registration (T004)', () => {
     ).toThrow(ValidationFailedError);
   });
 });
+
+describe('node-types: 054 TimeEntry registration (T007)', () => {
+  const reg = new NodeTypeRegistry();
+
+  it('resolves TimeEntry with start/end/duration and defaults source → manual', () => {
+    expect(reg.has('TimeEntry')).toBe(true);
+    expect(
+      reg.validate('TimeEntry', {
+        startedAt: '2026-06-20T09:00:00.000Z',
+        endedAt: '2026-06-20T09:25:00.000Z',
+        durationSeconds: 1500,
+      }),
+    ).toEqual({
+      startedAt: '2026-06-20T09:00:00.000Z',
+      endedAt: '2026-06-20T09:25:00.000Z',
+      durationSeconds: 1500,
+      source: 'manual',
+    });
+  });
+
+  it('requires start/end/duration and validates source enum + ISO dates', () => {
+    expect(() => reg.validate('TimeEntry', {})).toThrow(ValidationFailedError);
+    expect(() =>
+      reg.validate('TimeEntry', {
+        startedAt: 'nope',
+        endedAt: '2026-06-20T09:25:00.000Z',
+        durationSeconds: 1500,
+      }),
+    ).toThrow(ValidationFailedError);
+    expect(() =>
+      reg.validate('TimeEntry', {
+        startedAt: '2026-06-20T09:00:00.000Z',
+        endedAt: '2026-06-20T09:25:00.000Z',
+        durationSeconds: 1500,
+        source: 'bogus',
+      }),
+    ).toThrow(ValidationFailedError);
+  });
+});

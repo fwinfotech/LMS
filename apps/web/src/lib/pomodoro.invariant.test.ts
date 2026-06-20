@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_POMODORO, initPomodoro, pomodoroReducer,type PomodoroState } from './pomodoro';
+import { DEFAULT_POMODORO, elapsedFocusSeconds, initPomodoro, pomodoroReducer,type PomodoroState } from './pomodoro';
 
 /**
  * POMODORO: the focus-timer state machine never lies — `remaining` stays within [0, phase-duration],
@@ -63,5 +63,17 @@ describe('INVARIANT POMODORO', () => {
 
   it('uses sane defaults (25/5 minutes)', () => {
     expect(DEFAULT_POMODORO).toEqual({ focusSeconds: 1500, breakSeconds: 300 });
+  });
+
+  // 054 T016: elapsed-focus accounting for materialize-on-stop. No behavior change to the reducer; this
+  // is a pure read over its state.
+  it('elapsedFocusSeconds counts only focus-phase elapsed time (focusSeconds − remaining)', () => {
+    let s = pomodoroReducer(initPomodoro(cfg), { type: 'start' });
+    expect(elapsedFocusSeconds(s)).toBe(0); // just started, nothing elapsed
+    s = pomodoroReducer(s, { type: 'tick' }); // remaining 2 of 3
+    expect(elapsedFocusSeconds(s)).toBe(1);
+    s = pomodoroReducer(s, { type: 'skip' }); // → break phase
+    expect(s.phase).toBe('break');
+    expect(elapsedFocusSeconds(s)).toBe(0); // break time is not tracked work
   });
 });

@@ -26,6 +26,7 @@
     "@novaflow/conflicts-pg": "workspace:*",
     "@novaflow/crdt": "workspace:*",
     "@novaflow/database": "workspace:*",
+    "@novaflow/forecasting": "workspace:*",
     "@novaflow/graph-core": "workspace:*",
     "@novaflow/marketplace": "workspace:*",
     "@novaflow/notifications": "workspace:*",

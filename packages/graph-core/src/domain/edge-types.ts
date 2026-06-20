@@ -32,6 +32,11 @@ export const SYSTEM_EDGE_TYPES = [
   // notification (a notification is about exactly one subject). The `subscribed_to` edge that sources
   // follower notifications is owned by Epic 050 and is NOT re-registered here.
   'notified_about',
+  // 054 time-tracking: a TimeEntry (from) → the Task it tracks (to). A task's total tracked time is the
+  // exact sum over inbound `tracked_for` (INV-TIME-SUM). One Task per TimeEntry. A durable system edge so
+  // it validates and is traversable, but deliberately NOT in DEPENDENCY_EDGE_TYPES — tracked time is not a
+  // scheduling dependency and must never enter dependency/impact/cycle traversal.
+  'tracked_for',
 ] as const;
 
 /**

@@ -74,3 +74,16 @@ describe('edge-types: 051 notified_about registration (T005)', () => {
     expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('notified_about')).toBe(false);
   });
 });
+
+describe('edge-types: 054 tracked_for registration (T007)', () => {
+  it('registers tracked_for as a durable system + recognized edge type', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('tracked_for')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('tracked_for');
+    expect(new EdgeTypeRegistry().has('tracked_for')).toBe(true);
+  });
+
+  it('excludes tracked_for from dependency traversal (tracked time is not a scheduling edge)', () => {
+    // A TimeEntry→Task link must never enter dependency/impact/cycle traversal.
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('tracked_for')).toBe(false);
+  });
+});

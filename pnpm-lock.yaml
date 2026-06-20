@@ -104,6 +104,9 @@ importers:
       '@novaflow/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@novaflow/forecasting':
+        specifier: workspace:*
+        version: link:../../packages/forecasting
       '@novaflow/graph-core':
         specifier: workspace:*
         version: link:../../packages/graph-core
@@ -571,7 +574,11 @@ importers:
         specifier: ^13.6.20
         version: 13.6.31
 
-  packages/view-blocks: {}
+  packages/view-blocks:
+    dependencies:
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
 
   packages/workflow-engine:
     dependencies:

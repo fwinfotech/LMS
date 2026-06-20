@@ -8,7 +8,7 @@ import { createRuntime, type Runtime } from './lib/runtime';
  * running the SAME shared `computeAnalytics` projection over those nodes — so analytics-backed web
  * components render exactly what the server would (048, single-source-of-math). 404s anything else.
  */
-export function nodesTransport(nodes: GraphNode[]): Transport {
+export function nodesTransport(nodes: GraphNode[], wipLimits: Record<string, number> = {}): Transport {
   return {
     send(req) {
       if (req.url.endsWith('/v1/query')) {
@@ -19,14 +19,18 @@ export function nodesTransport(nodes: GraphNode[]): Transport {
         const summary = computeAnalytics(nodes, parseAnalyticsRequest(body));
         return Promise.resolve({ status: 200, headers: {}, body: { data: summary, meta: {} } });
       }
+      // 054: serve the workspace WIP-limit config so My Day's WIP derivation has its limits.
+      if (req.url.endsWith('/v1/wip-limits')) {
+        return Promise.resolve({ status: 200, headers: {}, body: { data: { wipLimits }, meta: {} } });
+      }
       return Promise.resolve({ status: 404, headers: {}, body: { error: { code: 'NOT_FOUND', message: 'no route' }, meta: {} } });
     },
   };
 }
 
 /** A runtime wired to a fake transport, optionally pre-signed-in. */
-export function testRuntime(nodes: GraphNode[] = [], signedIn = true): Runtime {
-  const rt = createRuntime({ baseUrl: 'http://test', transport: nodesTransport(nodes) });
+export function testRuntime(nodes: GraphNode[] = [], signedIn = true, wipLimits: Record<string, number> = {}): Runtime {
+  const rt = createRuntime({ baseUrl: 'http://test', transport: nodesTransport(nodes, wipLimits) });
   if (signedIn) rt.sessionStore.getState().signIn({ accountId: 'a', workspaceId: 'ws-1', role: 'org_owner' });
   return rt;
 }
