@@ -1,0 +1,7 @@
+/** DI tokens for the 051 programs module (higher-order curriculum). */
+export const PROGRAM_REPOSITORY = Symbol('PROGRAM_REPOSITORY');
+export const PROGRAM_ENROLLMENT_REPOSITORY = Symbol('PROGRAM_ENROLLMENT_REPOSITORY');
+export const PROGRAM_CREDENTIAL_REPOSITORY = Symbol('PROGRAM_CREDENTIAL_REPOSITORY');
+export const COURSE_LOOKUP = Symbol('PROGRAM_COURSE_LOOKUP');
+export const COURSE_COMPLETION = Symbol('PROGRAM_COURSE_COMPLETION');
+export const ENROLLMENT_GRANT = Symbol('PROGRAM_ENROLLMENT_GRANT');

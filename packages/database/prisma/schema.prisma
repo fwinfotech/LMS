@@ -1999,3 +1999,101 @@ model LiveProviderSignal {
   @@index([tenantId, eventType])
   @@map("live_provider_signal")
 }
+
+// ─── 051 Learning Paths & Programs (higher-order curriculum) ───────────────────────────────────────────
+
+/// 051 — higher-order curriculum composing existing courses into an ordered, gated program.
+model Program {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  ownerId        String    @map("owner_id") @db.Uuid
+  title          String
+  description    String    @default("")
+  lifecycleState String    @default("draft") @map("lifecycle_state") // draft | published
+  publishedAt    DateTime? @map("published_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@index([tenantId, lifecycleState])
+  @@map("program")
+}
+
+/// 051 — the inclusion of one published course in a program at an ordered position (required by default).
+model ProgramMember {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  tenantId  String  @map("tenant_id") @db.Uuid
+  programId String  @map("program_id") @db.Uuid
+  courseId  String  @map("course_id") @db.Uuid
+  position  Int
+  required  Boolean @default(true)
+
+  @@unique([tenantId, programId, courseId])
+  @@unique([tenantId, programId, position])
+  @@index([tenantId, courseId]) // powers the CourseCompleted → affected-programs fan-out
+  @@map("program_member")
+}
+
+/// 051 — a cross-course prerequisite edge over members: courseId requires requiresCourseId be completed.
+model ProgramPrerequisite {
+  id               String @id @default(uuid(7)) @db.Uuid
+  tenantId         String @map("tenant_id") @db.Uuid
+  programId        String @map("program_id") @db.Uuid
+  courseId         String @map("course_id") @db.Uuid
+  requiresCourseId String @map("requires_course_id") @db.Uuid
+
+  @@unique([tenantId, programId, courseId, requiresCourseId])
+  @@index([tenantId, programId])
+  @@map("program_prerequisite")
+}
+
+/// 051 — a named capability the program confers (mapped to member courses via ProgramCompetencyCourse).
+model ProgramCompetency {
+  id        String @id @default(uuid(7)) @db.Uuid
+  tenantId  String @map("tenant_id") @db.Uuid
+  programId String @map("program_id") @db.Uuid
+  name      String
+
+  @@index([tenantId, programId])
+  @@map("program_competency")
+}
+
+/// 051 — maps a competency to a member course that confers it (composite PK).
+model ProgramCompetencyCourse {
+  competencyId String @map("competency_id") @db.Uuid
+  courseId     String @map("course_id") @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+
+  @@id([competencyId, courseId])
+  @@index([tenantId, courseId])
+  @@map("program_competency_course")
+}
+
+/// 051 — a learner's active membership in a program (at most one active per tenant/program/learner).
+model ProgramEnrollment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  programId  String   @map("program_id") @db.Uuid
+  learnerId  String   @map("learner_id") @db.Uuid
+  status     String   @default("active") // active | withdrawn
+  enrolledAt DateTime @default(now()) @map("enrolled_at")
+
+  @@unique([tenantId, programId, learnerId])
+  @@index([tenantId, learnerId])
+  @@map("program_enrollment")
+}
+
+/// 051 — the spanning program-completion credential (mirrors 020 Certificate). Permanent (FR-018): never
+/// revoked or re-evaluated by later member-set changes. Establishing this row emits one ProgramCompleted.
+model ProgramCredential {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  programId String   @map("program_id") @db.Uuid
+  learnerId String   @map("learner_id") @db.Uuid
+  serial    String   @unique // public, non-enumerable verification code
+  issuedAt  DateTime @default(now()) @map("issued_at")
+
+  @@unique([tenantId, programId, learnerId])
+  @@index([tenantId, learnerId])
+  @@map("program_credential")
+}
