@@ -1837,3 +1837,66 @@ model AnomalyFlag {
   @@index([tenantId, reportId])
   @@map("anomaly_flag")
 }
+
+/// 047 — the searchable, denormalized representation of a published course (the "index" document). Holds
+/// COURSE METADATA ONLY (no learner PII, Clarification 4). Maintained off the request path by the
+/// search-indexer worker from CoursePublished/CourseUnpublished/CourseReviewed signals. The Postgres FTS
+/// adapter (behind 014's SearchPort) reads this table: `searchVector` (tsvector, weighted A/B/C) for
+/// relevance ranking, `titleTrgm`/`descriptionTrgm` (pg_trgm) for typo-tolerant matching + typeahead, and
+/// the facet columns for GROUP BY aggregation. Document id = courseId; rebuildable from `course` at will.
+model SearchDocument {
+  courseId       String    @id @map("course_id") @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  slug           String
+  title          String
+  description    String    @default("")
+  level          String    @default("")
+  language       String    @default("")
+  category       String    @default("")
+  priceMinor     Int       @default(0) @map("price_minor")
+  priceBand      String    @map("price_band")
+  analyzerLocale String    @map("analyzer_locale") // en | hi | neutral
+  ratingAvg      Float?    @map("rating_avg") // null = unrated / below org minimum (no-penalty, FR-008)
+  ratingCount    Int       @default(0) @map("rating_count")
+  publishedAt    DateTime  @map("published_at")
+  indexedAt      DateTime  @default(now()) @map("indexed_at")
+  // search_vector (tsvector) + title_trgm/description_trgm gin indexes are added in migrations-extra.
+
+  @@index([tenantId])
+  @@index([tenantId, level])
+  @@index([tenantId, language])
+  @@index([tenantId, category])
+  @@index([tenantId, priceBand])
+  @@map("search_document")
+}
+
+/// 047 — durable, idempotent index-update ledger drained by the search-indexer worker (Art. VII). One row
+/// per (course change); claimed FOR UPDATE SKIP LOCKED, retried with backoff, routed to `dead` (DLQ) when
+/// exhausted. `dedupeKey` (courseId:op:sourceEventId) collapses a redelivered event to one row (SC-009).
+model SearchIndexUpdate {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  courseId    String    @map("course_id") @db.Uuid
+  op          String // upsert | remove
+  dedupeKey   String    @map("dedupe_key")
+  status      String    @default("pending") // pending | processing | processed | dead
+  attempts    Int       @default(0)
+  lastError   String?   @map("last_error")
+  availableAt DateTime  @default(now()) @map("available_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  processedAt DateTime? @map("processed_at")
+
+  @@unique([dedupeKey])
+  @@index([status, availableAt])
+  @@index([tenantId, courseId])
+  @@map("search_index_update")
+}
+
+/// 047 — outbox catch-up cursor for the single-owner index-update subscriber (one row per scope).
+model SearchIndexCursor {
+  id           String   @id
+  lastOutboxId String?  @map("last_outbox_id") @db.Uuid
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("search_index_cursor")
+}

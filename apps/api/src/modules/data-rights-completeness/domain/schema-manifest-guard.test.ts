@@ -195,6 +195,14 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // swept on TTL) — neither is a durable personal-data store.
   'identity_provider_config',
   'federation_flow',
+  // 047 search-engine-ranking: COURSE-CONTENT search index + operational ledger/cursor. search_document is
+  // the denormalized searchable view of a published course (title/description/level/language/category/
+  // price/rating — no learner PII, Clarification 4); search_index_update is the idempotent index-update
+  // ledger (op + dedupe key + retry state); search_index_cursor is the outbox catch-up cursor. None hold
+  // data-subject personal data — visibility/age context is applied at query time from the Principal.
+  'search_document',
+  'search_index_update',
+  'search_index_cursor',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>
