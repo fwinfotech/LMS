@@ -885,3 +885,163 @@ model SeatGrant {
   @@index([tenantId, accountId, courseId])
   @@map("seat_grant")
 }
+
+// ── 038 GST tax & compliant invoicing ─────────────────────────────────────────────────────────────
+// Extends 029 billing: adds India GST computation + compliant tax invoices over its existing
+// (amount + currency) invoices, treating recorded amounts as tax-inclusive. Never mutates billing_invoice.
+
+/// An organization's GST registration (038). One per org. Decides the seller side of every document and
+/// whether a "Tax Invoice" or a "Bill of Supply" is produced.
+model SellerTaxProfile {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  tenantId            String    @unique @map("tenant_id") @db.Uuid
+  status              String    @default("unregistered") // registered | exempt | unregistered
+  gstin               String?
+  registeredStateCode String?   @map("registered_state_code")
+  legalName           String    @map("legal_name")
+  numberTemplate      String    @default("{PREFIX}/{FY}/{NNNNNN}") @map("number_template")
+  invoicePrefix       String    @default("INV") @map("invoice_prefix")
+  creditNotePrefix    String    @default("CRN") @map("credit_note_prefix")
+  billOfSupplyPrefix  String    @default("BOS") @map("bill_of_supply_prefix")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  @@map("seller_tax_profile")
+}
+
+/// The GST rate, HSN/SAC classification, and price-mode for a sold course (038). Per (tenant, course);
+/// falls back to platform defaults (18% / SAC 999293 / inclusive) when unset.
+model ProductTaxRule {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  courseId  String    @map("course_id") @db.Uuid
+  ratePpm   Int       @default(180000) @map("rate_ppm") // 18% in parts-per-million
+  hsnSac    String    @default("999293") @map("hsn_sac")
+  priceMode String    @default("inclusive") @map("price_mode") // inclusive | exclusive
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([tenantId, courseId])
+  @@map("product_tax_rule")
+}
+
+/// The finalized, immutable tax document for one settled BillingInvoice (038). Also models a Bill of
+/// Supply (docType='bill_of_supply', tax block zero). One per (tenant, billingInvoiceId).
+model GstTaxInvoice {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  tenantId               String   @map("tenant_id") @db.Uuid
+  billingInvoiceId       String   @map("billing_invoice_id") @db.Uuid
+  subscriberId           String   @map("subscriber_id") @db.Uuid
+  docType                String   @map("doc_type") // tax_invoice | bill_of_supply
+  seriesId               String   @map("series_id") @db.Uuid
+  seqValue               Int      @map("seq_value")
+  number                 String
+  financialYear          String   @map("financial_year")
+  invoiceDate            DateTime @map("invoice_date")
+  sellerGstin            String?  @map("seller_gstin")
+  sellerStateCode        String?  @map("seller_state_code")
+  sellerLegalName        String   @map("seller_legal_name")
+  buyerGstin             String?  @map("buyer_gstin")
+  placeOfSupplyStateCode String   @map("place_of_supply_state_code")
+  supplyType             String   @map("supply_type") // intra_state | inter_state | none
+  taxableCents           Int      @map("taxable_cents")
+  cgstCents              Int      @default(0) @map("cgst_cents")
+  sgstCents              Int      @default(0) @map("sgst_cents")
+  igstCents              Int      @default(0) @map("igst_cents")
+  totalTaxCents          Int      @map("total_tax_cents")
+  grandTotalCents        Int      @map("grand_total_cents")
+  currency               String   @default("INR")
+  documentStatus         String   @default("pending") @map("document_status") // pending | ready | failed
+  documentKey            String?  @map("document_key")
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  lines GstTaxInvoiceLine[]
+
+  @@unique([tenantId, billingInvoiceId]) // INV-6 one invoice per settlement
+  @@unique([tenantId, number]) // INV-4 gap-free unique numbering
+  @@index([tenantId, subscriberId])
+  @@map("gst_tax_invoice")
+}
+
+/// A line of a tax invoice with its snapshotted classification + per-line tax (038). Modeled as many for
+/// future itemized 029 invoices; today exactly one per invoice.
+model GstTaxInvoiceLine {
+  id                  String @id @default(uuid(7)) @db.Uuid
+  tenantId            String @map("tenant_id") @db.Uuid
+  invoiceId           String @map("invoice_id") @db.Uuid
+  description         String
+  hsnSac              String @map("hsn_sac")
+  ratePpm             Int    @map("rate_ppm")
+  priceMode           String @map("price_mode")
+  lineGrandTotalCents Int    @map("line_grand_total_cents")
+  taxableCents        Int    @map("taxable_cents")
+  cgstCents           Int    @default(0) @map("cgst_cents")
+  sgstCents           Int    @default(0) @map("sgst_cents")
+  igstCents           Int    @default(0) @map("igst_cents")
+
+  invoice GstTaxInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId, invoiceId])
+  @@map("gst_tax_invoice_line")
+}
+
+/// The tax-reversing document raised on refund (038). References the original GstTaxInvoice; own CRN series.
+model GstCreditNote {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  taxInvoiceId     String   @map("tax_invoice_id") @db.Uuid
+  billingInvoiceId String   @map("billing_invoice_id") @db.Uuid
+  seriesId         String   @map("series_id") @db.Uuid
+  seqValue         Int      @map("seq_value")
+  number           String
+  financialYear    String   @map("financial_year")
+  issueDate        DateTime @map("issue_date")
+  taxableCents     Int      @map("taxable_cents")
+  cgstCents        Int      @default(0) @map("cgst_cents")
+  sgstCents        Int      @default(0) @map("sgst_cents")
+  igstCents        Int      @default(0) @map("igst_cents")
+  totalTaxCents    Int      @map("total_tax_cents")
+  grandTotalCents  Int      @map("grand_total_cents")
+  currency         String   @default("INR")
+  documentStatus   String   @default("pending") @map("document_status")
+  documentKey      String?  @map("document_key")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, billingInvoiceId]) // one credit note per refunded invoice
+  @@unique([tenantId, number])
+  @@index([tenantId, taxInvoiceId])
+  @@map("gst_credit_note")
+}
+
+/// A named, per-organization, FY-bounded gap-free counter (038). One row per (tenant, docType, FY); the
+/// counter row is row-locked during allocation so a rolled-back finalization consumes no number.
+model InvoiceNumberSeries {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  docType       String   @map("doc_type") // tax_invoice | credit_note | bill_of_supply
+  financialYear String   @map("financial_year")
+  nextValue     Int      @default(1) @map("next_value")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, docType, financialYear]) // INV-4 / INV-5
+  @@map("invoice_number_series")
+}
+
+/// Buyer-supplied GSTIN + place-of-supply for an open 029 invoice, captured before finalization (038,
+/// FR-003/005). Snapshotted onto the GstTaxInvoice at finalization; immutable once that invoice exists.
+/// Not in the original 6-model data-model but required to back the buyer-details route contract.
+model GstBuyerDetails {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  tenantId               String   @map("tenant_id") @db.Uuid
+  billingInvoiceId       String   @map("billing_invoice_id") @db.Uuid
+  buyerGstin             String?  @map("buyer_gstin")
+  placeOfSupplyStateCode String?  @map("place_of_supply_state_code")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, billingInvoiceId])
+  @@map("gst_buyer_details")
+}

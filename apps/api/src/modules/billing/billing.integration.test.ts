@@ -80,4 +80,38 @@ describe.skipIf(!hasTestDb)('BillingService (029)', () => {
   it('a free course (no product) is always entitled', async () => {
     expect(await ent.isEntitled(admin.tenantId, randomUUID(), randomUUID())).toBe(true);
   });
+
+  // 038: settlement / refund announce on the outbox so the GST finalizer can derive a tax invoice / credit note.
+  it('pay emits BillingInvoicePaid and refund emits BillingPaymentRefunded to the outbox', async () => {
+    const courseId = randomUUID();
+    const buyer = learner();
+    await svc.setProduct(admin, { courseId, priceCents: 11800 });
+    const invoice = await svc.checkoutCourse(buyer, courseId);
+
+    await svc.pay({
+      tenantId: buyer.tenantId,
+      invoiceId: invoice.id,
+      idempotencyKey: 'gst-emit',
+      amountCents: 11800,
+    });
+    const paidEvents = await db.outboxEvent.findMany({
+      where: { eventType: 'BillingInvoicePaid', aggregateId: invoice.id },
+    });
+    expect(paidEvents).toHaveLength(1);
+    expect(paidEvents[0]?.payload).toMatchObject({
+      billingInvoiceId: invoice.id,
+      amountCents: 11800,
+    });
+
+    const refund = await svc.refund({ tenantId: buyer.tenantId, invoiceId: invoice.id });
+    expect(refund.invoiceStatus).toBe('refunded');
+    const refundEvents = await db.outboxEvent.findMany({
+      where: { eventType: 'BillingPaymentRefunded', aggregateId: invoice.id },
+    });
+    expect(refundEvents).toHaveLength(1);
+
+    // idempotent refund — no second event
+    const again = await svc.refund({ tenantId: buyer.tenantId, invoiceId: invoice.id });
+    expect(again.duplicate).toBe(true);
+  });
 });

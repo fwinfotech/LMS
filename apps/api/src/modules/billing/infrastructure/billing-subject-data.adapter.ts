@@ -24,11 +24,14 @@ export class BillingSubjectDataAdapter implements SubjectDataProvider, SubjectDa
   }
 
   async collect(tenantId: string, subjectId: string): Promise<SubjectData> {
-    const [subscriptions, invoices, entitlements, seatGrants] = await Promise.all([
+    const [subscriptions, invoices, entitlements, seatGrants, taxInvoices] = await Promise.all([
       db().billingSubscription.findMany({ where: { tenantId, subscriberId: subjectId } }),
       db().billingInvoice.findMany({ where: { tenantId, subscriberId: subjectId } }),
       db().entitlement.findMany({ where: { tenantId, accountId: subjectId } }),
       db().seatGrant.findMany({ where: { tenantId, accountId: subjectId } }),
+      // 038 GST: the subject's compliant tax invoices / bills of supply (buyer GSTIN is the only added
+      // identifier — a commercial registration number, statutory-retained).
+      db().gstTaxInvoice.findMany({ where: { tenantId, subscriberId: subjectId } }),
     ]);
     return {
       source: 'billing',
@@ -45,6 +48,16 @@ export class BillingSubjectDataAdapter implements SubjectDataProvider, SubjectDa
           currency: i.currency,
           status: i.status,
           createdAt: i.createdAt.toISOString(),
+        })),
+        taxInvoices: taxInvoices.map((t) => ({
+          number: t.number,
+          docType: t.docType,
+          buyerGstin: t.buyerGstin,
+          placeOfSupplyStateCode: t.placeOfSupplyStateCode,
+          totalTaxCents: t.totalTaxCents,
+          grandTotalCents: t.grandTotalCents,
+          currency: t.currency,
+          invoiceDate: t.invoiceDate.toISOString(),
         })),
         entitlements: entitlements.map((e) => ({
           courseId: e.courseId,
