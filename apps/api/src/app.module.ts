@@ -30,6 +30,7 @@ import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { IntegrityModule } from './modules/integrity/integrity.module';
 import { LegalHoldModule } from './modules/legal-hold/legal-hold.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
+import { LiveSessionsModule } from './modules/live-sessions/live-sessions.module';
 import { MediaModule } from './modules/media/media.module';
 import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -80,6 +81,7 @@ import { buildPinoOptions } from './observability/logger.config';
     NotificationsModule,
     DiscussionsModule,
     CalendarModule,
+    LiveSessionsModule,
     GamificationModule,
     AuditModule,
     RetentionModule,

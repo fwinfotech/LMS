@@ -113,6 +113,7 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
       'analytics',
       'contact_details',
       'date_of_birth',
+      'live_recording',
       'marketing',
       'originality_external',
       'proctoring_capture',

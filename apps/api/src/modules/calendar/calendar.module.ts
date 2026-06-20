@@ -24,8 +24,11 @@ const db = () => getClient('primary');
 
 export interface CalendarEvent {
   id: string;
-  type: 'assessment_due';
+  // 043 widens the union: a live class session surfaces as a `live_session` event alongside deadlines.
+  type: 'assessment_due' | 'live_session';
   title: string;
+  // The event's instant (ISO-8601 UTC), rendered in the viewer's tz client-side. For an assessment this
+  // is its due date; for a live session it carries the session's `startAt`.
   dueAt: string;
   courseId: string;
 }
@@ -40,18 +43,31 @@ export class CalendarService {
   async upcoming(actor: Principal): Promise<CalendarEvent[]> {
     const courseIds = (await this.enrollments.listMine(actor)).map((e) => e.courseId);
     if (courseIds.length === 0) return [];
-    const rows = await db().assessment.findMany({
-      where: {
-        tenantId: actor.tenantId,
-        courseId: { in: courseIds },
-        published: true,
-        dueAt: { not: null },
-        deletedAt: null,
-      },
-      select: { id: true, title: true, dueAt: true, courseId: true },
-    });
-    return rows
-      .map(
+    const [assessments, liveSessions] = await Promise.all([
+      db().assessment.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          courseId: { in: courseIds },
+          published: true,
+          dueAt: { not: null },
+          deletedAt: null,
+        },
+        select: { id: true, title: true, dueAt: true, courseId: true },
+      }),
+      // 043: surface the learner's enrolled-course live sessions (excluding cancelled), live-read so a
+      // reschedule/cancel reflects immediately with no projection (INV-8). startAt carries the instant.
+      db().liveSession.findMany({
+        where: {
+          tenantId: actor.tenantId,
+          courseId: { in: courseIds },
+          state: { not: 'cancelled' },
+          deletedAt: null,
+        },
+        select: { id: true, title: true, startAt: true, courseId: true },
+      }),
+    ]);
+    const events: CalendarEvent[] = [
+      ...assessments.map(
         (r): CalendarEvent => ({
           id: r.id,
           type: 'assessment_due',
@@ -59,8 +75,18 @@ export class CalendarService {
           dueAt: r.dueAt!.toISOString(),
           courseId: r.courseId,
         }),
-      )
-      .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+      ),
+      ...liveSessions.map(
+        (r): CalendarEvent => ({
+          id: r.id,
+          type: 'live_session',
+          title: r.title,
+          dueAt: r.startAt.toISOString(),
+          courseId: r.courseId,
+        }),
+      ),
+    ];
+    return events.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
   }
 
   async ics(actor: Principal): Promise<string> {

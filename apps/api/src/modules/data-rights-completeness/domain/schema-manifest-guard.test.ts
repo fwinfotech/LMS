@@ -117,6 +117,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   federated_identity_link: 'user_profile',
   mfa_enrollment: 'user_profile',
   recovery_code: 'user_profile',
+  // 043 live-classes: live_session references the host/course (org artifact); attendance_record holds a
+  // learner's join/leave + attended duration; recording is a session-scoped playback ref. The learner's
+  // attendance presence is the subject PII — exported + erased by LiveSessionsPiiAdapter under the
+  // `live_classes` store (attendance scrubbed on erasure, sessions/recordings retained as org artifacts).
+  live_session: 'live_classes',
+  attendance_record: 'live_classes',
+  recording: 'live_classes',
 };
 
 /**
@@ -203,6 +210,11 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'search_document',
   'search_index_update',
   'search_index_cursor',
+  // 043 live-classes config / dedup ledger — no subject PII. org_conferencing_setting is per-org config
+  // (active provider + recording policy + join-window/reminder minutes); live_provider_signal is the
+  // at-most-once inbound-signal dedup ledger ((source, external_id) + event type, no subject attributes).
+  'org_conferencing_setting',
+  'live_provider_signal',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

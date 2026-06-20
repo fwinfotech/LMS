@@ -1900,3 +1900,102 @@ model SearchIndexCursor {
 
   @@map("search_index_cursor")
 }
+
+// ─── 043 live-class-sessions (synchronous virtual classrooms) ───────────────────────────────────────
+// A scheduled live class on a course, run through a conferencing PROVIDER behind a replaceable port
+// (028 pattern). Enrolled-only join (015), org-policy-gated + consent-fail-closed recording (009/036),
+// attendance derived from verified de-duplicated provider signals, sessions surfaced on the 023 calendar,
+// join reminders raised through the 033 ReminderSchedule. All rows tenant-scoped (Art. IV).
+
+/// 043 — a scheduled synchronous class on one course. Owns provider coordinates + lifecycle.
+model LiveSession {
+  id                      String    @id @default(uuid(7)) @db.Uuid
+  tenantId                String    @map("tenant_id") @db.Uuid
+  courseId                String    @map("course_id") @db.Uuid
+  hostId                  String    @map("host_id") @db.Uuid
+  title                   String
+  description             String?
+  startAt                 DateTime  @map("start_at")
+  expectedDurationMinutes Int       @map("expected_duration_minutes")
+  state                   String    @default("scheduled") // scheduled | live | ended | cancelled
+  provisioning            String    @default("pending_provider") // pending_provider | ready | failed
+  recordingEnabled        Boolean   @default(false) @map("recording_enabled")
+  provider                String
+  providerMeetingId       String?   @map("provider_meeting_id")
+  joinUrl                 String?   @map("join_url")
+  hostUrl                 String?   @map("host_url")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+  deletedAt               DateTime? @map("deleted_at")
+
+  attendance AttendanceRecord[]
+  recordings Recording[]
+
+  @@index([tenantId, courseId, startAt])
+  @@index([tenantId, providerMeetingId])
+  @@index([tenantId, state, startAt])
+  @@map("live_session")
+}
+
+/// 043 — one participant's presence in one session; derived from verified provider signals.
+model AttendanceRecord {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  sessionId       String    @map("session_id") @db.Uuid
+  participantId   String    @map("participant_id") @db.Uuid
+  joinedAt        DateTime  @map("joined_at")
+  leftAt          DateTime? @map("left_at")
+  attendedSeconds Int       @default(0) @map("attended_seconds")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  session LiveSession @relation(fields: [sessionId], references: [id])
+
+  @@unique([tenantId, sessionId, participantId])
+  @@index([tenantId, sessionId])
+  @@map("attendance_record")
+}
+
+/// 043 — post-session playback reference; created on the recording-ready signal.
+model Recording {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  sessionId       String   @map("session_id") @db.Uuid
+  providerAssetId String   @map("provider_asset_id")
+  playbackUrl     String   @map("playback_url")
+  availableAt     DateTime @map("available_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  session LiveSession @relation(fields: [sessionId], references: [id])
+
+  @@unique([tenantId, sessionId, providerAssetId])
+  @@index([tenantId, sessionId])
+  @@map("recording")
+}
+
+/// 043 — the single active conferencing provider + recording policy + window/reminder config per org.
+model OrgConferencingSetting {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  tenantId            String   @unique @map("tenant_id") @db.Uuid
+  activeProvider      String   @default("hosted") @map("active_provider")
+  recordingPolicy     String   @default("off") @map("recording_policy") // off | optional
+  preOpenMinutes      Int      @default(15) @map("pre_open_minutes")
+  postEndMinutes      Int      @default(30) @map("post_end_minutes")
+  reminderLeadMinutes Int      @default(15) @map("reminder_lead_minutes")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("org_conferencing_setting")
+}
+
+/// 043 — at-most-once dedup ledger for verified inbound provider signals (mirrors 028's InboundWebhookEvent).
+model LiveProviderSignal {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  source     String
+  externalId String   @map("external_id")
+  eventType  String   @map("event_type")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@unique([source, externalId])
+  @@index([tenantId, eventType])
+  @@map("live_provider_signal")
+}

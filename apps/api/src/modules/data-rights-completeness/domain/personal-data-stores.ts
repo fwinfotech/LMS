@@ -24,7 +24,8 @@ export type StoreKey =
   | 'invitation'
   | 'notifications'
   | 'reviews'
-  | 'integrity';
+  | 'integrity'
+  | 'live_classes';
 
 export interface PersonalDataStore {
   readonly key: StoreKey;
@@ -122,6 +123,12 @@ export const PERSONAL_DATA_STORES: ReadonlyArray<PersonalDataStore> = [
     owningModule: 'integrity',
     description:
       "A learner's academic-integrity artifacts (045): proctoring/attempt-monitoring records (provider session refs + raw webcam/presence signals) and originality reports about the learner (per-answer similarity + matched-source detail + anomaly flags). Exported for the subject; on erasure the raw biometric/monitoring signals and matched-source detail are scrubbed and proctoring session refs cleared, while the report/monitoring rows are retained so grading and audit stay consistent.",
+  },
+  {
+    key: 'live_classes',
+    owningModule: 'live-sessions',
+    description:
+      "A learner's live-session attendance (join/leave times + attended duration) and their recording presence (043). Exported for the subject; on erasure attendance rows for the subject are deleted and any recording presence is dropped, while the sessions themselves are retained.",
   },
 ];
 
