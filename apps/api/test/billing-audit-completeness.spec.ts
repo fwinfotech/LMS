@@ -17,11 +17,16 @@ import { AuditRecorder } from '../src/audit/audit-recorder.service.js';
 import {
   buildSignedWebhook,
   deleteSeatGrant,
+  issueInvoiceViaIssuer,
+  postCreditNote,
+  postEInvoice,
   postSeatGrant,
   postWebhook,
   putAddOn,
+  putGstProfile,
   putPlan,
   putSeats,
+  seedGstProfile,
   seedSubscription,
 } from './billing-helpers.js';
 import { BillingTrialSweeper } from '../src/billing/billing-trial.sweeper.js';
@@ -118,5 +123,40 @@ describe('billing audit completeness (T064, SC-010)', () => {
     expect(lapsed.length).toBe(1);
     // Sanity: the catalog is non-empty (the registration source).
     expect(BILLING_ACTIONS.length).toBeGreaterThan(0);
+  });
+
+  it('feature 024: invoice.issued / billing.gst_profile_set / creditnote.issued / invoice.einvoice_generated all land in the audit log', async () => {
+    const gstOrg = await createOrgWithOwner(h);
+    // billing.gst_profile_set (PUT, Owner).
+    const put = await putGstProfile(h, gstOrg.orgId, gstOrg.owner.accessToken, {
+      supplierLegalName: 'Audit Test LLP',
+      supplierGstin: '27AAACA1234A1Z5',
+      supplierStateCode: '27',
+      placeOfSupplyStateCode: '27',
+    });
+    expect(put.status).toBe(200);
+    // invoice.issued (via the real issuer write seam).
+    await seedGstProfile(h, gstOrg);
+    const invoiceId = await issueInvoiceViaIssuer(h, gstOrg);
+    // creditnote.issued (POST, Owner).
+    const cn = await postCreditNote(h, gstOrg.orgId, gstOrg.owner.accessToken, invoiceId, {
+      lines: [{ description: 'Refund', quantity: 1, unitPriceMinor: 10000 }],
+    });
+    expect(cn.status).toBe(201);
+    // invoice.einvoice_generated (POST, Owner).
+    const irn = await postEInvoice(h, gstOrg.orgId, gstOrg.owner.accessToken, invoiceId);
+    expect(irn.status).toBe(201);
+
+    const observed = new Set(
+      (await findAuditEvents(h, { organizationId: gstOrg.orgId })).map((e) => e.action),
+    );
+    for (const action of [
+      'billing.gst_profile_set',
+      'invoice.issued',
+      'creditnote.issued',
+      'invoice.einvoice_generated',
+    ]) {
+      expect(observed.has(action), `missing audit action ${action}`).toBe(true);
+    }
   });
 });

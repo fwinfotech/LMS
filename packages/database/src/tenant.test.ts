@@ -336,6 +336,14 @@ describe('createTenantClient', () => {
       // completeness + the request-scoped read paths.
       'BreachIncident',
       'BreachNotification',
+      // Feature 024 — GST-compliant invoicing. The mutable per-org GST profile + the gap-free
+      // sequence counters + the append-only credit notes + the append-only e-invoice IRNs are
+      // all organizationId-scoped; CreditNoteLineItem has no organizationId (written via its
+      // CreditNote, the InvoiceLineItem precedent) — excluded.
+      'BillingGstProfile',
+      'InvoiceSequence',
+      'CreditNote',
+      'InvoiceIrn',
     ].sort());
   });
 

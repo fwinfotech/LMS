@@ -229,6 +229,7 @@ export class WebhooksService {
           subscription: sub,
           periodStart,
           periodEnd,
+          correlationId: cid,
         });
         break;
       }

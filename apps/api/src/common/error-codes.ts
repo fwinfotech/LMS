@@ -164,6 +164,9 @@ export const ERROR_CODES = [
   'BREACH_INCIDENT_NOT_FOUND', // 404 — unknown breach-incident id OR another org's (indistinguishable — tenant isolation)
   'BREACH_NOT_ASSESSED', // 409 — notify attempted before the cohort was assessed (NO-NOTIFY-BEFORE-ASSESS); nothing dispatched
   'BREACH_INVALID_STATE', // 409 — a lifecycle transition refused as an invalid state change (Article XII)
+  // Feature 024 — GST-compliant invoicing.
+  'CREDIT_NOTE_NO_LINES', // 422 — a credit note was issued with no lines (at least one is required)
+  'EINVOICE_DISABLED', // 422 — e-invoice IRN generation requested while EINVOICE_ENABLED=false
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

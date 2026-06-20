@@ -477,6 +477,16 @@ export const BILLING_ACTIONS = [
   'addon.disabled',
   'payment.event_applied',
   'payment.event_rejected',
+  // Feature 024 — GST-compliant invoicing (additive). invoice.issued = the single write-seam
+  // issuance (gap-free number + CGST/SGST/IGST split, system-driven); creditnote.issued = a
+  // credit note against an immutable invoice; invoice.einvoice_generated = an IRN generation;
+  // billing.gst_profile_set = a per-org GST profile change. PII-free facts only (numbers, state
+  // codes, minor totals — never a card number). KNOWN_ACTIONS spreads BILLING_ACTIONS so these
+  // auto-register in the recorder (no recorder edit).
+  'invoice.issued',
+  'creditnote.issued',
+  'invoice.einvoice_generated',
+  'billing.gst_profile_set',
 ] as const;
 
 export type BillingAction = (typeof BILLING_ACTIONS)[number];

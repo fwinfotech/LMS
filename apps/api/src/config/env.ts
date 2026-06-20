@@ -271,6 +271,18 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- E-invoicing / IRN (feature 024) ----------------------------------------
+  /**
+   * The e-invoicing/IRN provider. Only the deterministic NETWORK-FREE 'mock' tonight
+   * (MockEInvoiceAdapter — no live IRP call, no vendor SDK). Live-mode is a later operational
+   * swap with NO interface change.
+   */
+  EINVOICE_PROVIDER: z.enum(['mock']).default('mock'),
+  /** Whether e-invoice IRN generation is permitted (the POST surface 422s when false). */
+  EINVOICE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   // --- Notifications & reminders (feature 016, research env table) -------------
   /** Master NO-LIVE-SEND switch. false everywhere tonight: render + record, never transmit. */
   NOTIFICATION_LIVE_SEND: z
@@ -424,6 +436,9 @@ export interface ApiEnv {
   readonly gstRatePercent: number;
   readonly billingCurrency: string;
   readonly billingTrialSweepEnabled: boolean;
+  // Feature 024 — e-invoicing / IRN.
+  readonly eInvoiceProvider: 'mock';
+  readonly eInvoiceEnabled: boolean;
   // Feature 016 — notifications & reminders.
   readonly notificationLiveSend: boolean;
   readonly joinNowThresholdMin: number;
@@ -547,6 +562,8 @@ export function loadApiEnv(): ApiEnv {
     gstRatePercent: env.GST_RATE_PERCENT,
     billingCurrency: env.BILLING_CURRENCY,
     billingTrialSweepEnabled: env.BILLING_TRIAL_SWEEP_ENABLED,
+    eInvoiceProvider: env.EINVOICE_PROVIDER,
+    eInvoiceEnabled: env.EINVOICE_ENABLED,
     notificationLiveSend: env.NOTIFICATION_LIVE_SEND,
     joinNowThresholdMin: env.JOIN_NOW_THRESHOLD_MIN,
     waitingCoalesceWindowSec: env.WAITING_COALESCE_WINDOW_SEC,

@@ -133,6 +133,7 @@ export class BillingTrialSweeper {
             subscription: full,
             periodStart,
             periodEnd,
+            correlationId: runCid,
           });
           await this.audit.record(
             BillingEvents.trialConverted({
@@ -201,6 +202,7 @@ export class BillingTrialSweeper {
           subscription: full,
           periodStart,
           periodEnd,
+          correlationId: runCid,
         });
         await this.audit.record(
           BillingEvents.periodRolledOver({
