@@ -57,6 +57,7 @@ import { TemplatesModule } from './templates/templates.module.js';
 import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
 import { CrisisModule } from './crisis/crisis.module.js';
 import { TranscriptionModule } from './transcription/transcription.module.js';
+import { ClinicalModule } from './clinical/clinical.module.js';
 
 @Module({
   imports: [
@@ -198,6 +199,15 @@ import { TranscriptionModule } from './transcription/transcription.module.js';
     // gate-binding site); ConsentModule imports no consumer, so no cycle. Live ASR/LLM are flagged
     // follow-ups behind the mock ports.
     TranscriptionModule,
+    // Feature 035 — tele-therapy clinical documentation. A 031/033 SIBLING (a NEW module)
+    // owning the practitioner-authored clinical-record control plane: server-scored SCREENING
+    // instruments (PHQ-9/GAD-7, the frozen shared catalog), append-only versioned SOAP /
+    // treatment-plan amendments, frozen-catalog ICD-10 coding, default-deny AUDITED body access
+    // (author OR consent:manage), encrypt-at-rest bodies (the 008 OBJECT_STORAGE_PORT, a DISTINCT
+    // clinical/<org>/<recordId>/v<seq> key namespace), and an idempotent legal-hold-aware
+    // retention sweep. Imports ONLY Auth/Rbac/Audit — acyclic; NO @Public participant plane
+    // (every surface is @OrgScoped). Reuses consent:read/consent:manage (NO new RBAC permission).
+    ClinicalModule,
     // Feature 026 — versioned legal agreements + Trust Center. A ConsentModule SIBLING
     // (no import — cycle-free) owning org-level versioned legal agreements (TOS/Privacy/DPA),
     // the append-only version-pinned org acceptance trail (the procurement gate), and the

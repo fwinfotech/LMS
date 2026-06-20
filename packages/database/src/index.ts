@@ -444,6 +444,18 @@ export type {
   ProcessedBookingWebhookEvent,
 } from './generated/prisma/client.js';
 
+// Feature 035 — tele-therapy clinical documentation.
+export {
+  ClinicalRecordType,
+  ClinicalRecordStatus,
+  ClinicalAccessEventType,
+} from './generated/prisma/client.js';
+export type {
+  ClinicalRecord,
+  ClinicalNoteVersion,
+  ClinicalAccessEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

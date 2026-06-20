@@ -428,6 +428,16 @@ describe('createTenantClient', () => {
       'Booking',
       'WaitlistEntry',
       'BookingPayment',
+      // Feature 035 — tele-therapy clinical documentation. The MUTABLE clinical record + the
+      // APPEND-ONLY versioned note ledger + the APPEND-ONLY access-event ledger are
+      // organizationId-scoped (the @OrgScoped admin plane — @RequirePermission('consent:read'|
+      // 'consent:manage'); body read default-deny at the service layer). There is NO @Public
+      // plane (clinical records are practitioner-authored); the retention sweeper uses the raw
+      // global client scoping by orgId explicitly (the 008/033 sweeper precedent). Registered for
+      // catalog completeness + the request-scoped admin reads/writes.
+      'ClinicalRecord',
+      'ClinicalNoteVersion',
+      'ClinicalAccessEvent',
     ].sort());
   });
 

@@ -338,6 +338,13 @@ model Organization {
   waitlistEntries              WaitlistEntry[]
   bookingPayments              BookingPayment[]
   bookingWebhookEvents         ProcessedBookingWebhookEvent[]
+  // Feature 035 back-relations (additive) — tele-therapy clinical documentation. The MUTABLE
+  // clinical record + the APPEND-ONLY versioned note ledger + the APPEND-ONLY access-event
+  // ledger, all organizationId-scoped (cascade-deleted with the org). Free-text bodies live
+  // encrypted-at-rest in the object store, NEVER in Postgres.
+  clinicalRecords              ClinicalRecord[]
+  clinicalNoteVersions         ClinicalNoteVersion[]
+  clinicalAccessEvents         ClinicalAccessEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -578,6 +585,7 @@ model Meeting {
   crisisEvents            CrisisEvent[] // feature 031 — per-meeting crisis-escalation evidence (additive)
   aiTranscriptionSessions AiTranscriptionSession[] // feature 033 — AI transcriptions for this meeting (additive)
   aiSummaries             AiSummary[] // feature 033 — AI summaries for this meeting (additive)
+  clinicalRecords         ClinicalRecord[] // feature 035 — clinical records linked to this session (additive; onDelete SetNull)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -2257,6 +2265,185 @@ model AiSummary {
   // One summary per (transcript, type) — generation is idempotent (FR-007).
   @@unique([transcriptionSessionId, summaryType])
   @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin summary library
+}
+
+// =============================================================================
+// Feature 035 — tele-therapy clinical documentation. A 031/033 SIBLING (a NEW
+// clinical module; no feature-001..034 model is altered — back-relations added to
+// Organization + Meeting above). The clinical free-text BODIES (S/O/A/P narrative,
+// treatment-plan text, screening raw answers) live encrypted-at-rest in the object
+// store (AES-256-GCM, the 008/033 OBJECT_STORAGE_PORT precedent, a DISTINCT
+// clinical/<org>/<recordId>/v<seq> key namespace), NEVER in Postgres; the DB holds the
+// MUTABLE record facts + the APPEND-ONLY version chain (storageKey + sha256 contentHash
+// + a PII-free structuredScore + validated icd10Codes) + the APPEND-ONLY access ledger.
+// The record is MUTABLE (currentVersionId pointer, status, retention/legal-hold); the
+// note-version + access-event ledgers are APPEND-ONLY (no_update/no_delete triggers,
+// migrations-extra — the consent_record / crisis_event / ai_transcription_event
+// precedent). All tenant-scoped. PII-free on every audit-exposed column — only ids /
+// subjectKey / recordType / contentHash / structuredScore / reason.
+// =============================================================================
+
+/// The kind of clinical document (FR — SCREENING is scored server-side; SOAP_NOTE +
+/// TREATMENT_PLAN are free-text narrative). FROZEN; additive.
+enum ClinicalRecordType {
+  SCREENING // a scored instrument administration (PHQ-9 / GAD-7) — structuredScore set
+  SOAP_NOTE // a per-session SOAP / progress note (free-text S/O/A/P body)
+  TREATMENT_PLAN // a treatment plan (free-text narrative body)
+}
+
+/// The clinical record's lifecycle (FR-004/FR-009). ACTIVE = a current version exists +
+/// readable; RETENTION_DELETED = every version blob was retention-deleted (the contentHash
+/// + the record + the ledgers survive, FR-009).
+enum ClinicalRecordStatus {
+  DRAFT // created, awaiting its first version (transient)
+  ACTIVE // a current version exists (the steady state)
+  RETENTION_DELETED // the version blobs were retention-deleted (evidence retained, FR-009)
+}
+
+/// The append-only clinical access-event type (FR-006). Records the body custody trail.
+enum ClinicalAccessEventType {
+  CREATED // a record + its v1 was created
+  AMENDED // a new version was appended (the chain advanced, INV-1)
+  ACCESSED // an authorized actor read the decrypted body (INV-2/INV-4)
+  ACCESS_DENIED // a body read was refused (default-deny / cross-org, INV-2/INV-3)
+  SCREENING_SCORED // a SCREENING instrument was scored server-side (FR-001)
+  DIAGNOSIS_CODED // validated ICD-10 codes were attached to the current version (FR-007)
+  RETENTION_DELETED // a version blob was retention-deleted on schedule (FR-009)
+  LEGAL_HOLD_SUPPRESSED // a due deletion was suppressed by a legal hold (FR-009)
+}
+
+/// ClinicalRecord (feature 035) — the MUTABLE control-plane record of one clinical
+/// document (a SCREENING / SOAP_NOTE / TREATMENT_PLAN) about a data-subject (subjectKey),
+/// authored by a clinician (authorAccountId). The free-text body lives encrypted in the
+/// object store behind the version chain; this row holds the facts + the currentVersionId
+/// pointer (the amend bumps it; the original version is RETAINED, INV-1) + the
+/// retention/legal-hold custody. Tenant-scoped (INV-3).
+model ClinicalRecord {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (INV-3)
+
+  /// The data-subject ('acct:<id>' | 'guest:<id>', the consent-subject precedent). The PATIENT
+  /// is the data subject; NEVER a patient name on this row (the name is not stored here).
+  subjectKey String
+
+  recordType ClinicalRecordType // SCREENING | SOAP_NOTE | TREATMENT_PLAN (FROZEN)
+
+  /// The authoring clinician (the default-deny body-access basis, INV-2). The author always
+  /// reads the body; another actor needs consent:manage.
+  authorAccountId String
+
+  /// The session this record concerns (optional). onDelete SetNull — a deleted meeting must
+  /// not cascade-delete the clinical evidence (the record outlives the session).
+  meetingId    String?
+  occurrenceId String? // the occurrence the record concerns (null for a single meeting)
+
+  /// The current (latest) version pointer (INV-1). Null only transiently in DRAFT before v1.
+  currentVersionId String? @unique
+
+  status ClinicalRecordStatus @default(DRAFT) // lifecycle (FR-004/FR-009)
+
+  // Retention & legal hold (the 008/033 retention-sweeper precedent).
+  retentionDueAt DateTime? // delete-after time; the sweeper buckets by this (Article X)
+  legalHold      Boolean   @default(false) // when true, retention deletion is suppressed (FR-009)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the create correlation id (Article XIII); flows to the audit event
+
+  organization   Organization          @relation(fields: [organizationId], references: [id])
+  meeting        Meeting?              @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  versions       ClinicalNoteVersion[] @relation("ClinicalRecordVersions")
+  currentVersion ClinicalNoteVersion?  @relation("ClinicalRecordCurrentVersion", fields: [currentVersionId], references: [id])
+  accessEvents   ClinicalAccessEvent[]
+
+  @@index([organizationId, subjectKey, createdAt(sort: Desc)]) // the per-subject record index
+  @@index([organizationId, authorAccountId, createdAt(sort: Desc)]) // the author's records
+  @@index([organizationId, meetingId]) // a session's records
+  @@index([status, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
+  @@map("clinical_record")
+}
+
+/// ClinicalNoteVersion (feature 035) — the APPEND-ONLY versioned body of a clinical record
+/// (INV-1). An amendment is a NEW row (versionSequence + 1, supersedesVersionId +
+/// amendmentReason); the original row + its encrypted blob + contentHash are RETAINED
+/// immutably (DB no_update/no_delete triggers, migrations-extra — the consent_record /
+/// crisis_event / ai_transcription_event precedent). The free-text body lives encrypted in
+/// the object store under clinical/<org>/<recordId>/v<seq> (INV-5); this row holds the
+/// storageKey + the sha256 contentHash over the PLAINTEXT (SURVIVES blob deletion, FR-009)
+/// + a PII-free structuredScore (SCREENING) + validated icd10Codes. Tenant-scoped.
+model ClinicalNoteVersion {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (INV-3)
+  recordId       String // the record this version belongs to
+
+  versionSequence Int // 1-based; the @@unique([recordId, versionSequence]) is the chain primitive
+
+  /// The version this one supersedes (the amendment chain); null for v1 (INV-1).
+  supersedesVersionId String?
+
+  /// The PII-free amendment reason code/label (INV-1); null for v1. NEVER clinical free-text.
+  amendmentReason String?
+
+  // Storage reference. The encrypted free-text body lives in the object store; the DB holds
+  // the DISTINCT-namespace key. CLEARED on retention deletion (FR-009); the contentHash stays.
+  storageKey  String? // clinical/<org>/<recordId>/v<seq>; null after retention deletion
+  contentHash String // sha256 hex of the PLAINTEXT body; SURVIVES blob deletion (FR-009/INV-5)
+
+  /// The PII-free server-scored instrument result (SCREENING only): totalScore + severityBand
+  /// + per-item scores (FR-001). NEVER the raw answers (those live in the encrypted body).
+  structuredScore Json?
+
+  /// The validated ICD-10 codes attached to this version (FR-007); validated against the frozen
+  /// catalog at write time. A string[] of codes (PII-free — a diagnosis name is not a patient id).
+  icd10Codes Json?
+
+  /// The clinician who authored this version (FR-005).
+  authorAccountId String
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+  record          ClinicalRecord  @relation("ClinicalRecordVersions", fields: [recordId], references: [id], onDelete: Cascade)
+  currentOfRecord ClinicalRecord? @relation("ClinicalRecordCurrentVersion")
+
+  // One version per (record, sequence) — the append-only chain primitive + the seq race guard.
+  @@unique([recordId, versionSequence])
+  @@index([organizationId, recordId, versionSequence]) // a record's chain (the admin read)
+  @@map("clinical_note_version") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// ClinicalAccessEvent (feature 035) — the APPEND-ONLY clinical custody / access / retention
+/// evidence (INV-4). Records FACTS, NEVER clinical free-text / answers / names. Carries the
+/// contentHash on a CREATED/AMENDED/ACCESSED event for integrity. DB-hardened append-only
+/// (no_update/no_delete, migrations-extra — the consent_record / crisis_event precedent). It
+/// SURVIVES blob deletion (the retention sweeper preserves it, FR-009). Tenant-scoped.
+model ClinicalAccessEvent {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (INV-3)
+  recordId       String // the record this event concerns
+  versionId      String? // the version this event concerns (null for record-level events)
+
+  eventType ClinicalAccessEventType // the trust-relevant action (FR-006)
+
+  // Actor (FR-005) — the resolved identity that acted, or SYSTEM (the retention sweep).
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+
+  // Custody/explainability detail (FR-006) — PII-free, NEVER clinical body/answers.
+  reason      String? // denial/suppression/failure reason code, or a capability label
+  contentHash String? // the integrity proof on CREATED/AMENDED/ACCESSED (FR-009)
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization Organization   @relation(fields: [organizationId], references: [id])
+  record       ClinicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, recordId, createdAt]) // a record's custody history (the admin read)
+  @@index([organizationId, createdAt]) // the org-wide clinical access trail
+  @@map("clinical_access_event") // MUST match the append-only trigger's unquoted identifier
 }
 
 // =============================================================================
@@ -5160,24 +5347,24 @@ enum BookingPaymentStatus {
 
 /// BookablePage — a practitioner's public scheduling page (FR-001/FR-003).
 model BookablePage {
-  id                     String             @id @default(uuid())
-  organizationId         String // tenant boundary (Article VII)
-  practitionerAccountId  String // the HOST who owns this page (own-scope gate)
-  slug                   String // public path segment; org resolved FROM this, never client-supplied
-  title                  String
-  description            String?
-  status                 BookablePageStatus @default(DRAFT)
-  durationMinutes        Int
-  priceMinor             Int                @default(0)
-  currency               String             @default("INR")
-  requirePaymentAtBooking Boolean           @default(false)
-  noShowFeeMinor         Int                @default(0)
-  lateCancelFeeMinor     Int                @default(0)
-  lateCancelWindowMinutes Int               @default(60)
-  publishedAt            DateTime?
-  createdByAccountId     String
-  createdAt              DateTime           @default(now())
-  updatedAt              DateTime           @updatedAt
+  id                      String             @id @default(uuid())
+  organizationId          String // tenant boundary (Article VII)
+  practitionerAccountId   String // the HOST who owns this page (own-scope gate)
+  slug                    String // public path segment; org resolved FROM this, never client-supplied
+  title                   String
+  description             String?
+  status                  BookablePageStatus @default(DRAFT)
+  durationMinutes         Int
+  priceMinor              Int                @default(0)
+  currency                String             @default("INR")
+  requirePaymentAtBooking Boolean            @default(false)
+  noShowFeeMinor          Int                @default(0)
+  lateCancelFeeMinor      Int                @default(0)
+  lateCancelWindowMinutes Int                @default(60)
+  publishedAt             DateTime?
+  createdByAccountId      String
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
 
   organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   slots        AvailabilitySlot[]
@@ -5215,22 +5402,22 @@ model AvailabilitySlot {
 /// no-double-book primitive (a P2002 on slotId ⇒ 409 SLOT_TAKEN under concurrency).
 /// @@unique([page, idempotencyKey]) makes reserve() idempotent on retry.
 model Booking {
-  id             String        @id @default(uuid())
-  organizationId String // tenant boundary
-  bookablePageId String
-  slotId         String        @unique // the no-double-book primitive (FR-001)
-  clientName     String // display name only — no account, the guest precedent (Article III)
+  id               String        @id @default(uuid())
+  organizationId   String // tenant boundary
+  bookablePageId   String
+  slotId           String        @unique // the no-double-book primitive (FR-001)
+  clientName       String // display name only — no account, the guest precedent (Article III)
   clientContactRef String? // optional opaque contact token; NEVER raw PII beyond a label
-  status         BookingStatus @default(PENDING_PAYMENT)
-  meetingId      String? // set on CONFIRMED — the minted 002 Meeting
-  priceMinor     Int           @default(0)
-  currency       String        @default("INR")
-  idempotencyKey String // client-supplied reserve idempotency key
-  confirmedAt    DateTime?
-  cancelledAt    DateTime?
-  noShowAt       DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  status           BookingStatus @default(PENDING_PAYMENT)
+  meetingId        String? // set on CONFIRMED — the minted 002 Meeting
+  priceMinor       Int           @default(0)
+  currency         String        @default("INR")
+  idempotencyKey   String // client-supplied reserve idempotency key
+  confirmedAt      DateTime?
+  cancelledAt      DateTime?
+  noShowAt         DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   page         BookablePage     @relation(fields: [bookablePageId], references: [id], onDelete: Cascade)
@@ -5246,17 +5433,17 @@ model Booking {
 /// WaitlistEntry — FIFO overflow capture per slot. @@unique([slotId, position]) enforces
 /// the FIFO ordering primitive; a cancellation promotes the head (lowest active position).
 model WaitlistEntry {
-  id             String              @id @default(uuid())
-  organizationId String // tenant boundary
-  slotId         String
-  position       Int // FIFO ordinal (1-based)
-  clientName     String // display name only (Article III)
+  id               String              @id @default(uuid())
+  organizationId   String // tenant boundary
+  slotId           String
+  position         Int // FIFO ordinal (1-based)
+  clientName       String // display name only (Article III)
   clientContactRef String?
-  status         WaitlistEntryStatus @default(ACTIVE)
-  promotedAt     DateTime?
-  cancelledAt    DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  status           WaitlistEntryStatus @default(ACTIVE)
+  promotedAt       DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   slot         AvailabilitySlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
@@ -5270,19 +5457,19 @@ model WaitlistEntry {
 /// SaaS Invoice path. processorPaymentRef @unique is the webhook idempotency primitive.
 /// paymentMethodToken is a TOKEN ONLY — NEVER card data (Article III/XIV).
 model BookingPayment {
-  id                 String               @id @default(uuid())
-  organizationId     String // tenant boundary
-  bookingId          String
-  kind               BookingPaymentKind   @default(BOOKING_FEE)
-  processorOrderRef  String // the order the client pays against (booking maps by THIS, never subscriptionRef)
-  processorPaymentRef String?             @unique // set on PAID — the exactly-once webhook idempotency primitive (FR-002)
-  amountMinor        Int
-  currency           String               @default("INR")
-  status             BookingPaymentStatus @default(CREATED)
-  paymentMethodToken String? // TOKEN ONLY — never card data
-  paidAt             DateTime?
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  id                  String               @id @default(uuid())
+  organizationId      String // tenant boundary
+  bookingId           String
+  kind                BookingPaymentKind   @default(BOOKING_FEE)
+  processorOrderRef   String // the order the client pays against (booking maps by THIS, never subscriptionRef)
+  processorPaymentRef String?              @unique // set on PAID — the exactly-once webhook idempotency primitive (FR-002)
+  amountMinor         Int
+  currency            String               @default("INR")
+  status              BookingPaymentStatus @default(CREATED)
+  paymentMethodToken  String? // TOKEN ONLY — never card data
+  paidAt              DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   booking      Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
@@ -5298,15 +5485,15 @@ model BookingPayment {
 /// (migrations-extra/append_only.sql) enforces immutability. organizationId is set (resolved
 /// from the mapped BookingPayment), unlike the nullable SaaS ledger.
 model ProcessedBookingWebhookEvent {
-  id             String   @id @default(uuid())
-  processor      String
-  eventId        String
-  eventType      String
-  organizationId String
-  bookingId      String?
+  id               String   @id @default(uuid())
+  processor        String
+  eventId          String
+  eventType        String
+  organizationId   String
+  bookingId        String?
   bookingPaymentId String?
-  appliedAt      DateTime @default(now())
-  correlationId  String
+  appliedAt        DateTime @default(now())
+  correlationId    String
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 

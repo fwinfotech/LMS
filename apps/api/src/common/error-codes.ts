@@ -221,6 +221,13 @@ export const ERROR_CODES = [
   'BOOKING_NOT_FOUND', // 404 — a booking/slot/page addressed by id is not visible under tenant + own-scope (default-deny)
   'BOOKING_WEBHOOK_VALIDATION_FAILED', // 400 — bad collection-webhook signature OR malformed payload; rejected before any collection logic (FR-002)
   'BOOKING_INVALID_STATE', // 409 — a no-show/late-cancel/promote against a booking not in a chargeable/cancellable state
+  // Feature 035 — tele-therapy clinical documentation.
+  'CLINICAL_RECORD_NOT_FOUND', // 404 — a clinical record/version addressed by id is not visible under the tenant (default-deny / cross-org; INV-3)
+  'CLINICAL_BODY_DENIED', // 403 — a body read refused: a non-author without consent:manage (default-deny; INV-2); records clinical.access_denied
+  'CLINICAL_INSTRUMENT_INVALID', // 422 — a SCREENING instrument id/answers failed the frozen-catalog scorer (unknown instrument / missing-or-unknown item / out-of-range; FR-001/FR-002)
+  'CLINICAL_ICD10_INVALID', // 422 — an ICD-10 code outside the frozen tele-therapy catalog was supplied (FR-007/SC)
+  'CLINICAL_BODY_UNAVAILABLE', // 410 — the encrypted body blob was retention-deleted / is unreadable (the contentHash + evidence survive; FR-009)
+  'CLINICAL_INVALID_STATE', // 409 — an amend/code against a record not in an amendable state (e.g. RETENTION_DELETED)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
