@@ -12,11 +12,12 @@ import {
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
 import { PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
+import { PgSearchAdapter, SearchService } from '@novaflow/search';
 import { envelope, NotFoundError, systemClock } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
-import { assertScope, authorize, requirePrincipal } from './guards';
+import { assertScope, authorize, policyPrincipal, requirePrincipal } from './guards';
 import { registerApiKeyRoutes } from './routes-api-keys';
 import { registerAuthRoutes } from './routes-auth';
 import { registerMemberRoutes } from './routes-members';
@@ -44,6 +45,10 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   const crdt = new CrdtService({ store, snapshotEvery: 50 });
   const temporal = new TemporalService(store);
   const policy = new PolicyService();
+  // 044: search runs through the SearchPort abstraction. The composition root is the ONLY place that
+  // names the concrete Postgres adapter; the handler below depends only on SearchService (Principle X,
+  // FR-004 — enforced by the port-isolation invariant).
+  const search = new SearchService(new PgSearchAdapter(pool));
 
   // 041: auth/members/api-keys infrastructure.
   const sessions = new PgSessionStore(pool);
@@ -221,6 +226,48 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       }
       const ctx = makeContext(p.accountId, systemClock);
       return envelope(await executor.run(p.workspaceId, body.query, ctx));
+    },
+  );
+
+  // --- search & discovery (044, FR-005) ---
+  // GET /v1/search finds nodes by a title fragment in the caller's workspace and returns
+  // { id, type, title } summaries usable to open the inspector with no UUID. Boundary validation on
+  // term/limit/offset means bad input maps to VALIDATION_FAILED (422), never a 500 (FR-014/015).
+  app.get(
+    '/v1/search',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['term'],
+          additionalProperties: false,
+          properties: {
+            // Allow an empty term (empty-success short-circuit, FR-013). The hard max-length guard is
+            // enforced in the search domain so the typed SEARCH_TERM_TOO_LONG cause is preserved; a
+            // generous schema bound here keeps an extreme payload from reaching the handler at all.
+            term: { type: 'string', maxLength: 4096 },
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+            offset: { type: 'integer', minimum: 0 },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'node:read');
+      const { term, limit, offset } = req.query as { term: string; limit?: number; offset?: number };
+      const principal = policyPrincipal(p);
+      // Read-predicate enforced at the service boundary (FR-008): the caller must be able to read each
+      // hit, and security-critical node types (ApiKey/Invitation) are never returnable through search
+      // so it cannot become an enumeration side channel (mirrors the generic-route guard, CRITICAL-2).
+      const result = await search.search(
+        { workspaceId: p.workspaceId, term, limit: limit ?? 20, offset: offset ?? 0 },
+        (hit) =>
+          !isSecurityNodeType(hit.type) &&
+          policy.canReadNode(principal, { id: hit.id, workspaceId: p.workspaceId }),
+      );
+      return envelope(result);
     },
   );
 

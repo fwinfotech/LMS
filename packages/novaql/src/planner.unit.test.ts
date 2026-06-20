@@ -35,6 +35,19 @@ describe('plan', () => {
     expect(p.sql).not.toContain('DROP TABLE');
   });
 
+  // 044 regression (FR-016): the substring `contains`→ILIKE planner path (planner.ts:60-63) must keep
+  // working alongside the new indexed search service. A title `contains` filter still plans an ILIKE
+  // with a bound `%...%` parameter and never interpolates the term.
+  it('plans contains as a parameterized ILIKE %term% (unbroken by search)', () => {
+    const p = plan(parse('tasks(filter: {title: {contains: "road"}})'), 'WS', ctx);
+    expect(p.kind).toBe('nodes');
+    expect(p.sql).toContain('ILIKE');
+    expect(p.sql).toContain("properties->>$3 ILIKE $4");
+    expect(p.params).toContain('%road%');
+    // the term is bound, never spliced into the SQL text.
+    expect(p.sql).not.toContain('road');
+  });
+
   it('plans a grouped count aggregate', () => {
     const p = plan(parse('tasks() aggregate: count by status'), 'WS', ctx);
     expect(p.kind).toBe('aggregate');

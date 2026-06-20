@@ -16,6 +16,7 @@ import type {
   Member,
   Properties,
   QueryResult,
+  SearchResult,
   Session,
   StoredOp,
 } from './types';
@@ -148,6 +149,20 @@ export class NovaFlowClient {
 
   query(novaql: string): Promise<QueryResult> {
     return this.request('POST', '/v1/query', { body: { query: novaql } });
+  }
+
+  // --- 044 search & discovery -------------------------------------------------------------
+
+  /**
+   * Find nodes by a title fragment in the caller's active workspace (GET /v1/search). The shared
+   * search logic — path, query encoding, `.data` unwrapping, and `{ error: { code } }` → typed error
+   * mapping — lives HERE, not in React (Principle X), so web + mobile reuse it. An empty term yields
+   * an empty-success result; an oversized term surfaces a typed VALIDATION_FAILED error.
+   */
+  search(term: string, opts?: { limit?: number; offset?: number }): Promise<SearchResult> {
+    return this.request('GET', '/v1/search', {
+      query: { term, limit: opts?.limit, offset: opts?.offset },
+    });
   }
 
   // --- CRDT documents ----------------------------------------------------------------------

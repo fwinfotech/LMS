@@ -37,6 +37,8 @@ export type {
   Member,
   Properties,
   QueryResult,
+  SearchHit,
+  SearchResult,
   Session,
   StoredOp,
 } from './types';

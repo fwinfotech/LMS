@@ -173,9 +173,37 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
 );
 `;
 
+const NODE_TITLE_SEARCH = `
+-- Search & discovery (044): a maintained full-text index over node titles for the Postgres SearchPort
+-- adapter. Titles live in properties->>'title' (no dedicated column), so the tsvector is a GENERATED
+-- column derived from it: Postgres recomputes it automatically on every INSERT/UPDATE, so the index
+-- stays consistent across node create / update / soft-delete with no trigger to maintain (FR-024).
+--
+-- The 'simple' text-search config does no stemming or stop-word removal, so a title fragment matches
+-- as a word/prefix rather than being mangled by an English stemmer. lower(...) makes matching
+-- case-insensitive (FR-011); the value is coalesced so titleless nodes get an empty (never NULL)
+-- vector and are simply excluded from matches rather than breaking the expression (Edge Cases).
+-- The expression is IMMUTABLE (to_tsvector with a constant regconfig + lower + coalesce), which a
+-- GENERATED column requires.
+ALTER TABLE nodes
+  ADD COLUMN IF NOT EXISTS title_tsv tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple', lower(coalesce(properties->>'title', '')))) STORED;
+
+-- GIN over the generated vector backs the @@ match. Partial on deleted IS NULL so soft-deleted nodes
+-- are never indexed and the live-node search stays small (FR-007), complementing nodes_live_idx.
+CREATE INDEX IF NOT EXISTS nodes_title_tsv_gin
+  ON nodes USING gin (title_tsv) WHERE deleted IS NULL;
+
+-- A trigram-friendly lowered-title expression index for the substring/prefix ILIKE fallback the
+-- adapter uses alongside the tsvector match. (btree on the lowered title supports prefix ILIKE.)
+CREATE INDEX IF NOT EXISTS nodes_title_lower_idx
+  ON nodes (lower(properties->>'title')) WHERE deleted IS NULL;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
   { name: '0003_idempotency', sql: IDEMPOTENCY },
   { name: '0004_auth', sql: AUTH },
+  { name: '0005_node_title_search', sql: NODE_TITLE_SEARCH },
 ];

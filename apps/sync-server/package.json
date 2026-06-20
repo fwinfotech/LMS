@@ -21,6 +21,7 @@
     "@novaflow/graph-core": "workspace:*",
     "@novaflow/novaql": "workspace:*",
     "@novaflow/permissions": "workspace:*",
+    "@novaflow/search": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*",
     "@novaflow/temporal": "workspace:*",
     "fastify": "^5.2.0",
