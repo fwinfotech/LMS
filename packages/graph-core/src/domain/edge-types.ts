@@ -12,6 +12,11 @@ export const SYSTEM_EDGE_TYPES = [
   // 056: fine-grained authorization grant edge (permissions ARE edges). Subject (from) → target (to),
   // level in properties. A system type so it validates and is protected from arbitrary client mutation.
   'granted_access',
+  // 058: attachment link edge. attachment (from) → target entity (to). A durable system edge so it
+  // validates and is traversable from the entity, but it is deliberately NOT in DEPENDENCY_EDGE_TYPES,
+  // so an attachment never enters dependency/impact/cycle traversal (an attached file is not a
+  // scheduling dependency). One attached_to per attachment (INV-ONE-EDGE-PER-ATTACHMENT).
+  'attached_to',
 ] as const;
 
 /**

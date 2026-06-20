@@ -48,6 +48,16 @@ describe('roles', () => {
     expect(isRole('root')).toBe(false);
   });
 
+  it('058: attachment actions deny guest, allow member/admin/owner (FR-014)', () => {
+    for (const action of ['attachment:create', 'attachment:read', 'attachment:remove'] as const) {
+      expect(can('guest', action)).toBe(false);
+      expect(can('member', action)).toBe(true);
+      expect(can('org_admin', action)).toBe(true);
+      expect(can('org_owner', action)).toBe(true);
+      expect(can('super_admin', action)).toBe(true);
+    }
+  });
+
   it('highestAssignableRole caps grants at the actor own role (no upward grant, FR-021)', () => {
     expect(highestAssignableRole('org_admin')).toBe('org_admin');
     expect(highestAssignableRole('org_owner')).toBe('org_owner');

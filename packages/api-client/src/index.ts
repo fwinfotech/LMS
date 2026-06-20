@@ -1,5 +1,6 @@
 // 048: re-export the shared analytics contract so a client imports the request/response shapes from
 // one place (the api-client surface) alongside getAnalyticsSummary — no per-client redefinition.
+export { putBytes, type PutBytesOptions, type UploadProgress } from './attachments';
 export {
   authHeaders,
   type AuthProvider,
@@ -30,6 +31,8 @@ export type {
   ActivityPage,
   ApiErrorCode,
   ApiKey,
+  Attachment,
+  AttachmentStatus,
   AuditEntry,
   AuditFilters,
   AuditPage,
@@ -41,6 +44,7 @@ export type {
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
+  DownloadUrl,
   EffectiveLevel,
   EffectivePermission,
   EffectivePermissionExplanation,
@@ -55,6 +59,7 @@ export type {
   Member,
   PermissionLevel,
   PresenceViewer,
+  PresignResult,
   Properties,
   QueryResult,
   ResolveChoice,
@@ -68,6 +73,7 @@ export type {
   SprintForecast,
   SprintSummary,
   StoredOp,
+  UploadFileMeta,
   VerifyResult,
   WhatIfInput,
   WhatIfResult,

@@ -30,10 +30,13 @@ import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
 import { SchedulingService } from '@novaflow/scheduling';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
 import { envelope, ForbiddenError, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
+import { loadStorageConfig, MemoryStorageAdapter, S3StorageAdapter, type StoragePort } from '@novaflow/storage';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
 import { registerActivityRoutes } from './activity-routes';
+import { startReaper } from './attachment-reaper';
+import { AttachmentsService } from './attachments-service';
 import { AuditServiceAdapter } from './audit-port';
 import { registerAuditRoutes } from './audit-routes';
 import { auditSummary } from './audit-summary';
@@ -42,6 +45,7 @@ import { assertScope, authorize, policyPrincipal, requirePrincipal } from './gua
 import { TokenBucketRateLimiter } from './presence-rate-limit';
 import { registerPresenceRoutes } from './presence-routes';
 import { registerApiKeyRoutes } from './routes-api-keys';
+import { registerAttachmentRoutes } from './routes-attachments';
 import { registerAuthRoutes } from './routes-auth';
 import { registerMemberRoutes } from './routes-members';
 import { isSecurityNodeType } from './security-nodes';
@@ -51,9 +55,17 @@ const b64decode = (s: string): Update => new Uint8Array(Buffer.from(s, 'base64')
 
 const freeform = { type: 'object', additionalProperties: true } as const;
 
+export interface RegisterRoutesOptions {
+  /** 058: the storage port for attachments. Tests inject a MemoryStorageAdapter; prod uses S3. */
+  storage?: StoragePort;
+  /** 058: when true, start the pending-attachment reaper interval (off in tests). */
+  enableReaper?: boolean;
+}
+
 /** Mounts the graph / NovaQL / CRDT routes onto the app (PRD §6.1–6.2, §7). */
-export function registerRoutes(app: FastifyInstance, pool: Pool): void {
+export function registerRoutes(app: FastifyInstance, pool: Pool, options: RegisterRoutesOptions = {}): void {
   // 041: register ApiKey + Invitation node types so the graph accepts them (Art. I — modeled as nodes).
+  // 058: the `attachment` node type ships in SYSTEM_NODE_TYPES, so the registry already accepts it.
   const nodeTypes = new NodeTypeRegistry(SYSTEM_NODE_TYPES);
   nodeTypes.register({ name: 'ApiKey', properties: { name: { type: 'string', required: true } } });
   nodeTypes.register({ name: 'Invitation', properties: { email: { type: 'string', required: true } } });
@@ -94,6 +106,36 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   registerAuthRoutes(app, { pool, sessions, audit, attempts });
   registerApiKeyRoutes(app, { graph, policy, audit });
   registerMemberRoutes(app, { pool, graph, memberships, policy, audit });
+
+  // 058 files & attachments. The StoragePort (S3 in prod, MemoryStorageAdapter in tests) is injected
+  // by the composition root; the handlers depend only on the AttachmentsService (Art. X — the AWS SDK
+  // is never imported here). File bytes never traverse these routes (FR-002).
+  const storageConfig = loadStorageConfig();
+  const storage: StoragePort =
+    options.storage ??
+    (process.env.NODE_ENV === 'test' || !storageConfig.accessKeyId
+      ? new MemoryStorageAdapter()
+      : new S3StorageAdapter(storageConfig));
+  const attachments = new AttachmentsService({
+    pool,
+    graph,
+    storage,
+    audit: auditPort,
+    policy,
+    config: storageConfig,
+    clock: systemClock,
+  });
+  registerAttachmentRoutes(app, { attachments });
+
+  // 058: the durable reaper sweeps abandoned pending uploads (FR-017). Guarded — off in tests so the
+  // suite stays deterministic; the interval is unref'd and cleared on server close.
+  if (options.enableReaper) {
+    const stopReaper = startReaper(
+      { pool, storage, uploadTtlSec: storageConfig.uploadTtlSec, clock: systemClock },
+      Math.max(60_000, (storageConfig.uploadTtlSec * 1000) / 2),
+    );
+    app.addHook('onClose', async () => stopReaper());
+  }
 
   // 052: durable conflict inbox. The ConflictService is backed by the Postgres ConflictStore (cards
   // survive a restart, FR-001) and writes the single `conflict.resolved` entry through the existing

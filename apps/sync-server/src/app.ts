@@ -2,6 +2,7 @@ import { PgSessionStore } from '@novaflow/auth';
 import type { Pool } from '@novaflow/database';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { envelope } from '@novaflow/shared-kernel';
+import type { StoragePort } from '@novaflow/storage';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import { loadConfig, type ServerConfig } from './config';
@@ -33,6 +34,13 @@ export interface AppDeps {
   rateLimit?: RateLimitDeps;
   /** When false, the rate limiter is not registered (default true). */
   enableRateLimit?: boolean;
+  /**
+   * 058: inject the object-storage port (tests pass a MemoryStorageAdapter to drive presign→finalize
+   * without an external store). Defaults inside `registerRoutes` to S3 in prod / memory otherwise.
+   */
+  storage?: StoragePort;
+  /** 058: when true (default outside tests) start the pending-attachment reaper interval. */
+  enableReaper?: boolean;
   /**
    * Test seam: register extra routes synchronously here (same load position as the real routes, i.e.
    * after the limiter is registered) so they are subject to the same limiter/observability hooks.
@@ -123,7 +131,11 @@ export function buildAppFull(deps: AppDeps = {}): BuiltApp {
   // a sibling `app.get` does NOT pick up the deferred hook — the route must load after the plugin).
   void app.register(async (instance) => {
     if (deps.pool) {
-      registerRoutes(instance, deps.pool);
+      registerRoutes(instance, deps.pool, {
+        ...(deps.storage ? { storage: deps.storage } : {}),
+        // The reaper runs outside tests by default; tests leave it off for determinism.
+        enableReaper: deps.enableReaper ?? process.env.NODE_ENV !== 'test',
+      });
     }
     deps.extend?.(instance);
     instance.get('/v1/health', async () => envelope({ status: 'ok' }));

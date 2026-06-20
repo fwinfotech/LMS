@@ -27,7 +27,10 @@ export type Action =
   | 'analytics:read'
   | 'conflict:read'
   | 'conflict:resolve'
-  | 'audit:read';
+  | 'audit:read'
+  | 'attachment:create'
+  | 'attachment:read'
+  | 'attachment:remove';
 
 /** Minimum role required for each action. */
 export const MIN_ROLE: Record<Action, Role> = {
@@ -56,6 +59,14 @@ export const MIN_ROLE: Record<Action, Role> = {
   // accountability trail of others; the member-facing activity feed is a separate, node:read surface
   // (FR-012). Owners/super-admins inherit it (the trust/status page is an admin attestation).
   'audit:read': 'org_admin',
+  // 058 files & attachments. Presign/finalize (create) and download/list (read) are collaboration
+  // actions gated at `member` so a `guest` (read-only/share-scoped) cannot upload and the role coarse
+  // gate denies them; the target-scoped checks (assertCanModifyTarget / assertCanReadTarget) and
+  // ownership-gated removal layer on top (Art. III, FR-014). Removal is gated at member here but
+  // additionally ownership-gated at the call site (uploader OR admin/owner) via canModifyNode.
+  'attachment:create': 'member',
+  'attachment:read': 'member',
+  'attachment:remove': 'member',
 };
 
 export function can(role: Role, action: Action): boolean {
