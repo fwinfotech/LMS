@@ -157,6 +157,7 @@ export {
   canonicalAuditContent,
   computeAuditHash,
   IDENTITY_ACCESS_ACTIONS,
+  PRIVILEGE_ACTIONS,
   stableStringify,
   type AuditActorKind,
   type AuditCanonicalContent,
@@ -165,4 +166,5 @@ export {
   type AuditPort,
   type AuditSystemAction,
   type IdentityAccessAction,
+  type PrivilegeAction,
 } from './audit.js';

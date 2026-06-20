@@ -10,6 +10,7 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PrivilegeStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -105,6 +106,8 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   readonly handRaises: { meetingId: string; payload: HandRaisePayload }[] = [];
   readonly handLowers: { meetingId: string; payload: HandRaisePayload }[] = [];
   readonly abuseReports: { meetingId: string; payload: AbuseReportedPayload }[] = [];
+  // Feature 030 — privilege/seal indicator captures (every privilegeState broadcast).
+  readonly privilegeStates: { meetingId: string; delta: PrivilegeStateDelta }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -197,6 +200,9 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }
   abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
     this.abuseReports.push({ meetingId, payload });
+  }
+  privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
+    this.privilegeStates.push({ meetingId, delta });
   }
 }
 

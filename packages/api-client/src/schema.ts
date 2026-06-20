@@ -4004,6 +4004,108 @@ export interface paths {
         patch: operations["BreakoutTimerController_extendTimer"];
         trace?: never;
     };
+    "/session/{meetingId}/privilege/mark/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a privilege interval — host-only, default-deny re-checked server-side (FR-001/FR-002) */
+        post: operations["PrivilegeController_markStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/privilege/mark/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the open privilege interval — host-only (FR-002) */
+        post: operations["PrivilegeController_markStop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal the session (in-camera) — host-only, default-deny + audited (FR-005) */
+        post: operations["PrivilegeController_seal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/unseal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unseal the session — host-only; restores access (FR-005) */
+        post: operations["PrivilegeController_unseal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/privilege": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the room privilege/seal indicator — drives the indicator on join (US1) */
+        get: operations["PrivilegeController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recordings/{recordingId}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve the recording manifest — captured span MINUS privileged spans; sealed default-deny (US2/US3) */
+        get: operations["PrivilegeManifestController_getManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/legal-agreements": {
         parameters: {
             query?: never;
@@ -8156,6 +8258,84 @@ export interface components {
         };
         ClearTimerRequest: {
             sessionToken: string;
+        };
+        MarkPrivilegeStartDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+            /** @description an i18n KEY for the privilege label (never PII / free text) */
+            label?: string;
+            /** @description a short PII-free reason code (never content / names) */
+            reason?: string;
+        };
+        PrivilegeIntervalDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /**
+             * Format: uuid
+             * @description the ACTIVE recording at open time (or null)
+             */
+            recordingId: string | null;
+            /** @description i18n key — never free text */
+            label: string | null;
+            /** @description short PII-free reason code */
+            reason: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description null = OPEN (fail-closed)
+             */
+            endedAt: string | null;
+        };
+        MarkPrivilegeStopDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        SealSessionDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+            /** @description a short PII-free reason code (never content / names) */
+            reason?: string;
+        };
+        SealedSessionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            status: "SEALED" | "UNSEALED";
+            /** Format: date-time */
+            sealedAt: string;
+            /** Format: date-time */
+            unsealedAt: string | null;
+        };
+        PrivilegeStateDto: {
+            /** @description an interval is currently OPEN (never silent) */
+            privilegeOpen: boolean;
+            /** Format: uuid */
+            activeIntervalId: string | null;
+            /** @description the session is sealed (evidence disclosure gated) */
+            sealed: boolean;
+        };
+        ManifestSegmentDto: {
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+        };
+        RecordingManifestDto: {
+            /** Format: uuid */
+            recordingId: string;
+            /** Format: date-time */
+            capturedStartedAt: string;
+            /** Format: date-time */
+            capturedEndedAt: string;
+            /** @description the DISCOVERABLE segments — privileged spans are NEVER present (US2) */
+            segments: components["schemas"]["ManifestSegmentDto"][];
+            /** @description at least one privileged span overlapped the captured span */
+            hasPrivilegedExclusion: boolean;
         };
         LegalAgreementVersionInputDto: {
             /** @description Monotonic; must be 1 on create, strictly greater on publish */
@@ -15336,6 +15516,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    PrivilegeController_markStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkPrivilegeStartDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegeIntervalDto"];
+                };
+            };
+        };
+    };
+    PrivilegeController_markStop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkPrivilegeStopDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegeIntervalDto"];
+                };
+            };
+        };
+    };
+    PrivilegeController_seal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealSessionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedSessionDto"];
+                };
+            };
+        };
+    };
+    PrivilegeController_unseal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealSessionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedSessionDto"];
+                };
+            };
+        };
+    };
+    PrivilegeController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivilegeStateDto"];
+                };
+            };
+        };
+    };
+    PrivilegeManifestController_getManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recordingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingManifestDto"];
                 };
             };
         };

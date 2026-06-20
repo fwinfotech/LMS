@@ -9,6 +9,7 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PrivilegeStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -135,6 +136,13 @@ export interface SessionRealtimePort {
    * only ids + category, FR-006).
    */
   abuseReported(meetingId: string, payload: AbuseReportedPayload): void;
+  // --- Feature 030 — privilege/seal indicator push event ----------------------
+  /**
+   * The privilege/seal indicator changed (mark-open/mark-close/seal/unseal) → the
+   * WHOLE room. Broadcast so the indicator is NEVER silent (the recording-indicator
+   * precedent). PII-free: ids + booleans only, never the privilege label.
+   */
+  privilegeState(meetingId: string, delta: PrivilegeStateDelta): void;
 }
 
 export const SESSION_REALTIME_PORT = Symbol('SESSION_REALTIME_PORT');

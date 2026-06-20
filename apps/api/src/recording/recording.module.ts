@@ -15,6 +15,7 @@ import { RecordingResolveAdapter } from './recording-resolve.adapter.js';
 import { RecordingRetentionSweeper } from './recording-retention.sweeper.js';
 import { RecordingService } from './recording.service.js';
 import { RecordingStateReader } from './recording-state.reader.js';
+import { RecordingPrivilegeRegistry } from './recording-privilege.registry.js';
 import {
   CONSENT_GATE_PORT,
   AllowAfterNoticeConsentGateAdapter,
@@ -99,6 +100,12 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     RecordingRetentionSweeper,
     RecordingStateReader,
     RecordingResolveAdapter,
+    // Feature 030 — RecordingModule provides + exports the privilege registry with a
+    // SAFE-DEFAULT (no-exclusion) deriver; PrivilegeModule (which imports THIS) self-
+    // registers the real deriver at onModuleInit. RecordingModule NEVER imports
+    // PrivilegeModule (the 020 erasure-registry cycle break). The serve path consults the
+    // registry interface, never the PrivilegeModule type.
+    RecordingPrivilegeRegistry,
     { provide: RECORDING_RESOLVE_PORT, useClass: RecordingResolveAdapter },
     { provide: OBJECT_STORAGE_PORT, useClass: FilesystemObjectStorageAdapter },
     // Feature 012 (T049) — the 008 stub→real replacement: recording-start now reflects
@@ -128,6 +135,14 @@ import { RecordingConsentGateAdapter } from '../consent/recording-consent-gate.a
     LoggingRecordingNotificationAdapter,
     { provide: RECORDING_NOTIFICATION_PORT, useExisting: RecordingNotificationAdapter },
   ],
-  exports: [RECORDING_RESOLVE_PORT, RecordingService, RecordingStateReader],
+  exports: [
+    RECORDING_RESOLVE_PORT,
+    RecordingService,
+    RecordingStateReader,
+    // Feature 030 — exported so PrivilegeModule (which imports RecordingModule one-way)
+    // injects the SAME registry singleton + RecordingService/RecordingAccessService.
+    RecordingPrivilegeRegistry,
+    RecordingAccessService,
+  ],
 })
 export class RecordingModule {}

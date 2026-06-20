@@ -391,6 +391,19 @@ export type {
 export { IdentityVerificationStatus } from './generated/prisma/client.js';
 export type { IdentityVerification } from './generated/prisma/client.js';
 
+// Feature 030 — tele-law privilege & evidence.
+export {
+  PrivilegeIntervalEventType,
+  SealedSessionStatus,
+  SealedSessionAccessEventType,
+} from './generated/prisma/client.js';
+export type {
+  RecordingPrivilegeInterval,
+  PrivilegeIntervalEvent,
+  SealedSession,
+  SealedSessionAccessEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

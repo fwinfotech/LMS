@@ -785,6 +785,41 @@ export const IDENTITY_VERIFICATION_ACTIONS = [
 export type IdentityVerificationAction =
   (typeof IDENTITY_VERIFICATION_ACTIONS)[number];
 
+/**
+ * Feature 030 — tele-law privilege & evidence (spec FR-001..FR-008). Mirrors the
+ * RECORDING_ACTIONS / IDENTITY_VERIFICATION_ACTIONS blocks: the typed constructors
+ * (api/src/audit/privilege-events.ts) carry FACTS / ids / status / a PII-free reason
+ * code ONLY — NEVER the privilege label free text (an i18n key at most), the recording
+ * content, or a party's name (FR-007/SC — the consent/file/recording PII-free
+ * precedent). Every privilege.* event flows through the UNCHANGED AuditRecorder (the
+ * live 009 hash-chained store).
+ *
+ * Owned-action set (8): the host privilege-marking lifecycle on a live MediaSession
+ * (privilege.marked = mark-start opens an interval; privilege.mark_closed = mark-stop;
+ * privilege.mark_denied = a non-host mark refused server-side, default-deny, FR-001);
+ * the server-authoritative resolve-on-end (privilege.resolved_on_end = an OPEN interval
+ * closed when the session ended, FR-006); the byte-level redaction port outcome
+ * (privilege.redaction_failed = the deferred redaction port reported a failure — never a
+ * silent success, FR-004; the APPLIED outcome rides the interval-event ledger, not a
+ * distinct audit action); and the sealed/in-camera lifecycle + its default-deny gate
+ * (privilege.sealed / privilege.unsealed = the host seal/unseal, FR-005;
+ * privilege.seal_access_denied = a non-host non-admin sealed-session manifest/state read
+ * refused, default-deny, FR-005). The API recorder's runtime allowlist must include these
+ * (see audit-recorder.service.ts) or a privilege.* write throws "Unknown audit action".
+ */
+export const PRIVILEGE_ACTIONS = [
+  'privilege.marked',
+  'privilege.mark_closed',
+  'privilege.mark_denied',
+  'privilege.resolved_on_end',
+  'privilege.redaction_failed',
+  'privilege.sealed',
+  'privilege.unsealed',
+  'privilege.seal_access_denied',
+] as const;
+
+export type PrivilegeAction = (typeof PRIVILEGE_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -826,6 +861,7 @@ export interface AuditEventInput {
     | ModerationAction
     | MeetingAccessAction
     | IdentityVerificationAction
+    | PrivilegeAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

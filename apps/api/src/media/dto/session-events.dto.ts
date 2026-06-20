@@ -202,3 +202,18 @@ export interface AbuseReportedPayload {
   readonly category: 'HARASSMENT' | 'HATE_SPEECH' | 'SEXUAL_CONTENT' | 'SELF_HARM' | 'SPAM' | 'OTHER';
   readonly createdAt: string;
 }
+
+/**
+ * Feature 030 — the privilege/seal indicator delta. Broadcast to the WHOLE room on a
+ * privilege mark-open / mark-close and on a seal / unseal so the indicator is NEVER
+ * silent (the recording-indicator precedent). PII-free: ids + booleans only — NEVER the
+ * privilege label free text. `privilegeOpen` reflects whether an interval is currently
+ * OPEN; `sealed` reflects the sealed-session status.
+ */
+export interface PrivilegeStateDelta {
+  readonly meetingId: string;
+  readonly privilegeOpen: boolean;
+  readonly activeIntervalId: string | null;
+  readonly sealed: boolean;
+  readonly at: string;
+}

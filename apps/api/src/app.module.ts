@@ -49,6 +49,7 @@ import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PermissionsGuard } from './rbac/permissions.guard.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RecordingModule } from './recording/recording.module.js';
+import { PrivilegeModule } from './privilege/privilege.module.js';
 import { RightsModule } from './rights/rights.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
@@ -160,6 +161,13 @@ import { VerifiedIdentityModule } from './verified-identity/verified-identity.mo
     ChatModule,
     BreakoutModule,
     RecordingModule,
+    // Feature 030 — tele-law privilege & evidence. A RecordingModule SIBLING that imports
+    // RecordingModule ONE-WAY (reusing resolvePrincipal/requireLiveSession + the serve path)
+    // and self-registers the real privilege-manifest deriver into RecordingModule's
+    // RecordingPrivilegeRegistry at onModuleInit (the 020 erasure-registry cycle break —
+    // RecordingModule never imports PrivilegeModule). Registered after RecordingModule so the
+    // registry it depends on is in the graph.
+    PrivilegeModule,
     FilesModule,
     // Feature 011 — register TemplatesModule directly (not only transitively via
     // RecordingModule) so its APP_INTERCEPTOR (the post-create template.selected +

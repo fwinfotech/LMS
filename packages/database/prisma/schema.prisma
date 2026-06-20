@@ -301,6 +301,14 @@ model Organization {
   // append-only, state-guarded identity-verification ledger, organizationId-scoped
   // (cascade-deleted with the org).
   identityVerifications    IdentityVerification[]
+  // Feature 030 back-relations (additive) — tele-law privilege & evidence. The MUTABLE
+  // privilege intervals + their APPEND-ONLY event ledger, and the MUTABLE sealed-session
+  // construct + its APPEND-ONLY access ledger, all organizationId-scoped (cascade-deleted
+  // with the org).
+  privilegeIntervals       RecordingPrivilegeInterval[]
+  privilegeIntervalEvents  PrivilegeIntervalEvent[]
+  sealedSessions           SealedSession[]
+  sealedSessionAccessEvents SealedSessionAccessEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -886,6 +894,8 @@ model MediaSession {
   chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
   breakoutSession  BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
   recordings       Recording[] // feature 008 — the segments captured from this room (additive back-relation)
+  privilegeIntervals RecordingPrivilegeInterval[] // feature 030 — privilege spans marked on this room (additive)
+  sealedSession    SealedSession? // feature 030 — the 1:1 sealed/in-camera construct (additive back-relation)
 
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
@@ -1756,6 +1766,171 @@ model RecordingLifecycleEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session recording timeline (013)
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([recordingId, eventType, createdAt]) // a recording's custody history view (US4/US6)
+}
+
+// =============================================================================
+// Feature 030 — tele-law privilege & evidence (attorney-client privilege +
+// privilege-aware recording exclusion + sealed/in-camera sessions). Additive
+// only: a NEW sibling module to 008's recording lifecycle. The privilege INTERVAL
+// is MUTABLE (endedAt is set ONCE on close — guarded by an app-level CAS, NOT a
+// hard no_update trigger); the two EVENT ledgers are APPEND-ONLY (no_update/
+// no_delete triggers, migrations-extra). The SealedSession is MUTABLE (a
+// SEALED↔UNSEALED status lifecycle — no trigger). All tenant-scoped. PII-free:
+// labels are i18n KEYS, reasons are short codes — never content, names, or text.
+// =============================================================================
+
+/// The append-only privilege-interval custody event type (US4/FR-007).
+enum PrivilegeIntervalEventType {
+  MARKED_OPEN // a host opened a privilege interval on a live session (FR-001)
+  MARKED_CLOSED // the host closed (mark-stop) an open interval (FR-002)
+  RESOLVED_ON_END // an OPEN interval was server-authoritatively closed on session-end (FR-006)
+  REDACTION_APPLIED // the redaction port reported the excluded span removed (FR-004)
+  REDACTION_FAILED // the redaction port reported a failure (FR-004) — never a silent success
+  MARK_DENIED // a non-host mark attempt was refused server-side (default-deny, FR-001)
+}
+
+/// The sealed-session lifecycle status (US3). A sealed session's recording
+/// manifest/state read is default-deny for non-host non-admin callers.
+enum SealedSessionStatus {
+  SEALED // evidence/recording disclosure is gated (default)
+  UNSEALED // access restored
+}
+
+/// The append-only sealed-session access event type (US3/US4/FR-007).
+enum SealedSessionAccessEventType {
+  SEALED // the session was sealed (host)
+  UNSEALED // the session was unsealed (host)
+  ACCESS_GRANTED // a host/admin read of the sealed session's manifest/state was allowed
+  ACCESS_DENIED // a non-permitted read was refused (default-deny, FR-005)
+}
+
+/// RecordingPrivilegeInterval — a host-marked attorney-client privilege span on a
+/// live MediaSession. MUTABLE: endedAt is set ONCE on close (an app-level guarded
+/// CAS open→closed; NOT a hard no_update trigger so the close write succeeds). At
+/// most one OPEN interval per session at a time (FR-002, enforced by the app CAS).
+/// The recording manifest EXCLUDES every interval overlapping the captured span;
+/// an interval still OPEN at read time excludes fail-closed to the recording end
+/// (FR-003). PII-free: label is an i18n KEY, reason is a short code. Tenant-scoped.
+model RecordingPrivilegeInterval {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  mediaSessionId String // the 004 room this privilege span was marked on
+  meetingId      String // denormalized for the per-meeting timeline (013)
+  recordingId    String? // the ACTIVE Recording at open time (null if none was active)
+
+  label  String? // i18n KEY for the privilege label (FR-007) — NEVER PII / free text
+  reason String? // a short PII-free code (FR-007) — NEVER content / names
+
+  startedAt DateTime  @default(now()) // mark-start (the interval open boundary)
+  endedAt   DateTime? // mark-stop / resolve-on-end (set ONCE; null = OPEN, fail-closed)
+
+  openedByAccountId String // the host (counsel) who opened the interval (FR-001)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the open correlation id (Article XIII); flows to the audit event
+
+  organization Organization             @relation(fields: [organizationId], references: [id])
+  mediaSession MediaSession             @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  events       PrivilegeIntervalEvent[]
+
+  @@index([organizationId, mediaSessionId, startedAt]) // per-session interval scan (manifest derivation)
+  @@index([organizationId, meetingId, startedAt]) // per-meeting timeline (013)
+  @@index([mediaSessionId, endedAt]) // the one-open-per-session CAS + resolve-on-end claim
+  @@map("recording_privilege_interval")
+}
+
+/// PrivilegeIntervalEvent — the APPEND-ONLY custody record for every privilege
+/// mark/close/resolve/redaction/denial. Records FACTS/ids/short codes only — NEVER
+/// the privilege label free text, content, or names (FR-007). DB-hardened
+/// append-only (no_update/no_delete, migrations-extra). Tenant-scoped.
+model PrivilegeIntervalEvent {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  intervalId     String // the privilege interval this event concerns
+  mediaSessionId String // denormalized for the session timeline (013)
+  meetingId      String // denormalized for the per-meeting timeline (013)
+
+  eventType PrivilegeIntervalEventType // the trust-relevant action (FR-007)
+
+  // Actor (FR-024) — the resolved identity that acted, or SYSTEM (resolve sweeper).
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+
+  reason String? // a short PII-free denial/resolution/redaction code — NEVER content
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization Organization               @relation(fields: [organizationId], references: [id])
+  interval     RecordingPrivilegeInterval @relation(fields: [intervalId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, mediaSessionId, createdAt]) // the session privilege timeline (013)
+  @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
+  @@index([intervalId, eventType, createdAt]) // an interval's custody history (US4)
+  @@map("privilege_interval_event") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// SealedSession — a sealed / in-camera session construct (US3), 1:1 with the 004
+/// MediaSession (the BreakoutSession precedent). MUTABLE: a SEALED↔UNSEALED status
+/// lifecycle (no append-only trigger). Distinct from the 003 lobby room-lock
+/// (admission) — this gates EVIDENCE/recording disclosure (default-deny + audited).
+/// Tenant-scoped.
+model SealedSession {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  mediaSessionId String @unique // 1:1 with the 004 MediaSession (the BreakoutSession precedent)
+  meetingId      String // denormalized for per-meeting timeline/queries (013)
+
+  status SealedSessionStatus @default(SEALED)
+
+  sealedByAccountId String // the host who sealed the session (FR-005)
+  sealedAt          DateTime  @default(now())
+  unsealedAt        DateTime? // set on unseal (status → UNSEALED)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the seal correlation id (Article XIII)
+
+  organization Organization               @relation(fields: [organizationId], references: [id])
+  mediaSession MediaSession               @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  events       SealedSessionAccessEvent[]
+
+  @@index([organizationId, meetingId]) // per-meeting lookup
+  @@index([organizationId, status]) // sealed-session scans
+  @@map("sealed_session")
+}
+
+/// SealedSessionAccessEvent — the APPEND-ONLY custody record for every seal/unseal
+/// and every sealed-session manifest/state access (granted/denied). Records
+/// FACTS/ids/role/short codes only — NEVER content or names (FR-007). DB-hardened
+/// append-only (no_update/no_delete, migrations-extra). Tenant-scoped.
+model SealedSessionAccessEvent {
+  id              String @id @default(uuid())
+  organizationId  String // tenant boundary (FR-008)
+  sealedSessionId String // the sealed session this event concerns
+  meetingId       String // denormalized for the per-meeting timeline (013)
+
+  eventType SealedSessionAccessEventType // SEALED | UNSEALED | ACCESS_GRANTED | ACCESS_DENIED (FR-007)
+
+  // Actor (FR-024) — the resolved identity that acted, or SYSTEM.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+  actorRole      String? // resolved role at access (for the access-log view, US3)
+
+  reason String? // a short PII-free denial reason — NEVER content
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (Article XIII)
+
+  organization  Organization  @relation(fields: [organizationId], references: [id])
+  sealedSession SealedSession @relation(fields: [sealedSessionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, sealedSessionId, createdAt]) // the per-session access log (US3)
+  @@index([organizationId, meetingId, createdAt]) // per-meeting timeline (013)
+  @@map("sealed_session_access_event") // MUST match the append-only trigger's unquoted identifier
 }
 
 // =============================================================================

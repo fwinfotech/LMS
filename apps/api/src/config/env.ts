@@ -398,6 +398,18 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Tele-law privilege & evidence (feature 030, FR-006/Article X) ----------
+  /**
+   * Mount the @Cron privilege resolve-on-session-end sweeper? false ⇒ tests invoke
+   * resolvePending() directly (Article X — server-authoritative, not timing-dependent).
+   * Default false; the AppModule disables ALL crons under NODE_ENV=test anyway. The
+   * sweeper closes OPEN privilege intervals on ended sessions as RESOLVED_ON_END so no
+   * un-redacted privileged span persists past a host disconnect (FR-006).
+   */
+  PRIVILEGE_RESOLVE_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -502,6 +514,8 @@ export interface ApiEnv {
   readonly breachBoardNoticeAddress: string;
   // Feature 029 — verified party/witness identity.
   readonly identityProofingLiveEnabled: boolean;
+  // Feature 030 — tele-law privilege & evidence.
+  readonly privilegeResolveSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -627,6 +641,7 @@ export function loadApiEnv(): ApiEnv {
     rightsRequestSlaDays: env.RIGHTS_REQUEST_SLA_DAYS,
     breachBoardNoticeAddress: env.BREACH_BOARD_NOTICE_ADDRESS,
     identityProofingLiveEnabled: env.IDENTITY_PROOFING_LIVE_ENABLED,
+    privilegeResolveSweepEnabled: env.PRIVILEGE_RESOLVE_SWEEP_ENABLED,
   };
   return cached;
 }

@@ -241,6 +241,19 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // guest has no membership). Registering it keeps the catalog complete + defends the
   // request-scoped admin read against a forgotten orgId.
   'IdentityVerification',
+  // Feature 030 — tele-law privilege & evidence (Article VII). The MUTABLE privilege
+  // intervals + their APPEND-ONLY event ledger, and the MUTABLE sealed-session construct +
+  // its APPEND-ONLY access ledger, are all organizationId-scoped so the request-scoped admin
+  // read plane (TenantPrismaService — @RequirePermission('recording:read')) is tenant-bounded
+  // and a foreign org/id is NOT_FOUND by construction. The @Public host mark/seal surface +
+  // the manifest serve path run OUTSIDE any HTTP member request and use the RAW global client
+  // scoping by the session token's org claim explicitly (the 004/005/008/027/028/029 media
+  // split — a guest/host token has no membership). Registering all four keeps the catalog
+  // complete + defends the request-scoped admin reads against a forgotten orgId.
+  'RecordingPrivilegeInterval',
+  'PrivilegeIntervalEvent',
+  'SealedSession',
+  'SealedSessionAccessEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by
