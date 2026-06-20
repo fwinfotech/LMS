@@ -11,6 +11,7 @@ import {
   handleBillingPaymentRefunded,
   handleGstDocumentRender,
 } from './subscribers/gst';
+import { handleSubmissionReceived } from './subscribers/integrity';
 
 /**
  * Deployable worker process units (§23). One image, mode-selected via WORKER_MODE:
@@ -48,6 +49,8 @@ const startOutboxRelay = (): (() => Promise<void>) => {
   bus.register('BillingPaymentRefunded', handleBillingPaymentRefunded());
   bus.register('TaxInvoiceFinalized', handleGstDocumentRender());
   bus.register('CreditNoteIssued', handleGstDocumentRender());
+  // 045 academic-integrity: the single owner of SubmissionReceived for originality checking (Art. XIV).
+  bus.register('SubmissionReceived', handleSubmissionReceived());
   // 033 notifications: the SINGLE owner that turns the six in-scope events into notifications (Art. XIV).
   const notify = handleNotificationEvent();
   bus.register('LearnerEnrolled', notify); // 015 enrollment

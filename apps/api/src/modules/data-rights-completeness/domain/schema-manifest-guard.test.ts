@@ -104,6 +104,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   course_review: 'reviews',
   review_report: 'reviews',
   review_response: 'reviews',
+  // 045 academic-integrity: a learner's proctoring/monitoring trace + originality report (per-answer
+  // similarity, matched sources, anomaly flags). Raw signals + matched-source detail scrubbed on erasure
+  // by IntegrityPiiAdapter under the `integrity` store; rows retained for grading/audit consistency.
+  attempt_monitoring_record: 'integrity',
+  integrity_report: 'integrity',
+  originality_result: 'integrity',
+  anomaly_flag: 'integrity',
   // 040 federation/MFA identity material keyed to a person — deleted WITH the account on erasure by
   // FederationPiiAdapter under the `user_profile` anchor store (links + sealed TOTP seed + recovery-code
   // hashes are crypto-relevant identity material, destroyed not tombstoned).
@@ -148,6 +155,10 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'rubric_assessment',
   'rubric_criterion_score',
   'attempt_selection',
+  // 045 academic-integrity: per-assessment trust-control CONFIG (monitoring/originality toggles, corpus,
+  // similarity threshold, hold + provider-unavailable stance). No data-subject PII — the learner's
+  // proctoring/originality ARTIFACTS live in the `integrity`-classified tables above.
+  'integrity_policy',
   // infra: outbox / inbox / scheduler / webhooks / api keys
   'outbox_event',
   'processed_message',

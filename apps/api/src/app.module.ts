@@ -26,6 +26,7 @@ import { GstModule } from './modules/gst/gst.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { IntegrityModule } from './modules/integrity/integrity.module';
 import { LegalHoldModule } from './modules/legal-hold/legal-hold.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
@@ -70,6 +71,7 @@ import { buildPinoOptions } from './observability/logger.config';
     SubmissionsModule,
     RubricsModule,
     QuestionBankModule,
+    IntegrityModule,
     GradingModule,
     CertificatesModule,
     NotificationsModule,

@@ -114,6 +114,8 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
       'contact_details',
       'date_of_birth',
       'marketing',
+      'originality_external',
+      'proctoring_capture',
       'third_party_sharing',
     ]);
   });

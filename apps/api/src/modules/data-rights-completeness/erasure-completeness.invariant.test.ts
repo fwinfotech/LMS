@@ -29,6 +29,7 @@ import { DiscussionsSubjectDataAdapter } from '../discussions/infrastructure/dis
 import { EnrollmentsSubjectDataAdapter } from '../enrollments/infrastructure/enrollments-subject-data.adapter';
 import { GamificationSubjectDataAdapter } from '../gamification/infrastructure/gamification-subject-data.adapter';
 import { GradingSubjectDataAdapter } from '../grading/infrastructure/grading-subject-data.adapter';
+import { IntegrityPiiAdapter } from '../integrity/infrastructure/integrity-pii.adapter';
 import { PrismaLegalHoldRepository } from '../legal-hold/infrastructure/prisma-legal-hold.repository';
 import { NotificationsPiiAdapter } from '../notifications/infrastructure/notifications-pii.adapter';
 import { ProgressSubjectDataAdapter } from '../progress/infrastructure/progress-subject-data.adapter';
@@ -82,6 +83,7 @@ const buildFullyRegisteredRegistry = (): SubjectDataRegistry => {
     new InvitationPiiAdapter(),
     new NotificationsPiiAdapter(),
     new ReviewsPiiAdapter(),
+    new IntegrityPiiAdapter(),
   ];
   for (const a of adapters) {
     registry.registerProvider(a);
