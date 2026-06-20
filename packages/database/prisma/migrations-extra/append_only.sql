@@ -51,3 +51,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS invitation_one_pending_per_email
 CREATE UNIQUE INDEX IF NOT EXISTS legal_hold_one_active_per_subject
   ON legal_hold (tenant_id, subject_id)
   WHERE lifted_at IS NULL;
+
+-- At most one ACTIVE seat assignment per (tenant, pool, learner) (041, INV-SEAT-IDEMPOTENT, race-safe at
+-- the DB). An assignment is active while status='assigned'; a revoked row is retained for reassignment, so
+-- the same learner may be reassigned after a prior assignment is revoked. Partial unique — not expressible
+-- via Prisma @@unique, so it lives here. Backstops the pool FOR UPDATE lock against the last-seat race.
+CREATE UNIQUE INDEX IF NOT EXISTS seat_assignment_active_uq
+  ON seat_assignment (tenant_id, pool_id, learner_id)
+  WHERE status = 'assigned';

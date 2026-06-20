@@ -13,6 +13,7 @@ import { CalendarModule } from './modules/calendar/calendar.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { ConsentModule } from './modules/consent/consent.module';
+import { CouponsSeatsModule } from './modules/coupons-seats/coupons-seats.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { DataRightsCompletenessModule } from './modules/data-rights-completeness/data-rights-completeness.module';
 import { DiscussionsModule } from './modules/discussions/discussions.module';
@@ -79,6 +80,7 @@ import { buildPinoOptions } from './observability/logger.config';
     GstModule,
     ReviewsModule,
     FederationModule,
+    CouponsSeatsModule,
   ],
 })
 export class AppModule {}

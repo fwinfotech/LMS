@@ -104,4 +104,9 @@ export class AppConfigService {
   get microsoftOidcClientSecret(): string | undefined {
     return this.get('MICROSOFT_OIDC_CLIENT_SECRET');
   }
+
+  /** 041: the free-trial window length in days (default 14). */
+  get trialDefaultDays(): number {
+    return this.get('TRIAL_DEFAULT_DAYS');
+  }
 }

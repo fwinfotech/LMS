@@ -55,6 +55,9 @@ export const envSchema = z.object({
   GOOGLE_OIDC_CLIENT_SECRET: z.string().optional(),
   MICROSOFT_OIDC_CLIENT_ID: z.string().optional(),
   MICROSOFT_OIDC_CLIENT_SECRET: z.string().optional(),
+  // 041 coupons & seats: the free-trial window length in days. Access is live-evaluated against the
+  // trial's expiresAt; the scheduler sweep materializes `lapsed` and emits TrialLapsed (no auto-charge).
+  TRIAL_DEFAULT_DAYS: z.coerce.number().int().positive().default(14),
 });
 
 export type Env = z.infer<typeof envSchema>;

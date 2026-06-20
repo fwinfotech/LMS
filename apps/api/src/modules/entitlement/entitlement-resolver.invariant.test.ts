@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AppConfigService } from '../../config/app-config.service';
 import { PolicyService, type Principal } from '../auth/application/policy.service';
-import { BillingGrantHooks, BillingService } from '../billing/billing.module';
+import { BillingCouponHooks, BillingGrantHooks, BillingService } from '../billing/billing.module';
 import { EntitlementGrantService } from './application/entitlement-grant.service';
 import { EntitlementResolverService } from './application/entitlement-resolver.service';
 import { EnrollmentAccessAdapter } from './infrastructure/enrollment-access.adapter';
@@ -48,7 +48,13 @@ describe.skipIf(!hasTestDb)('paid entitlement resolver safety invariants (039 â€
   const hooks = new BillingGrantHooks();
   hooks.registerPurchaseHook((t, a, c, i) => grants.grantFromPurchase(t, a, c, i));
   hooks.registerSubscriptionHook((t, a, s) => grants.grantFromSubscription(t, a, s));
-  const billing = new BillingService(new PolicyService(), clock, audit, hooks);
+  const billing = new BillingService(
+    new PolicyService(),
+    clock,
+    audit,
+    hooks,
+    new BillingCouponHooks(),
+  );
 
   const admin: Principal = { accountId: randomUUID(), tenantId: randomUUID(), role: 'org_admin' };
   const learnerOf = (): Principal => ({

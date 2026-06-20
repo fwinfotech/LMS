@@ -5,7 +5,12 @@ import { type AuditRecordPort, ConflictError, ForbiddenError } from '@repo/share
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { PolicyService, type Principal } from '../auth/application/policy.service';
-import { BillingEntitlementService, BillingGrantHooks, BillingService } from './billing.module';
+import {
+  BillingCouponHooks,
+  BillingEntitlementService,
+  BillingGrantHooks,
+  BillingService,
+} from './billing.module';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -16,7 +21,13 @@ const days = (n: number) => new Date(NOW.getTime() + n * 24 * 60 * 60 * 1000);
 
 describe.skipIf(!hasTestDb)('billing safety invariants (Art. II/X/IV — GATE)', () => {
   const db = createTestClient();
-  const svc = new BillingService(new PolicyService(), clock, audit, new BillingGrantHooks());
+  const svc = new BillingService(
+    new PolicyService(),
+    clock,
+    audit,
+    new BillingGrantHooks(),
+    new BillingCouponHooks(),
+  );
   const ent = new BillingEntitlementService(clock);
   const tenantId = randomUUID();
   const admin: Principal = { accountId: randomUUID(), tenantId, role: 'org_admin' };
