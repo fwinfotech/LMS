@@ -21,6 +21,7 @@
     "@novaflow/design-tokens": "workspace:*",
     "@novaflow/forecasting": "workspace:*",
     "@novaflow/i18n": "workspace:*",
+    "@novaflow/reporting": "workspace:*",
     "@novaflow/rich-text": "workspace:*",
     "@novaflow/search": "workspace:*",
     "@novaflow/view-blocks": "workspace:*",

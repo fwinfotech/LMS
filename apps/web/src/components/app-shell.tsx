@@ -21,10 +21,10 @@ import { CalendarView } from './calendar-view';
 import { CommandPalette } from './command-palette';
 import { ConflictInbox } from './conflict-card';
 import { ConnectorsPage } from './connectors-page';
+import { DashboardCanvas } from './dashboard-canvas';
 import { DocEditor } from './doc-editor';
 import { EntitlementsUsagePage } from './entitlements-usage-page';
 import { ErrorBoundary } from './error-boundary';
-import { InsightsView } from './insights-view';
 import { MarketplacePage } from './marketplace-page';
 import { MembersView } from './members-view';
 import { MentionsInbox } from './mentions-inbox';
@@ -274,7 +274,7 @@ export function AppShell() {
             <Route path="/table" element={<ViewPage initialRenderer="table" />} />
             <Route path="/timeline" element={<ViewPage initialRenderer="timeline" />} />
             <Route path="/calendar" element={<ViewPage initialRenderer="calendar" />} />
-            <Route path="/insights" element={<InsightsView />} />
+            <Route path="/insights" element={<DashboardCanvas />} />
             <Route path="/schedule" element={<ScheduleView />} />
             <Route path="/inspect" element={<NodeInspector />} />
             <Route path="/query" element={<QueryConsole />} />

@@ -151,6 +151,96 @@ export interface ResolvedSharedView {
   nodes: GraphNode[];
 }
 
+// --- 049 dashboards & reporting DTOs ---
+// These mirror the framework-agnostic shapes in @novaflow/reporting. They are declared HERE (not
+// imported) so api-client keeps a small, self-contained boundary and the web/mobile clients depend
+// on one wire contract. The values are structurally identical to the reporting package's types.
+
+/** The widget kinds the dashboard canvas supports (049 FR-006). */
+export type WidgetKind = 'saved-view' | 'forecast' | 'cycle-time' | 'cpm' | 'board';
+
+/** A widget's placement on the fixed-column grid canvas (FR-005). */
+export interface WidgetLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A placed reference on a dashboard — resolves its data through `sourceRef`, never a stored query. */
+export interface Widget {
+  id: string;
+  kind: WidgetKind;
+  layout: WidgetLayout;
+  /** Saved-View node id (saved-view/board), or the analytic descriptor name (forecast/cycle-time/cpm). */
+  sourceRef: string;
+  order: number;
+  displayOptions?: Record<string, unknown>;
+}
+
+/** A composable dashboard canvas (the projection of a `dashboard` node + its widget edges). */
+export interface Dashboard {
+  id: string;
+  workspaceId: string;
+  createdBy: string | null;
+  title: string;
+  widgets: Widget[];
+  defaultSelection?: string[];
+}
+
+/** A named backend analytic a widget can bind to (forecast/cycle-time from 048; cpm/board from 049). */
+export interface AnalyticDescriptor {
+  name: 'forecast' | 'cycle-time' | 'cpm' | 'board';
+  /** Optional analytic parameters (collection, seed, periods, …). */
+  params?: Record<string, unknown>;
+}
+
+/** A widget/dashboard export format (049 US3/US4). */
+export type ExportFormat = 'csv' | 'pdf';
+
+/** Body for creating a dashboard (POST /v1/dashboards). */
+export interface CreateDashboardInput {
+  title: string;
+  defaultSelection?: string[];
+}
+
+/** Body for renaming/updating a dashboard (PATCH /v1/dashboards/:id). */
+export interface UpdateDashboardInput {
+  title?: string;
+  defaultSelection?: string[];
+}
+
+/** Body for adding a widget to a dashboard (POST /v1/dashboards/:id/widgets). */
+export interface AddWidgetInput {
+  kind: WidgetKind;
+  sourceRef: string;
+  layout?: WidgetLayout;
+  displayOptions?: Record<string, unknown>;
+}
+
+/** Body for moving/resizing a widget (PATCH /v1/dashboards/:id/widgets/:widgetId). */
+export interface MoveWidgetInput {
+  layout: WidgetLayout;
+}
+
+/** Body for exporting a dashboard or widget (POST /v1/dashboards/:id/export). */
+export interface ExportInput {
+  format: ExportFormat;
+  /** When present, export only this widget; otherwise the whole dashboard. */
+  widgetId?: string;
+  /** The active cross-widget selection (node ids) to scope the export to. */
+  selection?: string[];
+}
+
+/** The result of an export: the artifact bytes (as text/base64) plus its metadata. */
+export interface ExportArtifact {
+  format: ExportFormat;
+  filename: string;
+  /** CSV is UTF-8 text; PDF text artifact is the deterministic table/section rendering. */
+  content: string;
+  rowCount?: number;
+}
+
 // --- 046 multi-hop roll-up DTOs (read-only) ---
 
 /** Derived Goal/OKR progress (GET /v1/goals/:id/progress). */

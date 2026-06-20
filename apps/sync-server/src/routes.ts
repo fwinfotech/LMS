@@ -16,11 +16,13 @@ import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/c
 import type { Pool } from '@novaflow/database';
 import { withTransaction } from '@novaflow/database';
 import {
+  EdgeTypeRegistry,
   GraphService,
   isReservedEdgeType,
   NodeTypeRegistry,
   PgEdgeRepository,
   PgNodeRepository,
+  RECOGNIZED_EDGE_TYPES,
   SYSTEM_NODE_TYPES,
 } from '@novaflow/graph-core';
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
@@ -49,10 +51,13 @@ import { assertScope, authorize, policyPrincipal, requirePrincipal } from './gua
 import { buildMonetizationDeps } from './monetization-deps';
 import { TokenBucketRateLimiter } from './presence-rate-limit';
 import { registerPresenceRoutes } from './presence-routes';
+import { registerAnalyticsRoutes } from './routes-analytics';
 import { registerApiKeyRoutes } from './routes-api-keys';
 import { registerAttachmentRoutes } from './routes-attachments';
 import { registerAuthRoutes } from './routes-auth';
 import { registerCollaborationRoutes } from './routes-collaboration';
+import { registerDashboardRoutes } from './routes-dashboards';
+import { registerExportRoutes } from './routes-export';
 import { registerMemberRoutes } from './routes-members';
 import { registerMonetizationRoutes } from './routes-monetization';
 import { isSecurityNodeType } from './security-nodes';
@@ -120,12 +125,20 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   // 045: a Saved View is a first-class `View` node (Art. I — no shadow store). name is the label; the
   // collection / query / render properties pass through the registry unchanged (custom properties).
   nodeTypes.register({ name: 'View', properties: { name: { type: 'string', required: true } } });
+  // 049: a Dashboard is a first-class `dashboard` node (Art. I — no shadow store). title + ordered
+  // widget layout pass through the registry as custom properties.
+  nodeTypes.register({ name: 'dashboard', properties: { title: { type: 'string', required: true } } });
+
+  // 049: widget edges (dashboard → Saved-View node, or a self-edge carrying an analytic descriptor).
+  // Registered so GraphService.linkNodes accepts them (they are NOT reserved/privileged edge types).
+  const edgeTypes = new EdgeTypeRegistry([...RECOGNIZED_EDGE_TYPES, 'shared_with', 'dashboard_widget', 'dashboard_analytic']);
 
   const edgeRepo = new PgEdgeRepository(pool);
   const graph = new GraphService({
     nodes: new PgNodeRepository(pool),
     edges: edgeRepo,
     nodeTypes,
+    edgeTypes,
   });
   // 056: the effective-permission engine (Art. X — pure domain over the graph edge port). Composes
   // role/ownership (PolicyService) with grant/subtree/group traversal; the single source of truth for
@@ -157,6 +170,11 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   registerAuthRoutes(app, { pool, sessions, audit, attempts });
   registerApiKeyRoutes(app, { graph, policy, audit });
   registerMemberRoutes(app, { pool, graph, memberships, policy, audit });
+
+  // 049 dashboards & reporting. A dashboard is a `dashboard` node; widgets are dashboard_widget /
+  // dashboard_analytic edges. CRUD + widgets + clone + share go through the graph/policy/audit ports.
+  // The analytics (CPM/board) + export routes are registered below once SchedulingService exists.
+  registerDashboardRoutes(app, { pool, graph, policy, audit: auditPort });
 
   // 058 files & attachments. The StoragePort (S3 in prod, MemoryStorageAdapter in tests) is injected
   // by the composition root; the handlers depend only on the AttachmentsService (Art. X — the AWS SDK
@@ -1049,6 +1067,12 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   // POST /v1/schedule/whatif → models one task's slip and returns baseline/new duration + moved; a
   //                            safe read with NO Idempotency-Key (Principle VI N/A), persists nothing.
   const scheduling = new SchedulingService({ graph });
+
+  // 049 analytics surface (CPM + board) EXTENDING epic 048's @novaflow/analytics contract, and the
+  // CSV/PDF export routes. Both compose the existing graph + scheduling + analytics ports; forecast /
+  // cycle-time still come from 048's /v1/analytics/summary (not re-implemented here).
+  registerAnalyticsRoutes(app, { graph, scheduling });
+  registerExportRoutes(app, { pool, graph, scheduling });
 
   // A dependency cycle (incl. self-dependency) makes CPM uncomputable. The engine throws a generic
   // ValidationFailedError; surface it with a machine-readable DEPENDENCY_CYCLE detail (never a 500,
