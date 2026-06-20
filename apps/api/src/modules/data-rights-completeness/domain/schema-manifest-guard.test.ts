@@ -89,6 +89,12 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   course_review: 'reviews',
   review_report: 'reviews',
   review_response: 'reviews',
+  // 040 federation/MFA identity material keyed to a person — deleted WITH the account on erasure by
+  // FederationPiiAdapter under the `user_profile` anchor store (links + sealed TOTP seed + recovery-code
+  // hashes are crypto-relevant identity material, destroyed not tombstoned).
+  federated_identity_link: 'user_profile',
+  mfa_enrollment: 'user_profile',
+  recovery_code: 'user_profile',
 };
 
 /**
@@ -132,6 +138,11 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'reminder_schedule',
   // 049 per-org discussion policy (nesting cap / DM scope / edit window) — org config, no subject PII.
   'discussion_settings',
+  // 040 SSO/SAML: identity_provider_config is per-ORG IdP config (sealed secrets, no subject PII);
+  // federation_flow is a short-lived CSRF/replay record (state/nonce/PKCE + a transient pending-link id,
+  // swept on TTL) — neither is a durable personal-data store.
+  'identity_provider_config',
+  'federation_flow',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

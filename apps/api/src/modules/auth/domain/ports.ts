@@ -65,11 +65,29 @@ export interface RefreshPayload {
   tenantId: string;
 }
 
+/**
+ * A short-lived, single-purpose token that proves the FIRST factor passed but the session is withheld
+ * pending a second factor (040 MFA step-up). Bound to the account + a per-challenge nonce, scoped so it can
+ * NEVER be used as an access/refresh token. Carries `via` so the verify step records how the first factor
+ * was proven (password vs federation).
+ */
+export interface MfaChallengePayload {
+  scope: 'mfa_pending';
+  accountId: string;
+  tenantId: string;
+  nonce: string;
+  via: 'password' | 'federation';
+}
+
 export interface TokenService {
   signAccess(claims: AccessClaims): string;
   signRefresh(payload: RefreshPayload): string;
   verifyAccess(token: string): AccessClaims;
   verifyRefresh(token: string): RefreshPayload;
+  /** Sign a short-lived MFA step-up challenge token (a few minutes). */
+  signMfaChallenge(payload: MfaChallengePayload): string;
+  /** Verify + decode an MFA step-up challenge token; throws on a wrong/expired/wrong-scope token. */
+  verifyMfaChallenge(token: string): MfaChallengePayload;
 }
 
 /** Default-allow until billing (029) supplies the real check (FR-015). */

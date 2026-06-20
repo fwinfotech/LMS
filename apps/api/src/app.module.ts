@@ -18,6 +18,7 @@ import { DataRightsCompletenessModule } from './modules/data-rights-completeness
 import { DiscussionsModule } from './modules/discussions/discussions.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { EntitlementModule } from './modules/entitlement/entitlement.module';
+import { FederationModule } from './modules/federation/federation.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { GradingModule } from './modules/grading/grading.module';
 import { GstModule } from './modules/gst/gst.module';
@@ -77,6 +78,7 @@ import { buildPinoOptions } from './observability/logger.config';
     BillingModule,
     GstModule,
     ReviewsModule,
+    FederationModule,
   ],
 })
 export class AppModule {}

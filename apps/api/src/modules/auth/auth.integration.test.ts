@@ -60,6 +60,13 @@ const registerVerified = async (svc: AuthService, tenantId: string, email = 'a@b
   return reg;
 };
 
+// These 008 tests cover non-MFA members with no sign-in gate registered, so login() always yields a full
+// session. Narrow the LoginResult union to a TokenPair (a challenge here would be a real regression).
+const asPair = (r: Awaited<ReturnType<AuthService['login']>>) => {
+  if ('mfaRequired' in r) throw new Error('unexpected MFA challenge for a non-MFA member');
+  return r;
+};
+
 describe.skipIf(!hasTestDb)('auth (integration)', () => {
   const db = createTestClient();
   beforeEach(async () => {
@@ -81,7 +88,7 @@ describe.skipIf(!hasTestDb)('auth (integration)', () => {
     );
 
     await svc.verifyEmail(reg.verificationToken);
-    const pair = await svc.login(tenantId, 'a@b.io', PW, 'iphone', '1.2.3.4');
+    const pair = asPair(await svc.login(tenantId, 'a@b.io', PW, 'iphone', '1.2.3.4'));
     expect(pair.refreshToken.length).toBeGreaterThan(10);
 
     const rotated = await svc.refresh(pair.refreshToken);
@@ -122,7 +129,7 @@ describe.skipIf(!hasTestDb)('auth (integration)', () => {
     const tenantId = randomUUID();
     const { svc } = makeHarness();
     const reg = await registerVerified(svc, tenantId);
-    const pair = await svc.login(tenantId, 'a@b.io', PW, null, null);
+    const pair = asPair(await svc.login(tenantId, 'a@b.io', PW, null, null));
     expect(await sessions.listActive(tenantId, reg.accountId)).toHaveLength(1);
 
     const { resetToken } = await svc.forgotPassword(tenantId, 'a@b.io');
@@ -155,7 +162,7 @@ describe.skipIf(!hasTestDb)('auth (integration)', () => {
     const tenantId = randomUUID();
     const { svc } = makeHarness();
     const reg = await registerVerified(svc, tenantId);
-    const s1 = await svc.login(tenantId, 'a@b.io', PW, 'a', null);
+    const s1 = asPair(await svc.login(tenantId, 'a@b.io', PW, 'a', null));
     await svc.login(tenantId, 'a@b.io', PW, 'b', null);
     const actor = { accountId: reg.accountId, tenantId, role: 'learner' as const };
     expect(await svc.listSessions(actor, null)).toHaveLength(2);

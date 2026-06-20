@@ -36,6 +36,25 @@ export const envSchema = z.object({
     .string()
     .min(16)
     .default('dev-notif-callback-secret-change-me'),
+  // 040 SSO/SAML/MFA. The SecretBox key (32 bytes hex/base64) seals IdP client secrets + TOTP seeds at
+  // rest (AES-256-GCM); MUST be overridden in production. The callback base URL is the platform origin
+  // OIDC/SAML providers return to. Federation-flow TTL + TOTP step/skew + recovery-code set size are
+  // bounded config (FR-004/009/010/017).
+  FEDERATION_SECRET_BOX_KEY: z
+    .string()
+    .min(16)
+    .default('dev-federation-secret-box-key-change-me-please'),
+  FEDERATION_CALLBACK_BASE_URL: z.string().url().default('http://localhost:3000'),
+  FEDERATION_FLOW_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  TOTP_STEP_SECONDS: z.coerce.number().int().positive().default(30),
+  TOTP_SKEW: z.coerce.number().int().min(0).default(1),
+  RECOVERY_CODE_SET_SIZE: z.coerce.number().int().positive().default(10),
+  // 040 social presets: OIDC client credentials for the two launch social providers (Google/Microsoft).
+  // Unset = the provider is not configured at the platform level (permit-list still applies per org).
+  GOOGLE_OIDC_CLIENT_ID: z.string().optional(),
+  GOOGLE_OIDC_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_OIDC_CLIENT_ID: z.string().optional(),
+  MICROSOFT_OIDC_CLIENT_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
