@@ -1277,3 +1277,87 @@ model ReviewResponse {
   @@unique([reviewId])
   @@map("review_response")
 }
+
+// ============================================================================
+// 040 SSO, SAML & MFA — federated identity + second factor (per data-model.md)
+// All tenant-scoped (Art. IV); secret material stored only ciphertext (Art. V / FR-017).
+// ============================================================================
+
+/// One organization's configuration for one federated sign-in source (OIDC or SAML). Secrets live in
+/// `config_ciphertext` (sealed via SecretBoxPort) and are never reflected back (040 FR-001/002/017).
+model IdentityProviderConfig {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  kind             String // 'oidc' | 'saml'
+  displayName      String    @map("display_name")
+  enabled          Boolean   @default(false)
+  configCiphertext Bytes     @map("config_ciphertext")
+  matchClaim       String    @default("email") @map("match_claim")
+  jitMode          String    @default("domain_allowlist") @map("jit_mode")
+  jitEmailDomains  String[]  @map("jit_email_domains")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  @@index([tenantId])
+  @@map("identity_provider_config")
+}
+
+/// The binding between one member's account and one external identity at a provider (040 FR-005/006).
+model FederatedIdentityLink {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  accountId       String   @map("account_id") @db.Uuid
+  providerId      String   @map("provider_id") @db.Uuid
+  externalSubject String   @map("external_subject")
+  linkedAt        DateTime @default(now()) @map("linked_at")
+
+  @@unique([tenantId, providerId, externalSubject])
+  @@index([tenantId, accountId])
+  @@map("federated_identity_link")
+}
+
+/// A member's authenticator-app second factor; one per member. TOTP seed sealed (040 FR-008/017).
+model MfaEnrollment {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  accountId        String    @map("account_id") @db.Uuid
+  secretCiphertext Bytes     @map("secret_ciphertext")
+  confirmedAt      DateTime? @map("confirmed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@unique([tenantId, accountId])
+  @@map("mfa_enrollment")
+}
+
+/// A single-use backup code issued at second-factor enrollment; stored hashed (040 FR-010/017).
+model RecoveryCode {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  codeHash     String    @map("code_hash")
+  generationId String    @map("generation_id") @db.Uuid
+  usedAt       DateTime? @map("used_at")
+
+  @@index([tenantId, accountId, generationId])
+  @@map("recovery_code")
+}
+
+/// A short-lived, single-use record protecting one in-flight federated sign-in against CSRF/replay and
+/// holding any pending link awaiting proof-of-control (040 FR-004/006). Swept on expiry.
+model FederationFlow {
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  tenantId               String    @map("tenant_id") @db.Uuid
+  providerId             String    @map("provider_id") @db.Uuid
+  state                  String    @unique
+  nonce                  String?
+  pkceVerifier           String?   @map("pkce_verifier")
+  pendingLinkAccountId   String?   @map("pending_link_account_id") @db.Uuid
+  pendingExternalSubject String?   @map("pending_external_subject")
+  expiresAt              DateTime  @map("expires_at")
+  consumedAt            DateTime? @map("consumed_at")
+
+  @@index([tenantId, providerId])
+  @@map("federation_flow")
+}

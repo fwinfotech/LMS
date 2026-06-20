@@ -4,6 +4,18 @@ export interface TokenPair {
   sessionId: string;
 }
 
+/**
+ * Returned by sign-in when a second factor is required (040 FR-009): no session is issued; the client must
+ * complete step-up at `POST /v1/auth/mfa/verify` with this short-lived challenge token + a code.
+ */
+export interface MfaChallengeResult {
+  mfaRequired: true;
+  challengeToken: string;
+}
+
+/** A first-factor sign-in either issues a full session or demands a second factor first. */
+export type LoginResult = TokenPair | MfaChallengeResult;
+
 export interface SessionView {
   id: string;
   device: string | null;

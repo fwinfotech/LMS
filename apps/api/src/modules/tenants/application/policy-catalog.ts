@@ -27,6 +27,15 @@ export const POLICY_CATALOG: Record<string, PolicySpec> = {
     default: 'verified_contact',
   }, // verified-contact floor, raise-only via the ordered enum
   minorBannedCategoriesExtra: { commaList: true, default: '' }, // add-only to the banned floor
+  // 040 SSO/MFA org sign-in policy. Defaults preserve current behaviour (all sign-in unchanged until an
+  // admin opts in): SSO not required, MFA not required, no social providers permitted, JIT domain
+  // allow-list empty, SSO grace 0 days, MFA enrollment grace 7 days.
+  ssoRequired: { allowed: ['true', 'false'], default: 'false' },
+  mfaRequired: { allowed: ['true', 'false'], default: 'false' },
+  permittedSocial: { commaList: true, default: '' }, // comma list of 'google'|'microsoft' (resolver bounds)
+  jitEmailDomains: { commaList: true, default: '' }, // comma list of verified email domains (FR-015)
+  ssoGracePeriodDays: { numericMin: 0, default: '0' }, // grace before SSO-required enforced (default 0)
+  mfaEnrollmentGraceDays: { numericMin: 0, default: '7' }, // enrollment window before MFA-required blocks
 };
 
 export const validatePolicy = (key: string, value: string): void => {

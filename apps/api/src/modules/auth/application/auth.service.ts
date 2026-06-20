@@ -28,7 +28,7 @@ import type {
   TokenService,
 } from '../domain/ports';
 import { atLeast, type RoleName } from '../domain/role';
-import type { RegisterResult, SessionView, TokenPair } from './dto';
+import type { LoginResult, RegisterResult, SessionView, TokenPair } from './dto';
 import { PolicyService, type Principal } from './policy.service';
 
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -54,6 +54,33 @@ export class AuthService {
 
   /** Cached throwaway hash used to equalize login timing for non-existent accounts (anti-enumeration). */
   private dummyHash: string | null = null;
+
+  /**
+   * 040: the org sign-in policy + MFA step-up gate, registered at startup by the federation module (no
+   * dependency cycle — auth must not import federation). When present, the password path consults it AFTER
+   * credentials verify: `enforcePasswordLogin` refuses the password path for an SSO-required org (FR-011),
+   * and `stepUp` decides whether a second factor is required before a session is granted (FR-009/012). A
+   * `challenge` outcome means NO session is issued — the caller returns the challenge to the client instead.
+   */
+  private signInGate: {
+    enforcePasswordLogin(tenantId: string, accountId: string): Promise<void>;
+    stepUp(
+      tenantId: string,
+      accountId: string,
+      via: 'password' | 'federation',
+    ): Promise<{ kind: 'session' } | { kind: 'challenge'; challengeToken: string }>;
+  } | null = null;
+
+  setSignInGate(gate: {
+    enforcePasswordLogin(tenantId: string, accountId: string): Promise<void>;
+    stepUp(
+      tenantId: string,
+      accountId: string,
+      via: 'password' | 'federation',
+    ): Promise<{ kind: 'session' } | { kind: 'challenge'; challengeToken: string }>;
+  }): void {
+    this.signInGate = gate;
+  }
 
   async register(tenantId: string, email: string, password: string): Promise<RegisterResult> {
     const emailVo = EmailAddress.create(email);
@@ -101,7 +128,7 @@ export class AuthService {
     password: string,
     device: string | null,
     ip: string | null,
-  ): Promise<TokenPair> {
+  ): Promise<LoginResult> {
     const now = this.clock.now();
     const account = await this.accounts.findByEmail(tenantId, EmailAddress.create(email).value);
     if (!account) {
@@ -124,8 +151,27 @@ export class AuthService {
       throw new InvalidCredentialsError();
     }
     account.assertActive();
+    // 040: an SSO-required org refuses the platform-password path at this authentication boundary and
+    // directs the member to its provider (FR-011). Consulted only when the federation module registered it.
+    if (this.signInGate)
+      await this.signInGate.enforcePasswordLogin(tenantId, account.snapshot().id);
+    // The password is a valid FIRST factor; clear the lockout state now. The step-up gate then decides
+    // whether a second factor is required before a session is granted (040 FR-009/012).
     account.recordSuccessfulLogin();
     await this.accounts.save(account);
+    if (this.signInGate) {
+      const decision = await this.signInGate.stepUp(tenantId, account.snapshot().id, 'password');
+      if (decision.kind === 'challenge') {
+        await this.audit.record({
+          action: 'auth.mfa_challenge_issued',
+          tenantId,
+          actorId: account.snapshot().id,
+          occurredAt: now,
+        });
+        // Withhold the session — the client must complete step-up at POST /v1/auth/mfa/verify.
+        return { mfaRequired: true, challengeToken: decision.challengeToken };
+      }
+    }
     const sessionId = this.ids.uuid();
     const familyId = this.ids.uuid();
     const jti = this.ids.uuid();
@@ -307,6 +353,93 @@ export class AuthService {
     account.verifyEmail(now); // an accepted invitation proves control of the address
     await this.accounts.create(account);
     return account.snapshot().id;
+  }
+
+  /**
+   * Just-in-time create an already-verified, active member account for a federated sign-in (040 FR-005).
+   * The federated provider asserts a verified email, so the account is created verified with no usable
+   * password (passwordHash empty — the local password path is closed for it until the member sets one).
+   * Default role is the org's least-privileged learner. Returns the new account id.
+   */
+  async createFederatedAccount(
+    tenantId: string,
+    email: string,
+    role: RoleName = 'learner',
+  ): Promise<string> {
+    const emailVo = EmailAddress.create(email);
+    const existing = await this.accounts.findByEmail(tenantId, emailVo.value);
+    if (existing) return existing.snapshot().id; // idempotent: link path reaches the same account
+    const now = this.clock.now();
+    const account = Account.register({
+      id: this.ids.uuid(),
+      tenantId,
+      email: emailVo.value,
+      passwordHash: '', // no local password — federated identity is the sign-in method
+      role,
+      occurredAt: now,
+    });
+    account.verifyEmail(now); // the provider asserted control of the address
+    await this.accounts.create(account);
+    await this.audit.record({
+      action: 'auth.federated_account_created',
+      tenantId,
+      actorId: account.snapshot().id,
+      occurredAt: now,
+    });
+    return account.snapshot().id;
+  }
+
+  /**
+   * Issue a platform session for an already-authenticated account (040 — federated/MFA sign-in delegates
+   * session issuance here so rotation + reuse-detection stay uniform with the password path). The caller
+   * is responsible for having proven the member's identity (validated assertion, proof-of-control, or a
+   * passed second factor).
+   */
+  async issueSessionForAccount(
+    tenantId: string,
+    accountId: string,
+    device: string | null,
+    ip: string | null,
+    via: string,
+  ): Promise<TokenPair> {
+    const now = this.clock.now();
+    const account = await this.accounts.findById(tenantId, accountId);
+    if (!account) throw new AccountNotFoundError();
+    const sessionId = this.ids.uuid();
+    const familyId = this.ids.uuid();
+    const jti = this.ids.uuid();
+    await this.sessions.create({
+      id: sessionId,
+      tenantId,
+      accountId,
+      familyId,
+      currentJti: jti,
+      device,
+      ip,
+      expiresAt: new Date(now.getTime() + REFRESH_TTL_MS),
+    });
+    await this.audit.record({
+      action: 'auth.session_issued',
+      tenantId,
+      actorId: accountId,
+      metadata: { via },
+      occurredAt: now,
+    });
+    return this.issueTokens(account, sessionId, familyId, jti);
+  }
+
+  /** Verify an account's password as proof-of-control for federated link confirmation (040 FR-006). */
+  async verifyAccountPassword(
+    tenantId: string,
+    accountId: string,
+    password: string,
+  ): Promise<boolean> {
+    const account = await this.accounts.findById(tenantId, accountId);
+    if (!account || account.passwordHash.length === 0) {
+      await this.equalizeTiming(password);
+      return false;
+    }
+    return this.hasher.verify(account.passwordHash, password);
   }
 
   /** Activate or deactivate a member (010 people-management). Deactivation revokes all sessions. */

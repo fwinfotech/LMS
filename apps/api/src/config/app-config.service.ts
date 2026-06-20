@@ -70,4 +70,38 @@ export class AppConfigService {
   get notificationsCallbackSigningSecret(): string {
     return this.get('NOTIFICATIONS_CALLBACK_SIGNING_SECRET');
   }
+
+  // --- 040 SSO/SAML/MFA ---
+  /** Key sealing IdP client secrets + TOTP seeds at rest (AES-256-GCM). Override in production. */
+  get federationSecretBoxKey(): string {
+    return this.get('FEDERATION_SECRET_BOX_KEY');
+  }
+  /** Platform origin OIDC/SAML providers return to (callback / ACS base). */
+  get federationCallbackBaseUrl(): string {
+    return this.get('FEDERATION_CALLBACK_BASE_URL');
+  }
+  get federationFlowTtlSeconds(): number {
+    return this.get('FEDERATION_FLOW_TTL_SECONDS');
+  }
+  get totpStepSeconds(): number {
+    return this.get('TOTP_STEP_SECONDS');
+  }
+  get totpSkew(): number {
+    return this.get('TOTP_SKEW');
+  }
+  get recoveryCodeSetSize(): number {
+    return this.get('RECOVERY_CODE_SET_SIZE');
+  }
+  get googleOidcClientId(): string | undefined {
+    return this.get('GOOGLE_OIDC_CLIENT_ID');
+  }
+  get googleOidcClientSecret(): string | undefined {
+    return this.get('GOOGLE_OIDC_CLIENT_SECRET');
+  }
+  get microsoftOidcClientId(): string | undefined {
+    return this.get('MICROSOFT_OIDC_CLIENT_ID');
+  }
+  get microsoftOidcClientSecret(): string | undefined {
+    return this.get('MICROSOFT_OIDC_CLIENT_SECRET');
+  }
 }
