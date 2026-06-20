@@ -854,3 +854,30 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 039 — vertical interop exports + data import. interop_import_row (the
+-- PII-minimized per-row import-outcome ledger — one row sha256 ref + a PII-free
+-- outcome/errorCode + a created reference id) is APPEND-ONLY: UPDATE/DELETE are
+-- refused at the DB level (the audit_event / poll_vote / qa_upvote template; reuses
+-- audit_append_only()). interop_export_job and interop_import_job are INTENTIONALLY
+-- MUTABLE (the PENDING → COMPLETED|FAILED / PENDING → DRY_RUN|APPLIED|FAILED
+-- lifecycle is a per-job state machine) so they get NO trigger — the
+-- @@unique([organizationId, sourceSha256, dryRun]) natural key + the app-level
+-- idempotent get-or-create are the guards (FR-008/FR-012). The SOURCE OF TRUTH;
+-- pasted into the generated 20260620195257_039_interop_and_import/migration.sql tail
+-- so `prisma migrate deploy` reproduces it everywhere (Article XVI, the
+-- 009/013/027/038 precedent). APPEND-ONLY: never edit a shipped statement. No-op
+-- until 039 has created the table; binds thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.interop_import_row') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS interop_import_row_no_update ON interop_import_row';
+    EXECUTE 'CREATE TRIGGER interop_import_row_no_update BEFORE UPDATE ON interop_import_row
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS interop_import_row_no_delete ON interop_import_row';
+    EXECUTE 'CREATE TRIGGER interop_import_row_no_delete BEFORE DELETE ON interop_import_row
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

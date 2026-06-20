@@ -367,6 +367,19 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'QaQuestion',
   'QaUpvote',
   'ReactionWindow',
+  // Feature 039 — vertical interop exports + data import (Article VII). The MUTABLE export-job +
+  // import-job lifecycle records and the APPEND-ONLY per-row import-outcome ledger are all
+  // organizationId-scoped so the @OrgScoped admin plane (TenantPrismaService —
+  // @RequirePermission('interop:read'|'interop:manage')) is tenant-bounded and a foreign org/id is
+  // NOT_FOUND by construction (FR-001/FR-011). There is NO @Public plane (interop is admin-only).
+  // The import APPLY calls the REQUEST-scoped InvitationsService/GuestsService/CoursesAdminService
+  // within the same request (the existing identity flows, never a raw account insert — FR-009). The
+  // export artifact bytes live encrypted-at-rest in the object store, NEVER in Postgres.
+  // Registering all three keeps the catalog complete + forces tenant scoping on every
+  // request-scoped read/write.
+  'InteropExportJob',
+  'InteropImportJob',
+  'InteropImportRow',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

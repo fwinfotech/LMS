@@ -501,6 +501,20 @@ export type {
   ReactionWindow,
 } from './generated/prisma/client.js';
 
+// Feature 039 — vertical interop exports + data import.
+export {
+  InteropExportKind,
+  InteropExportStatus,
+  InteropImportKind,
+  InteropImportStatus,
+  InteropRowOutcome,
+} from './generated/prisma/client.js';
+export type {
+  InteropExportJob,
+  InteropImportJob,
+  InteropImportRow,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

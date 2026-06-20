@@ -60,6 +60,7 @@ import { TranscriptionModule } from './transcription/transcription.module.js';
 import { ClinicalModule } from './clinical/clinical.module.js';
 import { MatterModule } from './matters/matters.module.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { InteropModule } from './interop/interop.module.js';
 
 @Module({
   imports: [
@@ -302,6 +303,15 @@ import { CoursesModule } from './courses/courses.module.js';
     // plane is @OrgScoped + course:read/manage (Host own-scope via Cohort.instructorAccountId).
     // Registered after AttendanceModule + MeetingsModule (whose exports it reuses).
     CoursesModule,
+    // Feature 039 — vertical interop exports + data import. A 035/036/037 SIBLING (the
+    // IntegrationsModule mock-adapter precedent — all external effects behind ports with
+    // deterministic, network-free mock adapters). Owns the export control plane (FHIR / DMS / LMS
+    // behind three EXPORT ports, PII-minimized + encrypted-at-rest artifacts) + the CSV import
+    // control plane (dry-run → idempotent apply via the EXISTING InvitationsService / GuestsService /
+    // CoursesAdminService flows, never a raw insert). One-way: interop → { invitations, guests,
+    // courses, clinical/files/matters source models via raw PRISMA }; nothing imports it.
+    // Registered after CoursesModule (whose CoursesAdminService it reuses for STUDENT_ROSTER).
+    InteropModule,
     HealthModule,
   ],
   providers: [

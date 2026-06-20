@@ -20,6 +20,7 @@ import {
   IDENTITY_ACCESS_ACTIONS,
   IDENTITY_VERIFICATION_ACTIONS,
   INTEGRATION_ACTIONS,
+  INTEROP_ACTIONS,
   LEGAL_AGREEMENT_ACTIONS,
   LOBBY_ACTIONS,
   MATTER_ACTIONS,
@@ -198,6 +199,17 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // carry only ids / kind / counts / a tally — NEVER the prompt, an option label, the question
   // body, or the answer text).
   ...ENGAGEMENT_ACTIONS,
+  // Feature 039 — vertical interop exports + data import. The export lifecycle
+  // (interop.export_requested/completed/failed), the import lifecycle
+  // (interop.import_dry_run/applied/failed), and the default-deny denial
+  // (interop.access_denied) emit through the unchanged recorder and are hash-chained by 009.
+  // WITHOUT this every interop.* emission throws "Unknown audit action" at runtime, so the
+  // in-tx audit write (and the export/import job state change it guards) fails — the
+  // no-unaudited-path guarantee (FR-004). PII-free by construction (the typed
+  // interop-events.ts builders carry only ids / kind / counts / a sha256 contentHash / a
+  // reason code — NEVER a patient/learner/client name, an email, a DOB, clinical free-text,
+  // or the raw file/CSV bytes).
+  ...INTEROP_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

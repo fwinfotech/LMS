@@ -475,6 +475,13 @@ describe('createTenantClient', () => {
       'QaQuestion',
       'QaUpvote',
       'ReactionWindow',
+      // Feature 039 — interop exports + data import. The MUTABLE export-job + import-job lifecycle
+      // records and the APPEND-ONLY per-row import-outcome ledger are all organizationId-scoped via
+      // the @OrgScoped admin plane (the import APPLY calls the existing identity flows in the same
+      // request). Registered for catalog completeness + forced tenant scoping on every read/write.
+      'InteropExportJob',
+      'InteropImportJob',
+      'InteropImportRow',
     ].sort());
   });
 

@@ -446,6 +446,32 @@ const envSchema = z.object({
   INTEGRATION_SIGNING_ENC_KEY: base64Bytes(32, true).default(
     Buffer.alloc(32, 0).toString('base64'),
   ),
+  // --- Interop exports + data import (feature 039) -----------------------------
+  /**
+   * The FHIR (therapy) export provider binding. 'mock' = the deterministic, network-free
+   * MockFhirExportAdapter (the only binding tonight). A live ABDM/FHIR-R4 submission is a
+   * flagged follow-up behind the SAME FhirExportPort (an operational swap, no interface change —
+   * the 019 ConnectorPort V2 precedent).
+   */
+  INTEROP_FHIR_PROVIDER: z.enum(['mock', 'live']).default('mock'),
+  /**
+   * The legal DMS (law) export provider binding. 'mock' = the deterministic, network-free
+   * MockLegalDmsExportAdapter. A live court-DMS push is a flagged follow-up behind the SAME
+   * LegalDmsExportPort.
+   */
+  INTEROP_DMS_PROVIDER: z.enum(['mock', 'live']).default('mock'),
+  /**
+   * The LMS grade-passback (education) export provider binding. 'mock' = the deterministic,
+   * network-free MockLmsGradeExportAdapter. A live LTI 1.3 + AGS passback is a flagged follow-up
+   * behind the SAME LmsGradeExportPort.
+   */
+  INTEROP_LMS_PROVIDER: z.enum(['mock', 'live']).default('mock'),
+  /**
+   * The maximum number of data rows accepted in a single import CSV (a safe-default bound; the
+   * boundary rejects a larger CSV with VALIDATION_FAILED rather than processing it). Async
+   * large-batch import is a flagged follow-up.
+   */
+  INTEROP_IMPORT_MAX_ROWS: z.coerce.number().int().min(1).default(5000),
   // --- Data-principal rights portal (feature 021) -----------------------------
   /**
    * Mount the @Cron overdue sweeper? false ⇒ tests invoke markOverdueDue() directly
@@ -637,6 +663,11 @@ export interface ApiEnv {
   readonly oauthTokenTtlSec: number;
   readonly integrationRateLimitPerMin: number;
   readonly integrationSigningEncKey: Uint8Array;
+  // Feature 039 — interop exports + data import.
+  readonly interopFhirProvider: 'mock' | 'live';
+  readonly interopDmsProvider: 'mock' | 'live';
+  readonly interopLmsProvider: 'mock' | 'live';
+  readonly interopImportMaxRows: number;
   // Feature 021 — data-principal rights portal.
   readonly rightsRequestOverdueSweepEnabled: boolean;
   readonly rightsRequestSlaDays: number;
@@ -785,6 +816,10 @@ export function loadApiEnv(): ApiEnv {
     integrationSigningEncKey: new Uint8Array(
       Buffer.from(env.INTEGRATION_SIGNING_ENC_KEY, 'base64'),
     ),
+    interopFhirProvider: env.INTEROP_FHIR_PROVIDER,
+    interopDmsProvider: env.INTEROP_DMS_PROVIDER,
+    interopLmsProvider: env.INTEROP_LMS_PROVIDER,
+    interopImportMaxRows: env.INTEROP_IMPORT_MAX_ROWS,
     rightsRequestOverdueSweepEnabled: env.RIGHTS_REQUEST_OVERDUE_SWEEP_ENABLED,
     rightsRequestSlaDays: env.RIGHTS_REQUEST_SLA_DAYS,
     breachBoardNoticeAddress: env.BREACH_BOARD_NOTICE_ADDRESS,

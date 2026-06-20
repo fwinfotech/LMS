@@ -1108,6 +1108,41 @@ export const ENGAGEMENT_ACTIONS = [
 
 export type EngagementAction = (typeof ENGAGEMENT_ACTIONS)[number];
 
+/**
+ * Feature 039 — vertical interop exports + data import. Mirrors the ANALYTICS_ACTIONS
+ * (audited-export) / BOOKING_ACTIONS blocks: the typed constructors
+ * (api/src/interop/interop-events.ts) carry FACTS / ids / kind / counts / a sha256
+ * contentHash / a PII-free reason code ONLY — NEVER a patient/learner/client name, an
+ * email, a DOB, the clinical free-text, or the raw file/CSV bytes (FR-003/FR-010 — the
+ * clinical/booking/courses PII-free precedent). Every interop.* event flows through the
+ * UNCHANGED AuditRecorder (the live 009 hash-chained store) in the SAME transaction as the
+ * job/state write — no parallel store, no unaudited path (FR-004).
+ *
+ * EXPORT group (3): interop.export_requested = an Owner/Admin requested a vertical export
+ * (kind + params facts only); interop.export_completed = the deterministic mock adapter
+ * produced + stored an encrypted-at-rest artifact (resultRef + sha256 + counts, NEVER bytes);
+ * interop.export_failed = the adapter reported a failure (a PII-free reason code). IMPORT
+ * group (3): interop.import_dry_run = a DRY-RUN validated the CSV row-by-row + reported per-row
+ * verdicts (counts only, NO member/guest write); interop.import_applied = an idempotent APPLY
+ * created members/guests/enrollments via the existing flows (counts only); interop.import_failed
+ * = the import aborted at the boundary (a PII-free reason code). DEFAULT-DENY (1):
+ * interop.access_denied = a service-layer cross-tenant / state default-deny denial (a
+ * non-permitted RBAC attempt remains the standard access.denied, the 001/002 convention).
+ * The API recorder's runtime allowlist must include these (KNOWN_ACTIONS spreads
+ * INTEROP_ACTIONS) or an in-tx interop.* write throws "Unknown audit action".
+ */
+export const INTEROP_ACTIONS = [
+  'interop.export_requested',
+  'interop.export_completed',
+  'interop.export_failed',
+  'interop.import_dry_run',
+  'interop.import_applied',
+  'interop.import_failed',
+  'interop.access_denied',
+] as const;
+
+export type InteropAction = (typeof INTEROP_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -1158,6 +1193,7 @@ export interface AuditEventInput {
     | MatterAction
     | CourseAction
     | EngagementAction
+    | InteropAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

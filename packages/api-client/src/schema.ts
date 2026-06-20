@@ -5896,6 +5896,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/interop/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List export jobs — interop:read */
+        get: operations["InteropExportController_list"];
+        put?: never;
+        /** Request a vertical export (FHIR / DMS / LMS) — interop:manage */
+        post: operations["InteropExportController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/interop/exports/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an export job — interop:read */
+        get: operations["InteropExportController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/interop/exports/{jobId}/artifact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a produced export artifact (decrypted, base64) — interop:read */
+        get: operations["InteropExportController_artifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/interop/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List import jobs — interop:read */
+        get: operations["InteropImportController_list"];
+        put?: never;
+        /** Run an import dry-run (no writes) or an idempotent apply — interop:manage */
+        post: operations["InteropImportController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/interop/imports/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an import job + its per-row outcome report — interop:read */
+        get: operations["InteropImportController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -11082,6 +11169,131 @@ export interface components {
             certificateExpiresAt: string | null;
             /** @description the verify link; present ONLY when the certificate was newly minted on this run */
             verifyUrl: string | null;
+        };
+        CreateExportDto: {
+            /**
+             * @description the vertical export kind: FHIR_BUNDLE (therapy) | LEGAL_DMS (law) | LMS_GRADE_PASSBACK (education)
+             * @enum {string}
+             */
+            kind: "FHIR_BUNDLE" | "LEGAL_DMS" | "LMS_GRADE_PASSBACK";
+            /** @description FHIR_BUNDLE only: an optional 'acct:<id>' | 'guest:<id>' subject selector (absent = the whole org clinical cohort) */
+            subjectKey?: string;
+            /**
+             * Format: uuid
+             * @description LEGAL_DMS only: an optional matter id selector (absent = the whole org file/matter corpus)
+             */
+            matterId?: string;
+            /**
+             * Format: uuid
+             * @description LMS_GRADE_PASSBACK only: the cohort whose completion grades are exported (required for that kind)
+             */
+            cohortId?: string;
+        };
+        ExportJobDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "FHIR_BUNDLE" | "LEGAL_DMS" | "LMS_GRADE_PASSBACK";
+            /** @enum {string} */
+            status: "PENDING" | "COMPLETED" | "FAILED";
+            /** @description the object-store key of the encrypted artifact (interop:read downloads it) */
+            resultRef?: string;
+            /** @description sha256 hex of the produced artifact (integrity) */
+            resultSha256?: string;
+            /** @description produced artifact size in bytes */
+            resultBytes?: number;
+            /** @description count of exported resources (PII-free) */
+            recordCount?: number;
+            /** @description a PII-free reason code when FAILED */
+            failureCode?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        ExportJobListDto: {
+            items: components["schemas"]["ExportJobDto"][];
+        };
+        ExportArtifactDto: {
+            /** Format: uuid */
+            jobId: string;
+            /** @description a PII-free content-type label for the artifact */
+            contentType: string;
+            /** @description sha256 hex of the artifact (integrity) */
+            sha256: string;
+            /** @description the artifact body (base64-encoded encrypted-at-rest bytes, decrypted on download) */
+            contentBase64: string;
+        };
+        CreateImportDto: {
+            /**
+             * @description the import kind: CLIENT_ROSTER (members) | STUDENT_ROSTER (enrollments) | GUEST_LIST (guest authorizations)
+             * @enum {string}
+             */
+            kind: "CLIENT_ROSTER" | "STUDENT_ROSTER" | "GUEST_LIST";
+            /** @description true = a validate-only DRY-RUN (per-row verdicts, NO writes); false = an idempotent APPLY (creates members/guests/enrollments) */
+            dryRun: boolean;
+            /** @description the raw CSV body (a header row + data rows; validated row-by-row at the boundary) */
+            csv: string;
+            /**
+             * Format: uuid
+             * @description STUDENT_ROSTER only: the cohort into which learners are enrolled (required for that kind)
+             */
+            cohortId?: string;
+            /** @description GUEST_LIST only: the meeting reference the guest authorizations are scoped to (required for that kind) */
+            meetingRef?: string;
+        };
+        ImportRowDto: {
+            /** @description 0-based row position in the parsed CSV */
+            rowIndex: number;
+            /** @description sha256 hex of the canonical row (PII-minimized reference) */
+            rowSha256: string;
+            /** @enum {string} */
+            outcome: "VALID" | "INVALID" | "APPLIED" | "SKIPPED";
+            /** @description a PII-free validation/apply error code */
+            errorCode?: string;
+            /** @description the created member/guest/enrollment id when APPLIED (never PII) */
+            createdRef?: string;
+        };
+        ImportJobDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "CLIENT_ROSTER" | "STUDENT_ROSTER" | "GUEST_LIST";
+            /** @enum {string} */
+            status: "PENDING" | "DRY_RUN" | "APPLIED" | "FAILED";
+            dryRun: boolean;
+            /** @description sha256 hex of the parsed CSV (the idempotency natural key) */
+            sourceSha256: string;
+            totalRows: number;
+            validRows: number;
+            invalidRows: number;
+            appliedRows: number;
+            skippedRows: number;
+            /** @description a PII-free reason code when FAILED */
+            failureCode?: string;
+            /** @description the per-row outcome report */
+            rows: components["schemas"]["ImportRowDto"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ImportJobSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "CLIENT_ROSTER" | "STUDENT_ROSTER" | "GUEST_LIST";
+            /** @enum {string} */
+            status: "PENDING" | "DRY_RUN" | "APPLIED" | "FAILED";
+            dryRun: boolean;
+            totalRows: number;
+            validRows: number;
+            invalidRows: number;
+            appliedRows: number;
+            skippedRows: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ImportJobListDto: {
+            items: components["schemas"]["ImportJobSummaryDto"][];
         };
         HealthResponseDto: {
             /**
@@ -20733,6 +20945,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssueCompletionCertificateResultDto"];
+                };
+            };
+        };
+    };
+    InteropExportController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobListDto"];
+                };
+            };
+        };
+    };
+    InteropExportController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobDto"];
+                };
+            };
+        };
+    };
+    InteropExportController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobDto"];
+                };
+            };
+        };
+    };
+    InteropExportController_artifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportArtifactDto"];
+                };
+            };
+        };
+    };
+    InteropImportController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobListDto"];
+                };
+            };
+        };
+    };
+    InteropImportController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateImportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobDto"];
+                };
+            };
+        };
+    };
+    InteropImportController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobDto"];
                 };
             };
         };

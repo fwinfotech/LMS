@@ -107,6 +107,15 @@ export const PERMISSIONS = [
   // permission (the public-API authorization is the existing per-endpoint matrix).
   'integration:read',
   'integration:manage',
+  // Feature 039 — vertical interop exports + data import. interop:read = list/get export +
+  // import jobs, view the per-row dry-run report, download a produced artifact
+  // (Owner/Admin/Auditor; mirrors integration:read / audit:read; never mutating). interop:manage
+  // = request a vertical export, run an import dry-run, apply an import (Owner/Admin only;
+  // mutating + privileged → MFA-gated, like integration:manage — a vertical data egress / a bulk
+  // identity onboarding is a trust-relevant org mutation). A machine credential mapped to
+  // Owner/Admin inherits interop:* (no new public-API path).
+  'interop:read',
+  'interop:manage',
   // Feature 022 — personal-data breach notification (DPDP s.8(6)).
   // breach:read = view the org's breach-incident register + one incident's evidence
   // ledger (Owner/Admin/Auditor; mirrors audit:read; never mutating). breach:manage =
@@ -235,6 +244,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 019 — integrations: Owner holds both the read and the manage.
     'integration:read',
     'integration:manage',
+    // Feature 039 — interop: Owner holds both the read and the manage.
+    'interop:read',
+    'interop:manage',
     // Feature 022 — breach notification: Owner holds both the read and the manage.
     'breach:read',
     'breach:manage',
@@ -311,6 +323,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 019 — integrations: Admin holds both the read and the manage.
     'integration:read',
     'integration:manage',
+    // Feature 039 — interop: Admin holds both the read and the manage.
+    'interop:read',
+    'interop:manage',
     // Feature 022 — breach notification: Admin holds both the read and the manage.
     'breach:read',
     'breach:manage',
@@ -455,6 +470,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // machine credential) can view integration config but mutate nothing (SC-012/C5). The
     // AUDITOR does NOT hold integration:manage (Owner/Admin-only mutating + privileged).
     'integration:read',
+    // Feature 039 — interop:read is a READ (list/get export+import jobs, the per-row dry-run
+    // report, download a produced artifact) — the AUDITOR holds it read-only; NOT in
+    // MUTATING_PERMISSIONS so the matrix test proves the Auditor can view the interop trail but
+    // request/dry-run/apply nothing (FR-011/SC-004). The AUDITOR does NOT hold interop:manage
+    // (Owner/Admin-only mutating + privileged).
+    'interop:read',
     // Feature 022 — breach:read is a READ (the breach-incident register + one incident's
     // evidence ledger) — the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the
     // matrix test proves the Auditor can view the breach trail but file/assess/notify/close
@@ -545,6 +566,11 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // mutate org integration state. integration:read is intentionally ABSENT (the Auditor
   // read-only invariant — an AUDITOR-mapped machine credential inherits read-only, SC-012).
   'integration:manage',
+  // Feature 039 — requesting a vertical export, running an import dry-run, and applying an
+  // import all mutate org interop state (an export artifact, a member/guest/enrollment write).
+  // interop:read is intentionally ABSENT (the Auditor read-only invariant — the Auditor views
+  // the interop trail but mutates nothing, FR-011).
+  'interop:manage',
   // Feature 022 — filing an incident, assessing the cohort, dispatching the s.8(6) notices,
   // and closing an incident all mutate org breach state. breach:read is intentionally ABSENT
   // (the Auditor read-only invariant — the Auditor views the trail but mutates nothing).
@@ -620,6 +646,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Admin-only org config mutation (trust-relevant: an unrevocable key or an off-platform
     // egress channel), MFA-gated like the other privileged rows.
     'integration:manage',
+    // Feature 039 — managing interop (requesting a vertical data export OFF-platform, applying a
+    // bulk identity onboarding) is an Owner/Admin-only trust-relevant org mutation, MFA-gated
+    // like integration:manage / the other privileged rows.
+    'interop:manage',
     // Feature 022 — managing a breach incident (file/assess/notify/close a DPDP s.8(6)
     // breach) is an Owner/Admin-only org compliance mutation, MFA-gated like the other
     // privileged rows.
