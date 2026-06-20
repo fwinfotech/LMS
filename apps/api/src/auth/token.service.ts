@@ -53,6 +53,12 @@ export interface MeetingJoinPayload {
   oid?: string | undefined; // occurrenceId (per-occurrence scope) or undefined
   org: string;
   role: 'HOST' | 'PARTICIPANT';
+  // Feature 028 — OPTIONAL access-hardening HINTS (additive). These are convenience
+  // flags ONLY; the DB columns on the JoinLink row are authoritative for the passcode
+  // + binding gates (verify() re-reads them). A forged/absent claim cannot bypass a
+  // configured gate, and a present claim cannot impose one — the DB decides (FR-002).
+  bnd?: string | undefined; // boundInviteeId hint (the link is bound to this invitee)
+  pcr?: boolean | undefined; // a passcode is required for this link hint
 }
 
 /**
@@ -373,6 +379,9 @@ export class TokenService {
         // scope minted in the same second would otherwise collide on tokenHash.
         jti: randomUUID(),
         ...(payload.oid !== undefined ? { oid: payload.oid } : {}),
+        // Feature 028 — optional access-hardening HINTS (additive; DB is authoritative).
+        ...(payload.bnd !== undefined ? { bnd: payload.bnd } : {}),
+        ...(payload.pcr === true ? { pcr: 'true' } : {}),
       },
       validUntil,
     );
@@ -399,11 +408,15 @@ export class TokenService {
       return null;
     }
     const oid = payload['oid'];
+    const bnd = payload['bnd'];
     return {
       mid: payload['mid'],
       org: payload['org'],
       role: expectedRole,
       oid: typeof oid === 'string' ? oid : undefined,
+      // Feature 028 — surface the optional HINTS to callers (DB still authoritative).
+      bnd: typeof bnd === 'string' ? bnd : undefined,
+      pcr: payload['pcr'] === 'true' ? true : undefined,
     };
   }
 

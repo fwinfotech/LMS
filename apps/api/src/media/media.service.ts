@@ -56,6 +56,10 @@ import {
   PRESENCE_SEGMENT_PORT,
   type PresenceSegmentPort,
 } from './presence-segment.port.js';
+import {
+  HOST_ROLE_PORT,
+  type HostRolePort,
+} from './host-role.port.js';
 
 /** A verified session principal resolved from a guest_session/meeting_host token (R6). */
 interface ResolvedPrincipal {
@@ -93,6 +97,10 @@ export class MediaService {
     private readonly joinConsentGate: JoinConsentGatePort,
     @Inject(PRESENCE_SEGMENT_PORT)
     private readonly presenceSegments: PresenceSegmentPort,
+    // Feature 028 — the meetings-owned host-grant read-model (US4). A promoted co-host /
+    // transferred primary host resolves to HOST here without a meetings↔media import cycle
+    // (the HOST_ROLE_PORT seam; the safe default returns false). See host-role.port.ts.
+    @Inject(HOST_ROLE_PORT) private readonly hostRole: HostRolePort,
   ) {}
 
   /**
@@ -120,10 +128,7 @@ export class MediaService {
     // The no-required-consent path (and the safe-default adapter) returns ALLOWED.
     await this.requireConsent(principal, correlationId);
 
-    const role = resolveParticipantRole(
-      this.arrivalRoleOf(arrival, principal),
-      principal.isHostToken,
-    );
+    const role = await this.effectiveRole(arrival, principal);
 
     const session = await this.ensureSession(principal, meeting, occurrence);
 
@@ -208,10 +213,7 @@ export class MediaService {
       throw invalidMediaState('Not connected — cannot renew');
     }
 
-    const role = resolveParticipantRole(
-      this.arrivalRoleOf(arrival, principal),
-      principal.isHostToken,
-    );
+    const role = await this.effectiveRole(arrival, principal);
     const minted = await this.mediaServer.mintToken({
       roomName: session.roomName,
       identity: principal.resolvedIdentityKey,
@@ -271,10 +273,7 @@ export class MediaService {
     const session = await this.findSessionByMeeting(principal);
     const roster = session !== null ? await this.loadRoster(session.id) : [];
     const arrival = await this.findLatestArrival(principal);
-    const selfRole = resolveParticipantRole(
-      this.arrivalRoleOf(arrival, principal),
-      principal.isHostToken,
-    );
+    const selfRole = await this.effectiveRole(arrival, principal);
     const cap = await this.capacity.capacityFor(meeting.id);
     return toSessionRoom({
       meetingId,
@@ -620,6 +619,32 @@ export class MediaService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /**
+   * Feature 028 — the SINGLE effective-role resolution for a credential (US4). The base
+   * role comes from the admitted arrival + host token (the 004 mapping); then the
+   * meetings-owned MeetingHostGrant read-model is consulted via HOST_ROLE_PORT — a live
+   * CO_HOST / PRIMARY_TRANSFER grant for this identity UPGRADES the role to HOST (FR-006).
+   * The safe-default port returns false, so a never-promoted identity is unaffected. This
+   * is the one place a grant becomes a media role; no caller over-grants.
+   */
+  private async effectiveRole(
+    arrival: LobbyArrival | null,
+    principal: ResolvedPrincipal,
+  ): Promise<MediaParticipantRole> {
+    const base = resolveParticipantRole(
+      this.arrivalRoleOf(arrival, principal),
+      principal.isHostToken,
+    );
+    if (base === MediaParticipantRole.HOST) return base;
+    const promoted = await this.hostRole.resolvesToHost({
+      organizationId: principal.organizationId,
+      meetingId: principal.meetingId,
+      occurrenceId: principal.occurrenceId,
+      resolvedIdentityKey: principal.resolvedIdentityKey,
+    });
+    return promoted ? MediaParticipantRole.HOST : base;
   }
 
   /** The admitted arrival's effective role for the grant mapping. */

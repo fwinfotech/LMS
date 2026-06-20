@@ -81,6 +81,12 @@ export class ParticipantJoinRequestDto {
   @IsString()
   @Length(1, 80)
   displayName!: string;
+
+  @ApiPropertyOptional({ type: 'string', maxLength: 256, description: 'Feature 028 — the per-meeting passcode when the link is passcode-gated (US1)' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 256)
+  passcode?: string;
 }
 
 export class GuestPublicDto {
@@ -116,6 +122,12 @@ export class HostJoinRequestDto {
   @IsString()
   @Length(1, 4096)
   token!: string;
+
+  @ApiPropertyOptional({ type: 'string', maxLength: 256, description: 'Feature 028 — the per-meeting passcode when the link is passcode-gated (US1)' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 256)
+  passcode?: string;
 }
 
 export class HostJoinResponseDto {

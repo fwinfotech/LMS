@@ -32,6 +32,10 @@ import { UnlimitedRoomCapacityAdapter } from './room-capacity.port.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { LobbyNotificationAdapter } from '../notifications/adapters/lobby-notification.adapter.js';
+import {
+  JOIN_PROOF_PORT,
+  MockJoinProofAdapter,
+} from '../meetings/access/join-proof.port.js';
 
 /**
  * T030/T034 — LobbyModule (feature 003). Mirrors the feature-002 MeetingsModule
@@ -86,6 +90,12 @@ import { LobbyNotificationAdapter } from '../notifications/adapters/lobby-notifi
     // stays authoritative. Tests override LOBBY_REALTIME_PORT with a recording
     // adapter so the suite never opens a socket (R1/R2).
     { provide: LOBBY_REALTIME_PORT, useExisting: LobbyGateway },
+    // Feature 028 (T10) — the guest reconnect RE-PROOF seam (US3). The deterministic
+    // MockJoinProofAdapter (NO live identity step-up — the 004/005 control-plane-now /
+    // effect-later precedent); a live step-up provider swaps this binding without an
+    // interface change. The port file is self-contained (no deps), so binding it here
+    // introduces no module cycle.
+    { provide: JOIN_PROOF_PORT, useClass: MockJoinProofAdapter },
   ],
   exports: [AdmissionPolicyService],
 })

@@ -40,6 +40,7 @@ import { InvitationsModule } from './invitations/invitations.module.js';
 import { LegalAgreementsModule } from './legal-agreements/legal-agreements.module.js';
 import { LobbyModule } from './lobby/lobby.module.js';
 import { MediaModule } from './media/media.module.js';
+import { HostRoleRegistryModule } from './media/host-role-registry.module.js';
 import { MeetingsModule } from './meetings/meetings.module.js';
 import { MembershipsModule } from './memberships/memberships.module.js';
 import { MfaModule } from './mfa/mfa.module.js';
@@ -133,6 +134,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // not timing-dependent), so disabling the cron in tests changes no coverage.
     ...(process.env['NODE_ENV'] === 'test' ? [] : [ScheduleModule.forRoot()]),
     DatabaseModule,
+    // Feature 028 — the @Global host-role broker (the singleton HostRoleRegistry bound as
+    // HOST_ROLE_PORT). MediaService consumes it for grant-driven HOST resolution; the
+    // meetings-owned HostGrantService self-registers as the real delegate at onModuleInit,
+    // breaking the meetings↔media cycle (the IntegrationEventBus precedent).
+    HostRoleRegistryModule,
     AuditModule,
     EmailModule,
     // Feature 025 — multichannel notifications. The @Global leaf MessagingModule binds

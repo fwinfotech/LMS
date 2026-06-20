@@ -1927,6 +1927,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/meetings/{meetingId}/access/passcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or rotate the per-meeting passcode — meeting:update (Owner/Admin org-wide, Host own-scope) */
+        post: operations["AccessController_setPasscode"];
+        /** Revoke the per-meeting passcode — meeting:update; removes the gate */
+        delete: operations["AccessController_revokePasscode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/access/invitees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the meeting invitees + their binding state — meeting:read */
+        get: operations["AccessController_listInvitees"];
+        put?: never;
+        /** Create an invitee + a bound join link — meeting:update; the URL is returned once (US2) */
+        post: operations["AccessController_createBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/access/invitees/{inviteeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an invitee binding — meeting:update; closes it for new redemptions */
+        delete: operations["AccessController_revokeInvitee"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/host/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Promote a participant to co-host — primary host only (append-only CO_HOST grant, US4) */
+        post: operations["HostGrantController_promote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/host/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer primary host — primary host only (PRIMARY_TRANSFER supersedes the prior host, US4) */
+        post: operations["HostGrantController_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/plans": {
         parameters: {
             query?: never;
@@ -6060,6 +6147,8 @@ export interface components {
             token: string;
             /** @description Claimed display name — the ONLY field (Article III) */
             displayName: string;
+            /** @description Feature 028 — the per-meeting passcode when the link is passcode-gated (US1) */
+            passcode?: string;
         };
         ParticipantJoinResponseDto: {
             guest: components["schemas"]["GuestPublicDto"];
@@ -6070,6 +6159,8 @@ export interface components {
         HostJoinRequestDto: {
             /** @description Host join token */
             token: string;
+            /** @description Feature 028 — the per-meeting passcode when the link is passcode-gated (US1) */
+            passcode?: string;
         };
         HostJoinResponseDto: {
             /** @enum {string} */
@@ -6126,6 +6217,74 @@ export interface components {
         ReminderListResponseDto: {
             items: components["schemas"]["ReminderDto"][];
             nextCursor: string | null;
+        };
+        SetPasscodeDto: {
+            /** @description The raw per-meeting passcode (stored only as a sha256 hash; shown once) */
+            passcode: string;
+        };
+        PasscodeStateDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @description true once a passcode is active (the raw is never returned) */
+            active: boolean;
+            /** Format: date-time */
+            rotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        CreateBindingDto: {
+            /** @description A non-PII handle for the invitee (e.g. "Client A") */
+            label: string;
+            /**
+             * @description The role of the bound join link
+             * @enum {string}
+             */
+            role: "HOST" | "PARTICIPANT";
+            /**
+             * Format: uuid
+             * @description For recurring: per-occurrence binding scope
+             */
+            occurrenceId?: string;
+            /** @description When true the bound link also carries the per-meeting passcode gate (the meeting must have an active passcode) */
+            withPasscode?: boolean;
+            /** @description When true a reconnecting guest must re-prove before the readmission fast-path (US3) */
+            reproofRequired?: boolean;
+        };
+        CreateBindingResponseDto: {
+            /** Format: uuid */
+            inviteeId: string;
+            /** Format: uuid */
+            joinLinkId: string;
+            /** @description The raw shareable bound link URL — returned ONCE */
+            url: string;
+            label: string;
+        };
+        InviteeDto: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** Format: uuid */
+            boundJoinLinkId: string | null;
+            revoked: boolean;
+        };
+        InviteeListDto: {
+            invitees: components["schemas"]["InviteeDto"][];
+        };
+        HostGrantDto: {
+            /** @description host/owner guest_session or meeting_host JWT */
+            sessionToken: string;
+            /** @description The grantee's resolvedIdentityKey ('acct:<id>' | 'guest:<id>') */
+            granteeResolvedIdentityKey: string;
+        };
+        HostGrantResultDto: {
+            /** Format: uuid */
+            grantId: string;
+            /** @enum {string} */
+            grantType: "CO_HOST" | "PRIMARY_TRANSFER";
+            /** @description The grantee's resolvedIdentityKey */
+            granteeResolvedIdentityKey: string;
         };
         PlanCatalogItemDto: {
             key: string;
@@ -6632,6 +6791,8 @@ export interface components {
             sessionToken: string;
             /** @description Optional reason for visit — never blocks (FR-026) */
             reasonForVisit?: string;
+            /** @description Feature 028 — re-proof presented on reconnect when the originating link required it (US3). Typically the per-meeting passcode; ignored when no re-proof is required. */
+            reproof?: string;
         };
         MediaHandoffDto: {
             meetingId: string;
@@ -11743,6 +11904,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+        };
+    };
+    AccessController_setPasscode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasscodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasscodeStateDto"];
+                };
+            };
+        };
+    };
+    AccessController_revokePasscode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasscodeStateDto"];
+                };
+            };
+        };
+    };
+    AccessController_listInvitees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteeListDto"];
+                };
+            };
+        };
+    };
+    AccessController_createBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBindingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateBindingResponseDto"];
+                };
+            };
+        };
+    };
+    AccessController_revokeInvitee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteeId: string;
+                meetingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HostGrantController_promote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostGrantDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostGrantResultDto"];
+                };
+            };
+        };
+    };
+    HostGrantController_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostGrantDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostGrantResultDto"];
                 };
             };
         };

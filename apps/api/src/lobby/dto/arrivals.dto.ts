@@ -22,6 +22,17 @@ export class BeginArrivalDto {
   @IsString()
   @MaxLength(500)
   reasonForVisit?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description:
+      'Feature 028 — re-proof presented on reconnect when the originating link required it (US3). Typically the per-meeting passcode; ignored when no re-proof is required.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  reproof?: string;
 }
 
 export class LeaveArrivalDto {

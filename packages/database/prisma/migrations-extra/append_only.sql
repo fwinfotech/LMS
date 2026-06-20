@@ -458,3 +458,65 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 028 — meeting access hardening append-only ledgers. meeting_host_grant
+-- (the in-call host-authority ledger — co-host promote / host transfer) is
+-- APPEND-ONLY with ONE permitted UPDATE: the exactly-once supersession stamp on a
+-- currently-active row (OLD.supersededAt IS NULL → NEW.supersededAt set, every other
+-- column unchanged). All other UPDATE and ALL DELETE are refused, so a grant can
+-- never be silently rewritten/removed (tamper-evident, SC-003). processed_reproof
+-- (the reconnect re-proof idempotency ledger) is STRICTLY append-only (reuse
+-- audit_append_only). meeting_passcode + meeting_invitee are INTENTIONALLY MUTABLE
+-- (the passcode rotates/revokes via UPDATE of the single row; the invitee binding
+-- consumes/revokes) so they get NO trigger — the JoinLink binding compare-and-set is
+-- the app-level guard. The SOURCE OF TRUTH; pasted into the generated
+-- 20260620121104_028_meeting_access_hardening/migration.sql tail so
+-- `prisma migrate deploy` reproduces it everywhere (Article XVI, the 009/010/013/027
+-- precedent). APPEND-ONLY: never edit a shipped statement. No-op until 028 has
+-- created the tables; binds thereafter (to_regclass guard).
+-- =============================================================================
+CREATE OR REPLACE FUNCTION meeting_host_grant_append_only() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'MeetingHostGrant is append-only (feature 028): DELETE refused';
+  END IF;
+  IF OLD."supersededAt" IS NOT NULL THEN
+    RAISE EXCEPTION 'MeetingHostGrant supersession is exactly-once (feature 028): UPDATE of an already-superseded grant refused';
+  END IF;
+  IF NEW."supersededAt" IS NULL THEN
+    RAISE EXCEPTION 'MeetingHostGrant is immutable except the supersession stamp (feature 028): UPDATE refused';
+  END IF;
+  IF NEW."id" IS DISTINCT FROM OLD."id"
+     OR NEW."organizationId" IS DISTINCT FROM OLD."organizationId"
+     OR NEW."meetingId" IS DISTINCT FROM OLD."meetingId"
+     OR NEW."occurrenceId" IS DISTINCT FROM OLD."occurrenceId"
+     OR NEW."granteeAccountId" IS DISTINCT FROM OLD."granteeAccountId"
+     OR NEW."granteeGuestIdentityKey" IS DISTINCT FROM OLD."granteeGuestIdentityKey"
+     OR NEW."granteeResolvedIdentityKey" IS DISTINCT FROM OLD."granteeResolvedIdentityKey"
+     OR NEW."grantType" IS DISTINCT FROM OLD."grantType"
+     OR NEW."grantedByAccountId" IS DISTINCT FROM OLD."grantedByAccountId"
+     OR NEW."correlationId" IS DISTINCT FROM OLD."correlationId"
+     OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt" THEN
+    RAISE EXCEPTION 'MeetingHostGrant facts are immutable (feature 028): only the supersession stamp may change';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$
+BEGIN
+  IF to_regclass('public.meeting_host_grant') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS meeting_host_grant_no_mutation ON meeting_host_grant';
+    EXECUTE 'CREATE TRIGGER meeting_host_grant_no_mutation BEFORE UPDATE OR DELETE ON meeting_host_grant
+             FOR EACH ROW EXECUTE FUNCTION meeting_host_grant_append_only()';
+  END IF;
+  IF to_regclass('public.processed_reproof') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS processed_reproof_no_update ON processed_reproof';
+    EXECUTE 'CREATE TRIGGER processed_reproof_no_update BEFORE UPDATE ON processed_reproof
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS processed_reproof_no_delete ON processed_reproof';
+    EXECUTE 'CREATE TRIGGER processed_reproof_no_delete BEFORE DELETE ON processed_reproof
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

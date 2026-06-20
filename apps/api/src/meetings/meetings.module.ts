@@ -29,6 +29,16 @@ import { EmailNotificationAdapter } from '../notifications/adapters/email-notifi
 import { IntegrationsModule } from '../integrations/integrations.module.js';
 import { CALENDAR_SYNC_PORT } from './calendar-sync.port.js';
 import { MockCalendarSyncAdapter } from '../integrations/calendar/mock-calendar-sync.adapter.js';
+// Feature 028 — meeting access hardening (access/ subfolder; no new module).
+import { AccessController } from './access/access.controller.js';
+import { HostGrantController } from './access/host-grant.controller.js';
+import { PasscodeService } from './access/passcode.service.js';
+import { InviteeBindingService } from './access/invitee-binding.service.js';
+import { HostGrantService } from './access/host-grant.service.js';
+import {
+  HOST_ROLE_EFFECT_PORT,
+  NoopHostRoleEffectAdapter,
+} from './access/host-role-effect.port.js';
 
 /**
  * T024 — MeetingsModule (feature 002). Controllers thin; request-scoped
@@ -77,6 +87,9 @@ import { MockCalendarSyncAdapter } from '../integrations/calendar/mock-calendar-
     DelegationsController,
     RemindersController,
     CalendarController,
+    // Feature 028 — the admin access plane (@OrgScoped) + the @Public in-call host-grant surface.
+    AccessController,
+    HostGrantController,
   ],
   providers: [
     MeetingsService,
@@ -105,6 +118,17 @@ import { MockCalendarSyncAdapter } from '../integrations/calendar/mock-calendar-
     // real MockCalendarSyncAdapter the imported IntegrationsModule exports. The port
     // interface is FROZEN — the meeting service reconciles through it via the event bus.
     { provide: CALENDAR_SYNC_PORT, useExisting: MockCalendarSyncAdapter },
+    // Feature 028 (T13) — meeting access hardening services + the deferred host-role-effect
+    // seam. HostGrantService self-registers as the real HOST_ROLE_PORT delegate in the @Global
+    // HostRoleRegistry at onModuleInit (it injects the registry, available globally) — so
+    // MeetingsModule does NOT import MediaModule for role data, and the meetings↔media cycle is
+    // broken. The HOST_ROLE_EFFECT_PORT live SFU re-grant is the NoopHostRoleEffectAdapter
+    // (deferred; flagged follow-up). JOIN_PROOF_PORT is bound in LobbyModule (the re-proof
+    // consumer), not here.
+    PasscodeService,
+    InviteeBindingService,
+    HostGrantService,
+    { provide: HOST_ROLE_EFFECT_PORT, useClass: NoopHostRoleEffectAdapter },
   ],
   exports: [MeetingsService, JoinLinksService, RemindersService],
 })

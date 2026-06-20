@@ -378,6 +378,15 @@ export type {
   HandRaiseEvent,
 } from './generated/prisma/client.js';
 
+// Feature 028 — meeting access hardening.
+export { MeetingHostGrantType } from './generated/prisma/client.js';
+export type {
+  MeetingPasscode,
+  MeetingInvitee,
+  MeetingHostGrant,
+  ProcessedReproof,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,
