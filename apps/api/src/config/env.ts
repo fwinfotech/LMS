@@ -352,6 +352,39 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Monetization depth: metering / COGS / dunning / coupons (feature 040) ----
+  /** The ISO currency codes a plan may price in (CSV; the issuer accepts only these). */
+  SUPPORTED_BILLING_CURRENCIES: z.string().min(1).default('INR,USD,EUR,GBP'),
+  /** Mount the usage-meter @Cron sweep? false ⇒ tests invoke meterDue() (Article X). */
+  USAGE_METER_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Mount the COGS-refresh @Cron sweep? false ⇒ tests invoke refreshCogs() (Article X). */
+  COGS_REFRESH_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Mount the dunning @Cron sweep? false ⇒ tests invoke sweep() (Article X). */
+  DUNNING_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Max dunning retry attempts before the schedule exhausts → the subscription lapses (FR-006). */
+  DUNNING_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(4),
+  /** Dunning exponential-backoff base (seconds): backoff(attempt) ≈ base * 2^(attempt-1). */
+  DUNNING_BACKOFF_BASE_SEC: z.coerce.number().int().min(1).default(86400),
+  /**
+   * Per-meter unit cost seed (CSV of meter=unitCostMicro pairs) for the COGS read-model: the cost
+   * of ONE micro-unit of the meter in minor units × 1e6 (so costMinor = round(quantityMicro ×
+   * unitCostMicro / 1e12)). Seeded into CostRate at boot (upsert by meter; never duplicates).
+   */
+  COGS_UNIT_COST_BY_METER: z
+    .string()
+    .min(1)
+    .default(
+      'SFU_PARTICIPANT_MINUTES=10,RECORDING_GB_STORED=200,AI_TRANSCRIPTION_TOKENS=2',
+    ),
   // --- Public booking + client payment collection (feature 034) ----------------
   /**
    * HMAC secret for the SEPARATE booking-collection webhook signature (a dev default;
@@ -636,6 +669,14 @@ export interface ApiEnv {
   readonly gstRatePercent: number;
   readonly billingCurrency: string;
   readonly billingTrialSweepEnabled: boolean;
+  // Feature 040 — monetization depth (multi-currency + metering + COGS + dunning + coupons).
+  readonly supportedBillingCurrencies: readonly string[];
+  readonly usageMeterSweepEnabled: boolean;
+  readonly cogsRefreshSweepEnabled: boolean;
+  readonly dunningSweepEnabled: boolean;
+  readonly dunningMaxAttempts: number;
+  readonly dunningBackoffBaseSec: number;
+  readonly cogsUnitCostByMeter: Readonly<Record<string, bigint>>;
   // Feature 034 — public booking + client payment collection.
   readonly bookingPaymentWebhookSecret: string;
   readonly bookingFeeSweepEnabled: boolean;
@@ -689,6 +730,22 @@ export interface ApiEnv {
 
 /** Injection token for the validated environment. */
 export const API_ENV = Symbol('API_ENV');
+
+/**
+ * Feature 040 — parse the COGS_UNIT_COST_BY_METER CSV ('METER=micro,METER=micro,…') into a
+ * meter→bigint map (unit cost in minor units × 1e6 per micro-unit). A malformed pair is skipped
+ * (the CostRate seed only writes recognized meters; an absent meter simply has no rate row).
+ */
+function parseUnitCostByMeter(raw: string): Record<string, bigint> {
+  const out: Record<string, bigint> = {};
+  for (const pair of raw.split(',')) {
+    const [meter, value] = pair.split('=').map((s) => s.trim());
+    if (meter === undefined || value === undefined || meter.length === 0) continue;
+    if (!/^\d+$/.test(value)) continue;
+    out[meter] = BigInt(value);
+  }
+  return out;
+}
 
 let cached: ApiEnv | null = null;
 
@@ -793,6 +850,16 @@ export function loadApiEnv(): ApiEnv {
     gstRatePercent: env.GST_RATE_PERCENT,
     billingCurrency: env.BILLING_CURRENCY,
     billingTrialSweepEnabled: env.BILLING_TRIAL_SWEEP_ENABLED,
+    // Feature 040 — monetization depth.
+    supportedBillingCurrencies: env.SUPPORTED_BILLING_CURRENCIES.split(',')
+      .map((c) => c.trim().toUpperCase())
+      .filter((c) => c.length > 0),
+    usageMeterSweepEnabled: env.USAGE_METER_SWEEP_ENABLED,
+    cogsRefreshSweepEnabled: env.COGS_REFRESH_SWEEP_ENABLED,
+    dunningSweepEnabled: env.DUNNING_SWEEP_ENABLED,
+    dunningMaxAttempts: env.DUNNING_MAX_ATTEMPTS,
+    dunningBackoffBaseSec: env.DUNNING_BACKOFF_BASE_SEC,
+    cogsUnitCostByMeter: parseUnitCostByMeter(env.COGS_UNIT_COST_BY_METER),
     bookingPaymentWebhookSecret: env.BOOKING_PAYMENT_WEBHOOK_SECRET,
     bookingFeeSweepEnabled: env.BOOKING_FEE_SWEEP_ENABLED,
     bookingDefaultLateCancelWindowMin: env.BOOKING_DEFAULT_LATE_CANCEL_WINDOW_MIN,

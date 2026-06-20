@@ -2357,6 +2357,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/billing/coupons/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the active platform coupon catalog */
+        get: operations["CouponsController_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/coupons/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List this org's coupon redemptions (newest first) */
+        get: operations["CouponsController_redemptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/coupons/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem a coupon for the org (idempotent; double-redeem → 409) */
+        post: operations["CouponsController_redeem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metered usage summed per meter/period (append-only facts) */
+        get: operations["BillingUsageController_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/cogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost-of-goods-sold read-model (derived facts; facts-only) */
+        get: operations["BillingUsageController_cogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/dunning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Failed-payment dunning schedules (server-authoritative) */
+        get: operations["BillingUsageController_dunning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/integrations/credentials": {
         parameters: {
             query?: never;
@@ -8010,6 +8112,83 @@ export interface components {
             signedQrPayload: string;
             /** @example GENERATED */
             status: string;
+        };
+        CouponCatalogItemDto: {
+            /** @example WELCOME10 */
+            code: string;
+            description?: string | null;
+            /** @example PERCENT */
+            discountType: string;
+            /** @example 10 */
+            discountValue: number;
+            /** @example INR */
+            currency?: string | null;
+        };
+        CouponCatalogDto: {
+            items: components["schemas"]["CouponCatalogItemDto"][];
+        };
+        CouponRedemptionDto: {
+            id: string;
+            /** @example WELCOME10 */
+            code: string;
+            /** Format: date-time */
+            redeemedAt: string;
+        };
+        CouponRedemptionListDto: {
+            items: components["schemas"]["CouponRedemptionDto"][];
+        };
+        RedeemCouponDto: {
+            /** @example WELCOME10 */
+            code: string;
+        };
+        MeteredUsageRowDto: {
+            /** @example SFU_PARTICIPANT_MINUTES */
+            meter: string;
+            /** @example 2026-06 */
+            periodKey: string;
+            /** @example 1200 */
+            quantityMicro: string;
+        };
+        MeteredUsageViewDto: {
+            items: components["schemas"]["MeteredUsageRowDto"][];
+        };
+        CogsFactDto: {
+            /**
+             * Format: date
+             * @example 2026-06-01
+             */
+            bucketDate: string;
+            /** @example RECORDING_GB_STORED */
+            meter: string;
+            /** @example 5000000 */
+            quantityMicro: string;
+            /** @example 1000 */
+            costMinor: number;
+        };
+        CogsViewDto: {
+            /** @example INR */
+            currency: string;
+            items: components["schemas"]["CogsFactDto"][];
+            /** @example 12345 */
+            totalCostMinor: number;
+        };
+        DunningScheduleDto: {
+            id: string;
+            /** @example RETRYING */
+            status: string;
+            /** @example 1 */
+            attempt: number;
+            /** @example 4 */
+            maxAttempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+        };
+        DunningViewDto: {
+            items: components["schemas"]["DunningScheduleDto"][];
         };
         IssueCredentialDto: {
             /** @enum {string} */
@@ -15153,6 +15332,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceIrnDto"];
+                };
+            };
+        };
+    };
+    CouponsController_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponCatalogDto"];
+                };
+            };
+        };
+    };
+    CouponsController_redemptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponRedemptionListDto"];
+                };
+            };
+        };
+    };
+    CouponsController_redeem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemCouponDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponRedemptionDto"];
+                };
+            };
+        };
+    };
+    BillingUsageController_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeteredUsageViewDto"];
+                };
+            };
+        };
+    };
+    BillingUsageController_cogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CogsViewDto"];
+                };
+            };
+        };
+    };
+    BillingUsageController_dunning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningViewDto"];
                 };
             };
         };

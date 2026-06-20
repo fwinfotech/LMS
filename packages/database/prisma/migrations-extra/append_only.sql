@@ -881,3 +881,41 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 040 — monetization depth (multi-currency + usage metering + COGS +
+-- dunning + coupons). metered_usage (the APPEND-ONLY per-(org, meter, period,
+-- sourceRef) usage counter — the metering sweep upserts on the idempotency
+-- @@unique, P2002 → no-op, so a re-run NEVER double-counts; a correction is a NEW
+-- period row) and coupon_redemption (the APPEND-ONLY per-(org, coupon) redemption
+-- evidence — double-redeem → P2002 → 409) are APPEND-ONLY: UPDATE/DELETE are
+-- refused at the DB level (the audit_event / poll_vote / interop_import_row
+-- template, reusing audit_append_only()). cogs_daily_fact (the DERIVED read-model
+-- the @Cron refresh recomputes on the same key — the 018 AnalyticsDailyFact
+-- precedent), dunning_schedule (the MUTABLE attempt-counter/status state machine),
+-- and coupon + cost_rate (the MUTABLE platform-level catalogs) are INTENTIONALLY
+-- left without a trigger. The SOURCE OF TRUTH; pasted into the generated
+-- 20260620203655_040_money_metering/migration.sql tail so `prisma migrate deploy`
+-- reproduces it everywhere (Article XVI, the 009/013/038/039 precedent).
+-- APPEND-ONLY: never edit a shipped statement. No-op until 040 has created the
+-- table; binds thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.metered_usage') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS metered_usage_no_update ON metered_usage';
+    EXECUTE 'CREATE TRIGGER metered_usage_no_update BEFORE UPDATE ON metered_usage
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS metered_usage_no_delete ON metered_usage';
+    EXECUTE 'CREATE TRIGGER metered_usage_no_delete BEFORE DELETE ON metered_usage
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.coupon_redemption') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS coupon_redemption_no_update ON coupon_redemption';
+    EXECUTE 'CREATE TRIGGER coupon_redemption_no_update BEFORE UPDATE ON coupon_redemption
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS coupon_redemption_no_delete ON coupon_redemption';
+    EXECUTE 'CREATE TRIGGER coupon_redemption_no_delete BEFORE DELETE ON coupon_redemption
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

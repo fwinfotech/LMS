@@ -380,6 +380,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'InteropExportJob',
   'InteropImportJob',
   'InteropImportRow',
+  // Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning +
+  // coupons). The APPEND-ONLY MeteredUsage facts + the DERIVED per-org CogsDailyFact read-model +
+  // the server-authoritative DunningSchedule + the APPEND-ONLY CouponRedemption ledger are all
+  // organizationId-scoped so every request-scoped read through TenantPrismaService is tenant-
+  // bounded and a foreign org/id is NOT_FOUND by construction (FR-008). The metering / COGS /
+  // dunning SWEEPERS run OUTSIDE any HTTP request and use the RAW global client scoping by
+  // organizationId explicitly (the 018 analytics-refresh + 015 billing sweeper precedent — they
+  // claim due rows across orgs and stamp each with its own org). `Coupon`, `CostRate` are
+  // platform-level reference catalogs (no organizationId) — INTENTIONALLY EXCLUDED (the Plan/AddOn
+  // precedent); redeeming + reading the catalog uses the raw client, the per-org guard is the
+  // CouponRedemption @@unique. Registering the four org-owned models keeps the catalog complete +
+  // defends the request-scoped reads against a forgotten orgId.
+  'MeteredUsage',
+  'CogsDailyFact',
+  'DunningSchedule',
+  'CouponRedemption',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

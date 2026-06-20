@@ -380,6 +380,15 @@ model Organization {
   interopExportJobs            InteropExportJob[]
   interopImportJobs            InteropImportJob[]
   interopImportRows            InteropImportRow[]
+  // Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning +
+  // coupons). The APPEND-ONLY MeteredUsage facts + the derived per-org CogsDailyFact read-model +
+  // the server-authoritative DunningSchedule + the APPEND-ONLY CouponRedemption ledger are all
+  // organizationId-scoped (cascade-deleted with the org). Coupon + CostRate are platform-level
+  // reference catalogs (no organizationId) — NO back-relation (the Plan/AddOn precedent).
+  meteredUsages                MeteredUsage[]
+  cogsDailyFacts               CogsDailyFact[]
+  dunningSchedules             DunningSchedule[]
+  couponRedemptions            CouponRedemption[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -3558,6 +3567,32 @@ enum PaymentEventType {
   SUBSCRIPTION_CANCELLED
 }
 
+/// Feature 040 — the metered cost driver a MeteredUsage / CogsDailyFact / CostRate row
+/// concerns (FR-003). SFU participant-minutes (computed from completed ParticipantMediaState
+/// presences, 004), recording GB-stored (computed from FINALIZED Recording.sizeBytes, 008),
+/// AI transcription tokens (a proxy from AiTranscriptionSession until 033 persists real counts).
+enum UsageMeter {
+  SFU_PARTICIPANT_MINUTES
+  RECORDING_GB_STORED
+  AI_TRANSCRIPTION_TOKENS
+}
+
+/// Feature 040 — a dunning schedule's lifecycle (FR-006). RETRYING = a failed payment opened a
+/// server-authoritative retry schedule; RECOVERED = a later PAYMENT_SUCCEEDED closed it;
+/// EXHAUSTED = the max attempts were spent → the subscription lapsed.
+enum DunningStatus {
+  RETRYING
+  RECOVERED
+  EXHAUSTED
+}
+
+/// Feature 040 — a coupon's discount kind (FR-007). PERCENT = a percentage off the subtotal
+/// (basis points-free: integer percent); FIXED = a fixed minor-unit amount off.
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
 /// Plan — a catalog entry defining a tier's ENTITLEMENTS (FR-001). Platform-level
 /// reference data (NOT org-scoped); an org's selection is the Subscription.
 model Plan {
@@ -3572,6 +3607,13 @@ model Plan {
   flatPriceMinor    Int             @default(0)
   currency          String          @default("INR")
   baseSeats         Int             @default(1)
+
+  // Feature 040 — MULTI-CURRENCY pricing (FR-001). A per-currency price table keyed by ISO
+  // currency code → { perSeatPriceMinor, flatPriceMinor } (integer minor units). When an org's
+  // currency has an entry the issuer prices in it; absent ⇒ the base perSeatPriceMinor /
+  // flatPriceMinor in the plan's own `currency` (backward-compatible; existing rows untouched).
+  // FX conversion is OUT — this is per-currency pricing, not a converted base price.
+  pricesByCurrency Json? // { "USD": { "perSeatPriceMinor": 1200, "flatPriceMinor": 0 }, ... }
 
   /// The entitlement blob the resolution reads ({ limits, features }).
   entitlements Json
@@ -3633,6 +3675,7 @@ model Subscription {
   invoices        Invoice[]
   paymentMethods  PaymentMethodRef[]
   processedEvents ProcessedWebhookEvent[]
+  dunningSchedules DunningSchedule[] // feature 040 — failed-payment retry schedules
 
   @@index([status, trialEndsAt])
   @@index([status, currentPeriodEnd])
@@ -3713,6 +3756,12 @@ model Invoice {
 
   currency       String @default("INR")
   subtotalMinor  Int
+  // Feature 040 — coupon discount line (FR-002/FR-007). The discount is applied to the SUBTOTAL
+  // before tax; the reconcile invariant becomes subtotal − discount + tax = total (per-currency).
+  // Additive/defaulted (existing rows backfill-free → discountMinor=0, couponCode=null reconcile
+  // unchanged). The redeemed coupon code is snapshotted at issue (the catalog entry is mutable).
+  discountMinor  Int     @default(0)
+  couponCode     String? // the coupon code applied at issue (snapshot; null = no coupon)
   taxRatePercent Int    @default(18)
   taxAmountMinor Int    @default(0)
   totalMinor     Int
@@ -6382,4 +6431,186 @@ model InteropImportRow {
   @@unique([jobId, rowIndex]) // ONE outcome row per CSV row (idempotent re-apply overwrites are forbidden by the trigger)
   @@index([organizationId, jobId, rowIndex])
   @@map("interop_import_row") // MUST match the append-only trigger's unquoted identifier
+}
+
+// =============================================================================
+// Feature 040 — Monetization depth (multi-currency + usage metering + COGS +
+// dunning + coupons). Extends 015 billing / 024 GST in place. Minor-unit integer
+// money throughout. PII-FREE + content-free facts (the 018 analytics precedent).
+// =============================================================================
+
+/// MeteredUsage — the APPEND-ONLY per-(org, meter, period) usage counter (FR-003/FR-004).
+/// One row per (organizationId, meter, periodKey, sourceRef): the metering sweep upserts on
+/// that idempotency key so a re-run NEVER double-counts (a missed run is reconciled by the next;
+/// a correction is a NEW period row, never an edit). DB-hardened append-only: UPDATE/DELETE are
+/// refused at the DB level (the audit_event / poll_vote template, reusing audit_append_only()).
+/// Tenant-scoped. quantityMicro = the integer micro-unit count (minutes / GB×1e6 / tokens) so a
+/// fractional GB never loses precision — the COGS read-model divides by 1e6 where needed.
+model MeteredUsage {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+
+  meter     UsageMeter // the cost driver this row counts (FR-003)
+  periodKey String // the bucket key 'YYYY-MM' (UTC month) the quantity falls in (FR-004)
+
+  // The append-only quantity, in the meter's micro-unit (integer; no float money/usage):
+  //  - SFU_PARTICIPANT_MINUTES: whole minutes        (micro-unit = minutes)
+  //  - RECORDING_GB_STORED:     GB × 1_000_000        (a fractional GB is exact)
+  //  - AI_TRANSCRIPTION_TOKENS: whole tokens          (micro-unit = tokens)
+  quantityMicro BigInt
+
+  // The idempotency discriminator WITHIN a (org, meter, period): the watermark-bounded source
+  // bucket this counter was computed from (e.g. the meter run's high-water key). The sweep upserts
+  // on (org, meter, periodKey, sourceRef) so a re-run of the SAME window overwrites the SAME row
+  // (no double-count); a NEW window is a NEW row whose quantities the COGS read-model SUMS.
+  sourceRef String
+
+  createdAt     DateTime @default(now())
+  correlationId String // the metering run correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, meter, periodKey, sourceRef]) // the idempotency key (FR-003) — re-run no-ops via P2002
+  @@index([organizationId, meter, periodKey])
+  @@map("metered_usage") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// CogsDailyFact — the DERIVED per-(org, day, meter) cost-of-goods-sold read-model (FR-005). A
+/// content-free fact (the 018 AnalyticsDailyFact precedent): the metering→cost attribution is
+/// refreshed idempotently by CogsRefreshSweeper, which reads MeteredUsage FACTS ONLY (never the
+/// hot source tables) and upserts on the idempotency key (a re-run yields identical rows — no
+/// double-count). costMinor = quantity × the CostRate unit cost (integer minor units). Reads hit
+/// this model only. Small-cohort suppression is N/A (an org's own cost, not a cross-cohort
+/// aggregate). Tenant-scoped; MUTABLE (the refresh recomputes the same key) → NO append-only trigger.
+model CogsDailyFact {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+
+  bucketDate DateTime @db.Date // the UTC day this cost falls in (FR-005)
+  meter      UsageMeter // the cost driver (FR-005)
+
+  quantityMicro BigInt // the summed metered quantity (micro-unit) attributed to this day
+  unitCostMicro BigInt // the CostRate unit cost (minor units per ONE micro-unit × 1e6, snapshot)
+  costMinor     Int // the attributed cost = round(quantityMicro × unitCostMicro / 1e12), minor units
+
+  refreshRunId        String // the refresh run that wrote this fact (idempotency anchor)
+  sourceHighWaterMark DateTime // the metering high-water this fact was computed at
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  correlationId       String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, bucketDate, meter]) // the idempotency key (FR-005) — re-run overwrites the SAME row
+  @@index([organizationId, bucketDate])
+  @@map("cogs_daily_fact")
+}
+
+/// DunningSchedule — the SERVER-AUTHORITATIVE failed-payment retry schedule (FR-006). One OPEN
+/// (RETRYING) schedule per subscription: a PAYMENT_FAILED opens it (exactly-once on the webhook
+/// ledger); DunningSweeper advances attempts with exponential backoff; exhaustion lapses the
+/// subscription (EXHAUSTED → LAPSED); a PAYMENT_SUCCEEDED recovers it (RECOVERED). The
+/// @@unique([subscriptionId, status]) on the OPEN status makes "one OPEN schedule per sub" a DB
+/// invariant (a replayed PAYMENT_FAILED → P2002 → idempotent no-op, FR-006/SC-003). MUTABLE (the
+/// attempt counter + nextAttemptAt + status advance) → NO append-only trigger. Tenant-scoped.
+model DunningSchedule {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  subscriptionId String
+
+  status        DunningStatus @default(RETRYING)
+  attempt       Int           @default(0) // attempts SPENT so far (0 = opened, no retry applied yet)
+  maxAttempts   Int // the configured ceiling at open (DUNNING_MAX_ATTEMPTS snapshot)
+  nextAttemptAt DateTime // when the next retry is due (the sweeper's due-row claim, Article X)
+
+  openedAt    DateTime  @default(now())
+  resolvedAt  DateTime? // set on RECOVERED / EXHAUSTED
+  lastReason  String? // PII-free last failure/transition reason code
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  // ONE OPEN schedule per subscription: the RETRYING status is the natural key (a recovered /
+  // exhausted schedule frees the slot so a future failure can open a fresh one). A replayed
+  // PAYMENT_FAILED that tries to open a second RETRYING row → P2002 → idempotent no-op (SC-003).
+  @@unique([subscriptionId, status])
+  @@index([status, nextAttemptAt]) // the sweeper's due-row claim (Article X)
+  @@index([organizationId, status])
+  @@map("dunning_schedule")
+}
+
+/// Coupon — a PLATFORM-LEVEL discount catalog entry (FR-007). NOT org-scoped (the Plan/AddOn
+/// precedent): a coupon is offered platform-wide and redeemed per-org (CouponRedemption). MUTABLE
+/// (activate/retire, adjust the cap) → NO append-only trigger. Money is minor units.
+model Coupon {
+  id   String @id @default(uuid())
+  code String @unique // the redemption code (case-sensitive; the app upper-cases on input)
+
+  description  String?
+  discountType DiscountType // PERCENT (integer percent off subtotal) | FIXED (minor units off)
+  // For PERCENT: 1..100 (the integer percent). For FIXED: the minor-unit amount off the subtotal.
+  discountValue Int
+  currency      String? // FIXED coupons are currency-bound (null for PERCENT — applies in any currency)
+
+  maxRedemptions Int? // platform-wide redemption cap (null = unlimited)
+  redeemedCount  Int     @default(0) // advisory counter (the per-org @@unique is the real guard)
+  validFrom      DateTime @default(now())
+  validUntil     DateTime? // null = no expiry
+  isActive       Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  redemptions CouponRedemption[]
+
+  @@index([isActive])
+  @@map("coupon")
+}
+
+/// CouponRedemption — the APPEND-ONLY per-(org, coupon) redemption ledger (FR-007). The
+/// @@unique([organizationId, couponId]) makes a coupon redeemable AT MOST ONCE per org: a
+/// double-redeem → P2002 → 409 (SC-004). DB-hardened append-only (the audit_event / poll_vote
+/// template, reusing audit_append_only()) — a redemption is permanent evidence, never edited or
+/// deleted. Tenant-scoped.
+model CouponRedemption {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  couponId       String
+  code           String // the redeemed code (snapshot; the Coupon row is mutable)
+
+  redeemedByAccountId String
+  createdAt           DateTime @default(now())
+  correlationId       String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  coupon       Coupon       @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, couponId]) // at-most-once per org (FR-007) — double-redeem → P2002 → 409
+  @@index([organizationId, code])
+  @@map("coupon_redemption") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// CostRate — the PLATFORM-LEVEL per-meter unit-cost catalog (FR-005). NOT org-scoped (the
+/// Plan/AddOn/Coupon precedent): the COGS read-model attributes each metered unit at the
+/// CURRENT active rate for its meter. MUTABLE (a rate change is a re-set; the COGS facts snapshot
+/// the rate at refresh time) → NO append-only trigger. unitCostMicro = minor units per ONE
+/// micro-unit of the meter × 1e6 (so a sub-paise per-minute rate is exact).
+model CostRate {
+  id    String     @id @default(uuid())
+  meter UsageMeter @unique // ONE active rate per meter (the catalog is keyed by meter)
+
+  // The cost of ONE micro-unit of the meter, in minor units × 1e6 (integer, exact). E.g. a
+  // recording cost of ₹2/GB ⇒ 200 paise / 1_000_000 micro-GB ⇒ unitCostMicro = round(200 ×
+  // 1e6 / 1e6) = 200; costMinor = round(quantityMicro × 200 / 1e12). Documented in the seed.
+  unitCostMicro BigInt
+  currency      String @default("INR")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("cost_rate")
 }

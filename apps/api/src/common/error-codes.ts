@@ -133,6 +133,9 @@ export const ERROR_CODES = [
   'ADDON_STATE_CONFLICT', // 409 — an add-on transition rejected as a conflict (FR-011; default is idempotent)
   'SEAT_GRANT_STATE_CONFLICT', // 409 — revoke/lift of a non-ACTIVE grant (invalid transition, Article XII)
   'WEBHOOK_STALE_EVENT', // 409 — an event older than the last applied; newer state not overwritten (FR-020)
+  // Feature 040 — monetization depth (multi-currency + metering + COGS + dunning + coupons).
+  'COUPON_INACTIVE', // 422 — a coupon that is retired / not-yet-valid / expired was redeemed (FR-007)
+  'COUPON_ALREADY_REDEEMED', // 409 — a coupon redeemed twice by the same org (the @@unique guard, SC-004)
   // Feature 016 — notifications & reminders (contracts/README.md).
   'NOTIFICATION_TEMPLATE_INVALID', // 422 — a malformed template on upsert (unknown placeholder / bad state-for-kind / locale)
   'NOTIFICATION_NOT_FOUND', // 404 — unknown template/log id OR another org's (indistinguishable — tenant isolation)

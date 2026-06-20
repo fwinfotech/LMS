@@ -10,6 +10,7 @@ import { AppException } from '../common/app.exception.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
 import { BillingEvents } from './billing-events.js';
+import { DunningService } from './dunning.service.js';
 import { InvoiceIssuer } from './invoice-issuer.service.js';
 import {
   PAYMENT_PROCESSOR_PORT,
@@ -41,6 +42,7 @@ export class WebhooksService {
     @Inject(API_ENV) private readonly env: ApiEnv,
     private readonly audit: AuditRecorder,
     private readonly invoices: InvoiceIssuer,
+    private readonly dunning: DunningService,
   ) {}
 
   async handle(
@@ -220,6 +222,14 @@ export class WebhooksService {
             },
           });
         }
+        // Feature 040 — a successful payment RECOVERS any open dunning schedule (exactly-once,
+        // inside this same webhook transaction).
+        await this.dunning.recoverOnSuccess(tx, {
+          organizationId,
+          subscriptionId,
+          correlationId: cid,
+          at: now,
+        });
         const sub = await tx.subscription.findUniqueOrThrow({
           where: { id: subscriptionId },
           include: { plan: true },
@@ -237,6 +247,14 @@ export class WebhooksService {
         await tx.subscription.update({
           where: { id: subscriptionId },
           data: { status: 'PAST_DUE', pastDueSince: new Date() },
+        });
+        // Feature 040 — a failed payment OPENS a server-authoritative dunning schedule (idempotent:
+        // a replayed PAYMENT_FAILED opens exactly one — the @@unique([subscriptionId, status])
+        // guard, SC-003). Runs inside this same exactly-once webhook transaction.
+        await this.dunning.openOnFailure(tx, {
+          organizationId,
+          subscriptionId,
+          correlationId: cid,
         });
         break;
       }

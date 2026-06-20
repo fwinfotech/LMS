@@ -3,6 +3,7 @@ import { Prisma, type Subscription } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/shared';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
+import { CouponDiscountResolver } from './coupons.service.js';
 import { GstInvoicingService } from './gst-invoicing.service.js';
 import { InvoiceEvents } from './invoice-events.js';
 import {
@@ -17,9 +18,24 @@ interface LineItemInput {
   unitPriceMinor: number;
 }
 
+// Feature 040 — the plan shape the issuer prices from now carries the plan's own currency + the
+// optional per-currency price table (multi-currency, FR-001). The three callers
+// (webhook/sweeper×2) already `include: { plan: true }`, so these fields ride for free.
 type SubscriptionWithPlan = Subscription & {
-  plan: { name: string; perSeatPriceMinor: number; flatPriceMinor: number } | null;
+  plan: {
+    name: string;
+    perSeatPriceMinor: number;
+    flatPriceMinor: number;
+    currency: string;
+    pricesByCurrency: Prisma.JsonValue | null;
+  } | null;
 };
+
+/** One per-currency price entry in Plan.pricesByCurrency. */
+interface CurrencyPrice {
+  perSeatPriceMinor: number;
+  flatPriceMinor: number;
+}
 
 /**
  * T048 (feature 015) + feature 024 — the invoice-issuer: the SINGLE write seam shared by the
@@ -44,6 +60,7 @@ export class InvoiceIssuer {
     @Inject(API_ENV) private readonly env: ApiEnv,
     private readonly taxCalculator: InvoiceTaxCalculator,
     private readonly gst: GstInvoicingService,
+    private readonly coupons: CouponDiscountResolver,
     private readonly audit: AuditRecorder,
   ) {}
 
@@ -60,10 +77,29 @@ export class InvoiceIssuer {
   ): Promise<string> {
     const { organizationId, subscription, periodStart, periodEnd } = params;
     const cid = params.correlationId ?? newCorrelationId();
-    const lines = await this.composeLineItems(tx, params);
+
+    // Feature 040 — MULTI-CURRENCY (FR-001). The invoice currency = the plan's currency (the org's
+    // selected plan prices in its own currency; FX conversion is OUT). Absent plan ⇒ the env
+    // default (the pre-040 behavior — keeps the existing billing tests green).
+    const currency = subscription.plan?.currency ?? this.env.billingCurrency;
+    const lines = await this.composeLineItems(tx, { ...params, currency });
     const subtotalMinor = lines.reduce(
       (sum, l) => sum + l.quantity * l.unitPriceMinor,
       0,
+    );
+
+    // Feature 040 — coupon discount (FR-002/FR-007). The org's redeemed-and-active coupon
+    // discounts the SUBTOTAL before tax (per-currency; clamped to the subtotal). The discount is
+    // PRO-RATED across the lines so the per-line round-then-sum GST split still reconciles.
+    const discount = await this.coupons.resolveActiveDiscount(tx, {
+      organizationId,
+      currency,
+      subtotalMinor,
+    });
+    const discountMinor = discount?.discountMinor ?? 0;
+    const taxableByLine = this.proRateDiscount(
+      lines.map((l) => l.quantity * l.unitPriceMinor),
+      discountMinor,
     );
 
     // Load the per-org GST profile (a singleton read via the caller's tx — NOT the tenant
@@ -77,9 +113,11 @@ export class InvoiceIssuer {
     const financialYear = toFinancialYear(issuedAt);
     const taxRatePercent = this.env.gstRatePercent;
 
-    const lineInputs: TaxLineInput[] = lines.map((l) => ({
-      amountMinor: l.quantity * l.unitPriceMinor,
+    // Tax is computed on the POST-DISCOUNT taxable base (the discounted per-line amounts).
+    const lineInputs: TaxLineInput[] = taxableByLine.map((amountMinor) => ({
+      amountMinor,
     }));
+    const taxableTotalMinor = subtotalMinor - discountMinor;
 
     // Place of supply drives the split (only when a GST profile exists).
     //  - WITH a profile: supplierState vs place-of-supply state decides intra (CGST+SGST) vs
@@ -96,10 +134,11 @@ export class InvoiceIssuer {
       taxAmountMinor = split.taxAmountMinor;
     } else {
       isInterState = false;
-      // Flat fallback: a single rounded total, NO CGST/SGST/IGST split.
-      taxAmountMinor = Math.round((subtotalMinor * taxRatePercent) / 100);
+      // Flat fallback: a single rounded total on the discounted base, NO CGST/SGST/IGST split.
+      taxAmountMinor = Math.round((taxableTotalMinor * taxRatePercent) / 100);
     }
-    const totalMinor = subtotalMinor + taxAmountMinor;
+    // Feature 040 — the reconcile invariant in ANY currency: subtotal − discount + tax = total.
+    const totalMinor = subtotalMinor - discountMinor + taxAmountMinor;
 
     // GAP-FREE number via the transactional InvoiceSequence (resolved BEFORE the INSERT).
     const invoiceNumber = await this.gst.nextSeriesNumber(
@@ -117,8 +156,10 @@ export class InvoiceIssuer {
         status: 'ISSUED',
         periodStart,
         periodEnd,
-        currency: this.env.billingCurrency,
+        currency,
         subtotalMinor,
+        discountMinor,
+        ...(discount !== null ? { couponCode: discount.code } : {}),
         taxRatePercent,
         taxAmountMinor,
         totalMinor,
@@ -166,7 +207,10 @@ export class InvoiceIssuer {
         newValue: {
           invoiceNumber,
           financialYear,
+          currency,
           subtotalMinor,
+          discountMinor,
+          ...(discount !== null ? { couponCode: discount.code } : {}),
           taxAmountMinor,
           cgstMinor: split.cgstMinor,
           sgstMinor: split.sgstMinor,
@@ -187,26 +231,30 @@ export class InvoiceIssuer {
       organizationId: string;
       subscription: SubscriptionWithPlan;
       periodStart: Date;
+      currency: string;
     },
   ): Promise<LineItemInput[]> {
-    const { organizationId, subscription, periodStart } = params;
+    const { organizationId, subscription, periodStart, currency } = params;
     const lines: LineItemInput[] = [];
     const periodLabel = periodStart.toISOString().slice(0, 7);
 
     const plan = subscription.plan;
     if (plan !== null) {
-      if (plan.flatPriceMinor > 0) {
+      // Feature 040 — per-currency pricing (FR-001). When the plan has a pricesByCurrency entry
+      // for the resolved currency, price in it; absent ⇒ the plan's base prices (its own currency).
+      const price = this.resolveCurrencyPrice(plan, currency);
+      if (price.flatPriceMinor > 0) {
         lines.push({
           description: `${plan.name} — base (${periodLabel})`,
           quantity: 1,
-          unitPriceMinor: plan.flatPriceMinor,
+          unitPriceMinor: price.flatPriceMinor,
         });
       }
-      if (plan.perSeatPriceMinor > 0) {
+      if (price.perSeatPriceMinor > 0) {
         lines.push({
           description: `${plan.name} — ${subscription.seats} seats (${periodLabel})`,
           quantity: subscription.seats,
-          unitPriceMinor: plan.perSeatPriceMinor,
+          unitPriceMinor: price.perSeatPriceMinor,
         });
       }
     }
@@ -233,5 +281,73 @@ export class InvoiceIssuer {
       });
     }
     return lines;
+  }
+
+  /**
+   * Feature 040 — resolve the per-currency price for a plan + currency (FR-001). When
+   * Plan.pricesByCurrency has an entry for `currency` with valid integer minor prices, use it;
+   * otherwise fall back to the plan's base perSeatPriceMinor / flatPriceMinor (its own currency).
+   * FX conversion is OUT — this is a price LOOKUP, never a conversion.
+   */
+  private resolveCurrencyPrice(
+    plan: { perSeatPriceMinor: number; flatPriceMinor: number; pricesByCurrency: Prisma.JsonValue | null },
+    currency: string,
+  ): CurrencyPrice {
+    const base: CurrencyPrice = {
+      perSeatPriceMinor: plan.perSeatPriceMinor,
+      flatPriceMinor: plan.flatPriceMinor,
+    };
+    const table = plan.pricesByCurrency;
+    if (table === null || typeof table !== 'object' || Array.isArray(table)) return base;
+    const entry = (table as Record<string, unknown>)[currency];
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return base;
+    const e = entry as Record<string, unknown>;
+    const perSeat = e['perSeatPriceMinor'];
+    const flat = e['flatPriceMinor'];
+    return {
+      perSeatPriceMinor:
+        typeof perSeat === 'number' && Number.isInteger(perSeat) && perSeat >= 0
+          ? perSeat
+          : base.perSeatPriceMinor,
+      flatPriceMinor:
+        typeof flat === 'number' && Number.isInteger(flat) && flat >= 0
+          ? flat
+          : base.flatPriceMinor,
+    };
+  }
+
+  /**
+   * Feature 040 — pro-rate a subtotal-level discount across the lines so the per-line round-then-
+   * sum GST split still reconciles. Each line gets a share proportional to its amount; the
+   * rounding remainder lands on the LAST positive line so the shares sum EXACTLY to the discount.
+   * Returns the discounted per-line taxable amounts (never negative).
+   */
+  private proRateDiscount(
+    lineAmounts: readonly number[],
+    discountMinor: number,
+  ): number[] {
+    if (discountMinor <= 0) return [...lineAmounts];
+    const subtotal = lineAmounts.reduce((s, a) => s + a, 0);
+    if (subtotal <= 0) return [...lineAmounts];
+    const clamped = Math.min(discountMinor, subtotal);
+    const shares = lineAmounts.map((a) =>
+      Math.floor((a * clamped) / subtotal),
+    );
+    const assigned = shares.reduce((s, a) => s + a, 0);
+    // Distribute the rounding remainder onto the largest lines first (stable, exact sum).
+    let remainder = clamped - assigned;
+    const order = lineAmounts
+      .map((a, i) => ({ a, i }))
+      .sort((x, y) => y.a - x.a);
+    for (const { i } of order) {
+      if (remainder <= 0) break;
+      const lineAmount = lineAmounts[i] ?? 0;
+      const share = shares[i] ?? 0;
+      if (share < lineAmount) {
+        shares[i] = share + 1;
+        remainder -= 1;
+      }
+    }
+    return lineAmounts.map((a, i) => Math.max(0, a - (shares[i] ?? 0)));
   }
 }

@@ -515,6 +515,21 @@ export type {
   InteropImportRow,
 } from './generated/prisma/client.js';
 
+// Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning + coupons).
+export {
+  UsageMeter,
+  DunningStatus,
+  DiscountType,
+} from './generated/prisma/client.js';
+export type {
+  MeteredUsage,
+  CogsDailyFact,
+  DunningSchedule,
+  Coupon,
+  CouponRedemption,
+  CostRate,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

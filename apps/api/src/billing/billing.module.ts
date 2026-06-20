@@ -2,9 +2,11 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { PrismaClient } from '@repo/database';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
 import { seedBillingCatalog } from './billing-catalog.seed.js';
+import { seedBillingCost } from './billing-cost.seed.js';
 import {
   BILLING_NOTIFICATION_PORT,
   LoggingBillingNotificationAdapter,
@@ -39,6 +41,17 @@ import { CreditNotesController } from './credit-notes.controller.js';
 import { EInvoiceService } from './einvoice.service.js';
 import { EInvoiceController } from './einvoice.controller.js';
 import { MockEInvoiceAdapter, EINVOICE_PORT } from './einvoice.port.js';
+// Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning + coupons;
+// extends 015/024 in place, no new module — the 024 precedent).
+import { MeteredUsageRecorder } from './metered-usage-recorder.service.js';
+import { UsageMeterSweeper } from './usage-meter.sweeper.js';
+import { CogsRefreshSweeper } from './cogs-refresh.sweeper.js';
+import { DunningService } from './dunning.service.js';
+import { DunningSweeper } from './dunning.sweeper.js';
+import { CouponsService, CouponDiscountResolver } from './coupons.service.js';
+import { CouponsController } from './coupons.controller.js';
+import { BillingUsageController } from './usage.controller.js';
+import { BillingUsageService } from './billing-usage.service.js';
 import { FilePlanLimitsAdapter } from './limits/file-plan-limits.adapter.js';
 import { MediaCapacityAdapter } from './limits/media-capacity.adapter.js';
 import { PlanLimitsAdapter } from './limits/plan-limits.adapter.js';
@@ -82,6 +95,9 @@ import { BillingNotificationAdapter } from '../notifications/adapters/billing-no
     GstProfileController,
     CreditNotesController,
     EInvoiceController,
+    // Feature 040 — coupon redeem/catalog + usage/COGS/dunning read surfaces.
+    CouponsController,
+    BillingUsageController,
   ],
   providers: [
     EntitlementService,
@@ -106,6 +122,18 @@ import { BillingNotificationAdapter } from '../notifications/adapters/billing-no
     EInvoiceService,
     MockEInvoiceAdapter,
     { provide: EINVOICE_PORT, useExisting: MockEInvoiceAdapter },
+    // Feature 040 — monetization depth providers. The CouponDiscountResolver is NON-request-scoped
+    // (the InvoiceIssuer, a singleton, depends on it); CouponsService + BillingUsageService are
+    // request-scoped (they read through the tenant client). The three sweepers self-register their
+    // @Cron (env-gated) + are directly-invokable by tests.
+    MeteredUsageRecorder,
+    UsageMeterSweeper,
+    CogsRefreshSweeper,
+    DunningService,
+    DunningSweeper,
+    CouponDiscountResolver,
+    CouponsService,
+    BillingUsageService,
     // Feature 016 (T059): BILLING_NOTIFICATION_PORT is rebound from the default
     // LoggingBillingNotificationAdapter to the real BillingNotificationAdapter (provided by
     // the imported NotificationsModule). The notify interface is UNCHANGED; the intent
@@ -132,14 +160,17 @@ import { BillingNotificationAdapter } from '../notifications/adapters/billing-no
   ],
 })
 export class BillingModule implements OnModuleInit {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
 
   /**
-   * Idempotently seed the platform Plan + AddOn catalogs at boot (upsert by key)
-   * so the catalog/quote + entitlement + seam surfaces have data. Re-running never
-   * duplicates.
+   * Idempotently seed the platform Plan + AddOn catalogs (015) AND the COGS cost-rate + coupon
+   * catalogs (040) at boot (upsert by key). Re-running never duplicates.
    */
   async onModuleInit(): Promise<void> {
     await seedBillingCatalog(this.prisma);
+    await seedBillingCost(this.prisma, this.env.cogsUnitCostByMeter);
   }
 }
