@@ -80,6 +80,9 @@ importers:
       '@novaflow/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@novaflow/collaboration':
+        specifier: workspace:*
+        version: link:../../packages/collaboration
       '@novaflow/conflicts':
         specifier: workspace:*
         version: link:../../packages/conflicts
@@ -95,6 +98,9 @@ importers:
       '@novaflow/graph-core':
         specifier: workspace:*
         version: link:../../packages/graph-core
+      '@novaflow/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@novaflow/novaql':
         specifier: workspace:*
         version: link:../../packages/novaql
@@ -303,6 +309,18 @@ importers:
         specifier: workspace:*
         version: link:../shared-kernel
 
+  packages/collaboration:
+    dependencies:
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../graph-core
+      '@novaflow/notifications':
+        specifier: workspace:*
+        version: link:../notifications
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
   packages/conflicts:
     dependencies:
       '@novaflow/crdt':
@@ -367,6 +385,9 @@ importers:
 
   packages/notifications:
     dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel

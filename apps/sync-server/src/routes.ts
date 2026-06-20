@@ -49,6 +49,7 @@ import { registerPresenceRoutes } from './presence-routes';
 import { registerApiKeyRoutes } from './routes-api-keys';
 import { registerAttachmentRoutes } from './routes-attachments';
 import { registerAuthRoutes } from './routes-auth';
+import { registerCollaborationRoutes } from './routes-collaboration';
 import { registerMemberRoutes } from './routes-members';
 import { isSecurityNodeType } from './security-nodes';
 
@@ -206,6 +207,10 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   // timer is unref'd and cleared on close so it never keeps the process (or a test) alive.
   const presence = new PgPresenceStore(pool);
   const presenceWindowMs = DEFAULT_EXPIRY_WINDOW_MS;
+  // 050 collaboration: comments, @mentions, reactions, followers. A thin route module reusing the
+  // graph/CRDT/policy/audit ports + a durable outbox and rate limiter (constructed inside).
+  registerCollaborationRoutes(app, pool);
+
   registerPresenceRoutes(app, {
     presence,
     graph,

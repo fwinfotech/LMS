@@ -488,3 +488,36 @@ export interface UploadFileMeta {
   contentType: string;
   size: number;
 }
+
+// --- 050 collaboration: comments, mentions, reactions, followers ---
+
+/** A comment on a node (or a reply on a parent comment). The body is the plain collaborative text. */
+export interface Comment {
+  id: string;
+  /** The immediate part_of target (node or parent comment). */
+  targetId: string;
+  /** The immediate parent id (same as targetId), or null. */
+  parentId: string | null;
+  /** The author's account id (server-set, never client-supplied). */
+  authorId: string | null;
+  resolved: boolean;
+  bodyDocId: string;
+  body: string;
+  created: string;
+}
+
+/** An unresolved @mention reference reported in response meta (FR-012). */
+export type MentionRef = string;
+
+/** A node the requester follows (an outbound subscribed_to edge). */
+export interface Subscription {
+  nodeId: string;
+  since: string;
+}
+
+/** Reactions on a target grouped by emoji with a count and the reactor list (FR-023). */
+export interface Reaction {
+  emoji: string;
+  count: number;
+  reactors: string[];
+}

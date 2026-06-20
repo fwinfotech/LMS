@@ -1,0 +1,14 @@
+{
+  "POST /v1/nodes/:id/follow": {
+    "auth": "member; must read target",
+    "idempotency": "natural key (follower, node) + Idempotency-Key",
+    "response.201": { "data": { "id": "string", "node": "string", "following": true } },
+    "errors": ["FORBIDDEN", "NOT_FOUND"]
+  },
+  "DELETE /v1/nodes/:id/follow": { "auth": "member", "response.204": "tombstone the subscribed_to edge" },
+  "GET /v1/subscriptions": {
+    "auth": "member",
+    "response.200": { "data": "[{ nodeId, since }] (the requester's followed nodes, workspace-scoped)" }
+  },
+  "notes": "Tracked activity (new comment, reaction on node) notifies direct followers AND followers of part_of ancestors (cascade), bounded fan-out, self-suppressed, via notification_outbox."
+}

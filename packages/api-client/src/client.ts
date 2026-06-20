@@ -13,6 +13,7 @@ import type {
   AuditFilters,
   AuditPage,
   ChainHead,
+  Comment,
   ConflictCard,
   ConflictStatus,
   CreateEdgeInput,
@@ -35,6 +36,7 @@ import type {
   Properties,
   QueryResult,
   QueryWithFilters,
+  Reaction,
   RenderClause,
   ResolveChoice,
   ResolvedSharedView,
@@ -47,6 +49,7 @@ import type {
   SprintForecast,
   SprintSummary,
   StoredOp,
+  Subscription,
   UploadFileMeta,
   VerifyResult,
   WhatIfInput,
@@ -711,6 +714,82 @@ export class NovaFlowClient {
       query: { cursor, limit },
     });
     return { items: data, nextCursor: (meta['nextCursor'] as string | null) ?? null };
+  }
+
+  // --- 050 collaboration: comments --------------------------------------------------------------
+
+  /** List a node's comments (+ threaded replies), chronological, workspace-scoped (FR-004). */
+  listComments(nodeId: string): Promise<Comment[]> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/comments`);
+  }
+
+  /**
+   * Create a comment (or a reply via `parentId`) on a readable node (FR-002/FR-003). Returns the
+   * created comment AND any unresolved @mention references from `meta.unresolvedMentions` (FR-012).
+   * Carries an Idempotency-Key like every unsafe write.
+   */
+  async createComment(
+    nodeId: string,
+    body: string,
+    opts?: { parentId?: string; idempotencyKey?: string },
+  ): Promise<{ comment: Comment; unresolvedMentions: string[] }> {
+    const { data, meta } = await this.requestEnvelope<Comment>(
+      'POST',
+      `/v1/nodes/${encodeURIComponent(nodeId)}/comments`,
+      { body: { body, ...(opts?.parentId ? { parentId: opts.parentId } : {}) }, ...(opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : {}) },
+    );
+    return { comment: data, unresolvedMentions: (meta['unresolvedMentions'] as string[]) ?? [] };
+  }
+
+  /** Edit a comment body and/or toggle its resolved flag (author-or-admin, FR-005). */
+  editComment(commentId: string, patch: { body?: string; resolved?: boolean }): Promise<Comment> {
+    return this.request('PATCH', `/v1/comments/${encodeURIComponent(commentId)}`, { body: patch });
+  }
+
+  /** Delete (tombstone) a comment (author-or-admin, FR-005). */
+  deleteComment(commentId: string): Promise<void> {
+    return this.request('DELETE', `/v1/comments/${encodeURIComponent(commentId)}`);
+  }
+
+  // --- 050 collaboration: mentions --------------------------------------------------------------
+
+  /** "Everything I'm mentioned in" — comments mentioning the requester, newest first (FR-009). */
+  mentionsInbox(): Promise<Comment[]> {
+    return this.request('GET', '/v1/mentions/inbox');
+  }
+
+  // --- 050 collaboration: followers -------------------------------------------------------------
+
+  /** Follow a readable node (idempotent, FR-013/FR-014). */
+  follow(nodeId: string, opts?: { idempotencyKey?: string }): Promise<{ id: string; node: string; following: boolean }> {
+    return this.request('POST', `/v1/nodes/${encodeURIComponent(nodeId)}/follow`, { body: {}, ...(opts ?? {}) });
+  }
+
+  /** Unfollow a node (FR-013). */
+  unfollow(nodeId: string): Promise<void> {
+    return this.request('DELETE', `/v1/nodes/${encodeURIComponent(nodeId)}/follow`);
+  }
+
+  /** List the nodes the requester follows, workspace-scoped (FR-018). */
+  listSubscriptions(): Promise<Subscription[]> {
+    return this.request('GET', '/v1/subscriptions');
+  }
+
+  // --- 050 collaboration: reactions -------------------------------------------------------------
+
+  /** Add an emoji reaction to a target (idempotent per (member, emoji, target), FR-019/FR-020). */
+  addReaction(nodeId: string, emoji: string, opts?: { idempotencyKey?: string }): Promise<{ id: string; node: string; emoji: string }> {
+    return this.request('POST', `/v1/nodes/${encodeURIComponent(nodeId)}/reactions`, { body: { emoji }, ...(opts ?? {}) });
+  }
+
+  /** Remove the requester's emoji reaction (observed-remove, FR-021). */
+  removeReaction(nodeId: string, emoji: string): Promise<void> {
+    return this.request('DELETE', `/v1/nodes/${encodeURIComponent(nodeId)}/reactions`, { body: { emoji } });
+  }
+
+  /** List reactions on a target grouped by emoji with counts + reactors (FR-023). */
+  listReactions(nodeId: string): Promise<Reaction[]> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/reactions`);
   }
 }
 

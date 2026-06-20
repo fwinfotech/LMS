@@ -39,3 +39,21 @@ describe('edge-types: attached_to is a durable link but never a dependency edge 
     expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('attached_to')).toBe(false);
   });
 });
+
+describe('edge-types: 050 collaboration registrations (reacted_to / subscribed_to)', () => {
+  it('registers reacted_to + subscribed_to as durable system + recognized edge types', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('reacted_to')).toBe(true);
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('subscribed_to')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('reacted_to');
+    expect(RECOGNIZED_EDGE_TYPES).toContain('subscribed_to');
+    const reg = new EdgeTypeRegistry();
+    expect(reg.has('reacted_to')).toBe(true);
+    expect(reg.has('subscribed_to')).toBe(true);
+  });
+
+  it('keeps mentions a recognized system edge (reused by 050) and excludes both from dependency traversal', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('mentions')).toBe(true);
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('reacted_to')).toBe(false);
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('subscribed_to')).toBe(false);
+  });
+});

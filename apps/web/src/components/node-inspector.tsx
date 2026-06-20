@@ -1,6 +1,7 @@
 import type { CreateNodeInput, ImpactResult, PermissionLevel } from '@novaflow/api-client';
 import { useEffect, useState } from 'react';
 
+import { useFollowToggle, useIsFollowing } from '../hooks/use-followers';
 import {
   useCreateNode,
   useDeleteNode,
@@ -13,7 +14,9 @@ import {
 import { button, input, theme } from '../theme';
 import { AttachmentList } from './attachment-list';
 import { AttachmentUploader } from './attachment-uploader';
+import { CommentThread } from './comment-thread';
 import { LinkEdge } from './link-edge';
+import { ReactionBar } from './reaction-bar';
 import { Empty, ErrorBanner, Loading } from './status';
 
 const TYPES = ['Task', 'Epic', 'Doc', 'Goal', 'Person', 'Team'];
@@ -181,8 +184,38 @@ function NodePanel({
         </div>
       </section>
 
+      {/* 050 collaboration: follow toggle, reactions, and the threaded comment surface. */}
+      <section aria-label="Collaboration" style={{ marginTop: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+          <h4 style={{ fontSize: 13, margin: 0 }}>Collaboration</h4>
+          <FollowToggle id={id} />
+        </div>
+        <ReactionBar nodeId={id} />
+        <div style={{ marginTop: 10 }}>
+          <CommentThread nodeId={id} />
+        </div>
+      </section>
+
       {impact.data && <ImpactPanel impact={impact.data} onNavigate={onRetarget} />}
     </div>
+  );
+}
+
+/** Follow / unfollow the inspected node (050 US3). The label reflects the current subscription state. */
+function FollowToggle({ id }: { id: string }) {
+  const following = useIsFollowing(id);
+  const toggle = useFollowToggle();
+  return (
+    <button
+      type="button"
+      aria-label={following ? 'Unfollow' : 'Follow'}
+      aria-pressed={following}
+      style={{ ...input, cursor: 'pointer', fontWeight: following ? 700 : 400 }}
+      disabled={toggle.isPending}
+      onClick={() => toggle.mutate({ nodeId: id, follow: !following })}
+    >
+      {following ? 'Following' : 'Follow'}
+    </button>
   );
 }
 

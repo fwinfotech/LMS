@@ -314,4 +314,62 @@ describe.skipIf(!hasTestDb)('database schema', () => {
       pool.query(`INSERT INTO view_shares(view_id, workspace_id, token) VALUES($1,$2,'tok-1')`, [view, ws]),
     ).rejects.toThrow();
   });
+
+  it('0012_collaboration: the natural-key + reverse indexes, outbox, and rate-limit table exist', async () => {
+    const edgeIdx = (
+      await pool.query<{ indexname: string; indexdef: string }>(
+        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='edges'`,
+      )
+    ).rows;
+    const reacted = edgeIdx.find((i) => i.indexname === 'edges_reacted_to_natural_key');
+    expect(reacted).toBeDefined();
+    expect(reacted!.indexdef).toMatch(/UNIQUE/);
+    expect(reacted!.indexdef).toMatch(/'reacted_to'/);
+    const subscribed = edgeIdx.find((i) => i.indexname === 'edges_subscribed_to_natural_key');
+    expect(subscribed).toBeDefined();
+    expect(subscribed!.indexdef).toMatch(/UNIQUE/);
+    const mentions = edgeIdx.find((i) => i.indexname === 'edges_mentions_recipient_idx');
+    expect(mentions).toBeDefined();
+    expect(mentions!.indexdef).toMatch(/'mentions'/);
+
+    const tables = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name = ANY($1)`,
+        [['notification_outbox', 'collab_rate_limits']],
+      )
+    ).rows.map((r) => r.table_name).sort();
+    expect(tables).toEqual(['collab_rate_limits', 'notification_outbox']);
+
+    const outboxIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='notification_outbox'`)
+    ).rows.map((r) => r.indexname);
+    expect(outboxIdx).toContain('notification_outbox_dedup_key');
+    expect(outboxIdx).toContain('notification_outbox_undelivered_idx');
+  });
+
+  it('0012_collaboration: reacted_to/subscribed_to natural keys reject a duplicate live insert', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('CB') RETURNING id`)).rows[0]!.id;
+    const target = (await pool.query<{ id: string }>(`INSERT INTO nodes(workspace_id, type) VALUES($1,'Task') RETURNING id`, [ws])).rows[0]!.id;
+
+    // Reactor/follower are ACCOUNT ids in properties; the edge is a self-edge on the target node.
+    const react = (emoji: string) =>
+      pool.query(`INSERT INTO edges(workspace_id, from_id, to_id, type, properties) VALUES($1,$2,$2,'reacted_to',$3::jsonb)`, [ws, target, JSON.stringify({ actor: 'acctA', emoji })]);
+    await react('👍');
+    // Same (target, actor, emoji) live → rejected.
+    await expect(react('👍')).rejects.toMatchObject({ code: '23505' });
+    // A different emoji from the same member on the same target is allowed.
+    await expect(react('🎉')).resolves.toBeDefined();
+
+    const follow = () =>
+      pool.query(`INSERT INTO edges(workspace_id, from_id, to_id, type, properties) VALUES($1,$2,$2,'subscribed_to',$3::jsonb)`, [ws, target, JSON.stringify({ actor: 'acctA' })]);
+    await follow();
+    await expect(follow()).rejects.toMatchObject({ code: '23505' });
+
+    // The outbox dedup key is unique per workspace.
+    const enqueue = () =>
+      pool.query(`INSERT INTO notification_outbox(workspace_id, recipient_id, target_id, reason, dedup_key) VALUES($1,'b',$2,'mention','k1')`, [ws, target]);
+    await enqueue();
+    await expect(enqueue()).rejects.toMatchObject({ code: '23505' });
+  });
 });
