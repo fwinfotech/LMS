@@ -35,6 +35,14 @@ describe('roles', () => {
     }
   });
 
+  it('gates audit:read at org_admin (member denied, admin+ allowed) — 042 FR-012', () => {
+    expect(can('guest', 'audit:read')).toBe(false);
+    expect(can('member', 'audit:read')).toBe(false);
+    expect(can('org_admin', 'audit:read')).toBe(true);
+    expect(can('org_owner', 'audit:read')).toBe(true);
+    expect(can('super_admin', 'audit:read')).toBe(true);
+  });
+
   it('isRole validates role strings', () => {
     expect(isRole('member')).toBe(true);
     expect(isRole('root')).toBe(false);

@@ -37,7 +37,23 @@ export function TimeTravel() {
   const [current, setCurrent] = useState<DocModel | null>(null);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [showDiff, setShowDiff] = useState(false);
+  const [deepLinkVersion, setDeepLinkVersion] = useState<number | null>(null);
   const qc = useQueryClient();
+
+  // 042 US3 (FR-015): land on a doc/version deep-linked from the activity feed (/history?doc=&version=).
+  // Read straight from the URL search string (no Router dependency) on mount. A missing/invalid version
+  // degrades to the doc's history view (the load still happens; we just do not auto-preview), so the
+  // page never throws on an unresolvable version (edge case).
+  useEffect(() => {
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+    const doc = params.get('doc');
+    if (doc === null || doc === '') return;
+    setDocId(doc);
+    setLoaded(doc);
+    const v = Number(params.get('version'));
+    setDeepLinkVersion(Number.isInteger(v) && v >= 0 ? v : null);
+    // The version (if valid) is applied once the session for the loaded doc is ready (effect below).
+  }, []);
 
   const history = useQuery({
     queryKey: ['history', ws, loaded],
@@ -73,6 +89,14 @@ export function TimeTravel() {
         setPreviewError(e); // typed error -> banner, never a current-version fallback (FR-020)
       });
   };
+
+  // Apply a deep-linked version once the session for the loaded doc is ready (FR-015). If the version
+  // is unresolvable it stays null and we simply show the history list (degrade, not throw).
+  useEffect(() => {
+    if (session === null || deepLinkVersion === null) return;
+    selectVersion(deepLinkVersion);
+    setDeepLinkVersion(null);
+  }, [session, deepLinkVersion]);
 
   const restore = useMutation({
     mutationFn: (version: number) => client.restore(loaded, version, clientId),

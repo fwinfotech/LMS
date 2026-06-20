@@ -12,7 +12,9 @@ import { performLogout } from '../store/session';
 import { theme } from '../theme';
 import { type ThemeMode, useTheme } from '../theme/use-theme';
 import { IconButton, SkipLink, t } from '../ui';
+import { ActivityFeed } from './activity-feed';
 import { ApiKeysView } from './api-keys-view';
+import { AuditViewer } from './audit-viewer';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { CommandPalette } from './command-palette';
@@ -30,6 +32,7 @@ import { SyncIndicator } from './sync-indicator';
 import { TableView } from './table-view';
 import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
+import { TrustPage } from './trust-page';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 const NAV: Array<[path: string, msgId: string]> = [
@@ -44,16 +47,30 @@ const NAV: Array<[path: string, msgId: string]> = [
   ['/query', 'nav.query'],
   ['/docs', 'nav.query'],
   ['/history', 'nav.query'],
+  ['/activity', 'nav.query'],
   ['/conflicts', 'nav.conflicts'],
   ['/members', 'nav.members'],
   ['/api-keys', 'nav.members'],
 ];
+
+// 042: Audit + Trust are shown ONLY to roles with audit-read authority (org_admin+). This is a
+// browser-safe mirror of the server's `audit:read` gate (Constitution X — no pg in the bundle); the
+// server is the sole authority, this only drives the nav affordance (FR-022). Activity is for all
+// members so it lives in the base NAV above.
+const ADMIN_NAV: Array<[path: string, msgId: string]> = [
+  ['/audit', 'nav.query'],
+  ['/trust', 'nav.query'],
+];
+const AUDIT_ROLES = new Set(['org_admin', 'org_owner', 'super_admin']);
 
 // Static labels for low-traffic routes without a dedicated catalog key.
 const RAW_LABEL: Record<string, string> = {
   '/inspect': 'Inspect',
   '/docs': 'Docs',
   '/history': 'History',
+  '/activity': 'Activity',
+  '/audit': 'Audit',
+  '/trust': 'Trust',
   '/api-keys': 'API Keys',
   '/schedule': 'Schedule',
 };
@@ -145,6 +162,7 @@ export function AppShell() {
           style={{ display: 'flex', flexWrap: 'wrap', gap: t.space1, minWidth: 0 }}
         >
           {NAV.map(navItem)}
+          {AUDIT_ROLES.has(role) && ADMIN_NAV.map(navItem)}
         </nav>
 
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: t.space3, flexWrap: 'wrap' }}>
@@ -216,6 +234,9 @@ export function AppShell() {
             <Route path="/query" element={<QueryConsole />} />
             <Route path="/docs" element={<DocEditor />} />
             <Route path="/history" element={<TimeTravel />} />
+            <Route path="/activity" element={<ActivityFeed />} />
+            {AUDIT_ROLES.has(role) && <Route path="/audit" element={<AuditViewer />} />}
+            {AUDIT_ROLES.has(role) && <Route path="/trust" element={<TrustPage />} />}
             <Route path="/conflicts" element={<ConflictInbox />} />
             <Route path="/members" element={<MembersView />} />
             <Route path="/api-keys" element={<ApiKeysView />} />

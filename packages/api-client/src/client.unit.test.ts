@@ -237,4 +237,60 @@ describe('NovaFlowClient', () => {
     const e = new FakeTransport(() => errEnvelope(403, 'FORBIDDEN', 'no'));
     await expect(mk(e).leavePresence('n1')).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
+
+  // --- 042 audit / activity ---
+
+  const envWithMeta = <T>(data: T, meta: Record<string, unknown>, status = 200) => ({
+    status,
+    headers: {},
+    body: { data, meta },
+  });
+
+  const ENTRY = {
+    seq: 1,
+    id: 'a1',
+    workspaceId: 'ws-1',
+    actorId: 'acc-1',
+    action: 'node.created',
+    target: 'n1',
+    payload: { id: 'n1' },
+    prevHash: null,
+    hash: 'h1',
+    created: 't',
+  };
+
+  it('listAudit() unwraps .data into entries and meta.nextCursor into the page', async () => {
+    const t = new FakeTransport(() => envWithMeta([ENTRY], { nextCursor: '7' }));
+    const page = await mk(t).listAudit({ action: 'node.created' }, '3');
+    expect(page.entries).toEqual([ENTRY]);
+    expect(page.nextCursor).toBe('7');
+    const req = t.sent[0]!;
+    expect(req.url).toContain('action=node.created');
+    expect(req.url).toContain('cursor=3');
+  });
+
+  it('listAudit() exhausted page yields a null cursor', async () => {
+    const t = new FakeTransport(() => envWithMeta([ENTRY], { nextCursor: null }));
+    expect((await mk(t).listAudit()).nextCursor).toBeNull();
+  });
+
+  it('listAudit() maps an authz error to a typed ApiError', async () => {
+    const t = new FakeTransport(() => errEnvelope(403, 'FORBIDDEN', 'no'));
+    await expect(mk(t).listAudit()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('auditHead() and verifyAudit() unwrap .data', async () => {
+    expect(await mk(new FakeTransport(() => ok({ headHash: 'h', count: 3 }))).auditHead()).toEqual({ headHash: 'h', count: 3 });
+    expect(await mk(new FakeTransport(() => ok({ ok: false, brokenAt: 4 }))).verifyAudit()).toEqual({ ok: false, brokenAt: 4 });
+  });
+
+  it('listActivity() unwraps items + meta.nextCursor and sends the cursor', async () => {
+    const item = { id: 'audit:1', kind: 'audit', actorId: 'a', action: 'node.created', target: 'n1', description: 'a created n1', created: 't', seq: 1, deepLink: null };
+    const t = new FakeTransport(() => envWithMeta([item], { nextCursor: '5' }));
+    const page = await mk(t).listActivity('9', 50);
+    expect(page.items).toEqual([item]);
+    expect(page.nextCursor).toBe('5');
+    expect(t.sent[0]!.url).toContain('cursor=9');
+    expect(t.sent[0]!.url).toContain('limit=50');
+  });
 });

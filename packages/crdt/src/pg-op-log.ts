@@ -1,4 +1,4 @@
-import type { Pool } from '@novaflow/database';
+import type { Pool, Queryable } from '@novaflow/database';
 
 import type { AppendOpInput, OpLogStore, Snapshot, StoredOp } from './op-log';
 
@@ -31,8 +31,16 @@ const toStoredOp = (r: OpRow): StoredOp => ({
 export class PgOpLogStore implements OpLogStore {
   constructor(private readonly pool: Pool) {}
 
-  async append({ workspaceId, docId, op, clientId }: AppendOpInput): Promise<StoredOp> {
-    const { rows } = await this.pool.query<OpRow>(
+  /** Run on the supplied transaction executor when present, else the pool (042 FR-008 atomic seam). */
+  private db(executor?: Queryable): Queryable {
+    return executor ?? this.pool;
+  }
+
+  async append(
+    { workspaceId, docId, op, clientId }: AppendOpInput,
+    executor?: Queryable,
+  ): Promise<StoredOp> {
+    const { rows } = await this.db(executor).query<OpRow>(
       `INSERT INTO crdt_ops (workspace_id, doc_id, op, lamport, client_id)
        VALUES ($1, $2, $3,
                COALESCE((SELECT MAX(lamport) FROM crdt_ops WHERE doc_id = $2), 0) + 1,
@@ -43,10 +51,10 @@ export class PgOpLogStore implements OpLogStore {
     return toStoredOp(rows[0]!);
   }
 
-  async listOps(docId: string, sinceSeq = 0, workspaceId?: string): Promise<StoredOp[]> {
+  async listOps(docId: string, sinceSeq = 0, workspaceId?: string, executor?: Queryable): Promise<StoredOp[]> {
     // Workspace-scoped read (Constitution II): when a workspaceId is supplied, rows from another
     // workspace are filtered out at the database — a guessed cross-workspace docId yields zero rows.
-    const { rows } = await this.pool.query<OpRow>(
+    const { rows } = await this.db(executor).query<OpRow>(
       `SELECT server_seq, doc_id, op, lamport, client_id, created FROM crdt_ops
        WHERE doc_id = $1 AND server_seq > $2 AND ($3::uuid IS NULL OR workspace_id = $3)
        ORDER BY server_seq ASC`,
@@ -55,17 +63,17 @@ export class PgOpLogStore implements OpLogStore {
     return rows.map(toStoredOp);
   }
 
-  async latestSnapshot(docId: string, workspaceId?: string): Promise<Snapshot | null> {
+  async latestSnapshot(docId: string, workspaceId?: string, executor?: Queryable): Promise<Snapshot | null> {
     // Snapshots have no workspace column; scope them by joining to an op of the same doc that the
     // caller's workspace owns, so a cross-workspace caller never gets a snapshot for a foreign doc.
     if (workspaceId !== undefined) {
-      const owns = await this.pool.query(
+      const owns = await this.db(executor).query(
         `SELECT 1 FROM crdt_ops WHERE doc_id = $1 AND workspace_id = $2 LIMIT 1`,
         [docId, workspaceId],
       );
       if (owns.rowCount === 0) return null;
     }
-    const { rows } = await this.pool.query<SnapshotRow>(
+    const { rows } = await this.db(executor).query<SnapshotRow>(
       `SELECT doc_id, version, state FROM crdt_snapshots
        WHERE doc_id = $1 ORDER BY version DESC LIMIT 1`,
       [docId],

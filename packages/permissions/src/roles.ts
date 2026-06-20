@@ -25,7 +25,8 @@ export type Action =
   | 'workspace:manage'
   | 'analytics:read'
   | 'conflict:read'
-  | 'conflict:resolve';
+  | 'conflict:resolve'
+  | 'audit:read';
 
 /** Minimum role required for each action. */
 export const MIN_ROLE: Record<Action, Role> = {
@@ -46,6 +47,10 @@ export const MIN_ROLE: Record<Action, Role> = {
   // `member` so a `guest` (share-scoped reader) is denied; admins/owners inherit it (FR-008/FR-009).
   'conflict:read': 'member',
   'conflict:resolve': 'member',
+  // Audit ledger read + chain verification (042). Gated at org_admin so a `member` cannot read the
+  // accountability trail of others; the member-facing activity feed is a separate, node:read surface
+  // (FR-012). Owners/super-admins inherit it (the trust/status page is an admin attestation).
+  'audit:read': 'org_admin',
 };
 
 export function can(role: Role, action: Action): boolean {

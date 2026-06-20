@@ -279,3 +279,73 @@ export interface PresenceViewer {
   accountId: string;
   lastSeen: string;
 }
+
+// --- 042 audit ledger / activity feed / trust page (shared by web + mobile) ---
+
+/** One audit ledger entry (GET /v1/audit). Mirrors the server's AuditRecord wire shape. */
+export interface AuditEntry {
+  seq: number;
+  id: string;
+  workspaceId: string;
+  actorId: string | null;
+  action: string;
+  target: string | null;
+  payload: Record<string, unknown>;
+  prevHash: string | null;
+  hash: string;
+  created: string;
+}
+
+/** A cursor-paginated page of audit entries with the next-page cursor unwrapped from meta. */
+export interface AuditPage {
+  entries: AuditEntry[];
+  nextCursor: string | null;
+}
+
+/** Filters for GET /v1/audit (FR-010). */
+export interface AuditFilters {
+  actor?: string;
+  action?: string;
+  target?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+}
+
+/** The chain head projection (GET /v1/audit/head): head-hash + entry count (FR-018). */
+export interface ChainHead {
+  headHash: string | null;
+  count: number;
+}
+
+/** Chain verification result (GET /v1/audit/verify): ok or the first broken seq (FR-017). */
+export interface VerifyResult {
+  ok: boolean;
+  brokenAt?: number;
+  verifiedThrough?: number;
+}
+
+/** A deep-link target into the time-travel view for a document activity item (FR-015). */
+export interface ActivityDeepLink {
+  docId: string;
+  version: number;
+}
+
+/** One activity-feed item (GET /v1/activity). Mirrors @novaflow/activity ActivityItem. */
+export interface ActivityItem {
+  id: string;
+  kind: 'audit' | 'doc';
+  actorId: string | null;
+  action: string;
+  target: string | null;
+  description: string;
+  created: string;
+  seq: number;
+  deepLink: ActivityDeepLink | null;
+}
+
+/** A cursor-paginated page of activity items with the next-page (older items) cursor. */
+export interface ActivityPage {
+  items: ActivityItem[];
+  nextCursor: string | null;
+}

@@ -5,7 +5,13 @@ import { apiErrorFromEnvelope, isApiError, networkError } from './errors';
 import { type IdGenerator, uuidGenerator } from './ids';
 import { FetchTransport, type Transport } from './transport';
 import type {
+  ActivityItem,
+  ActivityPage,
   ApiKey,
+  AuditEntry,
+  AuditFilters,
+  AuditPage,
+  ChainHead,
   ConflictCard,
   ConflictStatus,
   CreateEdgeInput,
@@ -30,6 +36,7 @@ import type {
   SprintForecast,
   SprintSummary,
   StoredOp,
+  VerifyResult,
   WhatIfInput,
   WhatIfResult,
   WorkloadRow,
@@ -87,6 +94,19 @@ export class NovaFlowClient {
   }
 
   private async request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    return (await this.requestEnvelope<T>(method, path, opts)).data;
+  }
+
+  /**
+   * Like {@link request} but returns the full `{ data, meta }` envelope so callers that need the
+   * pagination cursor in `meta` (audit / activity pages, 042 FR-010/FR-016) can read it. Same auth +
+   * REFRESH-ONCE + error-mapping pipeline.
+   */
+  private async requestEnvelope<T>(
+    method: string,
+    path: string,
+    opts: RequestOptions = {},
+  ): Promise<{ data: T; meta: Record<string, unknown> }> {
     const url = this.buildUrl(path, opts.query);
     const serialized = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
     // Generate the Idempotency-Key ONCE, so the refresh-retry reuses it (stays exactly-once).
@@ -114,8 +134,9 @@ export class NovaFlowClient {
       }
 
       if (res.status >= 200 && res.status < 300) {
-        if (res.status === 204 || res.body === null) return undefined as T;
-        return (res.body as { data: T }).data;
+        if (res.status === 204 || res.body === null) return { data: undefined as T, meta: {} };
+        const body = res.body as { data: T; meta?: Record<string, unknown> };
+        return { data: body.data, meta: body.meta ?? {} };
       }
 
       throw apiErrorFromEnvelope(res.status, res.body as { error?: { code?: string } } | null);
@@ -396,6 +417,50 @@ export class NovaFlowClient {
   /** Explicitly clear the caller's presence on a node (DELETE /v1/nodes/:id/presence). */
   leavePresence(nodeId: string): Promise<void> {
     return this.request('DELETE', `/v1/nodes/${encodeURIComponent(nodeId)}/presence`);
+  }
+
+  // --- 042 audit ledger / activity feed / trust page --------------------------------------
+
+  /**
+   * List the calling workspace's audit ledger (GET /v1/audit), role-gated on `audit:read`. Filters +
+   * a seq cursor; the next-page cursor is unwrapped from `meta.nextCursor` into the returned page
+   * (FR-010). The shared read logic lives HERE (Principle X) so web + mobile reuse it.
+   */
+  async listAudit(filters: AuditFilters = {}, cursor?: string): Promise<AuditPage> {
+    const { data, meta } = await this.requestEnvelope<AuditEntry[]>('GET', '/v1/audit', {
+      query: {
+        actor: filters.actor,
+        action: filters.action,
+        target: filters.target,
+        from: filters.from,
+        to: filters.to,
+        limit: filters.limit,
+        cursor,
+      },
+    });
+    return { entries: data, nextCursor: (meta['nextCursor'] as string | null) ?? null };
+  }
+
+  /** The chain head-hash + entry count (GET /v1/audit/head, FR-018). */
+  auditHead(): Promise<ChainHead> {
+    return this.request('GET', '/v1/audit/head');
+  }
+
+  /** Recompute + verify the chain (GET /v1/audit/verify, FR-017). */
+  verifyAudit(): Promise<VerifyResult> {
+    return this.request('GET', '/v1/audit/verify');
+  }
+
+  /**
+   * The workspace activity feed (GET /v1/activity), available to any member. Merged audit + CRDT
+   * stream, newest first; older items load via the `cursor` (FR-016). The next cursor is unwrapped
+   * from `meta.nextCursor` into the returned page.
+   */
+  async listActivity(cursor?: string, limit?: number): Promise<ActivityPage> {
+    const { data, meta } = await this.requestEnvelope<ActivityItem[]>('GET', '/v1/activity', {
+      query: { cursor, limit },
+    });
+    return { items: data, nextCursor: (meta['nextCursor'] as string | null) ?? null };
   }
 }
 

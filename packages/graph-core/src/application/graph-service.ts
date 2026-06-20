@@ -1,3 +1,4 @@
+import type { Queryable } from '@novaflow/database';
 import { NotFoundError, uuidv7, ValidationFailedError } from '@novaflow/shared-kernel';
 
 import { DEPENDENCY_EDGE_TYPES, EdgeTypeRegistry } from '../domain/edge-types';
@@ -42,10 +43,15 @@ export class GraphService {
     this.idGen = deps.idGen ?? (() => uuidv7());
   }
 
-  async createNode(input: CreateNodeInput): Promise<GraphNode> {
+  /**
+   * Create a node. An optional transaction {@link Queryable} executor (042 FR-008) runs the insert
+   * inside the caller's transaction so the mutation and its audit append commit (or roll back) as one.
+   * Validation runs regardless — a rejected create never reaches the executor and never appends.
+   */
+  async createNode(input: CreateNodeInput, executor?: Queryable): Promise<GraphNode> {
     const properties = this.nodeTypes.validate(input.type, input.properties ?? {});
     const id = input.id ?? this.idGen();
-    return this.nodes.create({ ...input, id, properties });
+    return this.nodes.create({ ...input, id, properties }, executor);
   }
 
   async getNode(workspaceId: ID, id: ID): Promise<GraphNode> {
@@ -54,16 +60,21 @@ export class GraphService {
     return node;
   }
 
-  async updateNode(workspaceId: ID, id: ID, patch: Properties): Promise<GraphNode> {
+  async updateNode(
+    workspaceId: ID,
+    id: ID,
+    patch: Properties,
+    executor?: Queryable,
+  ): Promise<GraphNode> {
     const existing = await this.getNode(workspaceId, id);
     const merged = this.nodeTypes.validate(existing.type, { ...existing.properties, ...patch });
-    const updated = await this.nodes.update(workspaceId, id, merged);
+    const updated = await this.nodes.update(workspaceId, id, merged, executor);
     if (!updated) throw new NotFoundError(`Node ${id} not found`, { id });
     return updated;
   }
 
-  async deleteNode(workspaceId: ID, id: ID): Promise<void> {
-    const ok = await this.nodes.softDelete(workspaceId, id);
+  async deleteNode(workspaceId: ID, id: ID, executor?: Queryable): Promise<void> {
+    const ok = await this.nodes.softDelete(workspaceId, id, executor);
     if (!ok) throw new NotFoundError(`Node ${id} not found`, { id });
   }
 
@@ -71,7 +82,7 @@ export class GraphService {
     return this.nodes.query(workspaceId, query);
   }
 
-  async linkNodes(input: CreateEdgeInput): Promise<GraphEdge> {
+  async linkNodes(input: CreateEdgeInput, executor?: Queryable): Promise<GraphEdge> {
     if (!this.edgeTypes.has(input.type)) {
       throw new ValidationFailedError(`Unknown edge type: ${input.type}`, { type: input.type });
     }
@@ -86,7 +97,7 @@ export class GraphService {
       });
     }
     const id = input.id ?? this.idGen();
-    return this.edges.create({ ...input, id, properties: input.properties ?? {} });
+    return this.edges.create({ ...input, id, properties: input.properties ?? {} }, executor);
   }
 
   /**

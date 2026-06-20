@@ -1,4 +1,4 @@
-import type { Pool } from '@novaflow/database';
+import type { Pool, Queryable } from '@novaflow/database';
 
 import type { EdgeRepository } from '../domain/ports';
 import type { CreateEdgeInput, GraphEdge, ID, Properties } from '../domain/types';
@@ -7,8 +7,12 @@ import { EDGE_COLUMNS, type EdgeRow, rowToEdge } from './rows';
 export class PgEdgeRepository implements EdgeRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(input: CreateEdgeInput & { id: ID; properties: Properties }): Promise<GraphEdge> {
-    const { rows } = await this.pool.query<EdgeRow>(
+  async create(
+    input: CreateEdgeInput & { id: ID; properties: Properties },
+    executor?: Queryable,
+  ): Promise<GraphEdge> {
+    // Run on the supplied transaction executor when present, else the pool (042 FR-008 atomic seam).
+    const { rows } = await (executor ?? this.pool).query<EdgeRow>(
       `INSERT INTO edges (id, workspace_id, from_id, to_id, type, properties)
        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
        RETURNING ${EDGE_COLUMNS}`,

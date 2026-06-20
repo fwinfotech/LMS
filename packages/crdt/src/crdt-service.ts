@@ -1,3 +1,5 @@
+import type { Queryable } from '@novaflow/database';
+
 import type { AppendOpInput, OpLogStore, Snapshot, StoredOp } from './op-log';
 import { applyUpdate, type CrdtDoc, createDoc, encodeState } from './yjs-adapter';
 
@@ -46,9 +48,15 @@ export class CrdtService {
     return { doc, throughSeq: last ? last.serverSeq : sinceSeq };
   }
 
-  async commit(input: AppendOpInput): Promise<StoredOp> {
-    const stored = await this.store.append(input);
-    if (this.snapshotEvery > 0 && stored.serverSeq % this.snapshotEvery === 0) {
+  /**
+   * Append one op. An optional transaction {@link Queryable} executor (042 FR-008) runs the op insert
+   * inside the caller's transaction so a doc op-commit and its audit append are atomic. The periodic
+   * snapshot (a derived read-side optimization, not provenance) is skipped while a caller transaction
+   * is active so it cannot fail and roll back the committed op; it resumes on the next pool-path commit.
+   */
+  async commit(input: AppendOpInput, executor?: Queryable): Promise<StoredOp> {
+    const stored = await this.store.append(input, executor);
+    if (!executor && this.snapshotEvery > 0 && stored.serverSeq % this.snapshotEvery === 0) {
       await this.snapshot(input.workspaceId, input.docId);
     }
     return stored;

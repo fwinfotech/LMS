@@ -244,6 +244,24 @@ CREATE INDEX IF NOT EXISTS presence_node_last_seen_idx
   ON presence (node_id, last_seen);
 `;
 
+const AUDIT_FILTER_INDEX = `
+-- 042: filtered audit reads (GET /v1/audit?actor=&action=). The base (workspace_id, seq) index already
+-- serves chain reads + the seq cursor; this composite keeps actor/action-filtered reads (FR-010) on an
+-- index rather than a per-workspace scan. Append-only, additive — no data change.
+CREATE INDEX IF NOT EXISTS audit_log_ws_action_actor_idx
+  ON audit_log (workspace_id, action, actor_id, seq);
+`;
+
+const AUDIT_ACTOR_TEXT = `
+-- 042: widen audit_log.actor_id from uuid to text. The ledger is now wired into every mutating handler
+-- (FR-001) and records the server-resolved principal id (FR-004), which is NOT always a uuid — the
+-- dev-header principal stand-in and API-key node ids are stored as-is. A uuid column 500s on those;
+-- text stores any principal id and stays nullable for system actions. Existing uuid values cast to
+-- text losslessly (the index above is rebuilt on the new type), so this is additive — no data lost and
+-- chain hashes (computed over the string value) are unaffected.
+ALTER TABLE audit_log ALTER COLUMN actor_id TYPE text USING actor_id::text;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -251,4 +269,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0004_auth', sql: AUTH },
   { name: '0005_node_title_search', sql: NODE_TITLE_SEARCH },
   { name: '0006_presence_conflict', sql: PRESENCE_CONFLICT },
+  { name: '0007_audit_filter_index', sql: AUDIT_FILTER_INDEX },
+  { name: '0008_audit_actor_text', sql: AUDIT_ACTOR_TEXT },
 ];

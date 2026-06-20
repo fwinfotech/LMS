@@ -5,6 +5,7 @@ import { ConflictService } from '@novaflow/conflicts';
 import { PgConflictStore } from '@novaflow/conflicts-pg';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
 import type { Pool } from '@novaflow/database';
+import { withTransaction } from '@novaflow/database';
 import {
   GraphService,
   NodeTypeRegistry,
@@ -24,6 +25,10 @@ import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@no
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
+import { registerActivityRoutes } from './activity-routes';
+import { AuditServiceAdapter } from './audit-port';
+import { registerAuditRoutes } from './audit-routes';
+import { auditSummary } from './audit-summary';
 import { registerConflictRoutes } from './conflict-routes';
 import { assertScope, authorize, policyPrincipal, requirePrincipal } from './guards';
 import { TokenBucketRateLimiter } from './presence-rate-limit';
@@ -65,6 +70,13 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   const memberships = new PgMembershipRepository(pool);
   const audit = new AuditService(pool);
   const attempts = new PgAttemptCounter(pool);
+
+  // 042: the audit port — the ONLY seam handlers use to reach the append-only ledger (Art. X). Wired
+  // into every mutating handler inside the mutation transaction (FR-008) and exposed read-only via the
+  // audit/activity/trust routes registered below.
+  const auditPort = new AuditServiceAdapter(audit);
+  registerAuditRoutes(app, { audit: auditPort });
+  registerActivityRoutes(app, { audit: auditPort, pool });
 
   registerAuthRoutes(app, { pool, sessions, audit, attempts });
   registerApiKeyRoutes(app, { graph, policy, audit });
@@ -127,11 +139,27 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       const p = requirePrincipal(req);
       authorize(p, 'node:create');
       const body = req.body as { type: string; id?: string; properties?: Record<string, unknown> };
-      const node = await graph.createNode({
-        workspaceId: p.workspaceId,
-        type: body.type,
-        properties: body.properties ?? {},
-        ...(body.id ? { id: body.id } : {}),
+      // 042 FR-008: the node insert and its audit append run in ONE transaction — a failed append
+      // rolls back the create, and no committed create exists without exactly one chained entry.
+      const node = await withTransaction(pool, async (client) => {
+        const created = await graph.createNode(
+          {
+            workspaceId: p.workspaceId,
+            type: body.type,
+            properties: body.properties ?? {},
+            ...(body.id ? { id: body.id } : {}),
+          },
+          client,
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'node.created',
+          target: created.id,
+          payload: auditSummary.nodeCreated(created),
+          ip: req.ip,
+        });
+        return created;
       });
       reply.code(201);
       return envelope(node);
@@ -172,7 +200,20 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       const { id } = req.params as { id: string };
       await assertNotSecurityNode(p.workspaceId, id);
       const body = req.body as { properties: Record<string, unknown> };
-      return envelope(await graph.updateNode(p.workspaceId, id, body.properties));
+      // 042 FR-008: update + audit append are atomic.
+      const updated = await withTransaction(pool, async (client) => {
+        const node = await graph.updateNode(p.workspaceId, id, body.properties, client);
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'node.updated',
+          target: node.id,
+          payload: auditSummary.nodeUpdated(node, body.properties),
+          ip: req.ip,
+        });
+        return node;
+      });
+      return envelope(updated);
     },
   );
 
@@ -181,7 +222,18 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     authorize(p, 'node:delete');
     const { id } = req.params as { id: string };
     await assertNotSecurityNode(p.workspaceId, id);
-    await graph.deleteNode(p.workspaceId, id);
+    // 042 FR-008: soft-delete + audit append are atomic.
+    await withTransaction(pool, async (client) => {
+      await graph.deleteNode(p.workspaceId, id, client);
+      await auditPort.append(client, {
+        workspaceId: p.workspaceId,
+        actorId: p.accountId,
+        action: 'node.deleted',
+        target: id,
+        payload: auditSummary.nodeDeleted(id),
+        ip: req.ip,
+      });
+    });
     return reply.code(204).send();
   });
 
@@ -220,12 +272,27 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
         type: string;
         properties?: Record<string, unknown>;
       };
-      const edge = await graph.linkNodes({
-        workspaceId: p.workspaceId,
-        from: body.from,
-        to: body.to,
-        type: body.type,
-        properties: body.properties ?? {},
+      // 042 FR-008: edge insert + audit append are atomic.
+      const edge = await withTransaction(pool, async (client) => {
+        const created = await graph.linkNodes(
+          {
+            workspaceId: p.workspaceId,
+            from: body.from,
+            to: body.to,
+            type: body.type,
+            properties: body.properties ?? {},
+          },
+          client,
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'edge.created',
+          target: created.id,
+          payload: auditSummary.edgeCreated(created),
+          ip: req.ip,
+        });
+        return created;
       });
       reply.code(201);
       return envelope(edge);
@@ -528,11 +595,27 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       const p = requirePrincipal(req);
       const { docId } = req.params as { docId: string };
       const body = req.body as { op: string; clientId: string };
-      const stored = await crdt.commit({
-        workspaceId: p.workspaceId,
-        docId,
-        op: b64decode(body.op),
-        clientId: body.clientId,
+      // 042 FR-008: the op INSERT + its audit append commit (or roll back) as one (target = docId,
+      // payload carries the committed version = server_seq).
+      const stored = await withTransaction(pool, async (client) => {
+        const op = await crdt.commit(
+          {
+            workspaceId: p.workspaceId,
+            docId,
+            op: b64decode(body.op),
+            clientId: body.clientId,
+          },
+          client,
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'doc.op.committed',
+          target: docId,
+          payload: auditSummary.docOpCommitted(docId, op.serverSeq),
+          ip: req.ip,
+        });
+        return op;
       });
       reply.code(201);
       return envelope({ ...stored, op: b64encode(stored.op) });
@@ -586,7 +669,24 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       const v = parseVersionParam(String(body.version));
       // 053: structure-preserving restore reconstructs the full prior state (plain text + rich body)
       // as exactly one new op, workspace-scoped and non-destructive.
-      const restored = await temporal.restoreDoc(p.workspaceId, docId, v, body.clientId);
+      // 042 FR-008: the restore's new op + its audit append commit (or roll back) as one. The restore
+      // stays a NEW op (Art. V). When the restore is a no-op (already at target) no entry is appended.
+      const restored = await withTransaction(pool, async (client) => {
+        const result = await temporal.restoreDoc(p.workspaceId, docId, v, body.clientId, {
+          executor: client,
+        });
+        if (result !== null) {
+          await auditPort.append(client, {
+            workspaceId: p.workspaceId,
+            actorId: p.accountId,
+            action: 'doc.restored',
+            target: docId,
+            payload: auditSummary.docRestored(docId, v, true),
+            ip: req.ip,
+          });
+        }
+        return result;
+      });
       return envelope({ restored: restored !== null });
     },
   );

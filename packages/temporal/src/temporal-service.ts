@@ -9,6 +9,7 @@ import {
   text,
   xml,
 } from '@novaflow/crdt';
+import type { Queryable } from '@novaflow/database';
 import * as Y from 'yjs';
 
 import { type ArrayDiff, diffArray, diffText, type TextDiff } from './diff';
@@ -123,7 +124,7 @@ export class TemporalService {
     docId: string,
     version: number,
     clientId: string,
-    opts: { textName?: string; bodyName?: string } = {},
+    opts: { textName?: string; bodyName?: string; executor?: Queryable } = {},
   ): Promise<StoredOp | null> {
     const textName = opts.textName ?? 'content';
     const bodyName = opts.bodyName ?? 'body';
@@ -150,7 +151,9 @@ export class TemporalService {
     });
 
     if (update.length === 0) return null;
-    return this.store.append({ workspaceId, docId, op: update, clientId });
+    // The restore is computed from prior COMMITTED ops; only the new op's INSERT must share the
+    // caller's transaction so the restore and its audit append are atomic (042 FR-008).
+    return this.store.append({ workspaceId, docId, op: update, clientId }, opts.executor);
   }
 }
 
