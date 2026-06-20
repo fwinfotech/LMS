@@ -345,6 +345,15 @@ model Organization {
   clinicalRecords              ClinicalRecord[]
   clinicalNoteVersions         ClinicalNoteVersion[]
   clinicalAccessEvents         ClinicalAccessEvent[]
+  // Feature 036 back-relations (additive) — tele-law matter / case management. The MUTABLE
+  // matter + its MUTABLE polymorphic links, and the APPEND-ONLY exhibit-introduction ledger +
+  // the APPEND-ONLY §65B recording-certification ledger, all organizationId-scoped (cascade-
+  // deleted with the org). Reuses the 014 LegalHold for the bulk-hold (no new hold model).
+  matters                      Matter[]
+  matterSequences              MatterSequence[]
+  matterLinks                  MatterLink[]
+  exhibits                     Exhibit[]
+  recordingCertifications      RecordingCertification[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -5500,4 +5509,197 @@ model ProcessedBookingWebhookEvent {
   @@unique([processor, eventId])
   @@index([organizationId, appliedAt])
   @@map("processed_booking_webhook_event")
+}
+
+// =============================================================================
+// Feature 036 — tele-law matter / case management (spec/plan/tasks under
+// specs/036-matter-management). ADDITIVE: three enums + five models. A Matter is the
+// org-scoped case aggregate; MatterLink polymorphically links a meeting/recording/file/
+// session to it; Exhibit is the per-matter, gap-free, APPEND-ONLY exhibit-introduction
+// ledger; RecordingCertification is the APPEND-ONLY + immutable §65B "true & accurate
+// electronic record" certification pinned to a recording's contentHash; MatterSequence is
+// the per-(org,year) gap-free reference counter (the 024 InvoiceSequence precedent). All
+// tenant-scoped. Reuses the 014 LegalHold for the bulk legal-hold (no new hold model).
+// =============================================================================
+
+/// A matter's lifecycle (FR-001). OPEN = an active engagement; CLOSED = concluded (no
+/// further links/exhibits/certifications) — a guarded transition, never reverted by this API.
+enum MatterStatus {
+  OPEN
+  CLOSED
+}
+
+/// What a MatterLink points at (FR-002). The polymorphic target is {linkType, targetId};
+/// each target is ownership-verified through the tenant client at link time (foreign → 404).
+/// SEALED_SESSION points at a 030 SealedSession; MEDIA_SESSION at a 004 MediaSession.
+enum MatterLinkTargetType {
+  MEETING
+  RECORDING
+  FILE
+  MEDIA_SESSION
+  SEALED_SESSION
+}
+
+/// The kind of source an Exhibit was introduced from (FR-004). The source's integrity hash
+/// is snapshotted at introduction (a recording's contentHash, or a file version's contentHash).
+enum ExhibitSourceType {
+  RECORDING
+  FILE
+}
+
+/// Matter (feature 036) — the org-scoped tele-law CASE aggregate (US1). MUTABLE: a title /
+/// status lifecycle + the per-matter exhibit counter (no append-only trigger). caseNumber is
+/// unique per org (create is idempotent on it, FR-001); referenceNumber is the gap-free,
+/// server-authoritative per-(org, year) reference (the 024 InvoiceSequence precedent). Tenant-
+/// scoped. PII-light: the title is a business label (no privileged content); parties live on the
+/// linked constructs, never here.
+model Matter {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-001)
+
+  caseNumber      String // the client-supplied case number; UNIQUE per org (create idempotent, FR-001)
+  referenceNumber String // server-authoritative gap-free reference 'MAT/2026/000001' (per org/year)
+  referenceYear   Int // the calendar year the reference was minted under (the counter scope)
+
+  title  String // a business label for the matter (no privileged content)
+  status MatterStatus @default(OPEN)
+
+  /// The per-matter exhibit counter — the last assigned exhibit number (FR-003). Bumped under
+  /// FOR UPDATE inside the introduce transaction so concurrent introductions serialize (no gap,
+  /// no duplicate). The Exhibit.@@unique([matterId, exhibitNumber]) is the race guard.
+  exhibitCounter Int @default(0)
+
+  openedByAccountId String // the Owner/Admin who created the matter (FR-008)
+  closedByAccountId String? // the actor who closed it (null while OPEN)
+  closedAt          DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the create correlation id (Article XIII); flows to the audit event
+
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  links          MatterLink[]
+  exhibits       Exhibit[]
+  certifications RecordingCertification[]
+
+  @@unique([organizationId, caseNumber]) // caseNumber unique per org (create idempotent, FR-001)
+  @@unique([organizationId, referenceNumber]) // the reference is unique per org (gap-free, FR-001)
+  @@index([organizationId, status, createdAt(sort: Desc)]) // the matters catalog (US1)
+  @@map("matter")
+}
+
+/// MatterSequence (feature 036) — the gap-free per-(org, year) reference counter (the 024
+/// InvoiceSequence precedent). Advanced under FOR UPDATE inside the create transaction so
+/// concurrent creates serialize on the row (no gap, no duplicate). Created on first use (P2002
+/// ⇒ another tx created it first; retry the locked SELECT). Tenant-scoped.
+model MatterSequence {
+  id             String @id @default(uuid())
+  organizationId String
+  year           Int // the calendar year the counter scopes
+  lastNumber     Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, year])
+  @@map("matter_sequence")
+}
+
+/// MatterLink (feature 036) — a polymorphic link from a Matter to a meeting/recording/file/
+/// media-session/sealed-session (US1/FR-002). MUTABLE: links can be added + removed (no append-
+/// only trigger; an unlink is a delete, audited). The polymorphic target is {linkType,
+/// targetId}; ownership-verified through the tenant client at link time (foreign → 404). Idempotent
+/// on (matterId, linkType, targetId). Tenant-scoped.
+model MatterLink {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-002)
+  matterId       String // the matter this link belongs to
+
+  linkType MatterLinkTargetType // MEETING | RECORDING | FILE | MEDIA_SESSION | SEALED_SESSION
+  targetId String // the ownership-verified target id (the polymorphic reference)
+
+  linkedByAccountId String // the actor who linked it (FR-008)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the link correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  matter       Matter       @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@unique([matterId, linkType, targetId]) // one link per (matter, target) — link is idempotent (FR-002)
+  @@index([organizationId, matterId, createdAt]) // a matter's evidentiary set (US1)
+  @@index([organizationId, linkType, targetId]) // reverse lookup (which matters reference a target)
+  @@map("matter_link")
+}
+
+/// Exhibit (feature 036) — a per-matter exhibit introduction with a server-authoritative,
+/// sequential, gap-free, unique-per-matter exhibit number (US2/FR-003), snapshotting the source
+/// recording/file integrity hash at introduction (FR-004). APPEND-ONLY: the introduction record
+/// is the evidence and is never mutated/deleted (DB trigger refuses UPDATE/DELETE — migrations-
+/// extra; the credit_note / privilege_interval_event precedent). The next exhibitNumber is the
+/// Matter.exhibitCounter + 1 under FOR UPDATE; the @@unique([matterId, exhibitNumber]) is the race
+/// guard. PII-free: records ids / the source hash / a business label — never privileged content.
+model Exhibit {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-003)
+  matterId       String // the matter this exhibit belongs to
+
+  exhibitNumber Int // the gap-free, sequential per-matter exhibit number (1..N, FR-003)
+  exhibitMark   String // the rendered mark 'EX-001' (derived from exhibitNumber; the marking, US2)
+
+  sourceType ExhibitSourceType // RECORDING | FILE — what was introduced (FR-004)
+  sourceId   String // the recording id / file id introduced (ownership-verified at introduce)
+
+  /// The source's integrity hash SNAPSHOTTED at introduction (FR-004): a recording's contentHash
+  /// or a file version's contentHash. IMMUTABLE (append-only). null only if the source had no hash.
+  sourceContentHash String?
+
+  title String // a business label for the exhibit (no privileged content)
+
+  introducedByAccountId String // the actor who introduced it (FR-008)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the introduce correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  matter       Matter       @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@unique([matterId, exhibitNumber]) // gap-free + unique per matter — the sequence race guard (FR-003)
+  @@index([organizationId, matterId, exhibitNumber]) // a matter's exhibit list, ordered (US2)
+  @@map("matter_exhibit") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// RecordingCertification (feature 036) — a §65B "true & accurate electronic record"
+/// certification of a recording (US3/FR-005). APPEND-ONLY + immutable (the DB trigger refuses
+/// UPDATE/DELETE — migrations-extra; the credit_note / sso_login_event precedent). Snapshots the
+/// recording's contentHash at certification time (FR-005); certification is refused unless the
+/// recording is FINALIZED with a contentHash and no integrity mismatch (service gate). ONE standing
+/// certification per recording — re-certify is refused 409 (the @@unique([recordingId]) primitive,
+/// FR-006). PII-free: records ids / the contentHash / the certifier — never recording content.
+model RecordingCertification {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-005)
+  matterId       String // the matter this certification is recorded under (US3)
+  recordingId    String @unique // the certified recording — ONE certification per recording (FR-006)
+
+  /// The recording's contentHash SNAPSHOTTED at certification (FR-005). IMMUTABLE (append-only).
+  /// Equals Recording.contentHash at certify time; the certification holds even if the media is
+  /// later deleted (the contentHash survives, the 008 retention precedent).
+  contentHash String // sha256 hex of the certified recording's plaintext media (FR-005)
+
+  /// The §65B statement reference (an i18n key / a short PII-free statement label) — NEVER content.
+  statementRef String?
+
+  certifiedByAccountId String // the actor who certified it (the certifier of record, FR-005)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the certify correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  matter       Matter       @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, matterId, createdAt]) // a matter's certifications (US3)
+  @@map("recording_certification") // MUST match the append-only trigger's unquoted identifier
 }

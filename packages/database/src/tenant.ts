@@ -320,6 +320,21 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'ClinicalRecord',
   'ClinicalNoteVersion',
   'ClinicalAccessEvent',
+  // Feature 036 — tele-law matter / case management (Article VII). The MUTABLE matter + its
+  // MUTABLE polymorphic links + the gap-free per-(org,year) reference counter, and the APPEND-ONLY
+  // exhibit-introduction ledger + the APPEND-ONLY §65B recording-certification ledger, are all
+  // organizationId-scoped so the @OrgScoped admin plane (TenantPrismaService —
+  // @RequirePermission('matter:read'|'matter:manage')) is tenant-bounded and a foreign org/id is
+  // NOT_FOUND by construction (US4/SC-004). There is NO @Public plane (matters are staff-authored).
+  // Link targets (meetings/recordings/files/sessions) are ownership-verified THROUGH the tenant
+  // client (a foreign target is invisible → 404). The bulk legal-hold REUSES the 014
+  // LegalHoldsService (no new mechanism). Registering all five keeps the catalog complete + forces
+  // tenant scoping on every request-scoped read/write.
+  'Matter',
+  'MatterSequence',
+  'MatterLink',
+  'Exhibit',
+  'RecordingCertification',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

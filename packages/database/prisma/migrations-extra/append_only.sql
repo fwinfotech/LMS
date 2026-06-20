@@ -731,3 +731,41 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 036 — tele-law matter / case management. The matter_exhibit ledger
+-- (the gap-free per-matter exhibit-introduction evidence + the snapshotted source
+-- integrity hash) and the recording_certification ledger (the §65B "true & accurate
+-- electronic record" certification pinned to the recording's contentHash) are BOTH
+-- APPEND-ONLY (FR-003/FR-006): they refuse ANY UPDATE/DELETE (reuse audit_append_only's
+-- RAISE — the % refused message names the op; the credit_note / privilege_interval_event /
+-- sso_login_event precedent). An exhibit is introduced ONCE (the next gap-free number under
+-- FOR UPDATE on matter.exhibitCounter, the @@unique([matterId, exhibitNumber]) race guard);
+-- a recording is certified ONCE (the @@unique([recordingId]) primitive — re-certify → 409).
+-- NOTE: matter / matter_sequence / matter_link are MUTABLE (status lifecycle / counter bump /
+-- add-remove link) and are deliberately NOT triggered. PII-free by construction (the typed
+-- matter-events.ts builders carry only ids / references / a sha256 contentHash / a gap-free
+-- exhibit number — NEVER a case party's name or privileged content). No-op until 036 has
+-- created the tables; binds thereafter (to_regclass guard). These statements are pasted into
+-- the generated migration 20260620175858_036_matter_management/migration.sql tail (Article
+-- XVI). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.matter_exhibit') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS matter_exhibit_no_update ON matter_exhibit';
+    EXECUTE 'CREATE TRIGGER matter_exhibit_no_update BEFORE UPDATE ON matter_exhibit
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS matter_exhibit_no_delete ON matter_exhibit';
+    EXECUTE 'CREATE TRIGGER matter_exhibit_no_delete BEFORE DELETE ON matter_exhibit
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.recording_certification') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS recording_certification_no_update ON recording_certification';
+    EXECUTE 'CREATE TRIGGER recording_certification_no_update BEFORE UPDATE ON recording_certification
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS recording_certification_no_delete ON recording_certification';
+    EXECUTE 'CREATE TRIGGER recording_certification_no_delete BEFORE DELETE ON recording_certification
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

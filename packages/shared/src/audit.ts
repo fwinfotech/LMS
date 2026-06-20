@@ -1004,6 +1004,41 @@ export const CLINICAL_ACTIONS = [
 
 export type ClinicalAction = (typeof CLINICAL_ACTIONS)[number];
 
+/**
+ * Feature 036 — tele-law matter / case management. Mirrors the ADMIN_ACTIONS /
+ * LEGAL_AGREEMENT_ACTIONS blocks: the typed constructors (api/src/matters/matter-events.ts)
+ * carry FACTS / ids / references / a sha256 contentHash / a gap-free exhibit number ONLY —
+ * NEVER a case party's name, the matter title beyond its identity, or any privileged content
+ * (FR-008 — the consent/recording/file PII-free precedent). Every matter.* / exhibit.* /
+ * certification.* event flows through the UNCHANGED AuditRecorder (the live 009 hash-chained
+ * store) in the SAME transaction as the state change — no parallel store, no unaudited path.
+ * The API recorder's runtime allowlist must include these (KNOWN_ACTIONS spreads
+ * MATTER_ACTIONS) or an in-tx matter.* / exhibit.* / certification.* write throws "Unknown
+ * audit action".
+ *
+ * Owned-action set (8): the matter lifecycle (matter.created / matter.updated /
+ * matter.closed); the evidentiary aggregation (matter.link_added = a meeting/recording/file/
+ * session linked to a matter; matter.link_removed = an unlink); the exhibit lifecycle
+ * (exhibit.introduced = the next gap-free exhibit number assigned + the source integrity-hash
+ * snapshot, append-only); the §65B certification (certification.recording_certified = the true
+ * & accurate electronic-record certification pinned to the recording's contentHash, append-only
+ * + immutable); and the legal-hold-at-scale (matter.legal_hold_bulk_placed = a hold placed
+ * across every linked SESSION/FILE scope reusing the 014 seam, the per-scope admin.legal_hold.
+ * placed events are emitted by LegalHoldsService).
+ */
+export const MATTER_ACTIONS = [
+  'matter.created',
+  'matter.updated',
+  'matter.closed',
+  'matter.link_added',
+  'matter.link_removed',
+  'exhibit.introduced',
+  'certification.recording_certified',
+  'matter.legal_hold_bulk_placed',
+] as const;
+
+export type MatterAction = (typeof MATTER_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -1051,6 +1086,7 @@ export interface AuditEventInput {
     | TranscriptionAction
     | BookingAction
     | ClinicalAction
+    | MatterAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

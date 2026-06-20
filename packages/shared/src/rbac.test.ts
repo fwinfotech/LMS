@@ -169,6 +169,14 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // attendance:read/manage EXACTLY.
   'booking:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
   'booking:manage': ['OWNER', 'ADMIN', 'HOST'],
+  // Feature 036 — tele-law matter / case management. matter:read (the matters catalog + a
+  // matter's links / exhibits / §65B certifications) is mapped to the compliance roles (mirrors
+  // audit:read); the AUDITOR holds it read-only. matter:manage (create/update/close, link/unlink,
+  // introduce exhibit, certify recording, bulk legal-hold) is Owner/Admin-only mutating +
+  // privileged (MFA-gated, like legalhold:manage / consent:manage) — NOT the Auditor (read-only,
+  // US5/FR-009).
+  'matter:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'matter:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -861,5 +869,43 @@ describe('Legal-agreement permissions (feature 026)', () => {
   it('legal:manage is MUTATING + PRIVILEGED (Owner/Admin org compliance mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('legal:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('legal:manage')).toBe(true);
+  });
+});
+
+describe('Matter permissions (feature 036 — tele-law matter / case management)', () => {
+  it('matter:read + matter:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('matter:read');
+    expect(PERMISSIONS).toContain('matter:manage');
+  });
+
+  it('matter:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'matter:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'matter:read')).toBe(false);
+    }
+  });
+
+  it('matter:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, US5)', () => {
+    expect(MUTATING_PERMISSIONS.has('matter:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('matter:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('matter:manage is held by {OWNER, ADMIN} only (least privilege) — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'matter:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'matter:manage')).toBe(false);
+    }
+  });
+
+  it('matter:manage is MUTATING + PRIVILEGED (Owner/Admin evidentiary mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('matter:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('matter:manage')).toBe(true);
   });
 });

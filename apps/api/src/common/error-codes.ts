@@ -228,6 +228,11 @@ export const ERROR_CODES = [
   'CLINICAL_ICD10_INVALID', // 422 — an ICD-10 code outside the frozen tele-therapy catalog was supplied (FR-007/SC)
   'CLINICAL_BODY_UNAVAILABLE', // 410 — the encrypted body blob was retention-deleted / is unreadable (the contentHash + evidence survive; FR-009)
   'CLINICAL_INVALID_STATE', // 409 — an amend/code against a record not in an amendable state (e.g. RETENTION_DELETED)
+  // Feature 036 — tele-law matter / case management.
+  'MATTER_ALREADY_CLOSED', // 409 — a close against a matter already CLOSED (guarded transition, never coerced)
+  'MATTER_CLOSED', // 409 — an exhibit-introduction / certification against a CLOSED matter (no further evidence)
+  'RECORDING_NOT_CERTIFIABLE', // 409 — a §65B certify of a recording not FINALIZED with an intact contentHash (FR-005)
+  'RECORDING_ALREADY_CERTIFIED', // 409 — a re-certify of a recording that already has a standing certification (FR-006; the @@unique([recordingId]) primitive)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

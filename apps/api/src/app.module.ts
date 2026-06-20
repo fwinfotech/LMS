@@ -58,6 +58,7 @@ import { VerifiedIdentityModule } from './verified-identity/verified-identity.mo
 import { CrisisModule } from './crisis/crisis.module.js';
 import { TranscriptionModule } from './transcription/transcription.module.js';
 import { ClinicalModule } from './clinical/clinical.module.js';
+import { MatterModule } from './matters/matters.module.js';
 
 @Module({
   imports: [
@@ -231,6 +232,15 @@ import { ClinicalModule } from './clinical/clinical.module.js';
     // checklist; fills the five retention seams (006/008/010/013/009) with org-backed
     // adapters + the org-default precedence bottom layer (011's resolver base).
     AdminModule,
+    // Feature 036 — tele-law matter / case management. A PrivilegeModule/RecordingModule
+    // SIBLING owning the org-scoped Matter aggregate + polymorphic links + the gap-free
+    // APPEND-ONLY exhibit lifecycle + the §65B APPEND-ONLY recording certification + the
+    // matter-scoped bulk legal-hold. Imports AdminModule ONE-WAY to REUSE the 014
+    // LegalHoldsService (acyclic — AdminModule never imports MatterModule); reads linked
+    // recordings/files/sessions READ-ONLY via TenantPrismaService (never via those modules'
+    // behavior, so no cycle). Registered after AdminModule so the legal-hold seam it imports
+    // is in the graph.
+    MatterModule,
     // Feature 015 — billing & subscriptions. Owns the commercial state (plans, the
     // per-org subscription + status/period/trial, seats + grants, add-ons, invoices,
     // entitlement resolution, server-authoritative trial/period transitions, validated +
