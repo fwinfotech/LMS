@@ -6,6 +6,7 @@ export {
 } from './calendar';
 export { buildKanban, type KanbanColumn, type KanbanOptions, type KanbanView, UNASSIGNED } from './kanban';
 export { myDay,type MyDaySections } from './my-day';
+export { rankAfter, rankBefore, reorderRank } from './rank';
 export { SelectionModel } from './selection';
 export {
   buildTable,

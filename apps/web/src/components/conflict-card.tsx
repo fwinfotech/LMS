@@ -1,5 +1,7 @@
+import { useIntl } from 'react-intl';
+
 import { card, theme } from '../theme';
-import { Empty } from './status';
+import { EmptyState } from '../ui';
 
 /**
  * Presentational Conflict Card, mirroring `@novaflow/conflicts` ConflictCard (kept as a local type so
@@ -51,7 +53,7 @@ export function ConflictCard({
             {!resolved && (
               <button
                 type="button"
-                style={{ background: theme.accent, color: '#fff', border: 'none', borderRadius: 5, padding: '3px 8px', cursor: 'pointer', fontSize: 11 }}
+                style={{ background: theme.accent, color: theme.accentText, border: 'none', borderRadius: 5, padding: '3px 8px', cursor: 'pointer', fontSize: 11 }}
                 onClick={() => onResolve(i === 0 ? 'mine' : 'theirs', c)}
               >
                 Keep this
@@ -65,11 +67,16 @@ export function ConflictCard({
   );
 }
 
-/** Inbox route. Honest deferred state until the backend conflict-inbox endpoint exists. */
+/** Inbox route. Contextual empty state until the backend conflict-inbox endpoint exists. */
 export function ConflictInbox() {
+  const intl = useIntl();
   return (
     <div style={{ padding: 16 }}>
-      <Empty label="No conflicts. (The live conflict inbox is pending a backend endpoint — see the build report.)" />
+      <EmptyState
+        kind="no-data"
+        title={intl.formatMessage({ id: 'empty.conflicts.title' })}
+        body={intl.formatMessage({ id: 'empty.conflicts.body' })}
+      />
     </div>
   );
 }

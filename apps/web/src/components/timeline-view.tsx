@@ -1,9 +1,11 @@
 import { buildTimeline } from '@novaflow/view-blocks';
+import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
 import { currentMonth, monthRange } from '../lib/dates';
 import { theme } from '../theme';
-import { Empty, ErrorBanner, Loading } from './status';
+import { EmptyState } from '../ui';
+import { ErrorBanner, Loading } from './status';
 
 const title = (props: Record<string, unknown>): string =>
   typeof props['title'] === 'string' ? props['title'] : '(untitled)';
@@ -11,9 +13,19 @@ const title = (props: Record<string, unknown>): string =>
 /** Horizontal timeline of Task nodes across the current month, by start/due. */
 export function TimelineView() {
   const { data, isLoading, error } = useNodes('tasks');
-  if (isLoading) return <Loading label="Loading timeline…" />;
+  const intl = useIntl();
+  if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
-  if (!data || data.length === 0) return <Empty label="No tasks to schedule." />;
+  if (!data || data.length === 0)
+    return (
+      <div style={{ padding: 16 }}>
+        <EmptyState
+          kind="no-data"
+          title={intl.formatMessage({ id: 'empty.timeline.title' })}
+          body={intl.formatMessage({ id: 'empty.timeline.body' })}
+        />
+      </div>
+    );
 
   const { year, month } = currentMonth();
   const view = buildTimeline(data, { startField: 'start', endField: 'due', range: monthRange(year, month) });

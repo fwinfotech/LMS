@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canMove, moveTarget } from './board-actions';
+import { canMove, dropTarget, moveTarget, type RankedCard } from './board-actions';
 
 const S = ['open', 'in_progress', 'blocked', 'done'];
 
@@ -30,5 +30,54 @@ describe('INVARIANT BOARD-MOVE', () => {
     expect(canMove('open', 1, S)).toBe(true);
     expect(canMove('open', -1, S)).toBe(false);
     expect(canMove('done', 1, S)).toBe(false);
+  });
+});
+
+/**
+ * DROP-SINGLE-TARGET: a drag-and-drop resolves to EXACTLY ONE { status, rank } (board, list, calendar
+ * paths all funnel through dropTarget). No card lands in two columns and no double-effect: a drop on a
+ * declared column yields one status and one rank strictly between its neighbors; a drop on an
+ * undeclared column yields null (the card reverts to origin instead of going off-board).
+ */
+describe('INVARIANT DROP-SINGLE-TARGET', () => {
+  const cards = (...ranks: string[]): RankedCard[] => ranks.map((r, i) => ({ id: `c${i}`, rank: r }));
+
+  it('a drop resolves to exactly one status and one rank', () => {
+    const r = dropTarget('in_progress', cards('A', 'C'), 1, S);
+    expect(r).not.toBeNull();
+    expect(r!.status).toBe('in_progress');
+    expect('A' < r!.rank && r!.rank < 'C').toBe(true);
+  });
+
+  it('dropping into an empty column yields a single anchor rank', () => {
+    const r = dropTarget('done', [], 0, S);
+    expect(r).not.toBeNull();
+    expect(r!.status).toBe('done');
+    expect(r!.rank.length).toBeGreaterThan(0);
+  });
+
+  it('head and tail inserts stay strictly outside the existing neighbors', () => {
+    const head = dropTarget('open', cards('M', 'T'), 0, S)!;
+    expect(head.rank < 'M').toBe(true);
+    const tail = dropTarget('open', cards('M', 'T'), 2, S)!;
+    expect(tail.rank > 'T').toBe(true);
+  });
+
+  it('an out-of-bounds drop index clamps into the column (never off-board)', () => {
+    const r = dropTarget('blocked', cards('A', 'B'), 99, S)!;
+    expect(r.status).toBe('blocked');
+    expect(r.rank > 'B').toBe(true);
+  });
+
+  it('a drop on an undeclared column resolves to null (reverts, never two columns)', () => {
+    expect(dropTarget('weird', cards('A'), 0, S)).toBeNull();
+    expect(dropTarget('__unassigned__', [], 0, S)).toBeNull();
+  });
+
+  it('a single drop never produces two distinct targets', () => {
+    const r1 = dropTarget('in_progress', cards('A', 'C'), 1, S);
+    const r2 = dropTarget('in_progress', cards('A', 'C'), 1, S);
+    // Deterministic: identical inputs → identical single result.
+    expect(r1).toEqual(r2);
   });
 });

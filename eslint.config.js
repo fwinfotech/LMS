@@ -2,6 +2,8 @@ import js from '@eslint/js';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
 import tseslint from 'typescript-eslint';
 
+import noStyleLiterals from './apps/web/eslint-rules/no-style-literals.js';
+
 export default tseslint.config(
   {
     ignores: [
@@ -25,6 +27,16 @@ export default tseslint.config(
       ],
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-empty-object-type': 'off',
+    },
+  },
+  {
+    // 061: ban raw hex colors / fixed-pixel layout literals in web component style props (SC-003).
+    // Components must read style values from design tokens (t.* / var(--nf-…)).
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/**/*.test.{ts,tsx}'],
+    plugins: { novaflow: { rules: { 'no-style-literals': noStyleLiterals } } },
+    rules: {
+      'novaflow/no-style-literals': ['error', { hexOnly: true }],
     },
   },
   {

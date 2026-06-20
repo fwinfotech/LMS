@@ -75,7 +75,7 @@ export function ApiKeysView() {
     <section style={{ padding: 24, color: theme.text }}>
       <h2>API Keys</h2>
       {error ? (
-        <p role="alert" style={{ color: '#f87171', fontSize: 13 }}>
+        <p role="alert" style={{ color: theme.danger, fontSize: 13 }}>
           {error}
         </p>
       ) : null}

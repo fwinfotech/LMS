@@ -17,6 +17,7 @@
     "@novaflow/analytics": "workspace:*",
     "@novaflow/audit": "workspace:*",
     "@novaflow/auth": "workspace:*",
+    "@novaflow/conflicts": "workspace:*",
     "@novaflow/crdt": "workspace:*",
     "@novaflow/database": "workspace:*",
     "@novaflow/graph-core": "workspace:*",

@@ -70,7 +70,7 @@ export function SignIn() {
         {field('Secret', secret, setSecret, 'password', 'secret')}
         {field('Workspace ID', workspaceId, setWorkspaceId, 'text', 'workspace')}
         {error ? (
-          <p role="alert" style={{ color: '#f87171', fontSize: 13, margin: '0 0 12px' }}>
+          <p role="alert" style={{ color: theme.danger, fontSize: 13, margin: '0 0 12px' }}>
             {error}
           </p>
         ) : null}

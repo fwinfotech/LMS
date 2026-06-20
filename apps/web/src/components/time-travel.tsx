@@ -203,7 +203,7 @@ export function TimeTravel() {
                             style={{
                               color:
                                 op.kind === 'added'
-                                  ? '#4caf78'
+                                  ? theme.success
                                   : op.kind === 'removed'
                                     ? theme.danger
                                     : theme.text,

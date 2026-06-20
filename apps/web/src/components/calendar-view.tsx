@@ -1,16 +1,28 @@
 import { buildCalendar } from '@novaflow/view-blocks';
+import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
 import { currentMonth } from '../lib/dates';
 import { theme } from '../theme';
-import { Empty, ErrorBanner, Loading } from './status';
+import { EmptyState } from '../ui';
+import { ErrorBanner, Loading } from './status';
 
 /** Month calendar bucketing Task nodes by due date. */
 export function CalendarView() {
   const { data, isLoading, error } = useNodes('tasks');
-  if (isLoading) return <Loading label="Loading calendar…" />;
+  const intl = useIntl();
+  if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
-  if (!data || data.length === 0) return <Empty label="No tasks with due dates." />;
+  if (!data || data.length === 0)
+    return (
+      <div style={{ padding: 16 }}>
+        <EmptyState
+          kind="no-data"
+          title={intl.formatMessage({ id: 'empty.calendar.title' })}
+          body={intl.formatMessage({ id: 'empty.calendar.body' })}
+        />
+      </div>
+    );
 
   const { year, month } = currentMonth();
   const view = buildCalendar(data, { dateField: 'due', year, month });
@@ -28,7 +40,7 @@ export function CalendarView() {
           >
             <div style={{ color: theme.muted, fontSize: 11 }}>{day.day}</div>
             {day.nodes.map((node) => (
-              <div key={node.id} style={{ background: theme.accent, color: '#fff', borderRadius: 4, padding: '2px 4px', fontSize: 11, marginTop: 3 }}>
+              <div key={node.id} style={{ background: theme.accent, color: theme.accentText, borderRadius: 4, padding: '2px 4px', fontSize: 11, marginTop: 3 }}>
                 {typeof node.properties['title'] === 'string' ? node.properties['title'] : '(untitled)'}
               </div>
             ))}
