@@ -27,19 +27,30 @@ merge — nothing is half-built on it.
 | 024 | **GST-compliant Invoicing** | `ff061e8` | CGST/SGST/IGST split, gap-free per-org/FY numbering, credit notes, e-invoice/IRN. `TAX-TOTALS-RECONCILE`, `SEQUENTIAL-NO-GAPS`, `INVOICE-IMMUTABLE`. |
 | 025 | **SMS/WhatsApp + contact opt-in** | `fcebe16` | New `messaging` module (no-live-send); fixed cross-channel dedupe collision. `EXACTLY-ONCE-PER-CHANNEL`, `NO-SILENT-DROP`, `TENANT-ISOLATED`. |
 | 026 | **Legal Agreements + Trust Center** | `ad68c45` | Versioned ToS/Privacy/DPA + append-only acceptance + `@Public` Trust Center. `MONOTONIC-VERSION`, `VERSION-GATED-ACCEPT`, `APPEND-ONLY`, `TENANT-ISOLATED`. |
+| 027 | **In-meeting Moderation** | `a00a11e` | Host force-mute (sticky) / eject (can't rejoin a locked room) / hand-raise FIFO / append-only abuse reports. `FORCE-MUTE-STICKY`, `EJECTED-CANNOT-REJOIN-LOCKED`, `DEFAULT-DENY`. |
+| 028 | **Meeting Access Hardening** | `87d0a4b` | Passcode + per-invitee link-binding + guest reconnect re-proof + co-host/host-transfer. Cycle broken via a `@Global HostRoleRegistry`. |
+| 029 | **Verified Party Identity** | `cd76de3` | IDV (mock) gates admission for IDENTITY_CHECK-template meetings. `NO-ADMIT-WITHOUT-VERIFIED-IDENTITY`, no-required-step pass-through. |
+| 030 | **Privilege & Evidence** (tele-law) | `9918ed7` | Attorney-client privilege intervals + privilege-aware recording-manifest **exclusion** (fail-closed) + sealed sessions. |
+| 031 | **Crisis Safety** (tele-therapy) | `51f3e07` | Patient location + emergency contact + crisis escalation; participant (not host) mintToken gated until safety captured. |
+| 032 | **SSO + SCIM** | `e39feab` | SSO (mock SAML/OIDC) JIT + SCIM. `NEVER-OWNER-VIA-JIT`, `NO-BROADENING`, `SCIM-DEPROVISION-REVOKES-SESSIONS`. |
+| 033 | **AI Consent + Transcription** | `3e9ae55` | AI-processing consent gate (opt-in/default-BLOCKED, distinct key) + transcription + SOAP summary, encrypted-at-rest. `NO-AI-PROCESSING-WITHOUT-CONSENT`. |
+| 034 | **Booking + Client Payments** | `21ac458` | Public bookable page + exactly-once reserve + FIFO waitlist + client pay + signed exactly-once collection webhook (separate from SaaS billing). `NO-DOUBLE-BOOK`, `IDEMPOTENT-PAID`. |
 
 ## Verification
 
 - **Every feature passed the full gate before merge:** `pnpm -r typecheck` (no `any`) · `pnpm -r lint`
   (no `console.log`) · `pnpm -r build` · `pnpm -r test` — each on its own branch, merged `--no-ff`. Each
   feature's gate was re-run on the merged `main`.
-- **Test growth (api package):** baseline 1367 → **1502** (`+135` tests, the new safety-invariants + coverage).
-  Other packages on the final `main`: web 189, admin 190, mobile 133, shared 152, database 46, api-client 2.
-- **7 new migrations** (`20260620051813_020` … `20260620100220_026`); `prisma migrate status` = up to date;
+- **Test growth (api package):** baseline 1367 → **1647** (`+280` tests, the new safety-invariants + coverage).
+  Other packages on the final `main`: web 189, admin 190, mobile 133, shared 158, database 46, api-client 2.
+  (The api suite now exceeds a single 6 GB vitest process — run it in 4 shards: `vitest run --shard=N/4
+  --no-file-parallelism`. Other packages run whole.)
+- **15 new migrations** (`20260620051813_020` … `20260620161749_034`); `prisma migrate status` = up to date;
   append-only triggers reproduced in each migration tail + `migrations-extra/append_only.sql`.
-- Full spec-kit artifacts for each: [specs/020…026/](specs/) (spec, plan, data-model/tasks).
-- **Two new RBAC permission pairs** added with the exhaustive `rbac.test.ts` matrix updated: `breach:*` (022),
-  `legal:*` (026). 021/023/024/025 deliberately reused existing permissions to avoid matrix churn.
+- Full spec-kit artifacts for each: [specs/020…034/](specs/) (spec, plan, data-model/tasks).
+- **Three new RBAC permission pairs** added with the exhaustive `rbac.test.ts` matrix updated: `breach:*` (022),
+  `legal:*` (026), `booking:*` (034); 027 granted the reserved `session:moderate`. The rest deliberately reused
+  existing permissions to avoid matrix churn.
 
 ## Notable engineering decisions (feature 020)
 
@@ -77,8 +88,14 @@ merge — nothing is half-built on it.
 - **Live infra unchanged** (consistent with the existing 19 features): no real LiveKit/Razorpay/IdP/IDV/
   transcription/SMS — all behind deterministic mock adapters. "Implemented" = code-complete + tested with
   mocked boundaries, not validated against live third-party services.
-- **P1 (027–034) + P2 (035–041) not yet built.** P1 design (code-grounded spec/plan/tasks) is in progress;
-  see [ROADMAP.md](ROADMAP.md). Resume continues the same design→implement loop.
+- **All P0 (020–026) + all P1 (027–034) shipped (15 features).** **P2 (035–041) not yet built** —
+  clinical-docs, matter-mgmt, courses/enrollment, engagement (polls/reactions), interop (FHIR/LTI/DMS + import),
+  multi-currency/metering, quality-gates (axe/isolation/security CI). See [ROADMAP.md](ROADMAP.md); resume continues
+  the same parallel-design → serial-implement loop.
+- **034 latent design notes (flagged, not blocking):** the `@Public /booking/:slug` resolves by slug alone but
+  slug is only `@@unique` per-org, and `processorOrderRef` is not `@unique` — fine with globally-unique live
+  provider order ids, but a global slug + unique orderRef are advisable defensively. The 034 implementation agent
+  died mid-run (connection drop); I completed its tests + gate + merge by hand.
 - **Environment note:** this machine has no Docker; Postgres runs via a local **Postgres.app** cluster on
   port 5434 (see *How to resume*). A fresh checkout must `pnpm --filter @repo/api openapi:emit` before
   `pnpm -r test` (one contract test reads the gitignored `openapi.json`). The append-only-trigger features use
