@@ -336,6 +336,18 @@ const envSchema = z.object({
   INTEGRATION_SIGNING_ENC_KEY: base64Bytes(32, true).default(
     Buffer.alloc(32, 0).toString('base64'),
   ),
+  // --- Data-principal rights portal (feature 021) -----------------------------
+  /**
+   * Mount the @Cron overdue sweeper? false ⇒ tests invoke markOverdueDue() directly
+   * (Article X — server-authoritative, not timing-dependent). Default false; the
+   * AppModule disables ALL crons under NODE_ENV=test anyway.
+   */
+  RIGHTS_REQUEST_OVERDUE_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** The DPDP fulfilment SLA window (days): dueAt = createdAt + N days. Default 30. */
+  RIGHTS_REQUEST_SLA_DAYS: z.coerce.number().int().min(1).default(30),
 });
 
 export interface ApiEnv {
@@ -426,6 +438,9 @@ export interface ApiEnv {
   readonly oauthTokenTtlSec: number;
   readonly integrationRateLimitPerMin: number;
   readonly integrationSigningEncKey: Uint8Array;
+  // Feature 021 — data-principal rights portal.
+  readonly rightsRequestOverdueSweepEnabled: boolean;
+  readonly rightsRequestSlaDays: number;
 }
 
 /** Injection token for the validated environment. */
@@ -542,6 +557,8 @@ export function loadApiEnv(): ApiEnv {
     integrationSigningEncKey: new Uint8Array(
       Buffer.from(env.INTEGRATION_SIGNING_ENC_KEY, 'base64'),
     ),
+    rightsRequestOverdueSweepEnabled: env.RIGHTS_REQUEST_OVERDUE_SWEEP_ENABLED,
+    rightsRequestSlaDays: env.RIGHTS_REQUEST_SLA_DAYS,
   };
   return cached;
 }

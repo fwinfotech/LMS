@@ -18,6 +18,7 @@ import {
   MEETING_ACTIONS,
   NOTIFICATION_ACTIONS,
   RECORDING_ACTIONS,
+  RIGHTS_REQUEST_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   TEMPLATE_ACTIONS,
   type AuditEventInput,
@@ -84,6 +85,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // throws "Unknown audit action" at runtime, so the in-tx audit write (and the
   // integration state change it guards) fails — the no-unaudited-path guarantee (FR-024).
   ...INTEGRATION_ACTIONS,
+  // Feature 021 — data-principal rights actions (rights_request.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every rights_request.*
+  // emission throws "Unknown audit action" at runtime, so the lifecycle write (and the
+  // state change it records) fails — the no-unaudited-path guarantee.
+  ...RIGHTS_REQUEST_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

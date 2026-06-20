@@ -154,6 +154,9 @@ export const ERROR_CODES = [
   'CALENDAR_NOT_CONNECTED', // 409 — a reconcile/disconnect with no CONNECTED connection
   'RATE_LIMIT_EXCEEDED', // 429 — per-credential/org rate limit exceeded (typed body + Retry-After)
   'INBOUND_VALIDATION_FAILED', // 400 — an inbound third-party payload failed signature/Zod validation
+  // Feature 021 — data-principal rights portal (contracts/README.md "Error codes").
+  'RIGHTS_REQUEST_NOT_FOUND', // 404 — unknown rights-request id OR another org's (indistinguishable — tenant isolation)
+  'RIGHTS_REQUEST_NOT_VERIFIED', // 409 — fulfil attempted before IDENTITY_VERIFIED (NO-FULFIL-BEFORE-VERIFY); nothing erased, no FULFILLED transition
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

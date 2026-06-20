@@ -304,6 +304,27 @@ export type {
   ProcessedInboundEvent,
 } from './generated/prisma/client.js';
 
+// Feature 020 — subject-data erasure engine.
+export {
+  ErasureStatus,
+  ErasureDomain,
+  ErasureItemAction,
+} from './generated/prisma/client.js';
+export type {
+  ErasureExecution,
+  ErasureItem,
+} from './generated/prisma/client.js';
+
+// Feature 021 — data-principal rights portal.
+export {
+  RightsRequestType,
+  RightsRequestStatus,
+} from './generated/prisma/client.js';
+export type {
+  DataPrincipalRightsRequest,
+  DataPrincipalRightsTransition,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

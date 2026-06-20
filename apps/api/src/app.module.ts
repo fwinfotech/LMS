@@ -45,6 +45,7 @@ import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PermissionsGuard } from './rbac/permissions.guard.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { RecordingModule } from './recording/recording.module.js';
+import { RightsModule } from './rights/rights.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 
 @Module({
@@ -156,6 +157,12 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 020 — subject-data erasure engine (DPDP s.12 executor). @Global; rebinds
     // RETENTION_ERASURE_PORT to the real orchestrator so 012's erasure request executes.
     ErasureModule,
+    // Feature 021 — data-principal rights portal (DPDP s.13/s.14). A ConsentModule SIBLING
+    // (no import — cycle risk) owning the RECEIVED → IDENTITY_VERIFIED → FULFILLED|REJECTED
+    // lifecycle + the append-only transition ledger; an ERASURE fulfilment drives the 020
+    // orchestrator (injected directly from the @Global ErasureModule). Registered after
+    // ErasureModule so the orchestrator binding it depends on is in the graph.
+    RightsModule,
     // Feature 013 — attendance & participation tracking. Owns attendance/certificates;
     // fills the 004 presence-segment seam + the 011 attendance/certificate verdict seam.
     AttendanceModule,

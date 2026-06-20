@@ -284,3 +284,23 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 021 — Data-Principal Rights Portal. The data_principal_rights_transition
+-- ledger is an APPEND-ONLY record of each lifecycle transition; UPDATE/DELETE are
+-- refused at the DB level (the audit_event/consent_record/erasure template; reuses
+-- audit_append_only()). data_principal_rights_request is INTENTIONALLY mutable (the
+-- status lifecycle RECEIVED → IDENTITY_VERIFIED → FULFILLED|REJECTED) so it gets NO
+-- trigger. No-op until 021 has created the table; binds thereafter.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.data_principal_rights_transition') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS data_principal_rights_transition_no_update ON data_principal_rights_transition';
+    EXECUTE 'CREATE TRIGGER data_principal_rights_transition_no_update BEFORE UPDATE ON data_principal_rights_transition
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS data_principal_rights_transition_no_delete ON data_principal_rights_transition';
+    EXECUTE 'CREATE TRIGGER data_principal_rights_transition_no_delete BEFORE DELETE ON data_principal_rights_transition
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;
