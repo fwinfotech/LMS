@@ -578,6 +578,32 @@ export const INTEGRATION_ACTIONS = [
 
 export type IntegrationAction = (typeof INTEGRATION_ACTIONS)[number];
 
+/**
+ * Feature 021 — data-principal rights portal (DPDP s.13/s.14 rights lifecycle).
+ * Mirrors the CONSENT_ACTIONS block: the typed constructors
+ * (api/src/audit/rights-request-events.ts) carry FACTS / ids / subjectKey / status /
+ * method / rejectionReason ONLY — NEVER a data principal's name, email, or contact
+ * detail (PII-minimized, the consent-events precedent). Every rights_request.* event
+ * flows through the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Lifecycle / SYSTEM semantics: rights_request.received records intake;
+ * identity_verified records the verification flip; fulfilled / rejected record the
+ * two terminal outcomes (an ERASURE fulfilment additionally drives the 020 erasure
+ * orchestrator, keyed by the rights-request id → idempotent); rights_request.overdue is
+ * the server-authoritative overdue flag set exactly-once by the sweep (actorType=SYSTEM).
+ * The API recorder's runtime allow-list must include these (see audit-recorder.service.ts)
+ * or a rights_request.* write throws "Unknown audit action".
+ */
+export const RIGHTS_REQUEST_ACTIONS = [
+  'rights_request.received',
+  'rights_request.identity_verified',
+  'rights_request.fulfilled',
+  'rights_request.rejected',
+  'rights_request.overdue',
+] as const;
+
+export type RightsRequestAction = (typeof RIGHTS_REQUEST_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -613,6 +639,7 @@ export interface AuditEventInput {
     | BrandingAction
     | AnalyticsAction
     | IntegrationAction
+    | RightsRequestAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

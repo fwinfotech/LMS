@@ -50,6 +50,7 @@ export {
   MEETING_ACTIONS,
   NOTIFICATION_ACTIONS,
   RECORDING_ACTIONS,
+  RIGHTS_REQUEST_ACTIONS,
   SCREEN_SHARE_ACTIONS,
   TEMPLATE_ACTIONS,
   type AdminAction,
@@ -67,6 +68,7 @@ export {
   type MeetingAction,
   type NotificationAction,
   type RecordingAction,
+  type RightsRequestAction,
   type ScreenShareAction,
   type TemplateAction,
 } from './audit.js';

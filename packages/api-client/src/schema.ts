@@ -3537,6 +3537,92 @@ export interface paths {
         patch: operations["BreakoutTimerController_extendTimer"];
         trace?: never;
     };
+    "/orgs/{orgId}/rights-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org rights-request register — consent:read */
+        get: operations["RightsRequestAdminController_list"];
+        put?: never;
+        /** Record a data-principal rights request — consent:manage */
+        post: operations["RightsRequestAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/rights-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one rights request + its transition ledger — consent:read */
+        get: operations["RightsRequestAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/rights-requests/{id}/verify-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the data principal’s identity — consent:manage */
+        post: operations["RightsRequestAdminController_verifyIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/rights-requests/{id}/fulfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fulfil a verified request (ERASURE runs the 020 orchestrator) — consent:manage */
+        post: operations["RightsRequestAdminController_fulfil"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/rights-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a non-terminal request (PII-free reason) — consent:manage */
+        post: operations["RightsRequestAdminController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/admin/meeting-defaults": {
         parameters: {
             query?: never;
@@ -6844,6 +6930,94 @@ export interface components {
         };
         ClearTimerRequest: {
             sessionToken: string;
+        };
+        CreateRightsRequestDto: {
+            /** @enum {string} */
+            requestType: "ACCESS" | "CORRECTION" | "ERASURE" | "WITHDRAWAL";
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            /**
+             * Format: uuid
+             * @description Set when subjectType=ACCOUNT
+             */
+            subjectAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Set when subjectType=GUEST
+             */
+            subjectGuestId?: string;
+            /** @description PII-minimized contact hint (e.g. masked) — never a full email/phone */
+            subjectContactHint?: string;
+            /** @description Optional PII-free reason */
+            reason?: string;
+        };
+        RightsRequestTransitionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string|null} */
+            fromStatus: "RECEIVED" | "IDENTITY_VERIFIED" | "FULFILLED" | "REJECTED" | null;
+            /** @enum {string} */
+            toStatus: "RECEIVED" | "IDENTITY_VERIFIED" | "FULFILLED" | "REJECTED";
+            /** @enum {string} */
+            actorType: "ACCOUNT" | "SYSTEM";
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RightsRequestDetailDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            requestType: "ACCESS" | "CORRECTION" | "ERASURE" | "WITHDRAWAL";
+            /** @enum {string} */
+            status: "RECEIVED" | "IDENTITY_VERIFIED" | "FULFILLED" | "REJECTED";
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            subjectAccountId: string | null;
+            subjectGuestId: string | null;
+            subjectKey: string;
+            subjectContactHint: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            identityVerifiedAt: string | null;
+            identityVerificationMethod: string | null;
+            /** Format: date-time */
+            dueAt: string;
+            overdue: boolean;
+            /** Format: date-time */
+            fulfilledAt: string | null;
+            /** Format: date-time */
+            rejectedAt: string | null;
+            rejectionReason: string | null;
+            /** Format: uuid */
+            erasureExecutionId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            transitions: components["schemas"]["RightsRequestTransitionDto"][];
+        };
+        RightsRequestSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            requestType: "ACCESS" | "CORRECTION" | "ERASURE" | "WITHDRAWAL";
+            /** @enum {string} */
+            status: "RECEIVED" | "IDENTITY_VERIFIED" | "FULFILLED" | "REJECTED";
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            subjectKey: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** @description true once the SLA deadline has passed without a terminal outcome */
+            overdue: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RightsRequestListDto: {
+            items: components["schemas"]["RightsRequestSummaryDto"][];
+        };
+        RejectRightsRequestDto: {
+            /** @description PII-free rejection reason */
+            reason: string;
         };
         OrgMeetingDefaultsDto: {
             /** @enum {string} */
@@ -12885,6 +13059,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_list: {
+        parameters: {
+            query?: {
+                status?: "RECEIVED" | "IDENTITY_VERIFIED" | "FULFILLED" | "REJECTED";
+                requestType?: "ACCESS" | "CORRECTION" | "ERASURE" | "WITHDRAWAL";
+                /** @description Filter to one subject (acct:<id> | guest:<id>) */
+                subjectKey?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestListDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRightsRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestDetailDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestDetailDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_verifyIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestDetailDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_fulfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestDetailDto"];
+                };
+            };
+        };
+    };
+    RightsRequestAdminController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRightsRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RightsRequestDetailDto"];
                 };
             };
         };

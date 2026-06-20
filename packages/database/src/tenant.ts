@@ -144,6 +144,13 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // its Invoice in the issuing transaction and read via the Invoice relation, so it is
   // INTENTIONALLY EXCLUDED (adding it would inject a non-existent column).
   'PaymentMethodRef',
+  // Feature 021 — data-principal rights portal (Article VII). Both models are
+  // organizationId-scoped so every admin list/get/lifecycle write goes through
+  // TenantPrismaService and a foreign org/id is NOT_FOUND by construction (tenant
+  // isolation). The overdue sweeper uses the RAW global client (the sweeper precedent —
+  // it claims due rows across orgs and stamps each with its own organizationId).
+  'DataPrincipalRightsRequest',
+  'DataPrincipalRightsTransition',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

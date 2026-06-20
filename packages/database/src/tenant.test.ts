@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019 + 021)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -317,6 +317,11 @@ describe('createTenantClient', () => {
       'CalendarConnection',
       'CalendarSyncMapping',
       'Connector',
+      // Feature 021 — data-principal rights portal. Both the request + its append-only
+      // transition ledger are organizationId-scoped; the overdue sweeper uses the raw
+      // client (the sweeper precedent), stamping each row with its own org.
+      'DataPrincipalRightsRequest',
+      'DataPrincipalRightsTransition',
     ].sort());
   });
 

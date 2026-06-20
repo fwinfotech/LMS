@@ -3370,3 +3370,82 @@ model ErasureItem {
   @@index([executionId])
   @@map("erasure_item")
 }
+
+// =============================================================================
+// Feature 021 — Data-Principal Rights Portal (DPDP s.13/s.14 rights lifecycle).
+// A DataPrincipalRightsRequest tracks an ACCESS / CORRECTION / ERASURE /
+// WITHDRAWAL right through RECEIVED → IDENTITY_VERIFIED → FULFILLED | REJECTED.
+// The request row is INTENTIONALLY mutable (status lifecycle) — no append-only
+// trigger. Every transition is captured in an APPEND-ONLY transition ledger
+// (UPDATE/DELETE-refused at the DB level via migrations-extra). The fulfilment of
+// an ERASURE request reuses the feature-020 erasure orchestrator (keyed by the
+// rights-request id → idempotent). Audit payloads are PII-FREE (ids/subjectKey/
+// status only — never names/emails/contact).
+// =============================================================================
+
+enum RightsRequestType {
+  ACCESS
+  CORRECTION
+  ERASURE
+  WITHDRAWAL
+}
+
+enum RightsRequestStatus {
+  RECEIVED
+  IDENTITY_VERIFIED
+  FULFILLED
+  REJECTED
+}
+
+model DataPrincipalRightsRequest {
+  id                         String              @id @default(uuid())
+  organizationId             String // tenant scope (Article VII)
+  requestType                RightsRequestType
+  status                     RightsRequestStatus @default(RECEIVED)
+  subjectType                String // 'ACCOUNT' | 'GUEST'
+  subjectAccountId           String?
+  subjectGuestId             String?
+  subjectKey                 String // pseudonymous ('acct:<id>' | 'guest:<id>') — never a name/email
+  subjectContactHint         String? // PII-minimized hint (e.g. masked) — never a full email/phone
+  reason                     String? // free-text, PII-free
+  identityVerifiedAt         DateTime?
+  identityVerificationMethod String?
+  dueAt                      DateTime // SLA deadline = createdAt + RIGHTS_REQUEST_SLA_DAYS
+  overdueFlaggedAt           DateTime? // set exactly-once by the overdue sweeper
+  fulfilledAt                DateTime?
+  rejectedAt                 DateTime?
+  rejectionReason            String?
+  erasureExecutionId         String? // the 020 ErasureExecution id, for an ERASURE fulfilment
+  createdByAccountId         String
+  correlationId              String // Article XIII
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+
+  transitions DataPrincipalRightsTransition[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, subjectKey])
+  @@index([status, dueAt])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("data_principal_rights_request")
+}
+
+model DataPrincipalRightsTransition {
+  id             String               @id @default(uuid())
+  organizationId String // tenant scope (Article VII)
+  requestId      String
+  fromStatus     RightsRequestStatus? // null for the initial RECEIVED transition
+  toStatus       RightsRequestStatus
+  actorType      String // 'ACCOUNT' | 'SYSTEM'
+  actorAccountId String?
+  note           String? // short, PII-free
+  correlationId  String
+  createdAt      DateTime             @default(now())
+
+  request DataPrincipalRightsRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, toStatus]) // idempotency — one transition per (request, target status)
+  @@index([requestId])
+  @@index([organizationId, createdAt])
+  @@map("data_principal_rights_transition")
+}
