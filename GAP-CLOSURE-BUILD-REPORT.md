@@ -1,35 +1,45 @@
 # VideoMeet — Gap-Closure Build Report (2026-06-20)
 
 You asked me to analyse all the specs, then start building the P0/P1/P2 gap-closure items
-"one by one — first create the specs, plan, then tasks, then implement." This session
-established the build environment, produced the analysis + roadmap, and shipped the **#1 P0
-feature end-to-end, gate-green and merged to `main`**. The remaining roadmap is a clean,
-resumable backlog. `main` is green and coherent — nothing is half-built on it.
+"one by one — first create the specs, plan, then tasks, then implement," accepting auto-defaults
+and using parallel agents where possible. This run established the build environment, produced the
+analysis + roadmap, and shipped **all seven P0 features (020–026) end-to-end, each gate-green and
+merged `--no-ff` to `main`**, with P1 (027–034) in progress. `main` is green and coherent after every
+merge — nothing is half-built on it.
 
-> **Honest framing up front:** this was a single interactive session, not a multi-night run.
-> The roadmap is **~22 features, several XL**. I deliberately shipped **one complete, verified,
-> merged feature** rather than many half-built ones — per the build doctrine *"optimize for trust,
-> not for how much you finish; leave `main` green and mergeable after every increment."* The other
-> 21 are spe**c-ready** in [ROADMAP.md](ROADMAP.md) and resume cleanly (see *How to resume*).
+> **How this was built (the pattern):** a **parallel design workflow** (read-only fan-out, one agent
+> per feature → precise code-grounded spec/plan/tasks + integration map), then **serial implementation
+> agents** (one feature per agent: implement → full gate green → `merge --no-ff`). Implementation is
+> serial by necessity — every feature touches `schema.prisma` + the single shared Postgres DB, and
+> `main` must be green per merge — but the design phase and the heavy implementation are offloaded to
+> agents. Each feature ships ≥1 named **safety-invariant** test (the morning-review trust anchors).
 
 ## What shipped
 
-| # | Feature | Substance / safety property it guarantees |
-|---|---------|-------------------------------------------|
-| — | Gap analysis | [GAP-ANALYSIS.md](GAP-ANALYSIS.md) — 51-agent, adversarially-verified analysis of all 19 specs; 173 candidate gaps → 10 themes + verified false-positives. Merged. |
-| — | Roadmap | [ROADMAP.md](ROADMAP.md) — dependency-ordered P0/P1/P2 → features 020–041, inheriting Articles I–XX. Merged. |
-| 020 | **Subject-Data Erasure (DPDP s.12 executor)** | **The data-principal erasure right now actually executes.** Invariants proven: `ERASURE-COMPLETE`, `APPEND-ONLY-SURVIVES`, `TENANT-ISOLATED`, `IDEMPOTENT`, `PARTIAL` (fail-isolated). Merged `bebc29b`. |
+| # | Feature | Merge | Substance / safety invariants proven |
+|---|---------|-------|--------------------------------------|
+| — | Gap analysis | — | [GAP-ANALYSIS.md](GAP-ANALYSIS.md) — 51-agent, adversarially-verified analysis of all 19 specs; 173 gaps → 10 themes + verified false-positives. |
+| — | Roadmap | — | [ROADMAP.md](ROADMAP.md) — dependency-ordered P0/P1/P2 → features 020–041, inheriting Articles I–XX. |
+| 020 | **Subject-Data Erasure** (DPDP s.12 executor) | `bebc29b` | Erasure right now actually executes. `ERASURE-COMPLETE`, `APPEND-ONLY-SURVIVES`, `TENANT-ISOLATED`, `IDEMPOTENT`, `PARTIAL`. |
+| 021 | **Data-Principal Rights portal** | `13ebe74` | RECEIVED→VERIFIED→FULFILLED lifecycle; ERASURE fulfilment calls 020. `NO-FULFIL-BEFORE-VERIFY`, `APPEND-ONLY-LEDGER`, `IDEMPOTENT`, `TENANT-ISOLATED`, `OVERDUE-EXACTLY-ONCE`. |
+| 022 | **Breach Notification** (DPDP s.8(6)) | `b5564fc` | Incident→assess→cohort→notify Board+principals via 016. `IDEMPOTENT-DISPATCH`, `APPEND-ONLY`, `NO-NOTIFY-BEFORE-ASSESS`, `TENANT-ISOLATED-COHORT`. |
+| 023 | **Consent: minors + provenance** (DPDP s.9) | `24528b3` | Age-gate at the consent evaluator (all 4 gates inherit it); no-profile=adult (backward-compat). `NO-MINOR-CONSENT-WITHOUT-VERIFIED-GUARDIAN`, version-pinned, append-only. |
+| 024 | **GST-compliant Invoicing** | `ff061e8` | CGST/SGST/IGST split, gap-free per-org/FY numbering, credit notes, e-invoice/IRN. `TAX-TOTALS-RECONCILE`, `SEQUENTIAL-NO-GAPS`, `INVOICE-IMMUTABLE`. |
+| 025 | **SMS/WhatsApp + contact opt-in** | `fcebe16` | New `messaging` module (no-live-send); fixed cross-channel dedupe collision. `EXACTLY-ONCE-PER-CHANNEL`, `NO-SILENT-DROP`, `TENANT-ISOLATED`. |
+| 026 | **Legal Agreements + Trust Center** | `ad68c45` | Versioned ToS/Privacy/DPA + append-only acceptance + `@Public` Trust Center. `MONOTONIC-VERSION`, `VERSION-GATED-ACCEPT`, `APPEND-ONLY`, `TENANT-ISOLATED`. |
 
-## Verification (feature 020)
+## Verification
 
-- **Full gate green before merge:** `pnpm -r typecheck` ✓ · `pnpm -r lint` (no `any`, no `console.log`) ✓ ·
-  `pnpm -r build` ✓ · `pnpm -r test` ✓ — **api 1372** (baseline 1367 **+5 new safety-invariant tests**),
-  web 189, admin 190, mobile 133, shared 142, database 46, api-client 2.
-- Built on its own branch `020-subject-data-erasure`, merged `--no-ff` (commit `bebc29b`).
-  Branch commits: `2dbc681` (docs) → `248adc7` (feature).
-- New migration `20260620051813_020_subject_data_erasure` (+ append-only triggers reproduced in the
-  migration tail and `migrations-extra/append_only.sql`).
-- Full spec-kit artifacts: [specs/020-subject-data-erasure/](specs/020-subject-data-erasure/) (spec, plan, data-model, tasks).
+- **Every feature passed the full gate before merge:** `pnpm -r typecheck` (no `any`) · `pnpm -r lint`
+  (no `console.log`) · `pnpm -r build` · `pnpm -r test` — each on its own branch, merged `--no-ff`. Each
+  feature's gate was re-run on the merged `main`.
+- **Test growth (api package):** baseline 1367 → **1502** (`+135` tests, the new safety-invariants + coverage).
+  Other packages on the final `main`: web 189, admin 190, mobile 133, shared 152, database 46, api-client 2.
+- **7 new migrations** (`20260620051813_020` … `20260620100220_026`); `prisma migrate status` = up to date;
+  append-only triggers reproduced in each migration tail + `migrations-extra/append_only.sql`.
+- Full spec-kit artifacts for each: [specs/020…026/](specs/) (spec, plan, data-model/tasks).
+- **Two new RBAC permission pairs** added with the exhaustive `rbac.test.ts` matrix updated: `breach:*` (022),
+  `legal:*` (026). 021/023/024/025 deliberately reused existing permissions to avoid matrix churn.
 
 ## Notable engineering decisions (feature 020)
 
@@ -53,20 +63,26 @@ resumable backlog. `main` is green and coherent — nothing is half-built on it.
 
 ## Honest caveats / follow-ups (not blockers)
 
-- **Scope of 020 = account + guest erasers.** CHAT, recording/files (object-store blobs), and attendance
-  erasers are **registered follow-ups** (`F-A..F-D` in [tasks.md](specs/020-subject-data-erasure/tasks.md));
-  the registry is open so they attach without reshape. This is flagged, **not silently dropped** — a full
-  DPDP erasure run does not yet purge a subject's chat bodies / recording blobs / attendance rows.
-- **No adversarial (skeptic-agent) review was run on 020.** It's a compliance-sensitive, money-adjacent
-  slice; the 5 invariant tests cover the named properties, but a dedicated refute-the-claims pass was not done.
-  Recommended before relying on it for a real erasure SLA.
-- **Live infra unchanged** (consistent with the existing 19 features): no real LiveKit/Razorpay/email/S3.
-- **21 of 22 roadmap features not started.** Highest-priority next items: **021 rights-request portal**
-  (lifecycle + identity-verification gate; calls 020's executor), **022 breach-notification**, **024 GST
-  invoicing**, **025 SMS/WhatsApp + capture participant phone**. See [ROADMAP.md](ROADMAP.md).
-- **Environment note:** this machine has no Docker; I ran Postgres via a local **Postgres.app** cluster on
-  port 5434 (see the resume section). A fresh checkout must `pnpm --filter @repo/api openapi:emit` before
-  `pnpm -r test` (one contract test reads the gitignored `openapi.json`).
+- **No adversarial (skeptic-agent) review was run on any feature.** Each ships ≥1 named safety-invariant
+  test covering its core properties, but a dedicated refute-the-claims pass was not done. Recommended for the
+  compliance-/money-sensitive ones (**020** erasure, **024** GST invoicing, **022** breach) before relying on
+  them for a real SLA. The implementation agents self-corrected several latent defects (e.g. 023's unused
+  injection + non-UUID test ids; 024's global-vs-per-org invoice-number uniqueness) — worth a human read.
+- **Per-feature follow-ups (registered, not dropped — see each `specs/0NN/tasks.md`):** 020 — CHAT/recording/
+  files/attendance erasers (the registry is open; full DPDP erasure doesn't yet purge a subject's chat
+  bodies/recording blobs). 025 — `RecipientContact` is **not yet an erasure contributor** (the closed
+  `ErasureDomain` enum needs a migration); a captured phone is PII that erasure should clear. 024 — IRN
+  cancellation, HSN/SAC, GSTR export deferred. 026 — no join-time enforcement gate keyed on org acceptance yet.
+  No web/admin UI was built for any feature (API + contract ship; React surfaces are follow-ups).
+- **Live infra unchanged** (consistent with the existing 19 features): no real LiveKit/Razorpay/IdP/IDV/
+  transcription/SMS — all behind deterministic mock adapters. "Implemented" = code-complete + tested with
+  mocked boundaries, not validated against live third-party services.
+- **P1 (027–034) + P2 (035–041) not yet built.** P1 design (code-grounded spec/plan/tasks) is in progress;
+  see [ROADMAP.md](ROADMAP.md). Resume continues the same design→implement loop.
+- **Environment note:** this machine has no Docker; Postgres runs via a local **Postgres.app** cluster on
+  port 5434 (see *How to resume*). A fresh checkout must `pnpm --filter @repo/api openapi:emit` before
+  `pnpm -r test` (one contract test reads the gitignored `openapi.json`). The append-only-trigger features use
+  `prisma migrate dev --create-only` to avoid a migration-checksum drift.
 
 ## Where to review first
 
