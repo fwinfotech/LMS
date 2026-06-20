@@ -19,6 +19,7 @@
   "dependencies": {
     "@novaflow/crdt": "workspace:*",
     "@novaflow/database": "workspace:*",
-    "@novaflow/shared-kernel": "workspace:*"
+    "@novaflow/shared-kernel": "workspace:*",
+    "yjs": "^13.6.20"
   }
 }

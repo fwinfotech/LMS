@@ -38,9 +38,9 @@ function docsRuntime() {
   return { rt: runtimeWith(transport), requests };
 }
 
-describe('DocEditor', () => {
-  it('opens a document and commits local edits as ops', async () => {
-    const { rt, requests } = docsRuntime();
+describe('DocEditor (rich)', () => {
+  it('opens an empty document and shows an editable canvas + formatting toolbar (FR-008)', async () => {
+    const { rt } = docsRuntime();
     render(
       <RuntimeProvider runtime={rt}>
         <DocEditor />
@@ -50,14 +50,32 @@ describe('DocEditor', () => {
     fireEvent.change(screen.getByLabelText('Document id'), { target: { value: 'doc-1' } });
     fireEvent.click(screen.getByText('Open'));
 
-    const body = await screen.findByLabelText('Document body');
-    fireEvent.change(body, { target: { value: 'Hello' } });
+    // Empty doc opens cleanly with the editable surface and toolbar (no error banner).
+    await screen.findByLabelText('Document body');
+    expect(screen.getByLabelText('Bold')).toBeTruthy();
+    expect(screen.getByLabelText('Heading 1')).toBeTruthy();
+    expect(screen.getByLabelText('Bulleted list')).toBeTruthy();
+    expect(screen.getByLabelText('Link')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('applies a block format via the toolbar and commits a binary op', async () => {
+    const { rt, requests } = docsRuntime();
+    render(
+      <RuntimeProvider runtime={rt}>
+        <DocEditor />
+      </RuntimeProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Document id'), { target: { value: 'doc-1' } });
+    fireEvent.click(screen.getByText('Open'));
+    await screen.findByLabelText('Document body');
+
+    fireEvent.click(screen.getByLabelText('Heading 1'));
 
     await waitFor(() => {
       const commit = requests.find((r) => r.method === 'POST' && r.path === '/v1/docs/doc-1/ops');
       expect(commit).toBeDefined();
       expect(typeof (commit!.body as { op: string }).op).toBe('string'); // a base64 Yjs op
     });
-    expect((body as HTMLTextAreaElement).value).toBe('Hello');
   });
 });

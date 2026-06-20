@@ -27,15 +27,20 @@ export class CrdtService {
     this.snapshotEvery = deps.snapshotEvery ?? 0;
   }
 
-  async load(docId: string): Promise<LoadedDoc> {
+  /**
+   * Reconstruct a doc. When `workspaceId` is supplied the load is workspace-scoped: ops and snapshots
+   * from another workspace are invisible, so a guessed cross-workspace docId loads as an empty doc
+   * (Constitution II, INV-WORKSPACE-ISOLATION). Omitting it keeps the original unscoped behavior.
+   */
+  async load(docId: string, workspaceId?: string): Promise<LoadedDoc> {
     const doc = createDoc();
-    const snap = await this.store.latestSnapshot(docId);
+    const snap = await this.store.latestSnapshot(docId, workspaceId);
     let sinceSeq = 0;
     if (snap) {
       applyUpdate(doc, snap.state);
       sinceSeq = snap.version;
     }
-    const ops = await this.store.listOps(docId, sinceSeq);
+    const ops = await this.store.listOps(docId, sinceSeq, workspaceId);
     for (const op of ops) applyUpdate(doc, op.op);
     const last = ops[ops.length - 1];
     return { doc, throughSeq: last ? last.serverSeq : sinceSeq };

@@ -12,8 +12,13 @@ export function createDoc(): CrdtDoc {
   return new Y.Doc();
 }
 
-export function applyUpdate(doc: CrdtDoc, update: Update): void {
-  Y.applyUpdate(doc, update);
+/**
+ * Apply a binary update. An optional `origin` tags the resulting transaction so an `update` observer
+ * can tell a locally-produced edit from a remotely-applied one (used by the rich editor session to
+ * avoid re-committing pulled ops).
+ */
+export function applyUpdate(doc: CrdtDoc, update: Update, origin?: unknown): void {
+  Y.applyUpdate(doc, update, origin);
 }
 
 /** Full state of a doc as a single update (used for snapshots). */
@@ -53,3 +58,12 @@ export function captureUpdate(doc: CrdtDoc, mutate: () => void): Update {
 export const text = (doc: CrdtDoc, name = 'content'): Y.Text => doc.getText(name);
 export const list = <T>(doc: CrdtDoc, name: string): Y.Array<T> => doc.getArray<T>(name);
 export const map = <T>(doc: CrdtDoc, name: string): Y.Map<T> => doc.getMap<T>(name);
+
+/**
+ * The document's rich-text body as a `Y.XmlFragment` (053). This is the ProseMirror-compatible
+ * shared type that `y-prosemirror` binds the WYSIWYG editor to; merges are Yjs-deterministic and
+ * order-independent like any other Yjs type. Exported from both the server (`index.ts`) and the
+ * browser (`browser.ts`) entries so the editor, the historical preview, and the structure-preserving
+ * restore all share one accessor. Default name `body` (kept distinct from the plain `content` text).
+ */
+export const xml = (doc: CrdtDoc, name = 'body'): Y.XmlFragment => doc.getXmlFragment(name);

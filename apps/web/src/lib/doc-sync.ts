@@ -1,5 +1,7 @@
 import type { DocState, StoredOp } from '@novaflow/api-client';
-import { applyUpdate, captureUpdate, createDoc, encodeState, text as yText, type Update } from '@novaflow/crdt/browser';
+import { applyUpdate, captureUpdate, type CrdtDoc, createDoc, encodeState, text as yText, type Update, xml as yXml } from '@novaflow/crdt/browser';
+import { type DocModel, readDocModel } from '@novaflow/rich-text';
+import type * as Y from 'yjs';
 
 /** The slice of NovaFlowClient a doc session needs; tests pass an in-memory fake. */
 export interface DocTransport {
@@ -7,6 +9,15 @@ export interface DocTransport {
   commitOp(docId: string, op: string, clientId: string): Promise<StoredOp>;
   listOps(docId: string, since?: number): Promise<StoredOp[]>;
 }
+
+/** The slice a rich session additionally needs: the read-only historical-content endpoint. */
+export interface RichDocTransport extends DocTransport {
+  docAt(docId: string, version: number): Promise<DocState & { version: number }>;
+}
+
+// Exported base64 helpers so the rich session and tests share one codec.
+export const docB64encode = b64encode;
+export const docB64decode = b64decode;
 
 // Browser-safe base64 (gotchas.md: no Buffer on the frontend — use btoa/atob).
 function b64encode(u: Update): string {
@@ -95,5 +106,100 @@ export class DocSession {
   /** Full encoded state (for snapshotting/debug). */
   encoded(): string {
     return b64encode(encodeState(this.doc));
+  }
+}
+
+/** Origin tag for remote ops applied via pull — so the local update handler skips re-committing them. */
+const REMOTE_ORIGIN = Symbol('novaflow:remote');
+
+/**
+ * A collaborative RICH-text session over the REST op endpoints (053). The body lives in a
+ * `Y.XmlFragment` ('body'), to which the WYSIWYG editor binds via y-prosemirror. Local edits the
+ * editor produces fire the Yjs `update` event; the session captures those binary updates and commits
+ * them (binary ops only — never a hand-built op, never a scalar back-channel: FR-005, FR-012). `pull`
+ * applies remote ops with a REMOTE origin so they merge into the live fragment WITHOUT being
+ * re-committed and without resetting the editor's in-progress edit (FR-010). Convergence is Yjs's
+ * (INV-RICH-CONVERGENCE); the session just plumbs the updates through HTTP.
+ */
+export class RichDocSession {
+  readonly doc: CrdtDoc = createDoc();
+  private readonly fieldName: string;
+  private throughSeq = 0;
+  private started = false;
+  private unbind: (() => void) | null = null;
+
+  constructor(
+    private readonly transport: RichDocTransport,
+    private readonly docId: string,
+    private readonly clientId: string,
+    fieldName = 'body',
+  ) {
+    this.fieldName = fieldName;
+  }
+
+  /** The shared rich-text fragment the editor binds to. */
+  fragment(): Y.XmlFragment {
+    return yXml(this.doc, this.fieldName);
+  }
+
+  /** Reconstruct the current model (for non-editor render paths / tests). */
+  model(): DocModel {
+    return readDocModel(this.doc, this.fieldName);
+  }
+
+  /** Load server state; must be called before binding the editor. */
+  async load(): Promise<DocModel> {
+    const { state, throughSeq } = await this.transport.loadDoc(this.docId);
+    if (state) applyUpdate(this.doc, b64decode(state));
+    this.throughSeq = throughSeq;
+    return this.model();
+  }
+
+  /**
+   * Begin capturing local Yjs updates and committing them as ops. Idempotent. Remote updates applied
+   * by `pull` carry the REMOTE origin and are skipped here, so a pull never echoes back as a commit.
+   */
+  start(onError?: (e: unknown) => void): void {
+    if (this.started) return;
+    this.started = true;
+    const handler = (update: Update, origin: unknown): void => {
+      if (origin === REMOTE_ORIGIN) return;
+      void this.transport.commitOp(this.docId, b64encode(update), this.clientId).catch((e: unknown) => {
+        if (onError) onError(e);
+      });
+    };
+    this.doc.on('update', handler);
+    this.unbind = () => this.doc.off('update', handler);
+  }
+
+  stop(): void {
+    this.unbind?.();
+    this.unbind = null;
+    this.started = false;
+  }
+
+  /**
+   * Apply remote ops committed since the last sync, merging them into the live fragment with the
+   * REMOTE origin (so the local in-progress edit is preserved and not re-committed). Returns the
+   * merged model.
+   */
+  async pull(): Promise<DocModel> {
+    const ops = await this.transport.listOps(this.docId, this.throughSeq);
+    for (const op of ops) {
+      applyUpdate(this.doc, b64decode(op.op), REMOTE_ORIGIN);
+      this.throughSeq = Math.max(this.throughSeq, op.serverSeq);
+    }
+    return this.model();
+  }
+
+  /**
+   * Read-only historical preview (US2, FR-014/FR-015): reconstruct the doc as of `version` from the
+   * `at/:version` endpoint in a THROWAWAY doc. Appends nothing, mutates nothing — strictly read-only.
+   */
+  async previewAt(version: number): Promise<DocModel> {
+    const { state } = await this.transport.docAt(this.docId, version);
+    const tmp = createDoc();
+    if (state) applyUpdate(tmp, b64decode(state));
+    return readDocModel(tmp, this.fieldName);
   }
 }

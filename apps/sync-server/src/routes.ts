@@ -14,7 +14,7 @@ import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/nov
 import { PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
-import { envelope, NotFoundError, systemClock } from '@novaflow/shared-kernel';
+import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
@@ -317,9 +317,10 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
 
   // --- CRDT documents (PRD §6.2, §7) ---
   app.get('/v1/docs/:docId', async (req) => {
-    requirePrincipal(req);
+    const p = requirePrincipal(req);
     const { docId } = req.params as { docId: string };
-    const { doc, throughSeq } = await crdt.load(docId);
+    // Workspace-scoped load (Constitution II): a foreign docId reconstructs as an empty doc.
+    const { doc, throughSeq } = await crdt.load(docId, p.workspaceId);
     return envelope({ docId, state: b64encode(encodeState(doc)), throughSeq });
   });
 
@@ -351,25 +352,28 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   );
 
   app.get('/v1/docs/:docId/ops', async (req) => {
-    requirePrincipal(req);
+    const p = requirePrincipal(req);
     const { docId } = req.params as { docId: string };
     const since = Number((req.query as { since?: string }).since ?? 0);
-    const ops = await store.listOps(docId, Number.isFinite(since) ? since : 0);
+    const ops = await store.listOps(docId, Number.isFinite(since) ? since : 0, p.workspaceId);
     return envelope(ops.map((o) => ({ ...o, op: b64encode(o.op) })));
   });
 
   // --- temporal / time-travel (PRD §7) ---
   app.get('/v1/docs/:docId/history', async (req) => {
-    requirePrincipal(req);
+    const p = requirePrincipal(req);
     const { docId } = req.params as { docId: string };
-    return envelope(await temporal.history(docId));
+    return envelope(await temporal.history(docId, p.workspaceId));
   });
 
   app.get('/v1/docs/:docId/at/:version', async (req) => {
-    requirePrincipal(req);
+    const p = requirePrincipal(req);
     const { docId, version } = req.params as { docId: string; version: string };
-    const doc = await temporal.asOfVersion(docId, Number(version));
-    return envelope({ docId, version: Number(version), state: b64encode(encodeState(doc)) });
+    // FR-020 / SC-008: reject NaN / non-integer / negative versions with a typed VALIDATION_FAILED
+    // (422) instead of coercing via Number(...) and silently falling back to the current version.
+    const v = parseVersionParam(version);
+    const doc = await temporal.asOfVersion(docId, v, p.workspaceId);
+    return envelope({ docId, version: v, state: b64encode(encodeState(doc)) });
   });
 
   app.post(
@@ -389,8 +393,26 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       authorize(p, 'node:update');
       const { docId } = req.params as { docId: string };
       const body = req.body as { version: number; clientId: string };
-      const restored = await temporal.restoreText(p.workspaceId, docId, body.version, body.clientId);
+      // FR-020: even though the schema enforces integer, guard negative/zero explicitly so an
+      // out-of-range restore returns VALIDATION_FAILED (422) rather than a degenerate restore.
+      const v = parseVersionParam(String(body.version));
+      // 053: structure-preserving restore reconstructs the full prior state (plain text + rich body)
+      // as exactly one new op, workspace-scoped and non-destructive.
+      const restored = await temporal.restoreDoc(p.workspaceId, docId, v, body.clientId);
       return envelope({ restored: restored !== null });
     },
   );
+}
+
+/**
+ * Parse a doc version route/body param to a non-negative integer (FR-020, SC-008). Rejects
+ * NaN / non-integer / negative values with a typed ValidationFailedError (422) so the version
+ * endpoints never 500 and never silently fall back to the current version.
+ */
+function parseVersionParam(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new ValidationFailedError('Invalid document version', { version: raw });
+  }
+  return n;
 }

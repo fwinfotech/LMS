@@ -43,17 +43,28 @@ export class PgOpLogStore implements OpLogStore {
     return toStoredOp(rows[0]!);
   }
 
-  async listOps(docId: string, sinceSeq = 0): Promise<StoredOp[]> {
+  async listOps(docId: string, sinceSeq = 0, workspaceId?: string): Promise<StoredOp[]> {
+    // Workspace-scoped read (Constitution II): when a workspaceId is supplied, rows from another
+    // workspace are filtered out at the database — a guessed cross-workspace docId yields zero rows.
     const { rows } = await this.pool.query<OpRow>(
       `SELECT server_seq, doc_id, op, lamport, client_id, created FROM crdt_ops
-       WHERE doc_id = $1 AND server_seq > $2
+       WHERE doc_id = $1 AND server_seq > $2 AND ($3::uuid IS NULL OR workspace_id = $3)
        ORDER BY server_seq ASC`,
-      [docId, sinceSeq],
+      [docId, sinceSeq, workspaceId ?? null],
     );
     return rows.map(toStoredOp);
   }
 
-  async latestSnapshot(docId: string): Promise<Snapshot | null> {
+  async latestSnapshot(docId: string, workspaceId?: string): Promise<Snapshot | null> {
+    // Snapshots have no workspace column; scope them by joining to an op of the same doc that the
+    // caller's workspace owns, so a cross-workspace caller never gets a snapshot for a foreign doc.
+    if (workspaceId !== undefined) {
+      const owns = await this.pool.query(
+        `SELECT 1 FROM crdt_ops WHERE doc_id = $1 AND workspace_id = $2 LIMIT 1`,
+        [docId, workspaceId],
+      );
+      if (owns.rowCount === 0) return null;
+    }
     const { rows } = await this.pool.query<SnapshotRow>(
       `SELECT doc_id, version, state FROM crdt_snapshots
        WHERE doc_id = $1 ORDER BY version DESC LIMIT 1`,
