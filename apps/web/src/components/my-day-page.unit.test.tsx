@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { messagesFor } from '@novaflow/i18n';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { IntlProvider } from 'react-intl';
 import { describe, expect, it } from 'vitest';
 
 import { RuntimeProvider } from '../lib/runtime-context';
@@ -11,7 +13,13 @@ import { WrapUpJournal } from './wrap-up-journal';
 
 const mount = (ui: ReactElement, nodes = [tnode('t1', { title: 'No-due task' })]) => {
   const rt = testRuntime(nodes);
-  render(<RuntimeProvider runtime={rt}>{ui}</RuntimeProvider>);
+  render(
+    <RuntimeProvider runtime={rt}>
+      <IntlProvider locale="en" messages={messagesFor('en')}>
+        {ui}
+      </IntlProvider>
+    </RuntimeProvider>,
+  );
   return rt;
 };
 

@@ -73,7 +73,7 @@ export function MembersView() {
     <section style={{ padding: 24, color: theme.text }}>
       <h2>Members</h2>
       {error ? (
-        <p role="alert" style={{ color: '#f87171', fontSize: 13 }}>
+        <p role="alert" style={{ color: theme.danger, fontSize: 13 }}>
           {error}
         </p>
       ) : null}

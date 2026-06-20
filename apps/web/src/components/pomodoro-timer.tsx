@@ -17,7 +17,7 @@ export function PomodoroTimer() {
 
   return (
     <div style={{ textAlign: 'center' }}>
-      <div style={{ color: state.phase === 'focus' ? theme.accent : '#4caf78', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>
+      <div style={{ color: state.phase === 'focus' ? theme.accent : theme.success, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>
         {state.phase}
       </div>
       <div aria-label="time remaining" style={{ fontSize: 44, fontVariantNumeric: 'tabular-nums', margin: '4px 0' }}>

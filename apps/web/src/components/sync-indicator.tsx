@@ -4,7 +4,7 @@ import { theme } from '../theme';
 /** Header pill showing connectivity + queued offline writes. */
 export function SyncIndicator() {
   const { online, pending } = useSyncStatus();
-  const color = !online ? theme.danger : pending > 0 ? '#d9a441' : '#4caf78';
+  const color = !online ? theme.danger : pending > 0 ? theme.warning : theme.success;
   const label = !online ? 'Offline' : pending > 0 ? `Syncing ${pending}` : 'Synced';
 
   return (

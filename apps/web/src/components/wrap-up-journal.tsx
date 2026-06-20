@@ -34,7 +34,7 @@ export function WrapUpJournal() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
         <span style={{ color: theme.muted, fontSize: 12 }}>Wrap-up · {date}</span>
-        <span style={{ color: saved ? theme.muted : '#d9a441', fontSize: 12 }}>{saved ? 'saved' : 'unsaved'}</span>
+        <span style={{ color: saved ? theme.muted : theme.warning, fontSize: 12 }}>{saved ? 'saved' : 'unsaved'}</span>
       </div>
       <textarea
         aria-label="Wrap-up journal"

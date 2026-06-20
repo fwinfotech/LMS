@@ -1,49 +1,54 @@
 import type { CSSProperties } from 'react';
 
-/** Minimal inline-style design tokens (no CSS framework dependency for the foundation). */
+import { STATUS_TOKEN, t } from './ui/tokens';
+
+/**
+ * Token bridge (061). The frozen dark inline-token object is gone — these names now resolve to the
+ * shared `@novaflow/design-tokens` CSS custom properties (`var(--nf-…)`), so the whole app re-themes
+ * instantly via `[data-theme]` with NO literals here (FR-008). Existing components keep importing the
+ * same names; new components should prefer the `ui/` primitives directly.
+ */
 export const theme = {
-  bg: '#0f1115',
-  panel: '#171a21',
-  panelAlt: '#1e222b',
-  border: '#2a2f3a',
-  text: '#e6e9ef',
-  muted: '#9aa3b2',
-  accent: '#5b8cff',
-  danger: '#ff6b6b',
+  bg: t.bg,
+  panel: t.surface,
+  panelAlt: t.surfaceAlt,
+  border: t.border,
+  text: t.text,
+  muted: t.textMuted,
+  accent: t.accent,
+  accentText: t.accentText,
+  danger: t.danger,
+  success: t.success,
+  warning: t.warning,
 } as const;
 
-export const STATUS_COLOR: Record<string, string> = {
-  open: '#9aa3b2',
-  in_progress: '#5b8cff',
-  blocked: '#ff6b6b',
-  done: '#4caf78',
-};
+export const STATUS_COLOR: Record<string, string> = STATUS_TOKEN;
 
 export const card: CSSProperties = {
-  background: theme.panelAlt,
-  border: `1px solid ${theme.border}`,
-  borderRadius: 8,
-  padding: '8px 10px',
-  marginBottom: 8,
-  color: theme.text,
-  fontSize: 13,
+  background: t.surfaceAlt,
+  border: `1px solid ${t.border}`,
+  borderRadius: t.radiusMd,
+  padding: `${t.space2} ${t.space3}`,
+  marginBottom: t.space2,
+  color: t.text,
+  fontSize: t.fontSm,
 };
 
 export const button: CSSProperties = {
-  background: theme.accent,
-  color: '#fff',
+  background: t.accent,
+  color: t.accentText,
   border: 'none',
-  borderRadius: 6,
-  padding: '8px 14px',
+  borderRadius: t.radiusSm,
+  padding: `${t.space2} ${t.space4}`,
   cursor: 'pointer',
-  fontSize: 13,
+  fontSize: t.fontSm,
 };
 
 export const input: CSSProperties = {
-  background: theme.panel,
-  border: `1px solid ${theme.border}`,
-  borderRadius: 6,
-  padding: '8px 10px',
-  color: theme.text,
-  fontSize: 13,
+  background: t.surface,
+  border: `1px solid ${t.border}`,
+  borderRadius: t.radiusSm,
+  padding: `${t.space2} ${t.space3}`,
+  color: t.text,
+  fontSize: t.fontSm,
 };

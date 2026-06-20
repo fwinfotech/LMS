@@ -1,7 +1,9 @@
 import { myDay, type MyDaySections, type ViewNode } from '@novaflow/view-blocks';
+import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
 import { card, theme } from '../theme';
+import { EmptyState } from '../ui';
 import { ErrorBanner, Loading } from './status';
 
 const title = (n: ViewNode): string => (typeof n.properties['title'] === 'string' ? n.properties['title'] : '(untitled)');
@@ -16,10 +18,22 @@ const SECTIONS: Array<{ key: keyof MyDaySections; label: string; color: string }
 /** "My Day": tasks bucketed by due date relative to today (PRD §16). */
 export function MyDayView() {
   const { data, isLoading, error } = useNodes('tasks');
-  if (isLoading) return <Loading label="Loading My Day…" />;
+  const intl = useIntl();
+  if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
 
   const sections = myDay(data ?? [], Date.now());
+  const isEmpty = !data || data.length === 0;
+  if (isEmpty)
+    return (
+      <div style={{ padding: 16 }}>
+        <EmptyState
+          kind="no-data"
+          title={intl.formatMessage({ id: 'empty.myDay.title' })}
+          body={intl.formatMessage({ id: 'empty.myDay.body' })}
+        />
+      </div>
+    );
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>

@@ -1,8 +1,10 @@
 import { isApiError, type QueryResult } from '@novaflow/api-client';
 import { useState } from 'react';
+import { useIntl } from 'react-intl';
 
 import { useClient } from '../lib/runtime-context';
 import { button, input, theme } from '../theme';
+import { EmptyState } from '../ui';
 
 const mono = { fontFamily: 'ui-monospace, monospace', fontSize: 13 } as const;
 
@@ -71,6 +73,20 @@ function QueryError({ error }: { error: unknown }) {
   );
 }
 
+/** A query that ran but matched nothing → "no matches", distinct from "no data yet" (FR-028). */
+function NoMatches() {
+  const intl = useIntl();
+  return (
+    <div style={{ marginTop: 12 }}>
+      <EmptyState
+        kind="no-matches"
+        title={intl.formatMessage({ id: 'empty.query.title' })}
+        body={intl.formatMessage({ id: 'empty.query.body' })}
+      />
+    </div>
+  );
+}
+
 function QueryResultView({ result }: { result: QueryResult }) {
   if (result.kind === 'aggregate') {
     return (
@@ -86,6 +102,7 @@ function QueryResultView({ result }: { result: QueryResult }) {
       </table>
     );
   }
+  if (result.nodes.length === 0) return <NoMatches />;
   return (
     <div style={{ marginTop: 12 }}>
       <div style={{ color: theme.muted, fontSize: 12, marginBottom: 6 }}>{result.nodes.length} result(s)</div>

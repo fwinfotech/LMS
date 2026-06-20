@@ -1,9 +1,17 @@
+import type { LocaleId } from '@novaflow/i18n';
+import { SUPPORTED_LOCALES } from '@novaflow/i18n';
+import { useState } from 'react';
+import { useIntl } from 'react-intl';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 
 import { useOnlineDetection } from '../hooks/use-sync';
+import { useLocale } from '../i18n/use-locale';
 import { useRuntime, useSession } from '../lib/runtime-context';
+import { OnboardingHost } from '../onboarding/onboarding-flow';
 import { performLogout } from '../store/session';
 import { theme } from '../theme';
+import { type ThemeMode, useTheme } from '../theme/use-theme';
+import { IconButton, SkipLink, t } from '../ui';
 import { ApiKeysView } from './api-keys-view';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
@@ -23,97 +31,194 @@ import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
-const NAV: Array<[string, string]> = [
-  ['/myday', 'My Day'],
-  ['/board', 'Board'],
-  ['/table', 'Table'],
-  ['/timeline', 'Timeline'],
-  ['/calendar', 'Calendar'],
-  ['/insights', 'Insights'],
-  ['/inspect', 'Inspect'],
-  ['/query', 'Query'],
-  ['/docs', 'Docs'],
-  ['/history', 'History'],
-  ['/conflicts', 'Conflicts'],
-  ['/members', 'Members'],
-  ['/api-keys', 'API Keys'],
+const NAV: Array<[path: string, msgId: string]> = [
+  ['/myday', 'nav.myDay'],
+  ['/board', 'nav.board'],
+  ['/table', 'nav.table'],
+  ['/timeline', 'nav.timeline'],
+  ['/calendar', 'nav.calendar'],
+  ['/insights', 'nav.insights'],
+  ['/inspect', 'nav.query'],
+  ['/query', 'nav.query'],
+  ['/docs', 'nav.query'],
+  ['/history', 'nav.query'],
+  ['/conflicts', 'nav.conflicts'],
+  ['/members', 'nav.members'],
+  ['/api-keys', 'nav.members'],
 ];
+
+// Static labels for low-traffic routes without a dedicated catalog key.
+const RAW_LABEL: Record<string, string> = {
+  '/inspect': 'Inspect',
+  '/docs': 'Docs',
+  '/history': 'History',
+  '/api-keys': 'API Keys',
+};
+
+const selectStyle: React.CSSProperties = {
+  background: t.surface,
+  color: t.text,
+  border: `1px solid ${t.border}`,
+  borderRadius: t.radiusSm,
+  padding: `${t.space1} ${t.space2}`,
+  fontSize: t.fontXs,
+};
+
+const srOnly: React.CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+};
 
 export function AppShell() {
   const runtime = useRuntime();
   const role = useSession((s) => s.auth?.role ?? '');
   const navigate = useNavigate();
+  const intl = useIntl();
+  const { mode, setMode } = useTheme();
+  const { locale, setLocale } = useLocale();
+  const [navOpen, setNavOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+
   const signOut = () => void performLogout(runtime.client, runtime.sessionStore);
-  // Selecting a search hit (box or palette) opens the inspector BY ID — no manual UUID (FR-018). The
-  // custom event nudges an already-mounted inspector to retarget to the new id.
   const openNode = (id: string) => {
     navigate(`/inspect?id=${encodeURIComponent(id)}`);
     window.dispatchEvent(new Event('novaflow:navigate'));
   };
   useOnlineDetection();
 
+  const navItem = ([to, msgId]: [string, string]) => (
+    <NavLink
+      key={to}
+      to={to}
+      onClick={() => setNavOpen(false)}
+      style={({ isActive }) => ({
+        padding: `${t.space1} ${t.space2}`,
+        borderRadius: t.radiusSm,
+        fontSize: t.fontSm,
+        textDecoration: 'none',
+        color: isActive ? t.accentText : t.textMuted,
+        background: isActive ? t.accent : 'transparent',
+        whiteSpace: 'nowrap',
+      })}
+    >
+      {RAW_LABEL[to] ?? intl.formatMessage({ id: msgId })}
+    </NavLink>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: theme.bg, color: theme.text, fontFamily: 'system-ui, sans-serif' }}>
-      {/* Keyboard-shortcut global navigation palette (US4), reusing the SAME search service. */}
+    <div style={{ minHeight: '100vh', background: t.bg, color: t.text, fontFamily: 'system-ui, sans-serif' }}>
+      <SkipLink label={intl.formatMessage({ id: 'nav.skipToContent' })} />
       <CommandPalette onSelect={openNode} />
       <header
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
-          padding: '10px 16px',
+          gap: t.space4,
+          flexWrap: 'wrap',
+          padding: `${t.space2} ${t.space4}`,
           borderBottom: `1px solid ${theme.border}`,
-          background: theme.panel,
+          background: t.surface,
+          position: 'relative',
+          zIndex: t.zNav,
         }}
       >
-        <strong style={{ fontSize: 16 }}>NovaFlow</strong>
-        <nav style={{ display: 'flex', gap: 4 }}>
-          {NAV.map(([to, label]) => (
-            <NavLink
-              key={to}
-              to={to}
-              style={({ isActive }) => ({
-                padding: '6px 10px',
-                borderRadius: 6,
-                fontSize: 13,
-                textDecoration: 'none',
-                color: isActive ? '#fff' : theme.muted,
-                background: isActive ? theme.accent : 'transparent',
-              })}
-            >
-              {label}
-            </NavLink>
-          ))}
+        <strong style={{ fontSize: t.fontLg }}>{intl.formatMessage({ id: 'app.name' })}</strong>
+
+        <IconButton
+          label={intl.formatMessage({ id: 'nav.openMenu' })}
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen((o) => !o)}
+          className="nf-nav-toggle"
+        >
+          ☰
+        </IconButton>
+
+        <nav
+          aria-label="Primary"
+          className={navOpen ? 'nf-nav nf-nav--open' : 'nf-nav'}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: t.space1, minWidth: 0 }}
+        >
+          {NAV.map(navItem)}
         </nav>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: t.space3, flexWrap: 'wrap' }}>
           <SearchBox onSelect={openNode} />
           <SyncIndicator />
           <WorkspaceSwitcher />
-          <span style={{ color: theme.muted, fontSize: 12 }}>{role}</span>
-          <button type="button" onClick={signOut} style={{ background: 'transparent', color: theme.muted, border: `1px solid ${theme.border}`, borderRadius: 6, padding: '6px 10px', cursor: 'pointer', fontSize: 12 }}>
-            Sign out
+
+          <select
+            aria-label={intl.formatMessage({ id: 'theme.label' })}
+            value={mode}
+            onChange={(e) => setMode(e.target.value as ThemeMode)}
+            style={selectStyle}
+          >
+            <option value="light">{intl.formatMessage({ id: 'theme.light' })}</option>
+            <option value="dark">{intl.formatMessage({ id: 'theme.dark' })}</option>
+            <option value="system">{intl.formatMessage({ id: 'theme.system' })}</option>
+          </select>
+
+          <select
+            aria-label={intl.formatMessage({ id: 'locale.label' })}
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as LocaleId)}
+            style={selectStyle}
+          >
+            {SUPPORTED_LOCALES.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+
+          <IconButton label={intl.formatMessage({ id: 'action.help' })} onClick={() => setHelpOpen(true)}>
+            ?
+          </IconButton>
+
+          <span style={{ color: t.textMuted, fontSize: t.fontXs }}>{role}</span>
+          <button
+            type="button"
+            onClick={signOut}
+            style={{
+              background: 'transparent',
+              color: t.textMuted,
+              border: `1px solid ${theme.border}`,
+              borderRadius: t.radiusSm,
+              padding: `${t.space1} ${t.space2}`,
+              cursor: 'pointer',
+              fontSize: t.fontXs,
+            }}
+          >
+            <span style={srOnly}>{role} </span>Sign out
           </button>
         </div>
       </header>
-      <ErrorBoundary>
-        <Routes>
-          <Route path="/" element={<Navigate to="/myday" replace />} />
-          <Route path="/myday" element={<MyDayPage />} />
-          <Route path="/board" element={<BoardView />} />
-          <Route path="/table" element={<TableView />} />
-          <Route path="/timeline" element={<TimelineView />} />
-          <Route path="/calendar" element={<CalendarView />} />
-          <Route path="/insights" element={<InsightsView />} />
-          <Route path="/inspect" element={<NodeInspector />} />
-          <Route path="/query" element={<QueryConsole />} />
-          <Route path="/docs" element={<DocEditor />} />
-          <Route path="/history" element={<TimeTravel />} />
-          <Route path="/conflicts" element={<ConflictInbox />} />
-          <Route path="/members" element={<MembersView />} />
-          <Route path="/api-keys" element={<ApiKeysView />} />
-          <Route path="*" element={<Navigate to="/board" replace />} />
-        </Routes>
-      </ErrorBoundary>
+
+      <OnboardingHost open={helpOpen} onOpenChange={setHelpOpen} />
+
+      <main id="main">
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Navigate to="/myday" replace />} />
+            <Route path="/myday" element={<MyDayPage />} />
+            <Route path="/board" element={<BoardView />} />
+            <Route path="/table" element={<TableView />} />
+            <Route path="/timeline" element={<TimelineView />} />
+            <Route path="/calendar" element={<CalendarView />} />
+            <Route path="/insights" element={<InsightsView />} />
+            <Route path="/inspect" element={<NodeInspector />} />
+            <Route path="/query" element={<QueryConsole />} />
+            <Route path="/docs" element={<DocEditor />} />
+            <Route path="/history" element={<TimeTravel />} />
+            <Route path="/conflicts" element={<ConflictInbox />} />
+            <Route path="/members" element={<MembersView />} />
+            <Route path="/api-keys" element={<ApiKeysView />} />
+            <Route path="*" element={<Navigate to="/board" replace />} />
+          </Routes>
+        </ErrorBoundary>
+      </main>
     </div>
   );
 }

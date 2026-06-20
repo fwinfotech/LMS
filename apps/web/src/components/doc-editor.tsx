@@ -19,7 +19,7 @@ const toolbarBtn = (active: boolean) => ({
   cursor: 'pointer',
   padding: '4px 8px',
   background: active ? theme.accent : theme.panel,
-  color: active ? '#fff' : theme.text,
+  color: active ? theme.accentText : theme.text,
 });
 
 /** A TipTap extension that binds the editor to the session's Y.XmlFragment via y-prosemirror. */

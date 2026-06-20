@@ -1,9 +1,11 @@
 import { buildTable, type ColumnDef, type SortSpec } from '@novaflow/view-blocks';
 import { useState } from 'react';
+import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
 import { theme } from '../theme';
-import { Empty, ErrorBanner, Loading } from './status';
+import { EmptyState } from '../ui';
+import { ErrorBanner, Loading } from './status';
 
 const COLUMNS: ColumnDef[] = [
   { key: 'title', header: 'Title' },
@@ -19,9 +21,19 @@ const td: React.CSSProperties = { padding: '8px 10px', borderTop: `1px solid ${t
 export function TableView() {
   const { data, isLoading, error } = useNodes('tasks');
   const [sort, setSort] = useState<SortSpec | undefined>(undefined);
-  if (isLoading) return <Loading label="Loading table…" />;
+  const intl = useIntl();
+  if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
-  if (!data || data.length === 0) return <Empty label="No tasks to show." />;
+  if (!data || data.length === 0)
+    return (
+      <div style={{ padding: 16 }}>
+        <EmptyState
+          kind="no-data"
+          title={intl.formatMessage({ id: 'empty.table.title' })}
+          body={intl.formatMessage({ id: 'empty.table.body' })}
+        />
+      </div>
+    );
 
   const view = buildTable(data, COLUMNS, sort);
   const toggleSort = (field: string) =>
