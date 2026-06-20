@@ -92,6 +92,60 @@ export type QueryResult =
   | { kind: 'nodes'; query: unknown; nodes: GraphNode[] }
   | { kind: 'aggregate'; query: unknown; rows: Array<{ group: string; count: number }> };
 
+// --- 045 views: filters, saved views & shares (shared web + mobile) ---
+
+/** The NovaQL operator set mirrored on the wire (matches @novaflow/novaql Operator). */
+export type FilterOperator = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'contains';
+
+/** One filter predicate as a client builds it (mirrors view-blocks FilterPredicate). */
+export interface FilterPredicate {
+  field: string;
+  op: FilterOperator;
+  value: string | string[];
+}
+
+/** A filter query input: collection + predicates + optional free-text/sort/limit (FR-002). */
+export interface QueryWithFilters {
+  collection: string;
+  predicates?: FilterPredicate[];
+  text?: string;
+  sort?: { field: string; direction: 'asc' | 'desc' };
+  limit?: number;
+}
+
+/** The render clause persisted on a View node (renderer + per-layout options). */
+export interface RenderClause {
+  renderer: string;
+  options: Record<string, string>;
+}
+
+/** A saved view as the client holds it (the projection of a `View` node). */
+export interface SavedView {
+  id: string;
+  name: string;
+  collection: string;
+  query: string;
+  render: RenderClause;
+}
+
+/** A share grant on a saved view: a member edge or a read-only token link. */
+export interface ShareGrant {
+  /** The edge id for a member share, or the share-row id for a token link. */
+  id: string;
+  viewId: string;
+  kind: 'member' | 'link';
+  /** Present for a member share — the recipient principal id. */
+  recipient?: string;
+  /** Present for a link share — the opaque read-only token. */
+  token?: string;
+}
+
+/** The leak-proof resolution of a shared view: only nodes the sharer can read (FR-024). */
+export interface ResolvedSharedView {
+  view: SavedView;
+  nodes: GraphNode[];
+}
+
 // --- 046 multi-hop roll-up DTOs (read-only) ---
 
 /** Derived Goal/OKR progress (GET /v1/goals/:id/progress). */

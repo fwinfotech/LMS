@@ -20,6 +20,24 @@ export {
   type WorkloadRowInput,
 } from './capacity';
 export {
+  addPredicate,
+  buildNovaQL,
+  type Collection,
+  COLLECTIONS,
+  emptyFilter,
+  FILTER_OPERATORS,
+  type FilterPredicate,
+  type FilterState,
+  isCollection,
+  ME_CALL,
+  NOW_CALL,
+  type Operator,
+  removePredicate,
+  setText,
+  type SortState,
+  updatePredicate,
+} from './filter-model';
+export {
   buildGoalProgress,
   type GoalProgressInput,
   type GoalProgressView,
@@ -27,6 +45,18 @@ export {
 export { buildKanban, type KanbanColumn, type KanbanOptions, type KanbanView, UNASSIGNED } from './kanban';
 export { myDay,type MyDaySections } from './my-day';
 export { rankAfter, rankBefore, reorderRank } from './rank';
+export {
+  deserializeSavedView,
+  isKnownRenderer,
+  KNOWN_RENDERERS,
+  parseRender,
+  type RenderClause,
+  type Renderer,
+  type SavedView,
+  serializeRender,
+  serializeSavedView,
+  type ViewNodeProperties,
+} from './saved-view';
 export {
   buildScheduleView,
   type ScheduledTaskInput,

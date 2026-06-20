@@ -15,12 +15,13 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { buildKanban, type ViewNode } from '@novaflow/view-blocks';
+import { buildKanban, type Collection, type FilterState, type ViewNode } from '@novaflow/view-blocks';
 import { type FormEvent, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 import { useCreateNode, useUpdateNode } from '../hooks/use-node';
 import { useNodes } from '../hooks/use-nodes';
+import { useSelection } from '../store/selection';
 import { STATUS_COLOR } from '../theme';
 import { Card, EmptyState, Input, Stack, t, Text, useAnnounce } from '../ui';
 import { dropTarget, type RankedCard } from './board-actions';
@@ -55,12 +56,14 @@ function ordered(cards: readonly ViewNode[]): ViewNode[] {
  * buttons are gone — the keyboard sensor is the keyboard equivalent (FR-003/FR-007). Pickup / target /
  * drop / cancel are announced to assistive technology (FR-006); transitions honor reduced-motion.
  */
-export function BoardView() {
-  const { data, isLoading, error } = useNodes('tasks');
+export function BoardView({ collection = 'tasks', filters, rawQuery }: { collection?: Collection; filters?: FilterState; rawQuery?: string } = {}) {
+  const { data, isLoading, error } = useNodes(collection, filters, rawQuery);
   const update = useUpdateNode();
   const intl = useIntl();
   const announce = useAnnounce();
   const [moveError, setMoveError] = useState<string | null>(null);
+  const selection = useSelection((s) => s.selection);
+  const toggleSelect = useSelection((s) => s.toggle);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -147,7 +150,12 @@ export function BoardView() {
               >
                 <SortableContext items={col.cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
                   {col.cards.map((node) => (
-                    <BoardCard key={node.id} node={node} />
+                    <BoardCard
+                      key={node.id}
+                      node={node}
+                      selected={selection.has(node.id)}
+                      onSelect={() => toggleSelect(node.id)}
+                    />
                   ))}
                 </SortableContext>
                 {TASK_STATUSES.includes(col.key) && <QuickAdd status={col.key} />}
@@ -188,7 +196,7 @@ function Column({ id, label, count, children }: { id: string; label: string; cou
   );
 }
 
-function BoardCard({ node }: { node: ViewNode }) {
+function BoardCard({ node, selected, onSelect }: { node: ViewNode; selected?: boolean; onSelect?: () => void }) {
   const intl = useIntl();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: node.id });
   const label = title(node.properties);
@@ -201,12 +209,15 @@ function BoardCard({ node }: { node: ViewNode }) {
       {...listeners}
       role="button"
       tabIndex={0}
+      aria-pressed={selected}
+      onClick={onSelect}
       aria-roledescription={intl.formatMessage({ id: 'nav.board' })}
       aria-label={label}
       style={{
         marginBottom: t.space2,
         cursor: 'grab',
         opacity: isDragging ? 0.5 : 1,
+        outline: selected ? `2px solid ${t.accent}` : undefined,
         transform: CSS.Transform.toString(transform),
         transition: reduceMotion ? undefined : transition,
       }}

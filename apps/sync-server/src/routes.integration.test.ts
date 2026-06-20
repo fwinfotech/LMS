@@ -678,4 +678,105 @@ describe.skipIf(!hasTestDb)('sync-server routes (integration)', () => {
       expect((await patchAs(ws, person, epic, 'no longer')).statusCode).toBe(403);
     });
   });
+
+  // --- 045 views: filters across collections, saved-view CRUD, share resolve ---
+  describe('045 views', () => {
+    const mk = async (ws: string, type: string, properties: Record<string, unknown>) =>
+      (await app.inject({ method: 'POST', url: '/v1/nodes', headers: h(ws), payload: { type, properties } })).json().data
+        .id as string;
+
+    const queryNodes = async (ws: string, q: string) => {
+      const res = await app.inject({ method: 'POST', url: '/v1/query', headers: h(ws), payload: { query: q } });
+      return res;
+    };
+
+    it('renders all six collections via POST /v1/query (un-hardcoded collection, SC-001)', async () => {
+      const ws = await newWs();
+      await mk(ws, 'Task', { title: 't' });
+      await mk(ws, 'Epic', { title: 'e' });
+      await mk(ws, 'Doc', { title: 'd' });
+      await mk(ws, 'Goal', { title: 'g' });
+      await mk(ws, 'Person', { name: 'p' });
+      await mk(ws, 'Team', { name: 'tm' });
+      for (const c of ['tasks', 'epics', 'docs', 'goals', 'people', 'teams']) {
+        const res = await queryNodes(ws, `${c}()`);
+        expect(res.statusCode).toBe(200);
+        expect(res.json().data.kind).toBe('nodes');
+        expect(res.json().data.nodes).toHaveLength(1);
+      }
+    });
+
+    it('filters a collection (status: open) and returns only matches', async () => {
+      const ws = await newWs();
+      await mk(ws, 'Epic', { title: 'open', status: 'open' });
+      await mk(ws, 'Epic', { title: 'done', status: 'done' });
+      const res = await queryNodes(ws, 'epics(filter: {status: "open"})');
+      expect(res.json().data.nodes).toHaveLength(1);
+      expect(res.json().data.nodes[0].properties.title).toBe('open');
+    });
+
+    it('an invalid query returns a machine-readable code, never a 500 (SC-007)', async () => {
+      const ws = await newWs();
+      const res = await queryNodes(ws, 'tasks(filter: {status:');
+      expect(res.statusCode).toBeLessThan(500);
+      expect(res.json().error.code).toBeTruthy();
+    });
+
+    it('an empty-match query returns an empty node set (the empty-state path)', async () => {
+      const ws = await newWs();
+      await mk(ws, 'Task', { title: 'a', status: 'done' });
+      const res = await queryNodes(ws, 'tasks(filter: {status: "open"})');
+      expect(res.json().data.nodes).toHaveLength(0);
+    });
+
+    it('saves, lists, reopens, edits-in-place, and deletes a View node', async () => {
+      const ws = await newWs();
+      const view = await mk(ws, 'View', {
+        name: 'My open epics',
+        collection: 'epics',
+        query: 'epics(filter: {status: "open"})',
+        render: { renderer: 'kanban', options: { columns: 'status' } },
+      });
+      // List
+      const list = await queryNodes(ws, 'view()');
+      expect(list.json().data.nodes.map((n: { id: string }) => n.id)).toContain(view);
+      // Reopen
+      const reopen = await app.inject({ method: 'GET', url: `/v1/nodes/${view}`, headers: h(ws) });
+      expect(reopen.json().data.properties.collection).toBe('epics');
+      expect(reopen.json().data.properties.query.startsWith('epics(')).toBe(true);
+      // Edit in place (same node id)
+      const edit = await app.inject({
+        method: 'PATCH',
+        url: `/v1/nodes/${view}`,
+        headers: h(ws),
+        payload: { properties: { query: 'epics(filter: {status: "in_progress"})' } },
+      });
+      expect(edit.statusCode).toBe(200);
+      expect(edit.json().data.id).toBe(view);
+      expect(edit.json().data.properties.query).toContain('in_progress');
+      // Delete
+      expect((await app.inject({ method: 'DELETE', url: `/v1/nodes/${view}`, headers: h(ws) })).statusCode).toBe(204);
+    });
+
+    it('two same-named views stay distinct (name is a label, not a key)', async () => {
+      const ws = await newWs();
+      const a = await mk(ws, 'View', { name: 'Dup', collection: 'tasks', query: 'tasks()', render: { renderer: 'table', options: {} } });
+      const b = await mk(ws, 'View', { name: 'Dup', collection: 'tasks', query: 'tasks()', render: { renderer: 'table', options: {} } });
+      expect(a).not.toBe(b);
+    });
+
+    it('resolves a member-shared view (GET /v1/views/:id/resolve)', async () => {
+      const ws = await newWs();
+      await mk(ws, 'Task', { title: 'open', status: 'open' });
+      const view = await mk(ws, 'View', { name: 'V', collection: 'tasks', query: 'tasks(filter: {status: "open"})', render: { renderer: 'table', options: {} } });
+      const recipient = await mk(ws, 'Person', { name: 'B' });
+      const share = await app.inject({ method: 'POST', url: `/v1/views/${view}/shares`, headers: h(ws), payload: { recipient } });
+      expect(share.statusCode).toBe(201);
+      // The owner resolves it too (owner is always a recipient of their own view).
+      const resolved = await app.inject({ method: 'GET', url: `/v1/views/${view}/resolve`, headers: h(ws) });
+      expect(resolved.statusCode).toBe(200);
+      expect(resolved.json().data.nodes).toHaveLength(1);
+      expect(resolved.json().data.view.collection).toBe('tasks');
+    });
+  });
 });

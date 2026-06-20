@@ -33,7 +33,34 @@ import { TableView } from './table-view';
 import { TimeTravel } from './time-travel';
 import { TimelineView } from './timeline-view';
 import { TrustPage } from './trust-page';
+import { type Renderer, ViewShell } from './view-shell';
 import { WorkspaceSwitcher } from './workspace-switcher';
+
+/**
+ * One filterable view page (045). ViewShell owns collection + filter + active-renderer state and the
+ * saved-views panel; the layout rendered is the one named by the active RenderClause (a saved view can
+ * override the route's default renderer; an unknown renderer falls back to table — FR-017).
+ */
+function ViewPage({ initialRenderer }: { initialRenderer: Renderer }) {
+  return (
+    <ViewShell initialRenderer={initialRenderer}>
+      {({ collection, filters, rawQuery, renderer }) => {
+        const common = { collection, filters, rawQuery };
+        switch (renderer) {
+          case 'kanban':
+            return <BoardView {...common} />;
+          case 'timeline':
+            return <TimelineView {...common} />;
+          case 'calendar':
+            return <CalendarView {...common} />;
+          case 'table':
+          default:
+            return <TableView {...common} />;
+        }
+      }}
+    </ViewShell>
+  );
+}
 
 const NAV: Array<[path: string, msgId: string]> = [
   ['/myday', 'nav.myDay'],
@@ -224,10 +251,10 @@ export function AppShell() {
           <Routes>
             <Route path="/" element={<Navigate to="/myday" replace />} />
             <Route path="/myday" element={<MyDayPage />} />
-            <Route path="/board" element={<BoardView />} />
-            <Route path="/table" element={<TableView />} />
-            <Route path="/timeline" element={<TimelineView />} />
-            <Route path="/calendar" element={<CalendarView />} />
+            <Route path="/board" element={<ViewPage initialRenderer="kanban" />} />
+            <Route path="/table" element={<ViewPage initialRenderer="table" />} />
+            <Route path="/timeline" element={<ViewPage initialRenderer="timeline" />} />
+            <Route path="/calendar" element={<ViewPage initialRenderer="calendar" />} />
             <Route path="/insights" element={<InsightsView />} />
             <Route path="/schedule" element={<ScheduleView />} />
             <Route path="/inspect" element={<NodeInspector />} />

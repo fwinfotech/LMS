@@ -1,4 +1,4 @@
-import { buildCalendar } from '@novaflow/view-blocks';
+import { buildCalendar, type Collection, type FilterState } from '@novaflow/view-blocks';
 import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
@@ -7,9 +7,9 @@ import { theme } from '../theme';
 import { EmptyState } from '../ui';
 import { ErrorBanner, Loading } from './status';
 
-/** Month calendar bucketing Task nodes by due date. */
-export function CalendarView() {
-  const { data, isLoading, error } = useNodes('tasks');
+/** Month calendar bucketing nodes by due date. */
+export function CalendarView({ collection = 'tasks', filters, rawQuery }: { collection?: Collection; filters?: FilterState; rawQuery?: string } = {}) {
+  const { data, isLoading, error } = useNodes(collection, filters, rawQuery);
   const intl = useIntl();
   if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;

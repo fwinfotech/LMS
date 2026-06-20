@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { computeAnalytics, parseAnalyticsRequest } from '@novaflow/analytics';
 import { AuditService } from '@novaflow/audit';
 import { PgAttemptCounter, PgSessionStore } from '@novaflow/auth';
@@ -22,14 +24,14 @@ import {
   SYSTEM_NODE_TYPES,
 } from '@novaflow/graph-core';
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
-import { atLeast, PolicyService } from '@novaflow/permissions';
+import { atLeast, PolicyService, ShareScope } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { DEFAULT_EXPIRY_WINDOW_MS } from '@novaflow/presence';
 import { PgPresenceStore } from '@novaflow/presence/pg';
 import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
 import { SchedulingService } from '@novaflow/scheduling';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
-import { envelope, ForbiddenError, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
+import { envelope, ForbiddenError, NotFoundError, systemClock, UnauthorizedError, ValidationFailedError } from '@novaflow/shared-kernel';
 import { loadStorageConfig, MemoryStorageAdapter, S3StorageAdapter, type StoragePort } from '@novaflow/storage';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
@@ -55,6 +57,45 @@ const b64decode = (s: string): Update => new Uint8Array(Buffer.from(s, 'base64')
 
 const freeform = { type: 'object', additionalProperties: true } as const;
 
+/** True when any filter predicate references the me() call literal (045 T007 / edge case). */
+function queryUsesMe(query: { filters: Array<{ value: unknown }> }): boolean {
+  const isMe = (v: unknown): boolean =>
+    typeof v === 'object' && v !== null && (v as { kind?: string; name?: string }).kind === 'call' && (v as { name?: string }).name === 'me';
+  return query.filters.some((f) => (Array.isArray(f.value) ? f.value.some(isMe) : isMe(f.value)));
+}
+
+/** Wire shape of a share grant returned by the share routes (045 US4). */
+interface ShareGrantOut {
+  id: string;
+  viewId: string;
+  kind: 'member' | 'link';
+  recipient?: string;
+  token?: string;
+}
+
+/** Project a `View` node to the SavedView wire shape the client expects (045 US2/US4). */
+function viewNodeToWire(view: { id: string; properties: Record<string, unknown> }) {
+  const props = view.properties ?? {};
+  const renderRaw = props['render'];
+  const render =
+    renderRaw && typeof renderRaw === 'object'
+      ? {
+          renderer: typeof (renderRaw as { renderer?: unknown }).renderer === 'string' ? (renderRaw as { renderer: string }).renderer : 'table',
+          options:
+            (renderRaw as { options?: unknown }).options && typeof (renderRaw as { options?: unknown }).options === 'object'
+              ? (renderRaw as { options: Record<string, string> }).options
+              : {},
+        }
+      : { renderer: 'table', options: {} };
+  return {
+    id: view.id,
+    name: typeof props['name'] === 'string' ? (props['name'] as string) : '(untitled view)',
+    collection: typeof props['collection'] === 'string' ? (props['collection'] as string) : 'tasks',
+    query: typeof props['query'] === 'string' ? (props['query'] as string) : 'tasks()',
+    render,
+  };
+}
+
 export interface RegisterRoutesOptions {
   /** 058: the storage port for attachments. Tests inject a MemoryStorageAdapter; prod uses S3. */
   storage?: StoragePort;
@@ -69,6 +110,9 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   const nodeTypes = new NodeTypeRegistry(SYSTEM_NODE_TYPES);
   nodeTypes.register({ name: 'ApiKey', properties: { name: { type: 'string', required: true } } });
   nodeTypes.register({ name: 'Invitation', properties: { email: { type: 'string', required: true } } });
+  // 045: a Saved View is a first-class `View` node (Art. I — no shadow store). name is the label; the
+  // collection / query / render properties pass through the registry unchanged (custom properties).
+  nodeTypes.register({ name: 'View', properties: { name: { type: 'string', required: true } } });
 
   const edgeRepo = new PgEdgeRepository(pool);
   const graph = new GraphService({
@@ -583,13 +627,220 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
       const p = requirePrincipal(req);
       assertScope(p, 'node:read');
       const body = req.body as { query: string };
+      // 045 T007 / edge case: a query that references me() with no resolved principal is rejected with a
+      // machine-readable code, never a 500. requirePrincipal already guarantees a principal here, but the
+      // explicit guard documents the contract and protects the swappable-principal seam (041).
+      const parsed = parseNovaql(body.query);
+      if (!p.accountId && queryUsesMe(parsed)) {
+        throw new UnauthorizedError('me() requires an authenticated principal');
+      }
       // Security nodes are never queryable through the generic NovaQL surface (CRITICAL-2): a member
       // could otherwise enumerate ApiKey/Invitation nodes (ids, role, scopes) to target a tamper.
-      if (isSecurityNodeType(parseNovaql(body.query).type)) {
+      if (isSecurityNodeType(parsed.type)) {
         throw new NotFoundError('Node type not found');
       }
       const ctx = makeContext(p.accountId, systemClock);
-      return envelope(await executor.run(p.workspaceId, body.query, ctx));
+      const result = await executor.run(p.workspaceId, body.query, ctx);
+      // 045 T006 / FR-028 / Principle III: per-row read enforcement closes the latent leak — the planner
+      // returns raw rows; the principal sees only nodes it can read. For a workspace member this is the
+      // whole workspace; the enforcement point is server-side and swappable (the share path reuses
+      // ShareScope on top of the same gate). Aggregates expose no node ids, so they pass through.
+      if (result.kind === 'nodes') {
+        const visible = result.nodes.filter((n) =>
+          policy.canReadNode(policyPrincipal(p), { id: n.id, workspaceId: n.workspaceId, ownerId: n.createdBy }),
+        );
+        return envelope({ ...result, nodes: visible });
+      }
+      return envelope(result);
+    },
+  );
+
+  // --- 045: saved-view shares + leak-proof resolution (US4) ---
+
+  /** Load a `View` node in the caller's workspace; a typed 404 if absent/wrong-type/cross-workspace. */
+  const loadView = async (workspaceId: string, id: string) => {
+    const node = await graph.getNode(workspaceId, id); // typed NotFound if absent/cross-workspace
+    if (node.type !== 'View') throw new NotFoundError(`View ${id} not found`, { id });
+    return node;
+  };
+
+  /**
+   * Resolve a shared view's leak-proof node set (FR-024/FR-027): run the View's stored query as the
+   * SHARER and recompute ShareScope.forShare against the sharer's CURRENT read visibility on every
+   * call. The recipient never sees a node the sharer cannot read; a node revoked from the sharer drops
+   * on the next open. Workspace-isolated by construction (the sharer principal carries the View's ws).
+   */
+  const resolveViewNodes = async (view: {
+    id: string;
+    workspaceId: string;
+    createdBy: string | null;
+    properties: Record<string, unknown>;
+  }) => {
+    const queryText = typeof view.properties['query'] === 'string' ? (view.properties['query'] as string) : null;
+    if (!queryText) throw new ValidationFailedError('View has no stored query', { id: view.id });
+    // The sharer principal: the View's creator, in the View's workspace, at member baseline. Read scope
+    // is computed for THIS principal — the share can never widen beyond what the sharer may read.
+    const sharer = {
+      accountId: view.createdBy ?? '',
+      workspaceId: view.workspaceId,
+      role: 'member' as const,
+    };
+    const ctx = makeContext(sharer.accountId, systemClock);
+    const result = await executor.run(view.workspaceId, queryText, ctx);
+    const matched = result.kind === 'nodes' ? result.nodes : [];
+    const scope = ShareScope.forShare(
+      sharer,
+      policy,
+      matched.map((n) => ({ id: n.id, workspaceId: n.workspaceId, ownerId: n.createdBy })),
+    );
+    return scope.filterVisible(matched);
+  };
+
+  // POST /v1/views/:id/shares — share a saved view with a member, or mint a read-only link (FR-023).
+  // A member share is a `shared_with` edge (View -> recipient) carrying the natural key (view, recipient)
+  // under the unique constraint (idempotent re-share). A link share is a durable view_shares token row.
+  // Only the view owner (or an admin) may share — gated on ownership via assertCanModify.
+  app.post(
+    '/v1/views/:id/shares',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { recipient: { type: 'string', minLength: 1 }, link: { type: 'boolean' } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const p = requirePrincipal(req);
+      authorize(p, 'edge:create');
+      const { id } = req.params as { id: string };
+      const body = req.body as { recipient?: string; link?: boolean };
+      const view = await loadView(p.workspaceId, id);
+      // Only the owner (or admin) may share this view.
+      await authz.assertCanModify(policyPrincipal(p), view);
+
+      if (body.link) {
+        const token = randomBytes(24).toString('base64url');
+        const row = await pool.query<{ id: string }>(
+          `INSERT INTO view_shares (view_id, workspace_id, token, created_by) VALUES ($1,$2,$3,$4) RETURNING id`,
+          [id, p.workspaceId, token, p.accountId],
+        );
+        reply.code(201);
+        return envelope({ id: row.rows[0]!.id, viewId: id, kind: 'link', token } satisfies ShareGrantOut);
+      }
+
+      if (!body.recipient) {
+        throw new ValidationFailedError('A member share requires a recipient', { id });
+      }
+      const recipient = body.recipient;
+      // Idempotent member share: the natural key (workspace, view, recipient-in-properties) on live
+      // shared_with edges means a retried/duplicate share reuses the existing edge rather than creating a
+      // second. The recipient is an ACCOUNT id (not a node), so it lives in properties and the edge is a
+      // self-edge (to_id = the View) to satisfy the nodes FK while the unique index keys on the recipient.
+      const edge = await withTransaction(pool, async (client) => {
+        const existing = await client.query<{ id: string }>(
+          `SELECT id FROM edges WHERE workspace_id=$1 AND from_id=$2 AND type='shared_with' AND properties->>'recipient'=$3 AND deleted IS NULL`,
+          [p.workspaceId, id, recipient],
+        );
+        if (existing.rows[0]) return existing.rows[0];
+        const created = await client.query<{ id: string }>(
+          `INSERT INTO edges (workspace_id, from_id, to_id, type, properties) VALUES ($1,$2,$2,'shared_with',$3::jsonb) RETURNING id`,
+          [p.workspaceId, id, JSON.stringify({ recipient })],
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'view.shared',
+          target: id,
+          payload: { view: id, recipient },
+          ip: req.ip,
+        });
+        return created.rows[0]!;
+      });
+      reply.code(201);
+      return envelope({ id: edge.id, viewId: id, kind: 'member', recipient } satisfies ShareGrantOut);
+    },
+  );
+
+  // DELETE /v1/views/:id/shares/:shareId — revoke a member share (soft-delete the edge) or a link share
+  // (set revoked_at). A revoked share denies access on the next resolve (FR-027). Owner/admin only.
+  app.delete('/v1/views/:id/shares/:shareId', async (req, reply) => {
+    const p = requirePrincipal(req);
+    authorize(p, 'edge:create');
+    const { id, shareId } = req.params as { id: string; shareId: string };
+    const view = await loadView(p.workspaceId, id);
+    await authz.assertCanModify(policyPrincipal(p), view);
+
+    // Try a link share first (view_shares row), then fall back to a member edge.
+    const link = await pool.query(
+      `UPDATE view_shares SET revoked_at = now() WHERE id=$1 AND view_id=$2 AND workspace_id=$3 AND revoked_at IS NULL`,
+      [shareId, id, p.workspaceId],
+    );
+    if ((link.rowCount ?? 0) > 0) return reply.code(204).send();
+
+    const edge = await edgeRepo.findById(p.workspaceId, shareId);
+    if (!edge || edge.type !== 'shared_with' || edge.from !== id) {
+      throw new NotFoundError(`Share ${shareId} not found`, { id: shareId });
+    }
+    await pool.query(`UPDATE edges SET deleted = now() WHERE id=$1 AND workspace_id=$2 AND deleted IS NULL`, [
+      shareId,
+      p.workspaceId,
+    ]);
+    return reply.code(204).send();
+  });
+
+  // GET /v1/views/:id/resolve — a member recipient (or the owner) opens a shared view. The result is
+  // the intersection of (query matches) and (the SHARER can read), recomputed on every open (FR-024).
+  // Workspace-isolated: a W2 principal cannot load a W1 View (typed 404 via loadView). A share grant is
+  // required: the caller must be the owner or hold a live shared_with edge.
+  app.get('/v1/views/:id/resolve', async (req) => {
+    const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
+    const { id } = req.params as { id: string };
+    const view = await loadView(p.workspaceId, id); // typed 404 if cross-workspace/absent (FR-025)
+    const isOwner = view.createdBy != null && view.createdBy === p.accountId;
+    if (!isOwner) {
+      const grant = await pool.query(
+        `SELECT 1 FROM edges WHERE workspace_id=$1 AND from_id=$2 AND type='shared_with' AND properties->>'recipient'=$3 AND deleted IS NULL`,
+        [p.workspaceId, id, p.accountId],
+      );
+      if ((grant.rowCount ?? 0) === 0) {
+        throw new ForbiddenError('This view is not shared with you', { id });
+      }
+    }
+    const nodes = await resolveViewNodes(view);
+    return envelope({ view: viewNodeToWire(view), nodes });
+  });
+
+  // GET /v1/views/resolve?token= — open a read-only link share. The token (not a logged-in principal)
+  // grants read visibility only; a revoked token denies access (FR-027). Mutation through a link is
+  // impossible — there is no write route keyed by token. Workspace comes from the token row, never the
+  // caller, so a W2 caller cannot reach a W1 view (FR-025).
+  app.get(
+    '/v1/views/resolve',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['token'],
+          additionalProperties: false,
+          properties: { token: { type: 'string', minLength: 1 } },
+        },
+      },
+    },
+    async (req) => {
+      const { token } = req.query as { token: string };
+      const share = await pool.query<{ view_id: string; workspace_id: string }>(
+        `SELECT view_id, workspace_id FROM view_shares WHERE token=$1 AND revoked_at IS NULL`,
+        [token],
+      );
+      const row = share.rows[0];
+      if (!row) throw new NotFoundError('Share link not found or revoked');
+      const view = await graph.getNode(row.workspace_id, row.view_id);
+      if (view.type !== 'View') throw new NotFoundError('Share link not found or revoked');
+      const nodes = await resolveViewNodes(view);
+      return envelope({ view: viewNodeToWire(view), nodes });
     },
   );
 

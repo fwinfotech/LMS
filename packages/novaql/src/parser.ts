@@ -32,6 +32,8 @@ const TYPE_ALIASES: Record<string, string> = {
   person: 'Person',
   teams: 'Team',
   team: 'Team',
+  views: 'View',
+  view: 'View',
   sprints: 'Sprint',
   sprint: 'Sprint',
   externalobjects: 'ExternalObject',

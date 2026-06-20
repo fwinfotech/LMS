@@ -12,6 +12,16 @@ export {
   type ViewingPresence,
 } from './selectors/presence';
 export {
+  addPredicate,
+  buildNovaQL,
+  COLLECTIONS,
+  type FilterPredicate,
+  type FilterState,
+  type SavedView,
+  SelectionModel,
+  type Collection as ViewCollection,
+} from './selectors/views';
+export {
   AsyncStorageKeyValueStore,
   type AsyncStorageLike,
   MemoryAsyncStorage,
