@@ -3,6 +3,7 @@ import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs
 
 import { runLapseSweep, runRenewalSweep } from './billing-lifecycle/billing-lifecycle-tick';
 import { drainSearchIndex, reindexAllCourses } from './modes/search-indexer.mode';
+import { runProvisionTick } from './modules/live-sessions/provision-tick';
 import { handleNotificationEvent } from './modules/notifications/notification-outbox-subscriber';
 import { fireDueReminders, planReminders } from './modules/notifications/reminder-tick';
 import { runSendTick } from './modules/notifications/send-tick';
@@ -28,6 +29,7 @@ type Mode =
   | 'billing-lifecycle'
   | 'webhook-consumer'
   | 'search-indexer'
+  | 'live-sessions-provisioner'
   | 'analytics-ingestion';
 
 const MODE = (process.env.WORKER_MODE ?? 'worker') as Mode;
@@ -36,6 +38,7 @@ const SEND_TICK_INTERVAL_MS = Number(process.env.NOTIFICATIONS_SEND_INTERVAL_MS 
 const REMINDER_TICK_INTERVAL_MS = Number(process.env.REMINDER_TICK_INTERVAL_MS ?? 30000);
 const BILLING_TICK_INTERVAL_MS = Number(process.env.BILLING_LIFECYCLE_INTERVAL_MS ?? 3600000);
 const SEARCH_INDEXER_INTERVAL_MS = Number(process.env.SEARCH_INDEXER_INTERVAL_MS ?? 2000);
+const LIVE_PROVISION_INTERVAL_MS = Number(process.env.LIVE_PROVISION_INTERVAL_MS ?? 15000);
 
 const log = (msg: string): void => {
   process.stdout.write(`[worker:${MODE}] ${msg}\n`);
@@ -183,6 +186,17 @@ const startSearchIndexer = (): (() => Promise<void>) => {
   });
 };
 
+/**
+ * 043 `live-sessions-provisioner` mode — retries the conferencing-provider createMeeting for live sessions
+ * left `pending_provider` after a momentary provider outage at schedule time (FR-002). Claims due rows
+ * FOR UPDATE SKIP LOCKED (no double-provision); a persistent failure leaves the session pending, never
+ * lost. `new Date()` here is the mode's clock (api use cases inject a testable Clock).
+ */
+const startLiveSessionsProvisioner = (): (() => Promise<void>) =>
+  startIntervalLoop(LIVE_PROVISION_INTERVAL_MS, async () => {
+    await runProvisionTick(getClient('primary'));
+  });
+
 async function main(): Promise<void> {
   log('starting');
   let stop: () => Promise<void> = async () => undefined;
@@ -202,6 +216,9 @@ async function main(): Promise<void> {
   } else if (MODE === 'search-indexer') {
     stop = startSearchIndexer();
     log(`search indexer draining every ${SEARCH_INDEXER_INTERVAL_MS}ms`);
+  } else if (MODE === 'live-sessions-provisioner') {
+    stop = startLiveSessionsProvisioner();
+    log(`live-sessions provisioner running every ${LIVE_PROVISION_INTERVAL_MS}ms`);
   } else {
     log('mode reserved — wired by the owning feature');
   }

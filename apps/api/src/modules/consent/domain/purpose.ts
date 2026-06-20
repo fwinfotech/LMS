@@ -94,4 +94,13 @@ export const DEFAULT_PURPOSES: readonly PurposeDef[] = [
     validityDays: 365,
     gated: true,
   },
+  {
+    key: 'live_recording',
+    name: 'Live class recording',
+    description:
+      'Permit recording of a live class session you take part in and access to that recording afterwards (043). This never happens without your individual consent; for a minor the protective (non-recorded) choice applies absent the required guardian consent.',
+    defaultBasis: 'consent',
+    validityDays: 365,
+    gated: true,
+  },
 ];
