@@ -76,6 +76,8 @@ export class SupportPiiAdapter implements SubjectDataProvider, SubjectDataEraser
         where: { tenantId, authorId: subjectId },
         data: { message: '[redacted]' },
       }),
+      // The subject's onboarding state is theirs alone — delete it (derived-on-read, nothing to retain).
+      db().onboardingState.deleteMany({ where: { tenantId, learnerId: subjectId } }),
     ]);
   }
 }

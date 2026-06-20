@@ -137,6 +137,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   package_session: 'content_standards',
   learning_record: 'content_standards',
   tool_launch: 'content_standards',
+  // 054 support: a member's support tickets / replies / feedback (free text) + onboarding state (learner
+  // ref + dismissal). Free text redacted + onboarding rows deleted on erasure by SupportPiiAdapter under
+  // the `user_profile` anchor store; help/FAQ content is org authoring (NON_PII below).
+  support_ticket: 'user_profile',
+  ticket_reply: 'user_profile',
+  feedback_item: 'user_profile',
+  onboarding_state: 'user_profile',
 };
 
 /**
@@ -157,6 +164,11 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'curriculum_section',
   'assessment',
   'question',
+  // 054 help center / FAQ — org-authored content (localized articles + categories + FAQ), no subject PII
+  'help_category',
+  'help_article',
+  'help_article_translation',
+  'faq_entry',
   // 044 question bank + pools + rubrics — AUTHORING content (like course/lesson/assessment/question),
   // no data-subject PII. bank_item/bank_item_version = a reusable, versioned library question (kind +
   // prompt + key + tags). pool/pool_item = a selection rule + its bank-item membership. rubric/
