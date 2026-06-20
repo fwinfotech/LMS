@@ -38,5 +38,9 @@ import { CoursesAdminService } from './courses-admin.service.js';
     CohortCompletionCertificateService,
     CohortSessionMinter,
   ],
+  // Feature 039 — InteropModule imports CoursesModule to reuse CoursesAdminService.enroll for the
+  // STUDENT_ROSTER import target (the existing enrollment flow, never a raw insert). One-way:
+  // interop → courses; courses imports no consumer (no cycle).
+  exports: [CoursesAdminService],
 })
 export class CoursesModule {}

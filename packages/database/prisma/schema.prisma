@@ -372,6 +372,14 @@ model Organization {
   qaQuestions                  QaQuestion[]
   qaUpvotes                    QaUpvote[]
   reactionWindows              ReactionWindow[]
+  // Feature 039 — vertical interop exports + data import. The MUTABLE export-job + import-job
+  // lifecycle records and the APPEND-ONLY per-row import-outcome ledger, all organizationId-scoped
+  // (cascade-deleted with the org). The export artifact bytes live encrypted-at-rest in the object
+  // store, NEVER in Postgres; InteropImportRow stores a PII-minimized row sha256 + outcome, NEVER
+  // the raw email/name.
+  interopExportJobs            InteropExportJob[]
+  interopImportJobs            InteropImportJob[]
+  interopImportRows            InteropImportRow[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -6218,4 +6226,160 @@ model ReactionWindow {
   @@unique([mediaSessionId, reaction, windowStartedAt]) // one aggregate row per window+reaction (FR-006)
   @@index([organizationId, meetingId, windowStartedAt])
   @@map("reaction_window")
+}
+
+// =============================================================================
+// Feature 039 — vertical interop exports + data import.
+// =============================================================================
+
+/// The vertical export kind (US1). FHIR_BUNDLE = a tele-therapy clinical FHIR-R4
+/// bundle (035 source); LEGAL_DMS = a tele-law document package (010 files / 036
+/// matter docs); LMS_GRADE_PASSBACK = an education AGS-style grade file (037
+/// enrollment grades + 013 attendance/certificates).
+enum InteropExportKind {
+  FHIR_BUNDLE
+  LEGAL_DMS
+  LMS_GRADE_PASSBACK
+}
+
+/// The export-job lifecycle (US1). PENDING (requested, not yet produced) →
+/// COMPLETED (the deterministic mock adapter produced + stored an encrypted artifact)
+/// | FAILED (the adapter reported a failure). Server-authoritative; no client write.
+enum InteropExportStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+/// The data-import kind (US2). CLIENT_ROSTER (therapy clients → org members via the
+/// invitation flow); STUDENT_ROSTER (learners → cohort enrollments via the courses
+/// flow); GUEST_LIST (one-off guests → guest join authorizations via the guest flow).
+enum InteropImportKind {
+  CLIENT_ROSTER
+  STUDENT_ROSTER
+  GUEST_LIST
+}
+
+/// The import-job lifecycle (US2). PENDING (created) → DRY_RUN (validated row-by-row,
+/// NO writes) | APPLIED (idempotent apply created members/guests/enrollments) | FAILED
+/// (aborted at the boundary). A dry-run and an apply are SEPARATE jobs (distinct
+/// dryRun flags), each terminal.
+enum InteropImportStatus {
+  PENDING
+  DRY_RUN
+  APPLIED
+  FAILED
+}
+
+/// The per-row import outcome (US2, FR-007/FR-008). VALID / INVALID are the DRY-RUN
+/// verdicts (WOULD_CREATE / ERROR); APPLIED / SKIPPED are the APPLY outcomes
+/// (created / already-present-skip — the idempotency convergence). Stored PII-minimized
+/// (a row sha256 + a PII-free outcome/errorCode, NEVER the raw email/name — FR-010).
+enum InteropRowOutcome {
+  VALID
+  INVALID
+  APPLIED
+  SKIPPED
+}
+
+/// InteropExportJob — a tenant-scoped vertical-export request + its result (US1,
+/// FR-001…FR-005). MUTABLE lifecycle (PENDING → COMPLETED|FAILED). `params` carries
+/// PII-FREE request facts (a subjectKey / matterId / cohortId selector — NEVER a name).
+/// `resultRef` is the object-store key of the encrypted-at-rest artifact (NEVER the
+/// bytes); `resultSha256` is its integrity hash; `recordCount` is the produced count.
+/// The artifact bytes live encrypted in the object store under interop/<org>/export/<id>,
+/// NEVER in Postgres. Audited PII-free in the same tx (interop.export_*).
+model InteropExportJob {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-001)
+
+  kind   InteropExportKind
+  status InteropExportStatus @default(PENDING)
+  params Json // PII-free request facts (selector ids only)
+
+  resultRef    String? // object-store key of the encrypted artifact; null until COMPLETED
+  resultSha256 String? // sha256 hex of the produced artifact (integrity, FR-005)
+  resultBytes  Int? // produced artifact size in bytes
+  recordCount  Int? // count of exported resources (PII-free)
+  failureCode  String? // PII-free reason code when FAILED
+
+  requestedByAccountId String
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  correlationId        String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, kind, createdAt(sort: Desc)])
+  @@index([organizationId, status])
+  @@map("interop_export_job")
+}
+
+/// InteropImportJob — a tenant-scoped CSV import + its summary counts (US2,
+/// FR-006…FR-009). MUTABLE lifecycle (PENDING → DRY_RUN|APPLIED|FAILED). `dryRun`
+/// distinguishes a validate-only run from an apply. `sourceSha256` is the sha256 of
+/// the parsed CSV — the idempotency key: re-applying an identical CSV under the same
+/// (org, sourceSha256, dryRun=false) is the SAME logical run and converges (no
+/// duplicates, SC-001). The summary counts are PII-free aggregates only. Audited
+/// PII-free in the same tx (interop.import_*).
+model InteropImportJob {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-006)
+
+  kind   InteropImportKind
+  status InteropImportStatus @default(PENDING)
+  dryRun Boolean // true = validate-only (NO writes, FR-007); false = idempotent apply (FR-008)
+
+  sourceSha256 String // sha256 hex of the parsed CSV (the idempotency natural key)
+  totalRows    Int     @default(0)
+  validRows    Int     @default(0)
+  invalidRows  Int     @default(0)
+  appliedRows  Int     @default(0)
+  skippedRows  Int     @default(0)
+  failureCode  String? // PII-free reason code when FAILED
+
+  requestedByAccountId String
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  correlationId        String
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rows         InteropImportRow[]
+
+  // The (org, sourceSha256, dryRun) natural key — re-applying the SAME CSV in the SAME
+  // mode returns the EXISTING job (idempotency convergence, SC-001). A dry-run and an
+  // apply of the same CSV are DISTINCT rows (the dryRun discriminator).
+  @@unique([organizationId, sourceSha256, dryRun])
+  @@index([organizationId, kind, createdAt(sort: Desc)])
+  @@index([organizationId, status])
+  @@map("interop_import_job")
+}
+
+/// InteropImportRow — the APPEND-ONLY per-row import-outcome ledger (US2, FR-010/FR-012).
+/// PII-MINIMIZED: stores a row sha256 ref + a PII-free outcome/errorCode + a created
+/// reference id when applied — NEVER the raw email/name from the CSV. Tamper-evident:
+/// UPDATE/DELETE are refused at the DB level (the audit_event / poll_vote append-only
+/// template, reusing audit_append_only()). One row per (job, rowIndex).
+model InteropImportRow {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-010)
+  jobId          String
+
+  rowIndex   Int // 0-based row position in the parsed CSV
+  rowSha256  String // sha256 hex of the canonical row (PII-minimized reference)
+  outcome    InteropRowOutcome
+  errorCode  String? // PII-free validation/apply error code (e.g. INVALID_EMAIL, DOMAIN_RESTRICTED)
+  createdRef String? // the created member/guest/enrollment id when APPLIED (never PII)
+
+  createdAt     DateTime @default(now())
+  correlationId String
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job          InteropImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, rowIndex]) // ONE outcome row per CSV row (idempotent re-apply overwrites are forbidden by the trigger)
+  @@index([organizationId, jobId, rowIndex])
+  @@map("interop_import_row") // MUST match the append-only trigger's unquoted identifier
 }

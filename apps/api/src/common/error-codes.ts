@@ -245,6 +245,9 @@ export const ERROR_CODES = [
   'QUESTION_NOT_OPEN', // 409 — an answer/dismiss on an already-answered/dismissed Q&A question (FR-005)
   'ALREADY_UPVOTED', // 409 — a duplicate upvote by the same identity on a question (one-upvote-per-identity, FR-005)
   'REACTION_RATE_LIMITED', // 429 — a reaction over the per-identity per-window rate limit (FR-006)
+  // Feature 039 — vertical interop exports + data import.
+  'INTEROP_NOT_FOUND', // 404 — an export/import job (or its selector matter/cohort) addressed by id is not visible under tenant scope (default-deny / cross-org; FR-001/FR-011)
+  'INTEROP_VALIDATION_FAILED', // 422 — a malformed import CSV (empty / missing header column / over the row bound) or a missing kind-required selector (FR-006)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

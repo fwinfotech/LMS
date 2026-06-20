@@ -147,6 +147,14 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // SC-012). An AUDITOR-mapped machine credential inherits read-only automatically.
   'integration:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'integration:manage': ['OWNER', 'ADMIN'],
+  // Feature 039 — vertical interop exports + data import. interop:read (list/get export+import
+  // jobs, the per-row dry-run report, download a produced artifact) is mapped to the compliance
+  // roles (mirrors integration:read / audit:read); the AUDITOR holds it read-only. interop:manage
+  // (request an export, run a dry-run, apply an import) is Owner/Admin-only mutating + privileged
+  // (MFA-gated, like integration:manage) — NOT the Auditor (read-only). A machine credential mapped
+  // to Owner/Admin inherits interop:* automatically.
+  'interop:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'interop:manage': ['OWNER', 'ADMIN'],
   // Feature 022 — personal-data breach notification (DPDP s.8(6)). breach:read (the
   // breach-incident register + one incident's evidence ledger) is mapped to the compliance
   // roles (mirrors audit:read); the AUDITOR holds it read-only. breach:manage (file/assess/
@@ -870,6 +878,46 @@ describe('Integration permissions (feature 019, contracts/README.md)', () => {
   it('integration:manage is MUTATING + PRIVILEGED (Owner/Admin org config mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('integration:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('integration:manage')).toBe(true);
+  });
+});
+
+describe('Interop permissions (feature 039 — vertical interop exports + data import)', () => {
+  it('interop:read + interop:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('interop:read');
+    expect(PERMISSIONS).toContain('interop:manage');
+  });
+
+  it('interop:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'interop:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'interop:read')).toBe(false);
+    }
+  });
+
+  it('interop:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, FR-011)', () => {
+    expect(MUTATING_PERMISSIONS.has('interop:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('interop:read')).toBe(false);
+    // The existing AUDITOR ∩ MUTATING_PERMISSIONS = ∅ invariant proves an AUDITOR-mapped
+    // machine credential can perform no interop write.
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('interop:manage is held by {OWNER, ADMIN} only — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'interop:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'interop:manage')).toBe(false);
+    }
+  });
+
+  it('interop:manage is MUTATING + PRIVILEGED (Owner/Admin org mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('interop:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('interop:manage')).toBe(true);
   });
 });
 

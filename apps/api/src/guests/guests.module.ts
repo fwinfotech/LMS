@@ -11,5 +11,8 @@ import { GuestsService } from './guests.service.js';
   imports: [AuthModule],
   controllers: [GuestAuthorizationsController, GuestController],
   providers: [GuestsService, GuestEraser],
+  // Feature 039 — InteropModule imports GuestsModule to reuse GuestsService.createAuthorization for
+  // the GUEST_LIST import target (the existing guest-authorization flow). One-way: interop → guests.
+  exports: [GuestsService],
 })
 export class GuestsModule {}
