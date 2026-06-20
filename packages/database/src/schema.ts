@@ -17,6 +17,13 @@ export const TABLES = {
   viewShares: 'view_shares',
   notificationOutbox: 'notification_outbox',
   collabRateLimits: 'collab_rate_limits',
+  // 060 monetization & ecosystem durable ledgers/queues/dedup tables.
+  providerEvents: 'provider_events',
+  usageRecords: 'usage_records',
+  webhookDeliveries: 'webhook_deliveries',
+  externalObjectMappings: 'external_object_mappings',
+  packageBlobs: 'package_blobs',
+  packageInstallGrants: 'package_install_grants',
 } as const;
 
 /**
@@ -38,6 +45,14 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'view_shares',
   'notification_outbox',
   'collab_rate_limits',
+  // 060 monetization & ecosystem. external_object_mappings + package_blobs reference nodes/workspaces,
+  // so they are truncated before nodes (CASCADE satisfies FK direction regardless).
+  'provider_events',
+  'usage_records',
+  'webhook_deliveries',
+  'external_object_mappings',
+  'package_blobs',
+  'package_install_grants',
   'workspace_members',
   'accounts',
   'workspaces',

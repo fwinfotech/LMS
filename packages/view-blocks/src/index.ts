@@ -1,4 +1,9 @@
 export {
+  type BillingView,
+  type BillingViewInput,
+  buildBillingView,
+} from './billing';
+export {
   buildBurndown,
   type BurndownPoint,
   type BurndownPointInput,
@@ -19,6 +24,20 @@ export {
   type CapacityView,
   type WorkloadRowInput,
 } from './capacity';
+export {
+  buildConnectorRows,
+  type ConnectorInput,
+  type ConnectorRow,
+} from './connectors';
+export {
+  buildEntitlementsView,
+  buildUsageView,
+  type EntitlementsInput,
+  type EntitlementsView,
+  type FlagRow,
+  type LimitRow,
+  type UsageTotalInput,
+} from './entitlements';
 export {
   addPredicate,
   buildNovaQL,
@@ -78,3 +97,11 @@ export {
 } from './table';
 export { buildTimeline, type TimelineBar, type TimelineOptions, type TimelineView } from './timeline';
 export { parseDate, readComparable, readDate, readString, type ViewNode } from './types';
+export {
+  buildWebhookDeliveryRows,
+  buildWebhookEndpointRows,
+  type WebhookDeliveryInput,
+  type WebhookDeliveryRow,
+  type WebhookEndpointInput,
+  type WebhookEndpointRow,
+} from './webhooks';

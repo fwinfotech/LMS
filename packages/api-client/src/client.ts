@@ -12,15 +12,18 @@ import type {
   AuditEntry,
   AuditFilters,
   AuditPage,
+  BillingSubscription,
   ChainHead,
   Comment,
   ConflictCard,
   ConflictStatus,
+  Connector,
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
   DownloadUrl,
   EffectivePermission,
+  Entitlements,
   GoalProgress,
   Grant,
   GraphEdge,
@@ -28,9 +31,12 @@ import type {
   HistoryEntry,
   ImpactResult,
   Invitation,
+  MarketplacePackage,
   Me,
   Member,
+  PackageInstallation,
   PermissionLevel,
+  PlanTier,
   PresenceViewer,
   PresignResult,
   Properties,
@@ -51,7 +57,10 @@ import type {
   StoredOp,
   Subscription,
   UploadFileMeta,
+  UsageReport,
   VerifyResult,
+  WebhookDelivery,
+  WebhookEndpoint,
   WhatIfInput,
   WhatIfResult,
   WorkloadRow,
@@ -790,6 +799,70 @@ export class NovaFlowClient {
   /** List reactions on a target grouped by emoji with counts + reactors (FR-023). */
   listReactions(nodeId: string): Promise<Reaction[]> {
     return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/reactions`);
+  }
+
+  // --- 060 monetization & ecosystem --------------------------------------------------------
+
+  /** View the workspace billing/subscription state (free when none). */
+  getBilling(): Promise<BillingSubscription> {
+    return this.request('GET', '/v1/billing', { safeRead: true });
+  }
+  subscribe(planTier: PlanTier, seats?: number, opts?: { idempotencyKey?: string }): Promise<BillingSubscription> {
+    return this.request('POST', '/v1/billing/subscribe', { body: { planTier, ...(seats ? { seats } : {}) }, ...(opts ?? {}) });
+  }
+  changePlan(planTier: PlanTier, seats?: number, opts?: { idempotencyKey?: string }): Promise<BillingSubscription> {
+    return this.request('POST', '/v1/billing/change-plan', { body: { planTier, ...(seats ? { seats } : {}) }, ...(opts ?? {}) });
+  }
+  cancelSubscription(opts?: { idempotencyKey?: string }): Promise<BillingSubscription> {
+    return this.request('POST', '/v1/billing/cancel', { ...(opts ?? {}) });
+  }
+
+  /** Granted entitlements + per-limit consumption-vs-limit. */
+  getEntitlements(): Promise<Entitlements> {
+    return this.request('GET', '/v1/entitlements', { safeRead: true });
+  }
+  /** Per-period usage dashboard. */
+  getUsage(period?: string): Promise<UsageReport> {
+    return this.request('GET', '/v1/usage', { safeRead: true, query: period ? { period } : {} });
+  }
+
+  listWebhooks(): Promise<WebhookEndpoint[]> {
+    return this.request('GET', '/v1/webhooks', { safeRead: true });
+  }
+  createWebhook(url: string, events: string[], opts?: { idempotencyKey?: string }): Promise<WebhookEndpoint> {
+    return this.request('POST', '/v1/webhooks', { body: { url, events }, ...(opts ?? {}) });
+  }
+  listWebhookDeliveries(id: string): Promise<WebhookDelivery[]> {
+    return this.request('GET', `/v1/webhooks/${encodeURIComponent(id)}/deliveries`, { safeRead: true });
+  }
+  setWebhookState(id: string, state: 'disable' | 'enable' | 'rotate'): Promise<WebhookEndpoint> {
+    return this.request('POST', `/v1/webhooks/${encodeURIComponent(id)}/${state}`);
+  }
+
+  listConnectors(): Promise<Connector[]> {
+    return this.request('GET', '/v1/connectors', { safeRead: true });
+  }
+  getConnector(id: string): Promise<Connector> {
+    return this.request('GET', `/v1/connectors/${encodeURIComponent(id)}`, { safeRead: true });
+  }
+  createConnector(provider: string, credential: string, config?: Record<string, unknown>, opts?: { idempotencyKey?: string }): Promise<Connector> {
+    return this.request('POST', '/v1/connectors', { body: { provider, credential, config: config ?? {} }, ...(opts ?? {}) });
+  }
+  syncConnector(id: string): Promise<{ status: string; nodesUpserted: number; edgesUpserted: number }> {
+    return this.request('POST', `/v1/connectors/${encodeURIComponent(id)}/sync`);
+  }
+
+  listPackages(): Promise<MarketplacePackage[]> {
+    return this.request('GET', '/v1/marketplace/packages', { safeRead: true });
+  }
+  getPackage(id: string): Promise<MarketplacePackage> {
+    return this.request('GET', `/v1/marketplace/packages/${encodeURIComponent(id)}`, { safeRead: true });
+  }
+  installPackage(packageId: string, opts?: { idempotencyKey?: string }): Promise<PackageInstallation> {
+    return this.request('POST', '/v1/marketplace/install', { body: { packageId }, ...(opts ?? {}) });
+  }
+  uninstallPackage(installationId: string, opts?: { idempotencyKey?: string }): Promise<{ removedDomains: string[]; effectiveEgress: string[] }> {
+    return this.request('POST', '/v1/marketplace/uninstall', { body: { installationId }, ...(opts ?? {}) });
   }
 }
 

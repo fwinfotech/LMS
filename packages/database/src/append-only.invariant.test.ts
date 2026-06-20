@@ -57,6 +57,27 @@ describe.skipIf(!hasTestDb)('APPEND-ONLY: crdt_ops + audit_log reject UPDATE/DEL
     await expect(pool.query(`DELETE FROM audit_log`)).rejects.toThrow(/append-only/);
   });
 
+  // 060 SC-006 (Art. V): recorded usage is immutable — a billable event cannot be edited away or
+  // deleted; corrections are new compensating rows, never overwrites.
+  const seedUsage = async (ws: string) =>
+    pool.query(
+      `INSERT INTO usage_records(workspace_id, metric, quantity, period, idempotency_key, source)
+       VALUES ($1,'metered_action',1,'2026-06','k1','test')`,
+      [ws],
+    );
+
+  it('blocks UPDATE on usage_records (usage-append-only, SC-006)', async () => {
+    const ws = await seedWs();
+    await seedUsage(ws);
+    await expect(pool.query(`UPDATE usage_records SET quantity = 99`)).rejects.toThrow(/append-only/);
+  });
+
+  it('blocks DELETE on usage_records (usage-append-only, SC-006)', async () => {
+    const ws = await seedWs();
+    await seedUsage(ws);
+    await expect(pool.query(`DELETE FROM usage_records`)).rejects.toThrow(/append-only/);
+  });
+
   it('still allows TRUNCATE for the test reset (row triggers are exempt)', async () => {
     const ws = await seedWs();
     await pool.query(`INSERT INTO audit_log(workspace_id, action, hash) VALUES ($1,'created','h0')`, [

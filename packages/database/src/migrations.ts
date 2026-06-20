@@ -413,6 +413,112 @@ CREATE TABLE IF NOT EXISTS collab_rate_limits (
 );
 `;
 
+const MONETIZATION = `
+-- 060 monetization & ecosystem. Additive only. Plans, subscriptions, webhook endpoints, connectors,
+-- marketplace packages, and connector-produced objects are graph \`nodes\` (Art. I). The only new
+-- schema is a small set of durable ledgers/queues/dedup tables that are not themselves graph entities.
+
+-- T006: exactly-once application of billing provider events (Art. VI). A provider event id is unique
+-- per provider, so a replayed Stripe webhook applies once. Workspace-scoped for tenant attribution.
+-- Not append-only (no UPDATE/DELETE happens, but TRUNCATE must work for the test reset).
+CREATE TABLE IF NOT EXISTS provider_events (
+  provider          text NOT NULL,
+  provider_event_id text NOT NULL,
+  workspace_id      uuid NOT NULL REFERENCES workspaces(id),
+  applied_at        timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, provider_event_id)
+);
+CREATE INDEX IF NOT EXISTS provider_events_ws_idx ON provider_events (workspace_id);
+
+-- T007: append-only billable usage (Art. V, FR-016/017/018). Each row is one billable event,
+-- attributed to a workspace + billing period, idempotent on (workspace_id, idempotency_key) so a
+-- retried report increments the period total by exactly one (SC-005). UPDATE/DELETE are blocked by
+-- the shared append-only trigger; corrections are NEW compensating rows, never overwrites (SC-006).
+CREATE TABLE IF NOT EXISTS usage_records (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id    uuid NOT NULL REFERENCES workspaces(id),
+  metric          text NOT NULL,
+  quantity        bigint NOT NULL DEFAULT 1,
+  period          text NOT NULL,
+  idempotency_key text NOT NULL,
+  source          text NOT NULL DEFAULT '',
+  created         timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS usage_records_idem_key
+  ON usage_records (workspace_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS usage_records_period_idx
+  ON usage_records (workspace_id, period, metric);
+
+DROP TRIGGER IF EXISTS usage_records_append_only ON usage_records;
+CREATE TRIGGER usage_records_append_only
+  BEFORE UPDATE OR DELETE ON usage_records
+  FOR EACH ROW EXECUTE FUNCTION novaflow_block_mutation();
+
+-- T008: durable outbound-webhook delivery queue (FR-028). One row per attempt to deliver one logical
+-- event to one endpoint. The unique (endpoint_id, logical_event_id) gives exactly-once-per-logical-
+-- event on system retries (SC-008): a re-enqueue of the same logical event for the same endpoint
+-- collapses to one row. Mutable (status/attempt/next_retry roll forward) so NOT append-only. The
+-- partial index on (status, next_retry) backs the dispatcher's "due, pending" scan.
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id     uuid NOT NULL REFERENCES workspaces(id),
+  endpoint_id      uuid NOT NULL,
+  logical_event_id text NOT NULL,
+  idempotency_key  text NOT NULL,
+  attempt          int NOT NULL DEFAULT 0,
+  status           text NOT NULL DEFAULT 'pending',
+  response_code    int,
+  next_retry       timestamptz,
+  created          timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS webhook_deliveries_logical_key
+  ON webhook_deliveries (endpoint_id, logical_event_id);
+CREATE INDEX IF NOT EXISTS webhook_deliveries_due_idx
+  ON webhook_deliveries (status, next_retry) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS webhook_deliveries_endpoint_idx
+  ON webhook_deliveries (workspace_id, endpoint_id, created);
+
+-- T009: stable (connector, external_id) -> node mapping (FR-032, SC-009). Guarantees one node per
+-- external object on re-sync; namespaced per connector so a colliding external id from a different
+-- source never clobbers an unrelated node. Mutable (last_seen rolls forward) so NOT append-only.
+CREATE TABLE IF NOT EXISTS external_object_mappings (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  connector_id uuid NOT NULL,
+  external_id  text NOT NULL,
+  node_id      uuid NOT NULL REFERENCES nodes(id),
+  last_seen    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS external_object_mappings_key
+  ON external_object_mappings (workspace_id, connector_id, external_id);
+CREATE INDEX IF NOT EXISTS external_object_mappings_connector_idx
+  ON external_object_mappings (workspace_id, connector_id);
+
+-- T010: marketplace package bytes + detached signature store + non-node install bookkeeping. The
+-- MarketplacePackage/PackageInstallation catalog entries are graph nodes; the BYTES + signature live
+-- here (a node's jsonb properties are the wrong home for a binary payload). package_blobs is keyed by
+-- (package node id) and is immutable once a version is published (no UPDATE path is exposed). The
+-- contributed-egress bookkeeping records exactly which domains an install added so uninstall is exact
+-- (FR-042, no orphaned grant).
+CREATE TABLE IF NOT EXISTS package_blobs (
+  package_id   uuid PRIMARY KEY,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id),
+  bytes        bytea NOT NULL,
+  signature    text NOT NULL,
+  public_key   text NOT NULL,
+  created      timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS package_install_grants (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id    uuid NOT NULL REFERENCES workspaces(id),
+  installation_id uuid NOT NULL,
+  domain          text NOT NULL,
+  created         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS package_install_grants_install_idx
+  ON package_install_grants (workspace_id, installation_id);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -426,4 +532,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0010_attachments', sql: ATTACHMENTS },
   { name: '0011_view_shares', sql: VIEW_SHARES },
   { name: '0012_collaboration', sql: COLLABORATION },
+  { name: '0013_monetization', sql: MONETIZATION },
 ];

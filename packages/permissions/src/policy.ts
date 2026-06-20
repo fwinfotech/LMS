@@ -1,6 +1,28 @@
-import { ForbiddenError } from '@novaflow/shared-kernel';
+import { EntitlementDeniedError, ForbiddenError, LimitReachedError } from '@novaflow/shared-kernel';
 
 import { type Action, atLeast, can, type Role, ROLE_ORDER } from './roles';
+
+/**
+ * 060 T017 — the entitlement gate passed to {@link PolicyService.assertCan}. Evaluated by the caller
+ * (the entitlement check is an async aggregate, kept out of this pure sync seam) and handed in already
+ * resolved. When `granted` is false, the seam raises a denial DISTINCT from a role FORBIDDEN (Art. III,
+ * SC-003): a flag denial → ENTITLEMENT_DENIED, a numeric-limit denial → LIMIT_REACHED with counts.
+ */
+export interface EntitlementGate {
+  granted: boolean;
+  /** 'flag' → ENTITLEMENT_DENIED; 'limit' → LIMIT_REACHED. */
+  kind: 'flag' | 'limit';
+  /** The entitlement key (for the machine-readable details). */
+  key: string;
+  /** For a limit gate: the ceiling + current consumption (reported to the client). */
+  limit?: number;
+  current?: number;
+}
+
+export interface AssertCanOptions {
+  /** When present, the action succeeds only if BOTH the role AND this entitlement gate permit it. */
+  entitlement?: EntitlementGate;
+}
 
 /**
  * The highest role an actor may assign to someone else (FR-021): never above their own. An admin
@@ -44,11 +66,31 @@ export class PolicyService {
     return can(principal.role, action);
   }
 
-  assertCan(principal: Principal, action: Action): void {
+  /**
+   * The single authorization seam (Art. III). Role-gated by default; when `opts.entitlement` is
+   * supplied (060), the action succeeds only when BOTH the role AND the entitlement permit it — no
+   * plan-gated route bypasses this seam (FR-010, SC-003). `opts` defaults off so every existing call
+   * site is unchanged. The role check runs FIRST: a forbidden role gets FORBIDDEN regardless of plan.
+   */
+  assertCan(principal: Principal, action: Action, opts?: AssertCanOptions): void {
     if (!this.can(principal, action)) {
       throw new ForbiddenError(`Role '${principal.role}' may not perform '${action}'`, {
         role: principal.role,
         action,
+      });
+    }
+    const gate = opts?.entitlement;
+    if (gate && !gate.granted) {
+      // The denial reason is DISTINCT from the role denial above (SC-003).
+      if (gate.kind === 'limit') {
+        throw new LimitReachedError(`Plan limit reached for '${gate.key}'`, {
+          entitlement: gate.key,
+          limit: gate.limit,
+          current: gate.current,
+        });
+      }
+      throw new EntitlementDeniedError(`Your plan does not include '${gate.key}'`, {
+        entitlement: gate.key,
       });
     }
   }

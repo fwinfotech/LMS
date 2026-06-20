@@ -135,6 +135,8 @@ export function buildAppFull(deps: AppDeps = {}): BuiltApp {
         ...(deps.storage ? { storage: deps.storage } : {}),
         // The reaper runs outside tests by default; tests leave it off for determinism.
         enableReaper: deps.enableReaper ?? process.env.NODE_ENV !== 'test',
+        // 060: thread the resolved config so monetization reads the same validated boundary.
+        config,
       });
     }
     deps.extend?.(instance);
