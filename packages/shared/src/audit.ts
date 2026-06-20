@@ -487,6 +487,23 @@ export const BILLING_ACTIONS = [
   'creditnote.issued',
   'invoice.einvoice_generated',
   'billing.gst_profile_set',
+  // Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning +
+  // coupons; additive). metering.usage_recorded = an APPEND-ONLY MeteredUsage fact written by the
+  // server-authoritative meter sweep (SYSTEM, PII-free: meter + period + quantity + sourceRef);
+  // cogs.refreshed = a COGS read-model refresh run summary (SYSTEM, content-free counts);
+  // dunning.opened = a PAYMENT_FAILED opened a retry schedule (SYSTEM); dunning.attempt_advanced =
+  // a sweeper retry attempt (SYSTEM, exactly-once); dunning.exhausted = the schedule lapsed the
+  // subscription (SYSTEM); dunning.recovered = a PAYMENT_SUCCEEDED closed it (SYSTEM);
+  // coupon.redeemed = an org redeemed a coupon (ACCOUNT, idempotent per org). PII-free + card-data-
+  // free facts only (codes, counts, minor amounts — never a card number). KNOWN_ACTIONS spreads
+  // BILLING_ACTIONS so these auto-register in the recorder (no recorder edit).
+  'metering.usage_recorded',
+  'cogs.refreshed',
+  'dunning.opened',
+  'dunning.attempt_advanced',
+  'dunning.exhausted',
+  'dunning.recovered',
+  'coupon.redeemed',
 ] as const;
 
 export type BillingAction = (typeof BILLING_ACTIONS)[number];

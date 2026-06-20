@@ -482,6 +482,19 @@ describe('createTenantClient', () => {
       'InteropExportJob',
       'InteropImportJob',
       'InteropImportRow',
+      // Feature 040 — monetization depth (multi-currency + usage metering + COGS + dunning +
+      // coupons). The APPEND-ONLY MeteredUsage facts + the DERIVED per-org CogsDailyFact read-
+      // model + the server-authoritative DunningSchedule + the APPEND-ONLY CouponRedemption
+      // ledger are all organizationId-scoped (the @OrgScoped billing read plane —
+      // @RequirePermission('billing:read'|'billing:manage')). The metering/COGS/dunning sweepers
+      // run OUTSIDE any HTTP request via the raw global client scoping by orgId (the 018/015
+      // sweeper precedent). Coupon + CostRate are platform-level catalogs (no organizationId) —
+      // EXCLUDED (the Plan/AddOn precedent). Registered for catalog completeness + forced tenant
+      // scoping on every request-scoped read/write.
+      'MeteredUsage',
+      'CogsDailyFact',
+      'DunningSchedule',
+      'CouponRedemption',
     ].sort());
   });
 
