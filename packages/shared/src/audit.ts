@@ -845,6 +845,47 @@ export const CRISIS_ACTIONS = [
 
 export type CrisisAction = (typeof CRISIS_ACTIONS)[number];
 
+/**
+ * Feature 032 — enterprise SSO + SCIM provisioning. Mirrors the INTEGRATION_ACTIONS /
+ * IDENTITY_ACCESS_ACTIONS blocks: the typed constructors
+ * (api/src/audit/sso-scim-events.ts) carry FACTS / ids / mapped role / a sha256
+ * assertionDigest ONLY — NEVER an assertion body, an email-as-payload-key, a SCIM
+ * bearer secret, or IdP signing metadata (FR-008/SC-004 — the credential/file-events
+ * PII-free precedent). Every sso.* / scim.* event flows through the UNCHANGED
+ * AuditRecorder (the live 009 hash-chained store) in the SAME transaction as the
+ * state change — no parallel store, no unaudited path. The API recorder's runtime
+ * allow-list must include these (KNOWN_ACTIONS spreads SSO_SCIM_ACTIONS) or an in-tx
+ * sso.* / scim.* write throws "Unknown audit action".
+ *
+ * SSO group (5): sso.connection_created / sso.connection_updated /
+ * sso.connection_disabled = the Owner/Admin config writes; sso.login_succeeded = a
+ * verified JIT login provisioned/refreshed a membership at the mapped role;
+ * sso.login_denied = a verification/domain/single-active-org refusal (no account
+ * side-effect). SSO mapping (1): sso.group_mapping_set = a group→role mapping
+ * upsert/delete. SSO JIT (2): sso.user_provisioned = a JIT find-or-create Account;
+ * sso.user_role_mapped = the membership created/refreshed at the mapped role.
+ * SCIM (4): scim.user_provisioned = an inbound POST/PUT create; scim.user_updated =
+ * a PATCH/PUT update; scim.user_deprovisioned = active=false/DELETE → membership
+ * REVOKED + sessions revoked; scim.request_rejected = a bad-bearer/non-ENABLED/
+ * malformed default-deny on the @Public surface.
+ */
+export const SSO_SCIM_ACTIONS = [
+  'sso.connection_created',
+  'sso.connection_updated',
+  'sso.connection_disabled',
+  'sso.group_mapping_set',
+  'sso.login_succeeded',
+  'sso.login_denied',
+  'sso.user_provisioned',
+  'sso.user_role_mapped',
+  'scim.user_provisioned',
+  'scim.user_updated',
+  'scim.user_deprovisioned',
+  'scim.request_rejected',
+] as const;
+
+export type SsoScimAction = (typeof SSO_SCIM_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -888,6 +929,7 @@ export interface AuditEventInput {
     | IdentityVerificationAction
     | PrivilegeAction
     | CrisisAction
+    | SsoScimAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

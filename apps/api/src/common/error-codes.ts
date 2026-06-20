@@ -199,6 +199,13 @@ export const ERROR_CODES = [
   'SEALED_SESSION_ACCESS_DENIED', // 403 — a non-host non-admin read of a sealed session's manifest (default-deny, FR-005); records privilege.seal_access_denied
   // Feature 031 — tele-therapy crisis safety.
   'CRISIS_SAFETY_REQUIRED', // 403 — the media CRISIS-READINESS gate denies a credential; the THERAPY meeting carries LOCATION/EMERGENCY_CONTACT steps and a participant has not captured both (default-deny); records crisis.readiness_blocked
+  // Feature 032 — enterprise SSO + SCIM provisioning.
+  'SSO_DOMAIN_ALREADY_BOUND', // 409 — a second ENABLED SsoConnection on a domain another ENABLED connection already owns (the partial unique index; FR-002)
+  'SSO_LOGIN_DENIED', // 401 — a JIT SSO login refused (assertion unverified / domain mismatch / single-active-org conflict / disabled connection); records sso.login_denied, NO account side-effect
+  'SSO_VALIDATION_FAILED', // 400 — the @Public SSO callback body failed Zod validation (before any logic)
+  'SCIM_UNAUTHORIZED', // 401 — an invalid/missing SCIM bearer or a non-ENABLED connection on the @Public /scim/v2 surface (default-deny); records scim.request_rejected
+  'SCIM_VALIDATION_FAILED', // 400 — a SCIM User/PATCH body failed Zod validation (before any logic)
+  'SCIM_USER_NOT_FOUND', // 404 — a SCIM PATCH/PUT/DELETE addressed an id not owned by the bearer's connection (tenant isolation)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

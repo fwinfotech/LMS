@@ -397,6 +397,16 @@ describe('createTenantClient', () => {
       // catalog completeness + the request-scoped admin safety-register read.
       'PatientSafetyContext',
       'CrisisEvent',
+      // Feature 032 — enterprise SSO + SCIM. The domain-bound SSO connection + its group→role
+      // mappings + the SCIM-provisioned users + the APPEND-ONLY per-login evidence ledger are all
+      // organizationId-scoped; the @Public SSO-login (/auth/sso/*) + SCIM (/scim/v2/*) surfaces use
+      // the raw client scoping by the resolved-connection's org (the 019 machine-auth public-path
+      // split), but all four are registered for catalog completeness + the request-scoped admin
+      // config plane (@RequirePermission('integration:read'/'integration:manage')).
+      'SsoConnection',
+      'SsoGroupRoleMapping',
+      'ScimUser',
+      'SsoLoginEvent',
     ].sort());
   });
 

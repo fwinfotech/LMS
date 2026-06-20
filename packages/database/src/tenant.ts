@@ -265,6 +265,19 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // the request-scoped admin read against a forgotten orgId.
   'PatientSafetyContext',
   'CrisisEvent',
+  // Feature 032 — enterprise SSO + SCIM (Article VII). The domain-bound SSO connection +
+  // its group→role mappings + the SCIM-provisioned users + the APPEND-ONLY per-login
+  // evidence ledger are all organizationId-scoped so the request-scoped admin config plane
+  // (TenantPrismaService — @RequirePermission('integration:read'/'integration:manage')) is
+  // tenant-bounded and a foreign org/id is NOT_FOUND by construction. The @Public SSO-login
+  // (/auth/sso/*) + SCIM (/scim/v2/*) surfaces run OUTSIDE any HTTP member request and use the
+  // RAW global client scoping by the resolved-connection's org explicitly (the 019 machine-auth
+  // public-path split — a SCIM bearer / assertion has no membership). Registering all four keeps
+  // the catalog complete + defends the request-scoped admin reads against a forgotten orgId.
+  'SsoConnection',
+  'SsoGroupRoleMapping',
+  'ScimUser',
+  'SsoLoginEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

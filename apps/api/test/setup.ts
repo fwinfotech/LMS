@@ -51,3 +51,8 @@ process.env['RECORDING_STORAGE_DIR'] ??= join(
   tmpdir(),
   `videomeet-recordings-${process.pid}`,
 );
+
+// Feature 032 — the @Public SCIM 2.0 provisioning surface (/scim/v2/*) is enabled in tests so
+// the inbound provisioning/deprovisioning invariants are exercised (the default is false; a
+// per-connection bearer still gates each request — this is only the platform kill switch).
+process.env['SCIM_PROVISIONING_ENABLED'] = 'true';

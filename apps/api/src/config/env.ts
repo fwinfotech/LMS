@@ -410,6 +410,24 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Enterprise SSO + SCIM (feature 032) ------------------------------------
+  /**
+   * Whether the inbound SCIM 2.0 provisioning surface (/scim/v2/*) is enabled. Default
+   * false EVERYWHERE: an org's SCIM connection is also default-deny until a bearer is
+   * issued, but this is the platform-level kill switch. Tests flip it on per-suite. A
+   * live deployment enables it once HR/IdP push is provisioned (an operational change,
+   * no interface change). When false the @Public SCIM surface default-denies (404).
+   */
+  SCIM_PROVISIONING_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /**
+   * The freshness window (seconds) an SSO assertion's issuedAt may be from now before the
+   * deterministic MockSamlOidcAdapter rejects it as stale (the replay-window discipline; a
+   * live xml-dsig/JWKS adapter applies its own NotBefore/NotOnOrAfter). Default 300 (5 min).
+   */
+  SSO_ASSERTION_MAX_SKEW_SEC: z.coerce.number().int().min(1).default(300),
 });
 
 export interface ApiEnv {
@@ -516,6 +534,9 @@ export interface ApiEnv {
   readonly identityProofingLiveEnabled: boolean;
   // Feature 030 — tele-law privilege & evidence.
   readonly privilegeResolveSweepEnabled: boolean;
+  // Feature 032 — enterprise SSO + SCIM.
+  readonly scimProvisioningEnabled: boolean;
+  readonly ssoAssertionMaxSkewSec: number;
 }
 
 /** Injection token for the validated environment. */
@@ -642,6 +663,8 @@ export function loadApiEnv(): ApiEnv {
     breachBoardNoticeAddress: env.BREACH_BOARD_NOTICE_ADDRESS,
     identityProofingLiveEnabled: env.IDENTITY_PROOFING_LIVE_ENABLED,
     privilegeResolveSweepEnabled: env.PRIVILEGE_RESOLVE_SWEEP_ENABLED,
+    scimProvisioningEnabled: env.SCIM_PROVISIONING_ENABLED,
+    ssoAssertionMaxSkewSec: env.SSO_ASSERTION_MAX_SKEW_SEC,
   };
   return cached;
 }
