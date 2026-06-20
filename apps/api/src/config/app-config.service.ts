@@ -131,4 +131,14 @@ export class AppConfigService {
   get contentPackageMaxBytes(): number {
     return this.get('CONTENT_PACKAGE_MAX_BYTES');
   }
+
+  // --- 053 operator-recovery-console ---
+  /** Safety ceiling on a single bulk replay/re-send action (default 100, FR-016). Never absent. */
+  get recoveryBulkMax(): number {
+    return this.get('RECOVERY_BULK_MAX');
+  }
+  /** Per-destination webhook re-send pacing rate in deliveries/second (default 5, FR-016). */
+  get recoveryResendRate(): number {
+    return this.get('RECOVERY_RESEND_RATE');
+  }
 }

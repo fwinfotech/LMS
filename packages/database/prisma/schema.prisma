@@ -171,6 +171,40 @@ model LegalHold {
   @@map("legal_hold")
 }
 
+/// Explicit platform-operator authority for the recovery console (053, Art. V). Distinct from and
+/// narrower than org admin: granted explicitly by super_admin/org_owner, denied by default (fail-closed).
+/// A revoked grant (revokedAt set) no longer authorizes recovery — soft-revoke, never a hard delete.
+model PlatformOperatorGrant {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  accountId String    @map("account_id") @db.Uuid
+  grantedBy String    @map("granted_by") @db.Uuid
+  grantedAt DateTime  @default(now()) @map("granted_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  @@unique([tenantId, accountId]) // at most one row per account; revoke flips revokedAt
+  @@index([tenantId, revokedAt])
+  @@map("platform_operator_grant")
+}
+
+/// Terminal resolution for a parked entry that cannot be replayed (053, FR-013/015). Retained, never
+/// deleted; one per (tenantId, sourceKind, sourceId). Pins a refusal reason so the entry leaves the
+/// active replay queue but stays inspectable and audited.
+model RecoveryResolution {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  sourceKind String   @map("source_kind") // outbox_event | webhook_delivery | export_request | erasure_request
+  sourceId   String   @map("source_id") @db.Uuid
+  resolution String // unresolvable | dismissed
+  reasonCode String   @map("reason_code")
+  resolvedBy String   @map("resolved_by") @db.Uuid
+  resolvedAt DateTime @default(now()) @map("resolved_at")
+
+  @@unique([tenantId, sourceKind, sourceId]) // one terminal resolution per parked row
+  @@index([tenantId, sourceKind])
+  @@map("recovery_resolution")
+}
+
 /// Stable pseudonym an erased subject's retained audit/consent references resolve to (037, FR-009).
 /// Written once at erasure, never updated; resolve-on-read substitutes the pseudonym at projection time
 /// so the append-only `audit_log` row and its hash are never mutated (Art. II/IX).

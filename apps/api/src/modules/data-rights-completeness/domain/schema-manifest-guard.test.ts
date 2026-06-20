@@ -248,6 +248,13 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'tool_placement',
   'gradable_binding',
   'score_line',
+  // 053 operator-recovery: operational security/recovery records, no data-subject PII. platform_operator_grant
+  // is the explicit operator-authority grant (tenant + account + grantedBy ids + timestamps — references an
+  // account, holds no personal attributes); recovery_resolution is a terminal marker for a parked source row
+  // (source kind + source id + machine reason code + resolver id) — neither stores a data subject's personal
+  // data. The legal hold (legal_hold) and the export/erasure requests they recover are classified above.
+  'platform_operator_grant',
+  'recovery_resolution',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

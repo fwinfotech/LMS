@@ -82,6 +82,11 @@ export const envSchema = z.object({
     .int()
     .positive()
     .default(200 * 1024 * 1024),
+  // 053 operator-recovery: the safety ceiling on a single bulk replay/re-send (default 100), and the
+  // per-destination webhook re-send pacing rate in deliveries/second (default 5). Operator-tunable but
+  // never absent (FR-016) — the schema defaults guarantee a value.
+  RECOVERY_BULK_MAX: z.coerce.number().int().positive().default(100),
+  RECOVERY_RESEND_RATE: z.coerce.number().int().positive().default(5),
 });
 
 export type Env = z.infer<typeof envSchema>;
