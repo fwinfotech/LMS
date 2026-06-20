@@ -6,6 +6,7 @@ import {
   ATTENDANCE_ACTIONS,
   AUDIT_SYSTEM_ACTIONS,
   BILLING_ACTIONS,
+  BOOKING_ACTIONS,
   BRANDING_ACTIONS,
   BREACH_ACTIONS,
   BREAKOUT_ACTIONS,
@@ -151,6 +152,14 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // guarantee (FR-008). PII-free by construction (the typed transcription-events.ts builders
   // carry only ids / outcome / contentHash / reason — NEVER the transcript or summary text).
   ...TRANSCRIPTION_ACTIONS,
+  // Feature 034 — public booking + client payment-collection actions (booking.*) emit
+  // through the unchanged recorder and are hash-chained by 009. WITHOUT this every booking.*
+  // emission throws "Unknown audit action" at runtime, so the in-tx audit write (and the
+  // reservation / payment-collection / confirmation / fee / waitlist state change it records)
+  // fails — the no-unaudited-path guarantee (FR-008). PII-free by construction (the typed
+  // booking-events.ts builders carry only ids / outcome / counts — NEVER card data, NEVER
+  // client PII beyond a display-name label).
+  ...BOOKING_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

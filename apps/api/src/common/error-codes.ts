@@ -214,6 +214,13 @@ export const ERROR_CODES = [
   'NO_FINALIZED_TRANSCRIPT', // 404 — a summary request with no finalized transcript to summarize
   'TRANSCRIPT_UNAVAILABLE', // 410 — the transcript media was retention-deleted / is unreadable
   'SUMMARY_UNAVAILABLE', // 410 — the summary media was retention-deleted / is unreadable
+  // Feature 034 — public booking + client payment collection.
+  'SLOT_TAKEN', // 409 — a concurrent reserve lost the race; the Booking.slotId @unique winner already exists (the no-double-book primitive; FR-001)
+  'SLOT_NOT_OPEN', // 409 — a reserve/waitlist targeted a slot that is not in the expected OPEN/BOOKED state
+  'BOOKING_PAGE_NOT_FOUND', // 404 — a public slug resolved to no PUBLISHED page (a forged/unpublished slug leaks nothing)
+  'BOOKING_NOT_FOUND', // 404 — a booking/slot/page addressed by id is not visible under tenant + own-scope (default-deny)
+  'BOOKING_WEBHOOK_VALIDATION_FAILED', // 400 — bad collection-webhook signature OR malformed payload; rejected before any collection logic (FR-002)
+  'BOOKING_INVALID_STATE', // 409 — a no-show/late-cancel/promote against a booking not in a chargeable/cancellable state
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

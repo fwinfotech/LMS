@@ -290,6 +290,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'AiTranscriptionSession',
   'AiTranscriptionEvent',
   'AiSummary',
+  // Feature 034 — public booking + client payment COLLECTION (Article VII). The MUTABLE
+  // bookable page + availability slots + bookings + waitlist + the SEPARATE
+  // client→practitioner payment ledger are all organizationId-scoped so the request-scoped
+  // admin read/write plane (TenantPrismaService — @RequirePermission('booking:read'|
+  // 'booking:manage'); HOST own-scope) is tenant-bounded and a foreign org/id is NOT_FOUND by
+  // construction. The @Public booking surface (GET /booking/:slug, reserve, waitlist) + the
+  // singleton webhook service run OUTSIDE any HTTP member request and use the RAW global
+  // client, resolving the org FROM the path slug / the mapped BookingPayment (the
+  // 004/005/008/015/030/031 public-path split). `ProcessedBookingWebhookEvent` is the
+  // SEPARATE exactly-once collection-webhook ledger written via that raw client on the public
+  // webhook path (the billing ProcessedWebhookEvent precedent) — INTENTIONALLY EXCLUDED.
+  'BookablePage',
+  'AvailabilitySlot',
+  'Booking',
+  'WaitlistEntry',
+  'BookingPayment',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

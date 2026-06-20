@@ -664,3 +664,31 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 034 — public booking + client payment COLLECTION. The
+-- processed_booking_webhook_event ledger is the SEPARATE, exactly-once collection-webhook
+-- evidence (DISJOINT from the SaaS ProcessedWebhookEvent ledger — the two pipelines never
+-- cross-map: SaaS maps by processorSubscriptionRef, booking by processorOrderRef). It is
+-- APPEND-ONLY at the DB level (FR-002): it refuses ANY UPDATE/DELETE (reuse
+-- audit_append_only's RAISE — the consent_record / sso_login_event / ai_transcription_event
+-- precedent). The @@unique([processor, eventId]) is the exactly-once primitive; this trigger
+-- makes the replay guard tamper-evident. NOTE: bookable_page / availability_slot / booking /
+-- waitlist_entry / booking_payment are MUTABLE (lifecycle status transitions) and are
+-- deliberately NOT triggered. PII-free by construction (the typed booking-events.ts builders
+-- carry only ids / outcome / counts — NEVER card data). No-op until 034 has created the
+-- table; binds thereafter (to_regclass guard). These statements are pasted into the
+-- generated migration 20260620161749_034_booking_and_payments/migration.sql tail (Article
+-- XVI). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.processed_booking_webhook_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS processed_booking_webhook_event_no_update ON processed_booking_webhook_event';
+    EXECUTE 'CREATE TRIGGER processed_booking_webhook_event_no_update BEFORE UPDATE ON processed_booking_webhook_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS processed_booking_webhook_event_no_delete ON processed_booking_webhook_event';
+    EXECUTE 'CREATE TRIGGER processed_booking_webhook_event_no_delete BEFORE DELETE ON processed_booking_webhook_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

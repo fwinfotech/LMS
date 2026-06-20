@@ -426,6 +426,24 @@ export type {
   SsoLoginEvent,
 } from './generated/prisma/client.js';
 
+// Feature 034 — public booking + client payment collection.
+export {
+  BookablePageStatus,
+  AvailabilitySlotStatus,
+  BookingStatus,
+  WaitlistEntryStatus,
+  BookingPaymentKind,
+  BookingPaymentStatus,
+} from './generated/prisma/client.js';
+export type {
+  BookablePage,
+  AvailabilitySlot,
+  Booking,
+  WaitlistEntry,
+  BookingPayment,
+  ProcessedBookingWebhookEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

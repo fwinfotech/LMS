@@ -924,6 +924,47 @@ export const TRANSCRIPTION_ACTIONS = [
 
 export type TranscriptionAction = (typeof TRANSCRIPTION_ACTIONS)[number];
 
+/**
+ * Feature 034 — public booking + client payment COLLECTION (spec/plan/tasks under
+ * specs/034-booking-and-payments). Mirrors the ATTENDANCE_ACTIONS / TRANSCRIPTION_ACTIONS
+ * blocks: the typed constructors (api/src/booking/booking-events.ts) carry FACTS / ids /
+ * outcomes / counts ONLY — NEVER a client's raw PII beyond a display-name label and NEVER
+ * card data (FR-008; the payment-method TOKEN, never the PAN, and never an amount in a
+ * forbidden field). Every booking.* event flows through the UNCHANGED AuditRecorder (the
+ * live 009 hash-chained store), in the SAME transaction as the state change where one exists.
+ *
+ * Trust-relevant / default-deny semantics: page lifecycle (page_published / page_unpublished)
+ * is the practitioner control plane; slots_opened / slots_closed record availability changes;
+ * reserved records a client's exactly-once reservation (the Booking.slotId @unique winner);
+ * waitlisted records FIFO overflow; payment_collected records a PAID collection (BookingPayment
+ * → CONFIRMED, actorType=SYSTEM from the webhook); confirmed records the minted Meeting;
+ * cancelled / no_show_charged / late_cancel_charged record the admin fee verdicts; promoted
+ * records FIFO waitlist promotion on a cancel; webhook_rejected records an unmappable/duplicate
+ * collection webhook (the billing payment.event_rejected precedent); action_denied is the
+ * own-scope / state default-deny denial (a non-permitted RBAC attempt remains the standard
+ * access.denied, the 001/002 convention). The API recorder's runtime allowlist must include
+ * these (KNOWN_ACTIONS spreads BOOKING_ACTIONS) or a booking.* write throws "Unknown audit
+ * action".
+ */
+export const BOOKING_ACTIONS = [
+  'booking.page_published',
+  'booking.page_unpublished',
+  'booking.slots_opened',
+  'booking.slots_closed',
+  'booking.reserved',
+  'booking.waitlisted',
+  'booking.payment_collected',
+  'booking.confirmed',
+  'booking.cancelled',
+  'booking.no_show_charged',
+  'booking.late_cancel_charged',
+  'booking.promoted',
+  'booking.webhook_rejected',
+  'booking.action_denied',
+] as const;
+
+export type BookingAction = (typeof BOOKING_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -969,6 +1010,7 @@ export interface AuditEventInput {
     | CrisisAction
     | SsoScimAction
     | TranscriptionAction
+    | BookingAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;
