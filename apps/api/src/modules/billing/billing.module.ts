@@ -125,6 +125,61 @@ export class BillingGrantHooks {
 }
 
 /**
+ * Hook seam (029 → 041) so the coupon feature can record a single `CouponRedemption` inside billing's
+ * exactly-once settlement transaction WITHOUT billing importing the coupons module (which would invert the
+ * layering). 041 registers the recorder at `onModuleInit`; until then it is a no-op. `pay()` invokes it on
+ * the FIRST settle of a coupon-bearing invoice only, inside the same tx that flips the invoice to paid, so
+ * the redemption is exactly-once and the cap re-check (under the coupon row lock) is atomic. A retried
+ * settle finds the redemption already recorded (idempotent), so no double-redeem.
+ */
+@Injectable()
+export class BillingCouponHooks {
+  private recorder:
+    | ((
+        tx: Prisma.TransactionClient,
+        input: {
+          tenantId: string;
+          couponId: string;
+          learnerId: string;
+          invoiceId: string;
+          discountCents: number;
+          now: Date;
+        },
+      ) => Promise<boolean>)
+    | null = null;
+
+  registerRecorder(
+    fn: (
+      tx: Prisma.TransactionClient,
+      input: {
+        tenantId: string;
+        couponId: string;
+        learnerId: string;
+        invoiceId: string;
+        discountCents: number;
+        now: Date;
+      },
+    ) => Promise<boolean>,
+  ): void {
+    this.recorder = fn;
+  }
+
+  async recordRedemption(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      couponId: string;
+      learnerId: string;
+      invoiceId: string;
+      discountCents: number;
+      now: Date;
+    },
+  ): Promise<void> {
+    if (this.recorder) await this.recorder(tx, input);
+  }
+}
+
+/**
  * Billing & payments (029, Art. X/XII/XVIII). Plans/products, course & subscription checkout, and an
  * exactly-once settlement path (a given tenant+idempotency-key settles at most one payment, so a retried
  * provider webhook never double-charges). Money writes are idempotent; entitlement is granted on settle.
@@ -136,6 +191,7 @@ export class BillingService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
     private readonly grantHooks: BillingGrantHooks,
+    private readonly couponHooks: BillingCouponHooks,
   ) {}
 
   // ── Catalog (admin) ──────────────────────────────────────────────────────────────────────────--─
@@ -291,6 +347,18 @@ export class BillingService {
           where: { id: invoice.id },
           data: { status: 'paid', paidAt: now },
         });
+        // 029 → 041: a coupon-bearing invoice records its single CouponRedemption (under the coupon row
+        // lock, cap-checked) in THIS settlement tx, so the redemption is exactly-once with the paid flip.
+        if (invoice.couponId) {
+          await this.couponHooks.recordRedemption(tx, {
+            tenantId: input.tenantId,
+            couponId: invoice.couponId,
+            learnerId: invoice.subscriberId,
+            invoiceId: invoice.id,
+            discountCents: invoice.discountCents,
+            now,
+          });
+        }
         await appendToOutbox(
           tx,
           {
@@ -486,9 +554,10 @@ class BillingController {
     BillingService,
     BillingEntitlementService,
     BillingGrantHooks,
+    BillingCouponHooks,
     BillingSubjectDataAdapter,
   ],
-  exports: [BillingService, BillingEntitlementService, BillingGrantHooks],
+  exports: [BillingService, BillingEntitlementService, BillingGrantHooks, BillingCouponHooks],
 })
 export class BillingModule implements OnModuleInit {
   constructor(

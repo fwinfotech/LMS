@@ -85,6 +85,14 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   gst_tax_invoice_line: 'billing',
   gst_credit_note: 'billing',
   gst_buyer_details: 'billing',
+  // 041 coupons & seats: each references a learner by id only (no free text) — an already-pseudonymized
+  // account, like entitlement/seat_grant. coupon_redemption is an append-only billing fact (retained for
+  // the cap accounting); seat_assignment/trial are status-modeled access artifacts RETAINED for
+  // reassignment/audit (FR-010). All under the `billing` store (same treatment as entitlement/seat_grant —
+  // the subject linkage is rendered unrecoverable by the destroyed crypto-shred key, records retained).
+  coupon_redemption: 'billing',
+  seat_assignment: 'billing',
+  trial: 'billing',
   // 048 reviews: learner reviews / reports / responses — free text redacted on erasure (reviews store)
   course_review: 'reviews',
   review_report: 'reviews',
@@ -126,6 +134,11 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // billing catalogue (products/plans — not a person)
   'billing_product',
   'billing_plan',
+  // 041 coupons & seats config — org-owned definitions, no subject PII. `coupon` is a discount-code
+  // definition (code + value + caps + scope); `seat_pool` is an org's bought seat quantity (counts +
+  // courseId). The subject-referencing redemption/assignment/trial tables are classified under `billing`.
+  'coupon',
+  'seat_pool',
   // 038 GST config / numbering — org-scoped configuration + counters, no subject PII
   'seller_tax_profile',
   'product_tax_rule',
