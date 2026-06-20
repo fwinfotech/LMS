@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./pg": {
+      "types": "./dist/pg-membership-repo.d.ts",
+      "import": "./dist/pg-membership-repo.js"
     }
   },
   "main": "./dist/index.js",
@@ -17,6 +21,7 @@
     "build": "tsup"
   },
   "dependencies": {
+    "@novaflow/database": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*"
   }
 }

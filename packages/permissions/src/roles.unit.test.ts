@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { canAssignRole, highestAssignableRole } from './policy';
 import { atLeast, can, isRole } from './roles';
 
 describe('roles', () => {
@@ -21,5 +22,16 @@ describe('roles', () => {
   it('isRole validates role strings', () => {
     expect(isRole('member')).toBe(true);
     expect(isRole('root')).toBe(false);
+  });
+
+  it('highestAssignableRole caps grants at the actor own role (no upward grant, FR-021)', () => {
+    expect(highestAssignableRole('org_admin')).toBe('org_admin');
+    expect(highestAssignableRole('org_owner')).toBe('org_owner');
+    // An admin may assign member/admin but not owner; an owner may assign up to owner.
+    expect(canAssignRole('org_admin', 'member')).toBe(true);
+    expect(canAssignRole('org_admin', 'org_admin')).toBe(true);
+    expect(canAssignRole('org_admin', 'org_owner')).toBe(false);
+    expect(canAssignRole('org_owner', 'org_owner')).toBe(true);
+    expect(canAssignRole('member', 'org_admin')).toBe(false);
   });
 });

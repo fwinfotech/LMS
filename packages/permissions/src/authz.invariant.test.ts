@@ -1,8 +1,8 @@
 import { ForbiddenError } from '@novaflow/shared-kernel';
 import { describe, expect, it } from 'vitest';
 
-import { PolicyService, type Principal } from './policy';
-import type { Role } from './roles';
+import { canAssignRole, PolicyService, type Principal } from './policy';
+import { type Action, can, MIN_ROLE, type Role, ROLE_ORDER } from './roles';
 
 const P = (role: Role, accountId = 'u1', workspaceId = 'w'): Principal => ({
   accountId,
@@ -50,5 +50,31 @@ describe('AUTHZ: role hierarchy + ownership are enforced', () => {
     }
     expect(() => policy.assertCan(P('guest'), 'edge:create')).toThrow(ForbiddenError);
     expect(() => policy.assertCan(P('member'), 'edge:create')).not.toThrow();
+  });
+
+  // 041 INV-NO-ESCALATION: for EVERY (role, action) the resolved ability matches MIN_ROLE exactly,
+  // and a role below the minimum can never perform the action (SC-007).
+  it('INV-NO-ESCALATION: ability matches MIN_ROLE for every (role, action)', () => {
+    const actions = Object.keys(MIN_ROLE) as Action[];
+    for (const role of ROLE_ORDER as readonly Role[]) {
+      for (const action of actions) {
+        const expected = ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(MIN_ROLE[action]);
+        expect(can(role, action)).toBe(expected);
+        expect(policy.can(P(role), action)).toBe(expected);
+      }
+    }
+  });
+
+  // 041 INV-LAST-OWNER (policy layer, FR-021): an actor may never assign a role above their own
+  // authority — so an admin cannot mint an owner, the building block that keeps the last owner safe.
+  it('INV-LAST-OWNER (policy): no actor can grant a role above their own', () => {
+    for (const actor of ROLE_ORDER as readonly Role[]) {
+      for (const target of ROLE_ORDER as readonly Role[]) {
+        const allowed = ROLE_ORDER.indexOf(target) <= ROLE_ORDER.indexOf(actor);
+        expect(canAssignRole(actor, target)).toBe(allowed);
+      }
+    }
+    // Concretely: an admin can never assign org_owner.
+    expect(canAssignRole('org_admin', 'org_owner')).toBe(false);
   });
 });

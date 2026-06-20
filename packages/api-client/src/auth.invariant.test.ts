@@ -66,4 +66,35 @@ describe('INVARIANT REFRESH-ONCE', () => {
     await Promise.all([client.health(), client.health()]);
     expect(counter.n).toBe(1); // both requests shared one refresh
   });
+
+  // 041: with a REAL session-token rotation (refresh mints a new opaque token), a single 401 still
+  // triggers exactly one refresh + one retry, and the retry carries the rotated bearer token.
+  it('real token rotation on 401 → one refresh, one retry, retry uses the rotated session token', async () => {
+    let issued = 0;
+    const refreshCalls = { n: 0 };
+    const transport = new FakeTransport((_req, i) =>
+      i === 0 ? errEnvelope(401, 'UNAUTHORIZED', 'stale session') : ok({ status: 'ok' }),
+    );
+    const client = new NovaFlowClient({
+      baseUrl: 'http://api.test',
+      transport,
+      auth: new MemoryAuthProvider(
+        { accountId: 'a', workspaceId: 'w', role: 'member', token: 'session-v1' },
+        {
+          onRefresh: () => {
+            refreshCalls.n += 1;
+            issued += 1;
+            // Simulate POST /v1/auth/refresh returning a freshly-minted, rotated token.
+            return Promise.resolve({ accountId: 'a', workspaceId: 'w', role: 'member', token: `session-v${issued + 1}` });
+          },
+        },
+      ),
+    });
+
+    await expect(client.health()).resolves.toEqual({ status: 'ok' });
+    expect(refreshCalls.n).toBe(1);
+    expect(transport.sent.length).toBe(2);
+    expect(transport.sent[0]!.headers['authorization']).toBe('Bearer session-v1');
+    expect(transport.sent[1]!.headers['authorization']).toBe('Bearer session-v2');
+  });
 });

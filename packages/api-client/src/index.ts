@@ -24,6 +24,7 @@ export { type CreateResult, SyncEngine, type SyncEngineOptions } from './sync-en
 export { FetchTransport, type HttpRequest, type HttpResponse, type Transport } from './transport';
 export type {
   ApiErrorCode,
+  ApiKey,
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
@@ -31,7 +32,11 @@ export type {
   GraphNode,
   HistoryEntry,
   ImpactResult,
+  Invitation,
+  Me,
+  Member,
   Properties,
   QueryResult,
+  Session,
   StoredOp,
 } from './types';

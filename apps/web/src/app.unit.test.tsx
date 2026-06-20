@@ -9,7 +9,8 @@ describe('App', () => {
   it('shows the sign-in screen when signed out', () => {
     render(<App runtime={testRuntime([], /* signedIn */ false)} />);
     expect(screen.getByText('NovaFlow')).toBeTruthy();
-    expect(screen.getByText('Enter workspace')).toBeTruthy();
+    // 041: the role-picker sign-in is replaced by an email + secret form (FR-030).
+    expect(screen.getByText('Sign in')).toBeTruthy();
   });
 
   it('lands on My Day with task nodes when signed in', async () => {

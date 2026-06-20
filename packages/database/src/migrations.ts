@@ -141,8 +141,41 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 );
 `;
 
+const AUTH = `
+-- Real auth (041): credential digest on accounts + durable sessions. Additive only — no reshape
+-- of existing tables. The digest is a non-reversible KDF output (Art. III/§11); plaintext secrets
+-- never touch the database. API keys and invitations are modeled as graph nodes (Art. I), so they
+-- need no table here.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS credential_digest text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS credential_updated timestamptz;
+
+-- Durable, opaque session store (constitution: durable state is durable). Only the token DIGEST is
+-- stored; verification is constant-time over the digest. Sessions expire and can be revoked.
+CREATE TABLE IF NOT EXISTS sessions (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id    uuid NOT NULL REFERENCES accounts(id),
+  token_digest  text NOT NULL,
+  expires       timestamptz NOT NULL,
+  revoked       boolean NOT NULL DEFAULT false,
+  created       timestamptz NOT NULL DEFAULT now(),
+  last_seen     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_token_digest_idx ON sessions (token_digest);
+CREATE INDEX IF NOT EXISTS sessions_account_idx ON sessions (account_id);
+
+-- Durable brute-force counter for sign-in + API-key presentation (FR-008). Windowed per subject;
+-- mutable (not append-only) so the window can roll over.
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  subject       text NOT NULL,
+  window_start  timestamptz NOT NULL,
+  attempts      int NOT NULL DEFAULT 0,
+  PRIMARY KEY (subject)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
   { name: '0003_idempotency', sql: IDEMPOTENCY },
+  { name: '0004_auth', sql: AUTH },
 ];

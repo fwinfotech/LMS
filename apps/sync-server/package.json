@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
+    "@novaflow/audit": "workspace:*",
+    "@novaflow/auth": "workspace:*",
     "@novaflow/crdt": "workspace:*",
     "@novaflow/database": "workspace:*",
     "@novaflow/graph-core": "workspace:*",

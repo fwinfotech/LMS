@@ -1,15 +1,17 @@
 import { useState } from 'react';
 
-import { useSession } from '../lib/runtime-context';
+import { useRuntime, useSession } from '../lib/runtime-context';
+import { performSwitchWorkspace } from '../store/session';
 import { input, theme } from '../theme';
 
 /**
- * Switch the active workspace. The switch purges the query cache (WORKSPACE-PURGE) so the board
- * never shows the previous tenant's nodes while the new tenant's data loads.
+ * Switch the active workspace. The switch purges the query cache (WORKSPACE-PURGE) so the board never
+ * shows the previous tenant's nodes, and RE-RESOLVES the server role for the new workspace (FR-032):
+ * the role always reflects the membership in the active workspace, never a client-picked value.
  */
 export function WorkspaceSwitcher() {
+  const runtime = useRuntime();
   const workspaceId = useSession((s) => s.auth?.workspaceId ?? '');
-  const switchWorkspace = useSession((s) => s.switchWorkspace);
   const [next, setNext] = useState('');
 
   return (
@@ -29,7 +31,7 @@ export function WorkspaceSwitcher() {
         disabled={!next}
         onClick={() => {
           if (next) {
-            switchWorkspace(next);
+            void performSwitchWorkspace(runtime.client, runtime.sessionStore, next);
             setNext('');
           }
         }}

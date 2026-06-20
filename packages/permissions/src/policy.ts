@@ -1,6 +1,20 @@
 import { ForbiddenError } from '@novaflow/shared-kernel';
 
-import { type Action, atLeast, can, type Role } from './roles';
+import { type Action, atLeast, can, type Role, ROLE_ORDER } from './roles';
+
+/**
+ * The highest role an actor may assign to someone else (FR-021): never above their own. An admin
+ * cannot mint an owner; an owner can assign up to owner. This caps role grants so authority never
+ * flows upward.
+ */
+export function highestAssignableRole(actorRole: Role): Role {
+  return actorRole;
+}
+
+/** True when `actorRole` is permitted to assign `targetRole` (no upward grant). */
+export function canAssignRole(actorRole: Role, targetRole: Role): boolean {
+  return ROLE_ORDER.indexOf(targetRole) <= ROLE_ORDER.indexOf(highestAssignableRole(actorRole));
+}
 
 export interface Principal {
   accountId: string;
