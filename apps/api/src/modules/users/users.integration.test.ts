@@ -17,6 +17,8 @@ import {
   PrismaSessionRepository,
 } from '../auth/infrastructure/prisma-auth.repository';
 import { ConsentService } from '../consent/application/consent.service';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { AccountPiiAdapter } from '../consent/infrastructure/account-pii.adapter';
 import { CryptoShredService } from '../consent/infrastructure/crypto-shred.service';
 import {
   PrismaConsentLedger,
@@ -30,6 +32,7 @@ import {
   InvitationNotPendingError,
   ProfileNotFoundError,
 } from './domain/errors';
+import { InvitationPiiAdapter } from './infrastructure/invitation-pii.adapter';
 import { NoopNotifier } from './infrastructure/notifier.adapter';
 import {
   PrismaInvitationRepository,
@@ -76,6 +79,8 @@ const profilesRepo = new PrismaUserProfileRepository();
 const invitationsRepo = new PrismaInvitationRepository();
 const membersRepo = new PrismaMemberQueryRepository();
 const profilePii = new UserProfilePiiAdapter();
+const accountPii = new AccountPiiAdapter();
+const invitationPii = new InvitationPiiAdapter();
 
 const profiles = new ProfileService(
   profilesRepo,
@@ -309,5 +314,53 @@ describe.skipIf(!hasTestDb)('users & profiles (integration)', () => {
     expect(after?.displayName).toBe('Erased member');
     expect(after?.phone).toBeNull();
     expect(after?.deletedAt).not.toBeNull();
+  });
+
+  // Build the registry as ConsentModule + UsersModule do: the account (identity-anchor) eraser is
+  // registered FIRST, the invitation eraser AFTER. `erasersList()` then defers the anchor to the end, so
+  // the invitation eraser resolves the subject's still-original email before the account is pseudonymized.
+  const eraseViaRegistry = async (tenantId: string, accountId: string) => {
+    const registry = new SubjectDataRegistry();
+    registry.registerEraser(accountPii); // user_profile (identity anchor) — registered first
+    registry.registerEraser(invitationPii); // invitation — registered after
+    const now = new Date();
+    for (const eraser of registry.erasersList()) await eraser.erase(tenantId, accountId, now);
+  };
+
+  it('invitation cleartext email does not survive erasure (037 store `invitation`, FR-008/015)', async () => {
+    const tenantId = randomUUID();
+    const inviteeEmail = 'invitee@x.io';
+
+    // invite → accept: the Invitation row + the minted account both hold the invitee's cleartext email.
+    const issued = await invitations.invite(admin(tenantId), inviteeEmail, 'instructor');
+    const { accountId } = await invitations.accept(issued.acceptToken!, 'newpass1234', 'Invitee');
+    const before = await db.invitation.findFirst({ where: { id: issued.id } });
+    expect(before?.email).toBe(inviteeEmail);
+
+    // export includes the (still-cleartext) invitation for the subject.
+    const collected = await invitationPii.collect(tenantId, accountId);
+    expect(JSON.stringify(collected.data)).toContain(inviteeEmail);
+
+    // Erasure fans out in registry order (anchor last). Even though the account eraser is registered
+    // first, the invitation cleartext email must not survive.
+    await eraseViaRegistry(tenantId, accountId);
+
+    const erased = await db.invitation.findFirst({ where: { id: issued.id } });
+    expect(erased?.email).not.toBe(inviteeEmail); // the cleartext invitee email no longer survives
+    expect(erased?.email).not.toContain('invitee'); // redacted to the erased placeholder
+  });
+
+  it('a PENDING (never-accepted) invitation is scrubbed on erasure of its invitee (037, FR-015)', async () => {
+    const tenantId = randomUUID();
+    const inviteeEmail = 'pending@x.io';
+    const issued = await invitations.invite(admin(tenantId), inviteeEmail, 'learner');
+
+    // The invitee has an account but never accepted (matched by email, not an account FK).
+    const accountId = await seedAccount(tenantId, inviteeEmail);
+    await eraseViaRegistry(tenantId, accountId);
+
+    const erased = await db.invitation.findFirst({ where: { id: issued.id } });
+    expect(erased?.email).not.toBe(inviteeEmail);
+    expect(erased?.email).not.toContain('pending');
   });
 });

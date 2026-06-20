@@ -1,4 +1,12 @@
-import { Controller, Get, Header, Injectable, Module, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Injectable,
+  Module,
+  type OnModuleInit,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { getClient } from '@repo/database';
 
@@ -6,8 +14,11 @@ import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
 import { EnrollmentsService } from '../enrollments/application/enrollments.service';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
+import { CalendarSubjectDataAdapter } from './infrastructure/calendar-subject-data.adapter';
 
 const db = () => getClient('primary');
 
@@ -88,9 +99,20 @@ class CalendarController {
 }
 
 @Module({
-  imports: [AuthModule, EnrollmentsModule],
+  // ConsentModule → SubjectDataRegistry (037: register the calendar PII provider/eraser).
+  imports: [AuthModule, EnrollmentsModule, ConsentModule],
   controllers: [CalendarController],
-  providers: [CalendarService],
+  providers: [CalendarService, CalendarSubjectDataAdapter],
   exports: [CalendarService],
 })
-export class CalendarModule {}
+export class CalendarModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly adapter: CalendarSubjectDataAdapter,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.adapter);
+    this.registry.registerEraser(this.adapter);
+  }
+}

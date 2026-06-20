@@ -6,6 +6,7 @@ import type {
   SubjectDataEraser,
   SubjectDataProvider,
 } from '../../consent/domain/ports';
+import type { StoreKey } from '../../data-rights-completeness/domain/personal-data-stores';
 
 const db = () => getClient('primary');
 
@@ -15,6 +16,12 @@ const db = () => getClient('primary');
  */
 @Injectable()
 export class UserProfilePiiAdapter implements SubjectDataProvider, SubjectDataEraser {
+  // Profile cleartext PII (display name, phone, DOB, …) is part of the `user_profile` manifest store, so
+  // it shares that key with the account adapter for the completeness gate (037, FR-002/014).
+  storeKey(): StoreKey {
+    return 'user_profile';
+  }
+
   async collect(tenantId: string, subjectId: string): Promise<SubjectData> {
     const p = await db().userProfile.findFirst({ where: { accountId: subjectId, tenantId } });
     return {

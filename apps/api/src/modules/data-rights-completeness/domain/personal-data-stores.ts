@@ -1,0 +1,119 @@
+/**
+ * The central, version-controlled MANIFEST of every personal-data store on the platform (037, FR-014).
+ *
+ * This is the authoritative enumeration the completeness check reads and cross-references against the
+ * live `SubjectDataRegistry`. A store listed here without BOTH a registered provider and eraser — and
+ * not covered by a declared exemption — FAILS the check (fail-closed for privacy coverage). It is a
+ * **code constant** (mirroring 026's `PURGEABLE_TABLES`/`APPEND_ONLY_TABLES`), reviewed in the PR and
+ * asserted at build time in `test:invariants:gate`, so it cannot be edited at runtime to silence a gap.
+ */
+
+/** A discriminator returned by each provider/eraser `storeKey()`, matched against a manifest entry. */
+export type StoreKey =
+  | 'enrollments'
+  | 'submissions'
+  | 'grading'
+  | 'certificates'
+  | 'discussions'
+  | 'progress'
+  | 'gamification'
+  | 'billing'
+  | 'calendar'
+  | 'consent_ledger'
+  | 'user_profile'
+  | 'invitation'
+  | 'notifications';
+
+export interface PersonalDataStore {
+  readonly key: StoreKey;
+  readonly owningModule: string;
+  readonly description: string;
+}
+
+export interface PersonalDataExemption {
+  readonly key: StoreKey;
+  readonly reason: string;
+}
+
+/**
+ * Every personal-data store on the platform. Adding a feature that stores PII without adding it here AND
+ * registering its provider+eraser is caught by the fail-closed completeness gate (FR-002/014, SC-003).
+ */
+export const PERSONAL_DATA_STORES: ReadonlyArray<PersonalDataStore> = [
+  {
+    key: 'enrollments',
+    owningModule: 'enrollments',
+    description: "A learner's course enrollments (015).",
+  },
+  {
+    key: 'submissions',
+    owningModule: 'submissions',
+    description: "A learner's assessment submissions, answers and grades (018/019).",
+  },
+  {
+    key: 'grading',
+    owningModule: 'grading',
+    description: 'Grader feedback and scores a learner received, and grading they performed (019).',
+  },
+  {
+    key: 'certificates',
+    owningModule: 'certificates',
+    description: "A learner's issued course certificates (020).",
+  },
+  {
+    key: 'discussions',
+    owningModule: 'discussions',
+    description: 'Discussion threads and posts a person authored (022).',
+  },
+  {
+    key: 'progress',
+    owningModule: 'progress',
+    description: "A learner's lesson- and course-completion records (016/034).",
+  },
+  {
+    key: 'gamification',
+    owningModule: 'gamification',
+    description: "A learner's gamification awards, points and badges (024).",
+  },
+  {
+    key: 'billing',
+    owningModule: 'billing',
+    description:
+      'Invoices, payments, subscriptions, entitlements and seat grants for a person (029/039).',
+  },
+  {
+    key: 'calendar',
+    owningModule: 'calendar',
+    description: "A learner's derived upcoming-deadline calendar view (023).",
+  },
+  {
+    key: 'consent_ledger',
+    owningModule: 'consent',
+    description:
+      "A subject's consent history (009). Contributed to export; the ledger itself is preserved.",
+  },
+  {
+    key: 'user_profile',
+    owningModule: 'consent',
+    description: 'Account/profile cleartext PII — the AccountPiiAdapter (008/009/010).',
+  },
+  {
+    key: 'invitation',
+    owningModule: 'users',
+    description:
+      "Pending/accepted member invitations holding the invitee's cleartext email (010). Exported for the subject; scrubbed on erasure by email and by accepted account id.",
+  },
+  {
+    key: 'notifications',
+    owningModule: 'notifications',
+    description:
+      "A recipient's in-app notifications — free-text title/body and a JSON data payload that can carry PII (021). Exported for the subject; scrubbed on erasure by recipientId.",
+  },
+];
+
+/**
+ * Stores intentionally exempt from export/erasure, each with an explicit reason (FR-014). An exemption
+ * with no matching manifest entry is an `orphanExemption` and FAILS the check, so omissions are never
+ * silent. There are no exemptions today — every personal-data store has a registered provider+eraser.
+ */
+export const PERSONAL_DATA_EXEMPTIONS: ReadonlyArray<PersonalDataExemption> = [];

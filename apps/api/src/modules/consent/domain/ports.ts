@@ -1,3 +1,4 @@
+import type { StoreKey } from '../../data-rights-completeness/domain/personal-data-stores';
 import type { LedgerEntry } from './consent-state';
 
 export interface AppendConsentInput {
@@ -38,7 +39,15 @@ export interface ConsentPurposeRepository {
   findByKey(tenantId: string, key: string): Promise<PurposeRow | null>;
 }
 
-export type RequestStatus = 'pending' | 'processing' | 'completed' | 'failed';
+// 037 extends the lifecycle: exports gain `cancelled`/`dead`; erasures gain `held`/`dead`.
+export type RequestStatus =
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'held'
+  | 'dead';
 
 export interface ExportRow {
   readonly id: string;
@@ -59,6 +68,13 @@ export interface DataExportRepository {
   fail(tenantId: string, id: string, error: string, now: Date): Promise<void>;
   /** Erasure: scrub the cleartext snapshot from every export this subject produced (FR-008). */
   scrubForSubject(tenantId: string, subjectId: string): Promise<void>;
+  /**
+   * 037 (FR-015): cancel every in-flight (`pending`/`processing`) export for the subject so an erasure
+   * never leaves a fresh cleartext copy. Returns the number of requests transitioned to `cancelled`.
+   */
+  cancelInflightForSubject(tenantId: string, subjectId: string, now: Date): Promise<number>;
+  /** 037 (FR-007): route a request to the DLQ — observable to the requester as `dead`. */
+  markDead(tenantId: string, id: string, error: string, now: Date): Promise<void>;
 }
 
 export interface ErasureRow {
@@ -67,6 +83,7 @@ export interface ErasureRow {
   readonly subjectId: string;
   readonly status: RequestStatus;
   readonly error: string | null;
+  readonly heldAt: Date | null;
   readonly requestedAt: Date;
   readonly completedAt: Date | null;
 }
@@ -78,6 +95,19 @@ export interface ErasureRepository {
   findLatestForSubject(tenantId: string, subjectId: string): Promise<ErasureRow | null>;
   complete(tenantId: string, id: string, now: Date): Promise<void>;
   fail(tenantId: string, id: string, error: string, now: Date): Promise<void>;
+  /** 037 (FR-010): suspend the request under an active legal hold; records `heldAt`. Never enqueued. */
+  markHeld(tenantId: string, id: string, now: Date): Promise<void>;
+  /** 037 (FR-007): route a request to the DLQ — observable to the requester as `dead`. */
+  markDead(tenantId: string, id: string, error: string, now: Date): Promise<void>;
+  /** 037: the active `held` erasure for a subject (used to resume on lift). */
+  findHeldForSubject(tenantId: string, subjectId: string): Promise<ErasureRow | null>;
+  /**
+   * 037 (FR-011): resume a `held` erasure — set it back to `pending`, clear `heldAt`, and re-emit
+   * `data_rights.erasure_requested` so the worker re-drives fulfilment without a new subject request.
+   */
+  resume(tenantId: string, id: string): Promise<void>;
+  /** 037 (FR-016): held erasures whose `heldAt` is older than the cutoff, for the escalation sweep. */
+  findHeldOlderThan(cutoff: Date, limit: number): Promise<ErasureRow[]>;
 }
 
 /**
@@ -97,10 +127,14 @@ export interface SubjectData {
 
 /** A feature contributes a slice of a subject's personal data to an export (FR-007). */
 export interface SubjectDataProvider {
+  /** Maps this registration to a PERSONAL_DATA_STORES manifest entry for the completeness gate (037). */
+  storeKey(): StoreKey;
   collect(tenantId: string, subjectId: string): Promise<SubjectData>;
 }
 
 /** A feature renders a subject's personal data unrecoverable on erasure (FR-008). */
 export interface SubjectDataEraser {
+  /** Maps this registration to a PERSONAL_DATA_STORES manifest entry for the completeness gate (037). */
+  storeKey(): StoreKey;
   erase(tenantId: string, subjectId: string, now: Date): Promise<void>;
 }

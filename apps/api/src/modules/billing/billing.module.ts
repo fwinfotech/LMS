@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Module,
+  type OnModuleInit,
   Param,
   Post,
   UseGuards,
@@ -35,6 +36,9 @@ import { PolicyService, type Principal } from '../auth/application/policy.servic
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
+import { BillingSubjectDataAdapter } from './infrastructure/billing-subject-data.adapter';
 
 const db = () => getClient('primary');
 
@@ -400,9 +404,25 @@ class BillingController {
  * is retained for backward compatibility but is no longer the registry provider (superseded, not extended).
  */
 @Module({
-  imports: [AuthModule],
+  // ConsentModule → SubjectDataRegistry (037: register the billing PII provider/eraser).
+  imports: [AuthModule, ConsentModule],
   controllers: [BillingController],
-  providers: [BillingService, BillingEntitlementService, BillingGrantHooks],
+  providers: [
+    BillingService,
+    BillingEntitlementService,
+    BillingGrantHooks,
+    BillingSubjectDataAdapter,
+  ],
   exports: [BillingService, BillingEntitlementService, BillingGrantHooks],
 })
-export class BillingModule {}
+export class BillingModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly adapter: BillingSubjectDataAdapter,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.adapter);
+    this.registry.registerEraser(this.adapter);
+  }
+}

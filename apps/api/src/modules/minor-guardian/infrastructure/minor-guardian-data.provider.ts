@@ -6,6 +6,7 @@ import type {
   SubjectDataEraser,
   SubjectDataProvider,
 } from '../../consent/domain/ports';
+import type { StoreKey } from '../../data-rights-completeness/domain/personal-data-stores';
 import type { GuardianLinkRepository } from '../domain/ports';
 import { GUARDIAN_LINK_REPOSITORY } from '../minor-guardian.tokens';
 
@@ -20,6 +21,12 @@ const db = () => getClient('primary');
 @Injectable()
 export class MinorGuardianDataProvider implements SubjectDataProvider, SubjectDataEraser {
   constructor(@Inject(GUARDIAN_LINK_REPOSITORY) private readonly links: GuardianLinkRepository) {}
+
+  // Guardian links + DOB-class data belong to the account/profile; mapped to the `user_profile` store so
+  // the completeness gate (037, FR-002/014) maps this provider/eraser onto a manifest entry.
+  storeKey(): StoreKey {
+    return 'user_profile';
+  }
 
   async collect(tenantId: string, subjectId: string): Promise<SubjectData> {
     const asWard = await this.links.listActiveByMinor(tenantId, subjectId);

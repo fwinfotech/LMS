@@ -1,6 +1,10 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { ERASED_SUBJECT_REFERENCE_PORT } from '../data-rights-completeness/data-rights-completeness.tokens';
+import { PrismaErasedSubjectReferenceRepository } from '../data-rights-completeness/infrastructure/prisma-erased-subject-reference.repository';
+import { PrismaLegalHoldRepository } from '../legal-hold/infrastructure/prisma-legal-hold.repository';
+import { LEGAL_HOLD_PORT } from '../legal-hold/legal-hold.tokens';
 import { ConsentService } from './application/consent.service';
 import { DataRightsService } from './application/data-rights.service';
 import { ErasureExecutor } from './application/erasure-executor.service';
@@ -16,7 +20,7 @@ import {
 import { AccountPiiAdapter } from './infrastructure/account-pii.adapter';
 import { ConsentDataProvider } from './infrastructure/consent-data.provider';
 import { CryptoShredService } from './infrastructure/crypto-shred.service';
-import { ExportArtifactEraser } from './infrastructure/export-artifact.eraser';
+import { ConsentLedgerEraser, ExportArtifactEraser } from './infrastructure/export-artifact.eraser';
 import {
   PrismaConsentLedger,
   PrismaConsentPurposeRepository,
@@ -41,15 +45,34 @@ import { DataRightsController } from './presentation/data-rights.controller';
     AccountPiiAdapter,
     ConsentDataProvider,
     ExportArtifactEraser,
+    ConsentLedgerEraser,
     { provide: CONSENT_LEDGER, useClass: PrismaConsentLedger },
     { provide: CONSENT_PURPOSE_REPOSITORY, useClass: PrismaConsentPurposeRepository },
     { provide: DATA_EXPORT_REPOSITORY, useClass: PrismaDataExportRepository },
     { provide: ERASURE_REPOSITORY, useClass: PrismaErasureRepository },
     { provide: CRYPTO_SHRED, useClass: CryptoShredService },
+    // 037: the legal-hold + erased-subject-reference ports are bound here (the Prisma adapters depend
+    // only on DB + jobs) so DataRightsService/ErasureExecutor can consume them without a module cycle.
+    { provide: LEGAL_HOLD_PORT, useClass: PrismaLegalHoldRepository },
+    { provide: ERASED_SUBJECT_REFERENCE_PORT, useClass: PrismaErasedSubjectReferenceRepository },
   ],
   // ConsentService + the gate guard + crypto-shred port + subject-data registry are reused by
   // downstream features (010 profiles register their PII provider/eraser; 021/026 use the gate).
-  exports: [ConsentService, ConsentGateGuard, CRYPTO_SHRED, SubjectDataRegistry],
+  // 037: export the data-rights use cases + the two new ports + the registry/repos for the worker,
+  // legal-hold, and completeness modules.
+  exports: [
+    ConsentService,
+    ConsentGateGuard,
+    CRYPTO_SHRED,
+    SubjectDataRegistry,
+    DataRightsService,
+    ExportFulfiller,
+    ErasureExecutor,
+    DATA_EXPORT_REPOSITORY,
+    ERASURE_REPOSITORY,
+    LEGAL_HOLD_PORT,
+    ERASED_SUBJECT_REFERENCE_PORT,
+  ],
 })
 export class ConsentModule implements OnModuleInit {
   constructor(
@@ -57,6 +80,7 @@ export class ConsentModule implements OnModuleInit {
     private readonly accountPii: AccountPiiAdapter,
     private readonly consentData: ConsentDataProvider,
     private readonly exportArtifacts: ExportArtifactEraser,
+    private readonly consentLedgerEraser: ConsentLedgerEraser,
   ) {}
 
   onModuleInit(): void {
@@ -64,5 +88,7 @@ export class ConsentModule implements OnModuleInit {
     this.registry.registerProvider(this.accountPii);
     this.registry.registerEraser(this.accountPii);
     this.registry.registerEraser(this.exportArtifacts);
+    // consent_ledger: provider above + this preserving (no-op) eraser satisfy the completeness gate (037).
+    this.registry.registerEraser(this.consentLedgerEraser);
   }
 }

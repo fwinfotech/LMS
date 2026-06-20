@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
 import { ProgressService } from './application/progress.service';
 import {
@@ -12,6 +14,7 @@ import {
   PrismaCompletionRepository,
   PrismaPublishedLessonLookup,
 } from './infrastructure/prisma-progress.repository';
+import { ProgressSubjectDataAdapter } from './infrastructure/progress-subject-data.adapter';
 import { ProgressController } from './presentation/progress.controller';
 import {
   COMPLETION_REPOSITORY,
@@ -26,12 +29,14 @@ import {
  * completion fact (CourseCompletionPort) consumed in-process by certificates (020) and gating (012).
  */
 @Module({
-  imports: [AuthModule, EnrollmentsModule],
+  // ConsentModule → SubjectDataRegistry (037: register the progress PII provider/eraser).
+  imports: [AuthModule, EnrollmentsModule, ConsentModule],
   controllers: [ProgressController],
   providers: [
     ProgressService,
     CompletionAdapter,
     CourseCompletionAdapter,
+    ProgressSubjectDataAdapter,
     { provide: COMPLETION_REPOSITORY, useClass: PrismaCompletionRepository },
     { provide: LESSON_LOOKUP, useClass: PrismaPublishedLessonLookup },
     { provide: COURSE_COMPLETION_REPOSITORY, useClass: PrismaCourseCompletionRepository },
@@ -39,4 +44,14 @@ import {
   ],
   exports: [ProgressService, CompletionAdapter, CourseCompletionAdapter, COURSE_COMPLETION_PORT],
 })
-export class ProgressModule {}
+export class ProgressModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly adapter: ProgressSubjectDataAdapter,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.adapter);
+    this.registry.registerEraser(this.adapter);
+  }
+}

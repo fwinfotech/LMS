@@ -36,3 +36,9 @@ ALTER TABLE consent_record ADD CONSTRAINT consent_purge_safety_delay
 CREATE UNIQUE INDEX IF NOT EXISTS invitation_one_pending_per_email
   ON invitation (tenant_id, email)
   WHERE status = 'pending';
+
+-- At most one ACTIVE legal hold per (tenant, subject) (037, FR-016, race-safe at the DB). A hold is
+-- active while lifted_at IS NULL. Partial unique — not expressible via Prisma @@unique, so it lives here.
+CREATE UNIQUE INDEX IF NOT EXISTS legal_hold_one_active_per_subject
+  ON legal_hold (tenant_id, subject_id)
+  WHERE lifted_at IS NULL;

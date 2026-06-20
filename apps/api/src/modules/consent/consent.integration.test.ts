@@ -4,6 +4,9 @@ import { createTestClient, hasTestDb, resetDatabase } from '@repo/database/testi
 import type { AuditRecordPort } from '@repo/shared-kernel';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { subjectPseudonym } from '../data-rights-completeness/domain/erased-subject-reference';
+import { PrismaErasedSubjectReferenceRepository } from '../data-rights-completeness/infrastructure/prisma-erased-subject-reference.repository';
+import { PrismaLegalHoldRepository } from '../legal-hold/infrastructure/prisma-legal-hold.repository';
 import { ConsentService } from './application/consent.service';
 import { DataRightsService } from './application/data-rights.service';
 import { ErasureExecutor } from './application/erasure-executor.service';
@@ -14,7 +17,7 @@ import type { SubjectDataEraser } from './domain/ports';
 import { AccountPiiAdapter } from './infrastructure/account-pii.adapter';
 import { ConsentDataProvider } from './infrastructure/consent-data.provider';
 import { CryptoShredService } from './infrastructure/crypto-shred.service';
-import { ExportArtifactEraser } from './infrastructure/export-artifact.eraser';
+import { ConsentLedgerEraser, ExportArtifactEraser } from './infrastructure/export-artifact.eraser';
 import {
   PrismaConsentLedger,
   PrismaConsentPurposeRepository,
@@ -31,19 +34,39 @@ const erasuresRepo = new PrismaErasureRepository();
 const shred = new CryptoShredService();
 const accountPii = new AccountPiiAdapter();
 const consentData = new ConsentDataProvider(ledger);
+const exportEraser = new ExportArtifactEraser(exportsRepo);
+const consentLedgerEraser = new ConsentLedgerEraser();
+const holdsRepo = new PrismaLegalHoldRepository();
+const references = new PrismaErasedSubjectReferenceRepository();
 const ids = { uuid: () => randomUUID() };
 const clock = { now: () => new Date() };
 const audit: AuditRecordPort = { record: async () => {} };
 
 const consent = new ConsentService(ledger, purposes, shred, ids, clock, audit);
-const exportEraser = new ExportArtifactEraser(exportsRepo);
+
+// The full cross-feature registry (consent ledger + account PII + the export-artifact scrubber + the
+// preserving consent-ledger eraser) used to drive export/erasure fulfilment.
 const registry = new SubjectDataRegistry();
 registry.registerProvider(consentData);
 registry.registerProvider(accountPii);
 registry.registerEraser(accountPii);
 registry.registerEraser(exportEraser);
+registry.registerEraser(consentLedgerEraser);
+
+// Job-side fulfilment services (037: fulfilment is durable background work, off the request path). The
+// request use case ACCEPTS (persists `pending` + emits the outbox event); the worker drives these. The
+// tests below drive them directly to simulate the worker, preserving every safety property.
 const fulfiller = new ExportFulfiller(registry, exportsRepo, clock);
-const executor = new ErasureExecutor(erasuresRepo, shred, registry, audit, clock);
+const executor = new ErasureExecutor(
+  erasuresRepo,
+  exportsRepo,
+  shred,
+  registry,
+  audit,
+  clock,
+  holdsRepo,
+  references,
+);
 const rights = new DataRightsService(
   exportsRepo,
   erasuresRepo,
@@ -51,8 +74,7 @@ const rights = new DataRightsService(
   ids,
   clock,
   audit,
-  fulfiller,
-  executor,
+  holdsRepo,
 );
 
 describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
@@ -63,6 +85,18 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
       data: { id, tenantId, email, passwordHash: 'x', status: 'active', emailVerified: true },
     });
     return id;
+  };
+
+  // The worker: drive export fulfilment for the just-accepted request and return the resulting view.
+  const fulfillExport = async (tenantId: string, subjectId: string, id: string) => {
+    await fulfiller.fulfill(tenantId, id);
+    return rights.getExport(tenantId, subjectId, id);
+  };
+  // The worker: drive erasure fulfilment for the just-accepted request and return the resulting view.
+  const runErasure = async (tenantId: string, subjectId: string) => {
+    const accepted = await rights.requestErasure(tenantId, subjectId);
+    await executor.execute(tenantId, accepted.id);
+    return rights.getErasure(tenantId, subjectId, accepted.id);
   };
 
   beforeEach(async () => {
@@ -114,14 +148,17 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     const subjectId = await seedAccount(tenantId, 'export@x.io');
     await consent.record(tenantId, subjectId, 'analytics', true, {});
 
-    const ex = await rights.requestExport(tenantId, subjectId);
+    // 037: the request is accepted off the request path (`pending`); the worker assembles the copy.
+    const accepted = await rights.requestExport(tenantId, subjectId);
+    expect(accepted.status).toBe('pending');
+    const ex = await fulfillExport(tenantId, subjectId, accepted.id);
     expect(ex.status).toBe('completed');
     const result = ex.result as { sources: { account: { email: string }; consent: unknown[] } };
     expect(result.sources.account.email).toBe('export@x.io');
     expect(result.sources.consent).toHaveLength(1);
 
     // tenant isolation: another org cannot read this export
-    await expect(rights.getExport(randomUUID(), subjectId, ex.id)).rejects.toThrow();
+    await expect(rights.getExport(randomUUID(), subjectId, accepted.id)).rejects.toThrow();
   });
 
   it('erasure crypto-shreds + pseudonymizes while preserving consent history (FR-008)', async () => {
@@ -130,7 +167,7 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     await consent.record(tenantId, subjectId, 'marketing', true, {});
     await consent.record(tenantId, subjectId, 'marketing', false, {});
 
-    const er = await rights.requestErasure(tenantId, subjectId);
+    const er = await runErasure(tenantId, subjectId);
     expect(er.status).toBe('completed');
     expect(await shred.isErased(tenantId, subjectId)).toBe(true);
 
@@ -140,6 +177,10 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
 
     // the append-only consent ledger is preserved
     expect(await db.consentRecord.count({ where: { subjectId } })).toBe(2);
+
+    // FR-009: the erased subject resolves to a stable anonymous reference in the audit/compliance trail
+    const refs = await references.resolve(tenantId, [subjectId]);
+    expect(refs.get(subjectId)).toBe(subjectPseudonym(tenantId, subjectId));
 
     // further consent + a fresh export are refused for an erased subject
     await expect(consent.record(tenantId, subjectId, 'analytics', true, {})).rejects.toBeInstanceOf(
@@ -156,22 +197,32 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     const first = await rights.requestErasure(tenantId, subjectId);
     const second = await rights.requestErasure(tenantId, subjectId);
     expect(second.id).toBe(first.id);
+
+    // re-driving fulfilment for the same request completes it exactly once — no second copy, no re-erase
+    await executor.execute(tenantId, first.id);
+    await executor.execute(tenantId, first.id); // idempotent short-circuit on the already-completed row
+    const after = await rights.getErasure(tenantId, subjectId, first.id);
+    expect(after.status).toBe('completed');
+    expect(
+      await db.account.count({ where: { id: subjectId, email: { contains: 'erased+' } } }),
+    ).toBe(1);
   });
 
-  it('erasure scrubs the cleartext snapshot from prior exports (FR-008)', async () => {
+  it('erasure scrubs the cleartext snapshot from prior exports (FR-008/015)', async () => {
     const tenantId = randomUUID();
     const subjectId = await seedAccount(tenantId, 'scrub@x.io');
     await consent.record(tenantId, subjectId, 'analytics', true, {});
-    const ex = await rights.requestExport(tenantId, subjectId);
+    const accepted = await rights.requestExport(tenantId, subjectId);
+    const ex = await fulfillExport(tenantId, subjectId, accepted.id);
     expect((ex.result as { sources: { account: { email: string } } }).sources.account.email).toBe(
       'scrub@x.io',
     );
 
-    await rights.requestErasure(tenantId, subjectId);
+    await runErasure(tenantId, subjectId);
 
-    const after = await rights.getExport(tenantId, subjectId, ex.id);
+    const after = await rights.getExport(tenantId, subjectId, accepted.id);
     expect(after.result).toBeUndefined(); // the cleartext PII snapshot is gone
-    const row = await db.dataExportRequest.findFirst({ where: { id: ex.id } });
+    const row = await db.dataExportRequest.findFirst({ where: { id: accepted.id } });
     expect(row?.result).toBeNull();
   });
 
@@ -181,7 +232,7 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     await consent.record(tenantId, subjectId, 'marketing', true, {});
     expect(await consent.isGranted(tenantId, subjectId, 'marketing')).toBe(true);
 
-    await rights.requestErasure(tenantId, subjectId);
+    await runErasure(tenantId, subjectId);
 
     expect(await consent.isGranted(tenantId, subjectId, 'marketing')).toBe(false);
     expect(await db.consentRecord.count({ where: { subjectId } })).toBeGreaterThan(0); // preserved
@@ -191,30 +242,33 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
     const tenantId = randomUUID();
     const subjectId = await seedAccount(tenantId, 'retry@x.io');
     const boom: SubjectDataEraser = {
+      storeKey: () => 'user_profile',
       erase: async () => {
         throw new Error('boom');
       },
     };
     const failingRegistry = new SubjectDataRegistry();
     failingRegistry.registerEraser(boom);
-    const failingExecutor = new ErasureExecutor(erasuresRepo, shred, failingRegistry, audit, clock);
-    const failingRights = new DataRightsService(
-      exportsRepo,
+    const failingExecutor = new ErasureExecutor(
       erasuresRepo,
+      exportsRepo,
       shred,
-      ids,
-      clock,
+      failingRegistry,
       audit,
-      fulfiller,
-      failingExecutor,
+      clock,
+      holdsRepo,
+      references,
     );
 
-    const first = await failingRights.requestErasure(tenantId, subjectId);
-    expect(first.status).toBe('failed');
+    const first = await rights.requestErasure(tenantId, subjectId);
+    await expect(failingExecutor.execute(tenantId, first.id)).rejects.toThrow('boom');
+    expect((await rights.getErasure(tenantId, subjectId, first.id)).status).toBe('failed');
 
-    const retried = await rights.requestErasure(tenantId, subjectId); // healthy erasers resume same row
+    // the healthy worker resumes the SAME request row to completion (retry-safe, exactly once)
+    const retried = await rights.requestErasure(tenantId, subjectId);
     expect(retried.id).toBe(first.id);
-    expect(retried.status).toBe('completed');
+    await executor.execute(tenantId, first.id);
+    expect((await rights.getErasure(tenantId, subjectId, first.id)).status).toBe('completed');
     const acct = await db.account.findFirst({ where: { id: subjectId } });
     expect(acct?.email).toContain('erased+');
   });
