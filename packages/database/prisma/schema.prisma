@@ -2289,3 +2289,175 @@ model ScoreLine {
   @@unique([tenantId, attemptId, gradebookItemId])
   @@map("score_line")
 }
+
+// ============================================================================
+// 054 — Help, Support & Onboarding
+// Tenant-scoped help center / FAQ (content, NON_PII), support tickets + replies
+// (PII free-text, classified under user_profile, scrubbed on erasure), the
+// fixed-default onboarding checklist (only dismissal persisted), and a read-only
+// feedback list. (Art. IV/V/X/XV)
+// ============================================================================
+
+enum HelpArticleStatus {
+  draft
+  published
+}
+
+enum TicketCategory {
+  account
+  billing
+  content
+  technical
+  other
+}
+
+enum TicketStatus {
+  new
+  open
+  pending
+  resolved
+  closed
+}
+
+enum TicketAuthorRole {
+  requester
+  staff
+}
+
+enum FeedbackKind {
+  suggestion
+  praise
+  complaint
+}
+
+/// A named grouping that organizes help articles for browsing (054, FR-001/002). Content, NON_PII.
+model HelpCategory {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  slug      String
+  name      String
+  sortOrder Int       @default(0) @map("sort_order")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, sortOrder])
+  @@map("help_category")
+}
+
+/// An authored piece of guidance; readers see only the published version (054, FR-001). Content, NON_PII.
+model HelpArticle {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  categoryId  String            @map("category_id") @db.Uuid
+  slug        String
+  status      HelpArticleStatus @default(draft)
+  sortOrder   Int               @default(0) @map("sort_order")
+  publishedAt DateTime?         @map("published_at")
+  authorId    String            @map("author_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  deletedAt   DateTime?         @map("deleted_at")
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, categoryId, status])
+  @@index([tenantId, status, sortOrder])
+  @@map("help_article")
+}
+
+/// The localized title/body of an article for one locale (054, FR-003). Content, NON_PII.
+model HelpArticleTranslation {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  articleId String   @map("article_id") @db.Uuid
+  locale    String   @db.VarChar(8)
+  title     String
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([articleId, locale])
+  @@index([tenantId, locale])
+  @@map("help_article_translation")
+}
+
+/// A curated, ordered question/answer pair surfaced prominently (054, FR-004). Content, NON_PII.
+model FaqEntry {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  locale    String    @db.VarChar(8)
+  question  String
+  answer    String
+  sortOrder Int       @default(0) @map("sort_order")
+  published Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([tenantId, locale, published, sortOrder])
+  @@map("faq_entry")
+}
+
+/// A request for help raised by one person within one org (054, FR-005/006/008). PII (free-text subject/description).
+model SupportTicket {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  requesterId    String         @map("requester_id") @db.Uuid
+  subject        String
+  description    String
+  category       TicketCategory @default(other)
+  status         TicketStatus   @default(new)
+  assigneeId     String?        @map("assignee_id") @db.Uuid
+  openedAt       DateTime       @default(now()) @map("opened_at")
+  lastActivityAt DateTime       @default(now()) @map("last_activity_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  deletedAt      DateTime?      @map("deleted_at")
+
+  @@index([tenantId, requesterId, lastActivityAt])
+  @@index([tenantId, status, lastActivityAt])
+  @@index([tenantId, assigneeId, status])
+  @@map("support_ticket")
+}
+
+/// A single immutable message on a ticket's thread, chronological (054, FR-006/009). PII (free-text body).
+model TicketReply {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  tenantId   String           @map("tenant_id") @db.Uuid
+  ticketId   String           @map("ticket_id") @db.Uuid
+  authorId   String           @map("author_id") @db.Uuid
+  authorRole TicketAuthorRole @map("author_role")
+  body       String
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  @@index([tenantId, ticketId, createdAt])
+  @@map("ticket_reply")
+}
+
+/// One row per (tenant, learner) holding onboarding dismissal; step done-state is computed on read (054, FR-011).
+model OnboardingState {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  learnerId   String    @map("learner_id") @db.Uuid
+  dismissedAt DateTime? @map("dismissed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@unique([tenantId, learnerId])
+  @@map("onboarding_state")
+}
+
+/// A fire-and-forget feedback item, read-only list, no assignee/status/SLA (054, FR-012/018). PII (free-text message).
+model FeedbackItem {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  authorId  String       @map("author_id") @db.Uuid
+  kind      FeedbackKind
+  message   String
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, kind, createdAt])
+  @@map("feedback_item")
+}
