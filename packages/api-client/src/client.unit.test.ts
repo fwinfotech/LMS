@@ -87,6 +87,29 @@ describe('NovaFlowClient', () => {
     await expect(mk(t).edgesByType('')).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
+  it('search GETs /v1/search with URL-encoded term + limit/offset and unwraps .data (FR-015)', async () => {
+    const result = { hits: [{ id: 'n1', type: 'Task', title: 'Quarterly Roadmap', rank: 1 }], total: 1, limit: 10, offset: 0 };
+    const t = new FakeTransport(() => ok(result));
+    const got = await mk(t).search('road map & budget', { limit: 10, offset: 0 });
+    expect(got).toEqual(result);
+    expect(t.sent[0]!.method).toBe('GET');
+    // special characters (space, &) are URL-encoded in the query string.
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/search?term=road%20map%20%26%20budget&limit=10&offset=0');
+    // GET carries no idempotency key.
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
+
+  it('search omits undefined limit/offset from the query string', async () => {
+    const t = new FakeTransport(() => ok({ hits: [], total: 0, limit: 20, offset: 0 }));
+    await mk(t).search('roadmap');
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/search?term=roadmap');
+  });
+
+  it('search maps an error envelope to a typed ApiError code (Principle IX)', async () => {
+    const t = new FakeTransport(() => errEnvelope(422, 'VALIDATION_FAILED', 'Search term too long', { searchCode: 'SEARCH_TERM_TOO_LONG' }));
+    await expect(mk(t).search('x'.repeat(5000))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   it('returns undefined for 204 (deleteNode)', async () => {
     const t = new FakeTransport(() => noContent());
     expect(await mk(t).deleteNode('n1')).toBeUndefined();

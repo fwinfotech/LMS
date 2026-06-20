@@ -14,6 +14,7 @@
     "@novaflow/api-client": "workspace:*",
     "@novaflow/crdt": "workspace:*",
     "@novaflow/forecasting": "workspace:*",
+    "@novaflow/search": "workspace:*",
     "@novaflow/view-blocks": "workspace:*",
     "@tanstack/react-query": "^5.62.7",
     "react": "^19.0.0",

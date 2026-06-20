@@ -75,6 +75,25 @@ export interface HistoryEntry {
   created: string;
 }
 
+// --- 044 search & discovery (shared by web + mobile) ---
+
+/** A single ranked search hit — a node summary sufficient to open the inspector with no UUID. */
+export interface SearchHit {
+  id: string;
+  type: string;
+  title: string;
+  /** Relevance signal; higher ranks first (comparable only within one result set). */
+  rank: number;
+}
+
+/** A bounded, ranked search result page (GET /v1/search). Mirrors the server SearchPort shape. */
+export interface SearchResult {
+  hits: SearchHit[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface CreateNodeInput {
   type: string;
   id?: string;

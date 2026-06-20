@@ -56,6 +56,49 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     expect(sessIdx).toContain('sessions_token_digest_idx');
   });
 
+  it('0005_node_title_search: nodes gained a generated title tsvector + its GIN index', async () => {
+    // The generated tsvector column derived from properties->>'title' exists.
+    const col = (
+      await pool.query<{ column_name: string; is_generated: string }>(
+        `SELECT column_name, is_generated FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='nodes' AND column_name='title_tsv'`,
+      )
+    ).rows[0];
+    expect(col?.column_name).toBe('title_tsv');
+    expect(col?.is_generated).toBe('ALWAYS');
+
+    // The GIN index over the title vector is present.
+    const nodeIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='nodes'`)
+    ).rows.map((r) => r.indexname);
+    expect(nodeIdx).toContain('nodes_title_tsv_gin');
+    expect(nodeIdx).toContain('nodes_title_lower_idx');
+
+    // The generated column tracks the title across create + update (FR-024): insert, then matching the
+    // word via the tsvector @@ query finds it; updating the title re-derives the vector.
+    const ws = (
+      await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('TSV') RETURNING id`)
+    ).rows[0]!.id;
+    const id = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO nodes(workspace_id, type, properties) VALUES ($1,'Task','{"title":"Quarterly Roadmap"}'::jsonb) RETURNING id`,
+        [ws],
+      )
+    ).rows[0]!.id;
+    const hit = await pool.query(
+      `SELECT id FROM nodes WHERE workspace_id=$1 AND deleted IS NULL AND title_tsv @@ to_tsquery('simple', 'roadmap')`,
+      [ws],
+    );
+    expect(hit.rows.map((r) => (r as { id: string }).id)).toEqual([id]);
+
+    await pool.query(`UPDATE nodes SET properties='{"title":"Budget"}'::jsonb WHERE id=$1`, [id]);
+    const afterUpdate = await pool.query(
+      `SELECT id FROM nodes WHERE workspace_id=$1 AND title_tsv @@ to_tsquery('simple', 'roadmap')`,
+      [ws],
+    );
+    expect(afterUpdate.rowCount).toBe(0);
+  });
+
   it('has bidirectional adjacency indexes + GIN + partial-live index', async () => {
     const idx = async (table: string) =>
       (

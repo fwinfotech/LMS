@@ -1,5 +1,5 @@
 import type { CreateNodeInput, ImpactResult } from '@novaflow/api-client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useCreateNode, useDeleteNode, useImpact, useNode, useUpdateNode } from '../hooks/use-node';
 import { button, input, theme } from '../theme';
@@ -9,10 +9,38 @@ import { Empty, ErrorBanner, Loading } from './status';
 const TYPES = ['Task', 'Epic', 'Doc', 'Goal', 'Person', 'Team'];
 const mono = { fontFamily: 'ui-monospace, monospace', fontSize: 12 } as const;
 
+/** Read the `?id=` node id from the current URL (no router dependency). Empty when absent. */
+function readIdFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return new URLSearchParams(window.location.search).get('id') ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /** Create a node, then inspect/edit/delete it and view its impact — the node CRUD surface. */
 export function NodeInspector() {
-  const [id, setId] = useState('');
+  // Open-by-id path (044): a search hit / command-palette selection navigates to /inspect?id=<id>, so
+  // the inspector targets that node with no manual UUID entry (FR-018). The id is read from the URL
+  // query directly (no router hook dependency) and re-targeted whenever the location changes — so
+  // selecting another hit while already on /inspect retargets the panel.
+  const [id, setId] = useState(() => readIdFromLocation());
   const [type, setType] = useState('Task');
+
+  useEffect(() => {
+    const sync = () => {
+      const next = readIdFromLocation();
+      if (next) setId(next);
+    };
+    // popstate covers back/forward; the custom event lets the shell's navigate notify us in-app.
+    window.addEventListener('popstate', sync);
+    window.addEventListener('novaflow:navigate', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('novaflow:navigate', sync);
+    };
+  }, []);
   const [title, setTitle] = useState('');
   const create = useCreateNode();
 

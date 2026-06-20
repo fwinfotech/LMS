@@ -83,6 +83,9 @@ importers:
       '@novaflow/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@novaflow/search':
+        specifier: workspace:*
+        version: link:../../packages/search
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
@@ -110,6 +113,9 @@ importers:
       '@novaflow/forecasting':
         specifier: workspace:*
         version: link:../../packages/forecasting
+      '@novaflow/search':
+        specifier: workspace:*
+        version: link:../../packages/search
       '@novaflow/view-blocks':
         specifier: workspace:*
         version: link:../../packages/view-blocks
@@ -249,6 +255,15 @@ importers:
 
   packages/scheduling:
     dependencies:
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
+  packages/search:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel
