@@ -22,7 +22,8 @@ export type StoreKey =
   | 'consent_ledger'
   | 'user_profile'
   | 'invitation'
-  | 'notifications';
+  | 'notifications'
+  | 'reviews';
 
 export interface PersonalDataStore {
   readonly key: StoreKey;
@@ -108,6 +109,12 @@ export const PERSONAL_DATA_STORES: ReadonlyArray<PersonalDataStore> = [
     owningModule: 'notifications',
     description:
       "A recipient's in-app notifications — free-text title/body and a JSON data payload that can carry PII (021). Exported for the subject; scrubbed on erasure by recipientId.",
+  },
+  {
+    key: 'reviews',
+    owningModule: 'reviews',
+    description:
+      "A subject's course reviews (learnerId + free-text comment), review reports (reporterId + reason), and review responses (responderId + body) (048). Exported for the subject; free text redacted on erasure, rows retained so rating counts stay consistent.",
   },
 ];
 

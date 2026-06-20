@@ -70,6 +70,10 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   gst_tax_invoice_line: 'billing',
   gst_credit_note: 'billing',
   gst_buyer_details: 'billing',
+  // 048 reviews: learner reviews / reports / responses — free text redacted on erasure (reviews store)
+  course_review: 'reviews',
+  review_report: 'reviews',
+  review_response: 'reviews',
 };
 
 /**

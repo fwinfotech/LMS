@@ -31,6 +31,7 @@ import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.mod
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { RetentionModule } from './modules/retention/retention.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
@@ -75,6 +76,7 @@ import { buildPinoOptions } from './observability/logger.config';
     IntegrationsModule,
     BillingModule,
     GstModule,
+    ReviewsModule,
   ],
 })
 export class AppModule {}

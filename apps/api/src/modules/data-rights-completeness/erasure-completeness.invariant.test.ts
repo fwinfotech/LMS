@@ -32,6 +32,7 @@ import { GradingSubjectDataAdapter } from '../grading/infrastructure/grading-sub
 import { PrismaLegalHoldRepository } from '../legal-hold/infrastructure/prisma-legal-hold.repository';
 import { NotificationsPiiAdapter } from '../notifications/infrastructure/notifications-pii.adapter';
 import { ProgressSubjectDataAdapter } from '../progress/infrastructure/progress-subject-data.adapter';
+import { ReviewsPiiAdapter } from '../reviews/infrastructure/reviews-pii.adapter';
 import { SubmissionsSubjectDataAdapter } from '../submissions/infrastructure/submissions-subject-data.adapter';
 import { InvitationPiiAdapter } from '../users/infrastructure/invitation-pii.adapter';
 import { checkCompleteness } from './domain/check-completeness';
@@ -80,6 +81,7 @@ const buildFullyRegisteredRegistry = (): SubjectDataRegistry => {
     new CalendarSubjectDataAdapter(),
     new InvitationPiiAdapter(),
     new NotificationsPiiAdapter(),
+    new ReviewsPiiAdapter(),
   ];
   for (const a of adapters) {
     registry.registerProvider(a);
