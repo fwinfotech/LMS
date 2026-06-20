@@ -8,7 +8,7 @@ export interface PlannedQuery {
   kind: 'nodes' | 'aggregate';
 }
 
-const NODE_COLUMNS = 'id, workspace_id, type, properties, created, updated, deleted';
+const NODE_COLUMNS = 'id, workspace_id, type, properties, created_by, created, updated, deleted';
 const COLUMN_FIELDS = new Set(['id', 'type', 'created', 'updated']);
 const COMPARISON_SQL: Record<'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte', string> = {
   eq: '=',

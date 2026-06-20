@@ -262,6 +262,25 @@ const AUDIT_ACTOR_TEXT = `
 ALTER TABLE audit_log ALTER COLUMN actor_id TYPE text USING actor_id::text;
 `;
 
+const NODE_CREATED_BY_AND_GRANTS = `
+-- 056 fine-grained authorization. Additive only; the append-only triggers (0002) are untouched.
+--
+-- created_by records the principal that created each node (FR-001/FR-002), the input to the
+-- ownership-aware modify/delete check that closes the created_by hole. It is TEXT (not uuid REFERENCES
+-- accounts) for the same reason audit_log.actor_id was widened to text (0008): the server-resolved
+-- principal id is NOT always a uuid — the dev-header stand-in and API-key node ids are stored as-is.
+-- A uuid column would 500 on those; text stores any principal id and stays nullable so pre-existing
+-- rows (and system-created nodes) are null and treated as workspace-administered by the backfill default.
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS created_by text;
+
+-- Partial index backing the inbound grant traversal (effective-permission engine, FR-015): grants are
+-- ordinary edges of type 'granted_access', walked inbound to a target. This complements edges_in_idx
+-- but is grant-specific and excludes soft-deleted (revoked) grants so the live walk stays small.
+CREATE INDEX IF NOT EXISTS edges_granted_access_in_idx
+  ON edges (workspace_id, to_id)
+  WHERE type = 'granted_access' AND deleted IS NULL;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -271,4 +290,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0006_presence_conflict', sql: PRESENCE_CONFLICT },
   { name: '0007_audit_filter_index', sql: AUDIT_FILTER_INDEX },
   { name: '0008_audit_actor_text', sql: AUDIT_ACTOR_TEXT },
+  { name: '0009_node_created_by_and_grants', sql: NODE_CREATED_BY_AND_GRANTS },
 ];

@@ -1,6 +1,13 @@
 import { computeAnalytics, parseAnalyticsRequest } from '@novaflow/analytics';
 import { AuditService } from '@novaflow/audit';
 import { PgAttemptCounter, PgSessionStore } from '@novaflow/auth';
+import {
+  AuthzService,
+  grantRefToEdgeInput,
+  isPermissionLevel,
+  PERMISSION_LEVELS,
+  type PermissionLevel,
+} from '@novaflow/authz';
 import { ConflictService } from '@novaflow/conflicts';
 import { PgConflictStore } from '@novaflow/conflicts-pg';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
@@ -8,20 +15,21 @@ import type { Pool } from '@novaflow/database';
 import { withTransaction } from '@novaflow/database';
 import {
   GraphService,
+  isReservedEdgeType,
   NodeTypeRegistry,
   PgEdgeRepository,
   PgNodeRepository,
   SYSTEM_NODE_TYPES,
 } from '@novaflow/graph-core';
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
-import { PolicyService } from '@novaflow/permissions';
+import { atLeast, PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { DEFAULT_EXPIRY_WINDOW_MS } from '@novaflow/presence';
 import { PgPresenceStore } from '@novaflow/presence/pg';
 import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
 import { SchedulingService } from '@novaflow/scheduling';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
-import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
+import { envelope, ForbiddenError, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
@@ -50,11 +58,16 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
   nodeTypes.register({ name: 'ApiKey', properties: { name: { type: 'string', required: true } } });
   nodeTypes.register({ name: 'Invitation', properties: { email: { type: 'string', required: true } } });
 
+  const edgeRepo = new PgEdgeRepository(pool);
   const graph = new GraphService({
     nodes: new PgNodeRepository(pool),
-    edges: new PgEdgeRepository(pool),
+    edges: edgeRepo,
     nodeTypes,
   });
+  // 056: the effective-permission engine (Art. X — pure domain over the graph edge port). Composes
+  // role/ownership (PolicyService) with grant/subtree/group traversal; the single source of truth for
+  // BOTH enforcement and the explain preview (AUTHZ-TRUST-SPINE: they share effectivePermission).
+  const authz = new AuthzService(edgeRepo);
   const executor = new NovaqlExecutor(pool);
   const store = new PgOpLogStore(pool);
   const crdt = new CrdtService({ store, snapshotEvery: 50 });
@@ -147,6 +160,9 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
             workspaceId: p.workspaceId,
             type: body.type,
             properties: body.properties ?? {},
+            // 056 FR-001: record the creator from the RESOLVED principal — never client-supplied. This
+            // is the input the ownership-aware modify/delete check below relies on (closes the hole).
+            createdBy: p.accountId,
             ...(body.id ? { id: body.id } : {}),
           },
           client,
@@ -196,9 +212,14 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
-      authorize(p, 'node:update');
+      // 056 FR-003/FR-004: route the update through the ownership-aware effective-permission check
+      // (replaces the coarse role-only gate). The API-key scope gate still applies. Load the node FIRST
+      // (throws a typed 404 if absent/cross-workspace/security), then require >= write effective level.
+      assertScope(p, 'node:update');
       const { id } = req.params as { id: string };
       await assertNotSecurityNode(p.workspaceId, id);
+      const target = await graph.getNode(p.workspaceId, id);
+      await authz.assertCanModify(policyPrincipal(p), target);
       const body = req.body as { properties: Record<string, unknown> };
       // 042 FR-008: update + audit append are atomic.
       const updated = await withTransaction(pool, async (client) => {
@@ -219,9 +240,13 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
 
   app.delete('/v1/nodes/:id', async (req, reply) => {
     const p = requirePrincipal(req);
-    authorize(p, 'node:delete');
+    // 056 FR-003/FR-020: delete requires >= write effective level (never permitted at comment). Load
+    // the node first (typed 404), then the ownership-aware check replaces the coarse role-only gate.
+    assertScope(p, 'node:delete');
     const { id } = req.params as { id: string };
     await assertNotSecurityNode(p.workspaceId, id);
+    const target = await graph.getNode(p.workspaceId, id);
+    await authz.assertCanDelete(policyPrincipal(p), target);
     // 042 FR-008: soft-delete + audit append are atomic.
     await withTransaction(pool, async (client) => {
       await graph.deleteNode(p.workspaceId, id, client);
@@ -244,6 +269,173 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     await assertNotSecurityNode(p.workspaceId, id);
     return envelope(await graph.impact(p.workspaceId, id));
   });
+
+  // --- 056: fine-grained authorization — grant edges + effective-permission preview ---
+
+  // POST /v1/nodes/:id/grants — grant a subject (person or group node) a level on this node (FR-010).
+  // Guards: role gate (node:grant) + the no-escalation check (grantor must hold >= level on the target,
+  // FR-012) + workspace isolation (subject/target same workspace, FR-013) + idempotent under
+  // Idempotency-Key (FR-014) + audited (grantor/subject/target/level). A refused grant is a typed
+  // FORBIDDEN/VALIDATION_FAILED/NOT_FOUND envelope, never a 500 (FR-026).
+  app.post(
+    '/v1/nodes/:id/grants',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['subject', 'level'],
+          additionalProperties: false,
+          properties: {
+            subject: { type: 'string', minLength: 1 },
+            level: { type: 'string', enum: [...PERMISSION_LEVELS] },
+            // US5 (FR-008): an optional edge target scopes the grant to one edge.
+            edgeId: { type: 'string', minLength: 1 },
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      const p = requirePrincipal(req);
+      authorize(p, 'node:grant');
+      const { id } = req.params as { id: string };
+      const body = req.body as { subject: string; level: PermissionLevel; edgeId?: string };
+      if (!isPermissionLevel(body.level)) {
+        throw new ValidationFailedError('Invalid permission level', { level: body.level });
+      }
+      await assertNotSecurityNode(p.workspaceId, id);
+      const target = await graph.getNode(p.workspaceId, id); // typed 404 if absent/cross-workspace
+      // No-escalation (FR-012, SC-007): a grantor may only confer a level they themselves hold.
+      await authz.assertCanGrant(
+        policyPrincipal(p),
+        target,
+        body.level,
+        body.edgeId ? { targetEdgeId: body.edgeId } : {},
+      );
+      const edgeInput = grantRefToEdgeInput({
+        workspaceId: p.workspaceId,
+        subjectId: body.subject,
+        targetId: id,
+        level: body.level,
+        grantor: p.accountId,
+        ...(body.edgeId ? { targetEdgeId: body.edgeId } : {}),
+      });
+      const grant = await withTransaction(pool, async (client) => {
+        const created = await graph.createGrant(
+          {
+            workspaceId: p.workspaceId,
+            subjectId: body.subject,
+            targetId: id,
+            properties: edgeInput.properties ?? {},
+          },
+          client,
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'grant.created',
+          target: created.id,
+          payload: { subject: body.subject, node: id, level: body.level, grantor: p.accountId },
+          ip: req.ip,
+        });
+        return created;
+      });
+      reply.code(201);
+      return envelope(grant);
+    },
+  );
+
+  // DELETE /v1/nodes/:id/grants/:grantId — revoke a grant by soft-deleting its edge (FR-011). The
+  // conferred access is gone on the NEXT authorization decision. Authorized for admins-on-the-node or
+  // the original grantor. Audited.
+  app.delete('/v1/nodes/:id/grants/:grantId', async (req, reply) => {
+    const p = requirePrincipal(req);
+    authorize(p, 'node:grant');
+    const { id, grantId } = req.params as { id: string; grantId: string };
+    await assertNotSecurityNode(p.workspaceId, id);
+    const target = await graph.getNode(p.workspaceId, id);
+    const edge = await edgeRepo.findById(p.workspaceId, grantId);
+    if (!edge || edge.type !== 'granted_access' || edge.to !== id) {
+      throw new NotFoundError(`Grant ${grantId} not found`, { id: grantId });
+    }
+    // Admin-on-node OR the original grantor may revoke (FR-011).
+    const isGrantor = edge.properties?.grantor === p.accountId;
+    if (!isGrantor) {
+      const { level } = await authz.effectivePermission(policyPrincipal(p), target);
+      if (level !== 'admin') {
+        throw new ForbiddenError('You may not revoke this grant', { role: p.role, grant: grantId });
+      }
+    }
+    await withTransaction(pool, async (client) => {
+      await graph.revokeGrant(p.workspaceId, grantId);
+      await auditPort.append(client, {
+        workspaceId: p.workspaceId,
+        actorId: p.accountId,
+        action: 'grant.revoked',
+        target: grantId,
+        payload: { node: id, subject: edge.from, revokedBy: p.accountId },
+        ip: req.ip,
+      });
+    });
+    return reply.code(204).send();
+  });
+
+  // GET /v1/nodes/:id/grants — list active grant edges on a node, workspace-scoped. Requires admin
+  // effective level on the node (FR-008/FR-024 — only an administrator of the node sees who it is
+  // shared with).
+  app.get('/v1/nodes/:id/grants', async (req) => {
+    const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
+    const { id } = req.params as { id: string };
+    await assertNotSecurityNode(p.workspaceId, id);
+    const target = await graph.getNode(p.workspaceId, id);
+    const { level } = await authz.effectivePermission(policyPrincipal(p), target);
+    if (level !== 'admin') {
+      throw new ForbiddenError('You may not list grants on this resource', { role: p.role, node: id });
+    }
+    return envelope(await graph.listGrants(p.workspaceId, id));
+  });
+
+  // GET /v1/nodes/:id/effective-permission?subject= — preview/explain (FR-021/FR-022). Returns
+  // { level, explanation[] } recomputed from the graph by the SAME traversal as enforcement (preview ==
+  // enforcement, FR-023). Self/other guard (FR-024): a member may preview only THEMSELVES; an admin may
+  // preview any principal. Cross-workspace targets refuse via the engine's isolation (FR-025).
+  app.get(
+    '/v1/nodes/:id/effective-permission',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { subject: { type: 'string', minLength: 1 } },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      const { id } = req.params as { id: string };
+      const { subject } = req.query as { subject?: string };
+      await assertNotSecurityNode(p.workspaceId, id);
+      const target = await graph.getNode(p.workspaceId, id);
+      const subjectId = subject ?? p.accountId;
+      // Self/other guard (FR-024): previewing ANOTHER principal requires admin role.
+      if (subjectId !== p.accountId && !atLeast(p.role, 'org_admin')) {
+        throw new ForbiddenError('You may only preview your own effective permission', {
+          role: p.role,
+          subject: subjectId,
+        });
+      }
+      // The subject principal to explain: same workspace; role is the viewer's role only when explaining
+      // self, otherwise the subject's grant/ownership facts are computed at member baseline (the engine
+      // resolves grants from the subject id; role only contributes the read/admin defaults).
+      const subjectPrincipal =
+        subjectId === p.accountId
+          ? policyPrincipal(p)
+          : { accountId: subjectId, workspaceId: p.workspaceId, role: 'member' as const };
+      const result = await authz.explain(subjectPrincipal, target);
+      return envelope(result);
+    },
+  );
 
   // --- edges ---
   app.post(
@@ -272,6 +464,19 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
         type: string;
         properties?: Record<string, unknown>;
       };
+      // CRITICAL-1 (056 FR-012/SC-007, AUTHZ-TRUST-SPINE): the generic edge surface must never be a
+      // back-door for privileged authorization edges. A `granted_access` edge confers an effective
+      // level and is trusted indiscriminately by the engine, so creating one here (member-allowed
+      // edge:create) would bypass the dedicated grant route's no-escalation gate and let any member
+      // self-grant admin on any node. Grant edges may only be created via POST /v1/nodes/:id/grants,
+      // which enforces assertCanGrant. Refuse with a typed FORBIDDEN envelope (never created, never a
+      // 500). The domain (linkNodes) also refuses these by construction (defense in depth).
+      if (isReservedEdgeType(body.type)) {
+        throw new ForbiddenError(
+          `Edge type '${body.type}' may not be created through the generic edge surface; use the dedicated grant route`,
+          { type: body.type },
+        );
+      }
       // 042 FR-008: edge insert + audit append are atomic.
       const edge = await withTransaction(pool, async (client) => {
         const created = await graph.linkNodes(

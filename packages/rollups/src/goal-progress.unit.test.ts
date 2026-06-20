@@ -9,6 +9,7 @@ const node = (id: string, type: string, props: Record<string, unknown> = {}): Gr
   workspaceId: 'WS',
   type,
   properties: props,
+  createdBy: null,
   created: '2026-01-01T00:00:00.000Z',
   updated: '2026-01-01T00:00:00.000Z',
   deleted: null,

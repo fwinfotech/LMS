@@ -17,7 +17,9 @@ import type {
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
+  EffectivePermission,
   GoalProgress,
+  Grant,
   GraphEdge,
   GraphNode,
   HistoryEntry,
@@ -25,6 +27,7 @@ import type {
   Invitation,
   Me,
   Member,
+  PermissionLevel,
   PresenceViewer,
   Properties,
   QueryResult,
@@ -169,6 +172,44 @@ export class NovaFlowClient {
 
   impact(id: string): Promise<ImpactResult> {
     return this.request('GET', `/v1/nodes/${encodeURIComponent(id)}/impact`);
+  }
+
+  // --- 056 fine-grained authorization -----------------------------------------------------
+
+  /** Grant a subject (person/group node) a level on a node (POST /v1/nodes/:id/grants, FR-010). */
+  grantAccess(
+    nodeId: string,
+    input: { subject: string; level: PermissionLevel; edgeId?: string },
+    opts?: { idempotencyKey?: string },
+  ): Promise<Grant> {
+    return this.request('POST', `/v1/nodes/${encodeURIComponent(nodeId)}/grants`, {
+      body: input,
+      ...(opts ?? {}),
+    });
+  }
+
+  /** Revoke a grant by removing its edge (DELETE /v1/nodes/:id/grants/:grantId, FR-011). */
+  revokeGrant(nodeId: string, grantId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/v1/nodes/${encodeURIComponent(nodeId)}/grants/${encodeURIComponent(grantId)}`,
+    );
+  }
+
+  /** List active grants on a node (GET /v1/nodes/:id/grants, requires admin on the node, FR-024). */
+  listGrants(nodeId: string): Promise<Grant[]> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/grants`);
+  }
+
+  /**
+   * Preview/explain a principal's effective permission on a node (GET
+   * /v1/nodes/:id/effective-permission, FR-021). Defaults to the calling principal; pass `subject` to
+   * preview another principal (admin only — the server enforces the self/other guard).
+   */
+  effectivePermission(nodeId: string, subject?: string): Promise<EffectivePermission> {
+    return this.request('GET', `/v1/nodes/${encodeURIComponent(nodeId)}/effective-permission`, {
+      ...(subject ? { query: { subject } } : {}),
+    });
   }
 
   // --- edges -------------------------------------------------------------------------------

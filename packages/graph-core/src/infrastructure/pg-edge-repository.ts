@@ -1,4 +1,5 @@
 import type { Pool, Queryable } from '@novaflow/database';
+import { isUuid } from '@novaflow/shared-kernel';
 
 import type { EdgeRepository } from '../domain/ports';
 import type { CreateEdgeInput, GraphEdge, ID, Properties } from '../domain/types';
@@ -22,6 +23,10 @@ export class PgEdgeRepository implements EdgeRepository {
   }
 
   async findById(workspaceId: ID, id: ID): Promise<GraphEdge | null> {
+    // from_id/to_id/id are uuid columns. A non-uuid id (e.g. the dev-header principal stand-in used by
+    // the authz engine's membership/grant traversal) can never match a row and would 500 on the uuid
+    // cast — short-circuit to "no match" so the read degrades gracefully (Art. IX, never a 500). (056)
+    if (!isUuid(id)) return null;
     const { rows } = await this.pool.query<EdgeRow>(
       `SELECT ${EDGE_COLUMNS} FROM edges WHERE workspace_id = $1 AND id = $2 AND deleted IS NULL`,
       [workspaceId, id],
@@ -30,6 +35,7 @@ export class PgEdgeRepository implements EdgeRepository {
   }
 
   async outgoing(workspaceId: ID, from: ID, type?: string): Promise<GraphEdge[]> {
+    if (!isUuid(from)) return []; // non-uuid endpoint ⇒ no edges (see findById, 056)
     const params: unknown[] = [workspaceId, from];
     let sql = `SELECT ${EDGE_COLUMNS} FROM edges
                WHERE workspace_id = $1 AND from_id = $2 AND deleted IS NULL`;
@@ -42,6 +48,7 @@ export class PgEdgeRepository implements EdgeRepository {
   }
 
   async incoming(workspaceId: ID, to: ID, type?: string): Promise<GraphEdge[]> {
+    if (!isUuid(to)) return []; // non-uuid endpoint ⇒ no edges (see findById, 056)
     const params: unknown[] = [workspaceId, to];
     let sql = `SELECT ${EDGE_COLUMNS} FROM edges
                WHERE workspace_id = $1 AND to_id = $2 AND deleted IS NULL`;

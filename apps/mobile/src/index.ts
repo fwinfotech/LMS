@@ -1,5 +1,6 @@
 export { createMobileSession, type MobileSession } from './auth/session';
 export { myDay,type MyDaySections } from './selectors/my-day';
+export { type NodeAccessView, nodeAccessView } from './selectors/node-access';
 export { mergeTasks, type OptimisticTask, optimisticTasks } from './selectors/optimistic';
 export {
   DEFAULT_EXPIRY_WINDOW_MS,

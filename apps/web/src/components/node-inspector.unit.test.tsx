@@ -6,15 +6,19 @@ import { RuntimeProvider } from '../lib/runtime-context';
 import { apiErr, data, type HttpResponseLike, routeTransport, runtimeWith } from '../test-runtime';
 import { NodeInspector } from './node-inspector';
 
-const node = (id: string, title: string) => ({
+const node = (id: string, title: string, createdBy: string | null = 'acc-1') => ({
   id,
   workspaceId: 'ws-1',
   type: 'Task',
   properties: { title, status: 'open' },
+  createdBy,
   created: 't',
   updated: 't',
   deleted: null,
 });
+
+const effPerm = (level: string, kind = 'role-default'): HttpResponseLike =>
+  data(200, { level, explanation: [{ kind, level }] });
 
 const impact = (root: string, upstream: string[], downstream: string[], cycles: string[][] = []): HttpResponseLike =>
   data(200, { root, upstream, downstream, cycles });
@@ -22,6 +26,7 @@ const impact = (root: string, upstream: string[], downstream: string[], cycles: 
 /** A graph: n1 ↑ {u1,u2}, ↓ {d1}; d1 ↑ {n1}; c1/c2 form a cycle; missing 404s. */
 function handler(method: string, path: string): HttpResponseLike {
   if (method === 'GET' && path === '/v1/nodes/n1') return data(200, node('n1', 'Root'));
+  if (method === 'GET' && path === '/v1/nodes/n1/effective-permission') return effPerm('admin', 'ownership');
   if (method === 'GET' && path === '/v1/nodes/n1/impact') return impact('n1', ['u1', 'u2'], ['d1']);
   if (method === 'GET' && path === '/v1/nodes/d1') return data(200, node('d1', 'Downstream node'));
   if (method === 'GET' && path === '/v1/nodes/d1/impact') return impact('d1', ['n1'], []);
@@ -30,6 +35,7 @@ function handler(method: string, path: string): HttpResponseLike {
   if (method === 'GET' && path === '/v1/nodes/cy') return data(200, node('cy', 'In cycle'));
   if (method === 'GET' && path === '/v1/nodes/cy/impact') return impact('cy', ['c2'], ['c3'], [['c1', 'c2']]);
   if (method === 'GET' && path === '/v1/nodes/missing') return apiErr(404, 'NOT_FOUND', 'Node missing not found');
+  if (method === 'GET' && path.endsWith('/effective-permission')) return effPerm('read');
   return apiErr(404, 'NOT_FOUND', 'no route');
 }
 
@@ -50,6 +56,25 @@ describe('NodeInspector', () => {
     expect(await screen.findByText(/Task/)).toBeTruthy();
     const textarea = (await screen.findByLabelText('Properties JSON')) as HTMLTextAreaElement;
     expect(textarea.value).toContain('Root');
+  });
+
+  // 056 (FR-002/FR-021/FR-027): the inspector shows the recorded creator and the effective-level
+  // affordance from API data — never derived from the client role.
+  it('renders the recorded creator and the effective-level affordance from API data', async () => {
+    mount();
+    inspect('n1');
+    expect((await screen.findByLabelText('Creator')).textContent).toContain('acc-1');
+    const access = await screen.findByLabelText('Your access');
+    expect(access.textContent).toContain('you can: admin'); // from the server preview, not the role
+    expect(access.textContent).toContain('ownership');
+  });
+
+  it('exposes a Share/Grant control wired to the grant API', async () => {
+    mount();
+    inspect('n1');
+    expect(await screen.findByLabelText('Grant subject')).toBeTruthy();
+    expect(screen.getByLabelText('Grant level')).toBeTruthy();
+    expect(screen.getByText('Share')).toBeTruthy();
   });
 
   it('shows an error banner for a missing node — no crash', async () => {

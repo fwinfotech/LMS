@@ -132,11 +132,11 @@ Non-negotiable for a sellable product and largely *unbuilt*, not merely unexpose
 - **[G] Lightweight presence via REST heartbeat** — ephemeral `viewing` edge; 80% of awareness value while the deferred `ws` server stays deferred. *(M, inSpecs)*
 
 ### Lens D — Enterprise & trust
-- **[G] Per-node/per-edge RBAC via grant edges** — permissions *are* edges; effective permission = inbound traversal; subtree grants fall out for free. Closes what `policy.ts` ownership branch promises but doesn't deliver. *(L, inSpecs)*
+- **[DELIVERED 056] Per-node/per-edge RBAC via grant edges** — permissions *are* edges (`granted_access`); effective permission = inbound, cycle-safe traversal in `@novaflow/authz`; subtree grants fall out for free; group + edge-scoped grants extend the same walk. No-escalation + workspace isolation + audit + idempotency enforced at the routes. *(L)*
 - **[G] SCIM 2.0 + SAML/OIDC SSO** — groups → group-nodes, membership → edges, deprovision → edge tombstone. `resolvePrincipal` is the deliberate swap point. *(XL, inSpecs)*
 - **[G] GDPR/DSAR export + crypto-shred erasure** — subject data is a bounded subgraph; constitution Art. VIII requires this and the append-only trigger means you *cannot* erase naively. *(L, inSpecs)*
 - **[G] Retention + legal hold** as NovaQL-query-scoped rules; hold = veto-edge the sweeper refuses to delete. *(L)*
-- **[G] Admin Console** — members/roles/sessions/audit-verify + effective-permission preview (the unbuilt roadmap-019 deliverable). *(M, inSpecs)*
+- **[G] Admin Console** — members/roles/sessions/audit-verify + effective-permission preview. *Effective-permission preview (roadmap-019) DELIVERED by 056* (`GET /v1/nodes/:id/effective-permission` returns `{ level, explanation[] }`; preview == enforcement, proven by the AUTHZ-TRUST-SPINE invariant); the remaining console UI shell is still open. *(M, inSpecs)*
 - **[G] Trust/status page** — audit chain head-hash attestation customers can independently verify. Downstream of audit wiring. *(M)*
 
 ### Lens E — Monetization & ecosystem
@@ -173,7 +173,7 @@ makes it *sellable*.
 ## 7. Risk / quality caveats
 
 - **The adversarial/abuse pass was never run.** Intake (018) requires an anonymous public POST path, but *every* route requires a principal (`guards.ts:8-10` throws 401). No anonymous-submit, no abuse protection, no workflow trigger model. Don't ship public intake without rate-limiting, spam controls, and a token mechanism first.
-- **`created_by` ownership is not enforced.** `canModifyNode` requires `node.ownerId === principal.accountId` (`policy.ts:53`), but the `nodes` table has **no owner column** and `PATCH /v1/nodes/:id` calls only the coarse `assertCan(..., 'node:update')` (`routes.ts:77`), never `assertCanModifyNode`. **Today any member can edit any node in the workspace.** Add a `created_by` column + repo plumbing + switch write routes before relying on per-node trust.
+- **[DELIVERED 056] `created_by` ownership is now enforced.** `nodes` gained a `created_by` column (migration `0009`), set from the resolved Principal at create time and exposed on reads; `PATCH`/`DELETE /v1/nodes/:id` now route through `AuthzService.assertCanModify`/`assertCanDelete` (effective-permission), not the coarse `assertCan`. A non-creator, non-admin member can no longer edit another member's node; a creatorless (pre-existing) node is workspace-administered (org_admin+ only). Proven by the ownership-hole-closure invariant suites.
 - **The workflow sandbox sync-loop limit is in-process.** Quotas/egress/kill-quarantine run in the API process (`runner.ts`); a runaway competes for the host event loop. Webhooks/connectors that reuse this sandbox inherit the blast radius — isolate (worker/subprocess) before exposing it to third-party code.
 - **Rate-limit and conflict stores are in-memory / absent.** No HTTP rate limiter exists at all; the Conflict-Cards inbox has no durable backend store. Treat both as single-instance-only until a shared/persistent store is built.
 - **Analytics are client-side only.** No backend forecasting route, no shared analytics DTO; mobile and large datasets get nothing, and a second client must re-implement the math.

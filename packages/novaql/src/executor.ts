@@ -12,6 +12,7 @@ interface NodeRow {
   workspace_id: string;
   type: string;
   properties: Record<string, unknown>;
+  created_by: string | null;
   created: Date | string;
   updated: Date | string;
   deleted: Date | string | null;
@@ -24,6 +25,7 @@ const rowToNode = (r: NodeRow): GraphNode => ({
   workspaceId: r.workspace_id,
   type: r.type,
   properties: r.properties ?? {},
+  createdBy: r.created_by ?? null,
   created: iso(r.created),
   updated: iso(r.updated),
   deleted: r.deleted ? iso(r.deleted) : null,

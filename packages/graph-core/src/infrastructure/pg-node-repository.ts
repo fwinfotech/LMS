@@ -17,10 +17,10 @@ export class PgNodeRepository implements NodeRepository {
     executor?: Queryable,
   ): Promise<GraphNode> {
     const { rows } = await this.db(executor).query<NodeRow>(
-      `INSERT INTO nodes (id, workspace_id, type, properties)
-       VALUES ($1, $2, $3, $4::jsonb)
+      `INSERT INTO nodes (id, workspace_id, type, properties, created_by)
+       VALUES ($1, $2, $3, $4::jsonb, $5)
        RETURNING ${NODE_COLUMNS}`,
-      [input.id, input.workspaceId, input.type, JSON.stringify(input.properties)],
+      [input.id, input.workspaceId, input.type, JSON.stringify(input.properties), input.createdBy ?? null],
     );
     return rowToNode(rows[0]!);
   }

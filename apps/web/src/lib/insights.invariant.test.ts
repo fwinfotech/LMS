@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 
 function task(id: string, status: string, agoDays = 0): GraphNode {
   const updated = new Date(NOW - agoDays * DAY).toISOString();
-  return { id, workspaceId: 'w', type: 'Task', properties: { status }, created: new Date(NOW - (agoDays + 2) * DAY).toISOString(), updated, deleted: null };
+  return { id, workspaceId: 'w', type: 'Task', properties: { status }, created: new Date(NOW - (agoDays + 2) * DAY).toISOString(), updated, createdBy: null, deleted: null };
 }
 
 // Deterministic PRNG (mulberry32) so the seeded forecast is reproducible.

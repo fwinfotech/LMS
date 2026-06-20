@@ -15,7 +15,7 @@ import { useOnboarding } from './use-onboarding';
  * auto-reappears on re-entry — while remaining re-openable on demand (the host's `open` prop).
  */
 function prefNode(props: Record<string, unknown>): GraphNode {
-  return { id: 'pref-1', workspaceId: 'ws-1', type: PREFERENCE_NODE_TYPE, properties: props, created: 't', updated: 't', deleted: null };
+  return { id: 'pref-1', workspaceId: 'ws-1', type: PREFERENCE_NODE_TYPE, properties: props, created: 't', updated: 't', createdBy: null, deleted: null };
 }
 
 function makeRuntime(initial: Record<string, unknown> = {}) {

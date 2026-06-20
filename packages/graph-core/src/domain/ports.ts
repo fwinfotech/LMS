@@ -19,6 +19,7 @@ import type {
  * omitted the existing pool-per-call path is preserved.
  */
 export interface NodeRepository {
+  /** Persists `createdBy` (056 FR-001) when supplied; the server sets it from the resolved Principal. */
   create(
     input: CreateNodeInput & { id: ID; properties: Properties },
     executor?: Queryable,

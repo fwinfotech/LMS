@@ -17,6 +17,7 @@ export type Action =
   | 'node:create'
   | 'node:update'
   | 'node:delete'
+  | 'node:grant'
   | 'edge:read'
   | 'edge:create'
   | 'share:create'
@@ -34,6 +35,10 @@ export const MIN_ROLE: Record<Action, Role> = {
   'node:create': 'member',
   'node:update': 'member',
   'node:delete': 'member',
+  // 056: authority to ISSUE a grant edge. Gated at member so a member can share their own node; the
+  // no-escalation guard (AuthzService.assertCanGrant) enforces a grantor never confers above their own
+  // effective level on the target, so this coarse gate alone never permits escalation (FR-010/FR-012).
+  'node:grant': 'member',
   'edge:read': 'guest',
   'edge:create': 'member',
   'share:create': 'member',

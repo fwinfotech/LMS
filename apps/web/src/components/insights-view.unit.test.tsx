@@ -12,7 +12,7 @@ const DAY = 86_400_000;
 
 function task(id: string, status: string, agoWeeks = 0): GraphNode {
   const updated = new Date(NOW - agoWeeks * 7 * DAY).toISOString();
-  return { id, workspaceId: 'ws-1', type: 'Task', properties: { status }, created: new Date(NOW - (agoWeeks * 7 + 2) * DAY).toISOString(), updated, deleted: null };
+  return { id, workspaceId: 'ws-1', type: 'Task', properties: { status }, created: new Date(NOW - (agoWeeks * 7 + 2) * DAY).toISOString(), updated, createdBy: null, deleted: null };
 }
 
 const mount = (nodes: GraphNode[]) => {

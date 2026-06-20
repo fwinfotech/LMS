@@ -17,6 +17,7 @@
     "@novaflow/activity": "workspace:*",
     "@novaflow/analytics": "workspace:*",
     "@novaflow/audit": "workspace:*",
+    "@novaflow/authz": "workspace:*",
     "@novaflow/auth": "workspace:*",
     "@novaflow/conflicts": "workspace:*",
     "@novaflow/conflicts-pg": "workspace:*",

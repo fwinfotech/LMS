@@ -208,4 +208,21 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     );
     expect(inc.rows[0]!.from_id).toBe(a);
   });
+
+  it('0009_node_created_by_and_grants: nodes.created_by + the granted_access partial index exist', async () => {
+    const col = (
+      await pool.query<{ column_name: string; data_type: string; is_nullable: string }>(
+        `SELECT column_name, data_type, is_nullable FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='nodes' AND column_name='created_by'`,
+      )
+    ).rows[0];
+    expect(col?.column_name).toBe('created_by');
+    expect(col?.data_type).toBe('text');
+    expect(col?.is_nullable).toBe('YES'); // pre-existing rows are null → workspace-administered
+
+    const edgeIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='edges'`)
+    ).rows.map((r) => r.indexname);
+    expect(edgeIdx).toContain('edges_granted_access_in_idx'); // inbound grant traversal (FR-015)
+  });
 });

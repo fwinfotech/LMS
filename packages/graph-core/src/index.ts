@@ -3,7 +3,9 @@ export {
   DEPENDENCY_EDGE_TYPES,
   EdgeTypeRegistry,
   EPHEMERAL_EDGE_TYPES,
+  isReservedEdgeType,
   RECOGNIZED_EDGE_TYPES,
+  RESERVED_EDGE_TYPES,
   SYSTEM_EDGE_TYPES,
 } from './domain/edge-types';
 export {

@@ -8,6 +8,7 @@ const node = (id: string, estimate?: unknown): GraphNode => ({
   workspaceId: 'ws',
   type: 'Task',
   properties: estimate === undefined ? {} : { estimate },
+  createdBy: null,
   created: 't',
   updated: 't',
   deleted: null,

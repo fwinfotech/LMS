@@ -1,4 +1,12 @@
-import type { CreateNodeInput, GraphNode, ImpactResult, Properties } from '@novaflow/api-client';
+import type {
+  CreateNodeInput,
+  EffectivePermission,
+  Grant,
+  GraphNode,
+  ImpactResult,
+  PermissionLevel,
+  Properties,
+} from '@novaflow/api-client';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
 import { useClient, useSession } from '../lib/runtime-context';
@@ -57,5 +65,32 @@ export function useDeleteNode() {
   return useMutation({
     mutationFn: (id: string) => client.deleteNode(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['nodes'] }),
+  });
+}
+
+// --- 056: effective-permission preview + grant (client levels gate UI affordances ONLY; the server is
+// the sole authority, Art. III / FR-027). ---
+
+/** Preview the caller's own effective permission on a node (GET /v1/nodes/:id/effective-permission). */
+export function useEffectivePermission(id: string): UseQueryResult<EffectivePermission> {
+  const client = useClient();
+  const ws = useWorkspaceId();
+  return useQuery({
+    queryKey: ['effective-permission', ws, id],
+    enabled: ws !== null && id !== '',
+    queryFn: () => client.effectivePermission(id),
+  });
+}
+
+export function useGrantAccess() {
+  const client = useClient();
+  const ws = useWorkspaceId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ nodeId, subject, level }: { nodeId: string; subject: string; level: PermissionLevel }): Promise<Grant> =>
+      client.grantAccess(nodeId, { subject, level }),
+    onSuccess: (_g, vars) => {
+      void qc.invalidateQueries({ queryKey: ['effective-permission', ws, vars.nodeId] });
+    },
   });
 }

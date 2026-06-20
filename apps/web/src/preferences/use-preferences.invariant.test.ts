@@ -18,7 +18,7 @@ import { usePreferences } from './use-preferences';
  */
 
 function node(props: Record<string, unknown>): GraphNode {
-  return { id: 'pref-1', workspaceId: 'ws-1', type: PREFERENCE_NODE_TYPE, properties: props, created: 't', updated: 't', deleted: null };
+  return { id: 'pref-1', workspaceId: 'ws-1', type: PREFERENCE_NODE_TYPE, properties: props, created: 't', updated: 't', createdBy: null, deleted: null };
 }
 
 function wrapper(rt: Runtime) {

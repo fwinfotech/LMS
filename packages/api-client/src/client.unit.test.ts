@@ -12,6 +12,7 @@ const NODE: GraphNode = {
   workspaceId: 'ws-1',
   type: 'Task',
   properties: { title: 'x' },
+  createdBy: null,
   created: 't',
   updated: 't',
   deleted: null,

@@ -8,6 +8,11 @@ export interface GraphNode {
   workspaceId: ID;
   type: string;
   properties: Properties;
+  /**
+   * The principal account id that created this node (056, FR-001/FR-002). `null` for pre-existing
+   * nodes created before the column existed — treated as workspace-administered by the ownership check.
+   */
+  createdBy: string | null;
   created: string;
   updated: string;
   deleted: string | null;
@@ -29,6 +34,8 @@ export interface CreateNodeInput {
   workspaceId: ID;
   type: string;
   properties?: Properties;
+  /** The resolved Principal's account id; set server-side at create time, never client-supplied (FR-001). */
+  createdBy?: string;
 }
 
 export interface CreateEdgeInput {

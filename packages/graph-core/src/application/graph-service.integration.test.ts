@@ -122,4 +122,43 @@ describe.skipIf(!hasTestDb)('GraphService (integration)', () => {
     const edge = await svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'depends_on' });
     expect((await svc.edgesByType(ws, '  depends_on  ')).map((e) => e.id)).toEqual([edge.id]);
   });
+
+  // 056 US1 (FR-001/FR-002): created_by is persisted at create time from input and returned on read.
+  it('persists createdBy at create time and returns it on read', async () => {
+    const ws = await newWorkspace();
+    const created = await svc.createNode({
+      workspaceId: ws,
+      type: 'Task',
+      properties: { title: 'Owned' },
+      createdBy: 'creator-account',
+    });
+    expect(created.createdBy).toBe('creator-account');
+    const read = await svc.getNode(ws, created.id);
+    expect(read.createdBy).toBe('creator-account');
+  });
+
+  it('leaves createdBy null when none is supplied (pre-existing/system nodes)', async () => {
+    const ws = await newWorkspace();
+    const created = await svc.createNode({ workspaceId: ws, type: 'Task', properties: { title: 'x' } });
+    expect(created.createdBy).toBeNull();
+    expect((await svc.getNode(ws, created.id)).createdBy).toBeNull();
+  });
+
+  // 056 US2 (FR-008/FR-011): grant edges via the edge port (createGrant/listGrants/revokeGrant).
+  it('creates, lists, and revokes a grant edge through the edge port', async () => {
+    const ws = await newWorkspace();
+    const subject = await mkTask(ws, 'subject'); // a stand-in subject node
+    const target = await mkTask(ws, 'target');
+    const grant = await svc.createGrant({
+      workspaceId: ws,
+      subjectId: subject,
+      targetId: target,
+      properties: { level: 'write', grantor: 'A' },
+    });
+    expect(grant.type).toBe('granted_access');
+    expect((await svc.listGrants(ws, target)).map((e) => e.id)).toEqual([grant.id]);
+
+    expect(await svc.revokeGrant(ws, grant.id)).toBe(true);
+    expect(await svc.listGrants(ws, target)).toEqual([]); // soft-deleted ⇒ not listed
+  });
 });

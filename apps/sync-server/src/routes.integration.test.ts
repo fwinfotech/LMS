@@ -472,4 +472,210 @@ describe.skipIf(!hasTestDb)('sync-server routes (integration)', () => {
     applyUpdate(restored, new Uint8Array(Buffer.from(load.json().data.state, 'base64')));
     expect(text(restored).toString()).toBe('hi');
   });
+
+  // ============================================================================================
+  // 056: fine-grained authorization — ownership hole closure + grant edges + subtree + preview.
+  // ============================================================================================
+  describe('056 fine-grained authorization (end-to-end)', () => {
+    const hdr = (ws: string, account: string, role = 'member') => ({
+      'x-account-id': account,
+      'x-workspace-id': ws,
+      'x-role': role,
+    });
+    const mk = async (ws: string, account: string, type: string, props: Record<string, unknown>, role = 'member') => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/nodes',
+        headers: hdr(ws, account, role),
+        payload: { type, properties: props },
+      });
+      expect(res.statusCode).toBe(201);
+      return res.json().data.id as string;
+    };
+    const grant = (ws: string, granter: string, node: string, subject: string, level: string, role = 'org_admin') =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/nodes/${node}/grants`,
+        headers: hdr(ws, granter, role),
+        payload: { subject, level },
+      });
+    const patchAs = (ws: string, account: string, node: string, title: string) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/v1/nodes/${node}`,
+        headers: hdr(ws, account),
+        payload: { properties: { title } },
+      });
+
+    // US1 (Acceptance 1–5): ownership-hole closure end-to-end.
+    it('US1: member B cannot edit/delete A node; A + admin can; GET exposes createdBy', async () => {
+      const ws = await newWs();
+      const n = await mk(ws, 'A', 'Task', { title: 'A owns' });
+
+      expect((await patchAs(ws, 'B', n, 'hijack')).statusCode).toBe(403);
+      const delB = await app.inject({ method: 'DELETE', url: `/v1/nodes/${n}`, headers: hdr(ws, 'B') });
+      expect(delB.statusCode).toBe(403);
+
+      expect((await patchAs(ws, 'A', n, 'A edits')).statusCode).toBe(200);
+      const read = await app.inject({ method: 'GET', url: `/v1/nodes/${n}`, headers: hdr(ws, 'A') });
+      expect(read.json().data.createdBy).toBe('A');
+
+      const delAdmin = await app.inject({
+        method: 'DELETE',
+        url: `/v1/nodes/${n}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(delAdmin.statusCode).toBe(204);
+    });
+
+    // US2 (Acceptance 2.1–2.4): grant unlock end-to-end.
+    it('US2: a write grant unlocks N for B, not sibling M; revoke restores forbidden', async () => {
+      const ws = await newWs();
+      const n = await mk(ws, 'admin', 'Task', { title: 'N' }, 'org_admin');
+      const m = await mk(ws, 'admin', 'Task', { title: 'M' }, 'org_admin');
+      const subject = await mk(ws, 'admin', 'Person', { name: 'B' }, 'org_admin');
+
+      // B forbidden before the grant (US1 closed the hole).
+      expect((await patchAs(ws, subject, n, 'before')).statusCode).toBe(403);
+
+      const g = await grant(ws, 'admin', n, subject, 'write');
+      expect(g.statusCode).toBe(201);
+      const grantId = g.json().data.id as string;
+
+      // B can now edit N.
+      expect((await patchAs(ws, subject, n, 'B edits N')).statusCode).toBe(200);
+      // B still cannot edit sibling M (no grant).
+      expect((await patchAs(ws, subject, m, 'B edits M')).statusCode).toBe(403);
+
+      // Revoke removes B's write access.
+      const revoke = await app.inject({
+        method: 'DELETE',
+        url: `/v1/nodes/${n}/grants/${grantId}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(revoke.statusCode).toBe(204);
+      expect((await patchAs(ws, subject, n, 'after revoke')).statusCode).toBe(403);
+    });
+
+    // US3 (SC-004): subtree grant unlocks descendant reads with zero per-child grant edges.
+    it('US3: a subtree write grant on epic E reaches child task T; sibling subtree denied', async () => {
+      const ws = await newWs();
+      const epic = await mk(ws, 'admin', 'Task', { title: 'E' }, 'org_admin');
+      const otherEpic = await mk(ws, 'admin', 'Task', { title: 'E2' }, 'org_admin');
+      const child = await mk(ws, 'admin', 'Task', { title: 'T' }, 'org_admin');
+      const siblingChild = await mk(ws, 'admin', 'Task', { title: 'U' }, 'org_admin');
+      const subject = await mk(ws, 'admin', 'Person', { name: 'B' }, 'org_admin');
+
+      // T part_of E, U part_of E2.
+      await app.inject({ method: 'POST', url: '/v1/edges', headers: hdr(ws, 'admin', 'org_admin'), payload: { from: child, to: epic, type: 'part_of' } });
+      await app.inject({ method: 'POST', url: '/v1/edges', headers: hdr(ws, 'admin', 'org_admin'), payload: { from: siblingChild, to: otherEpic, type: 'part_of' } });
+
+      // Grant B write on E (the container).
+      expect((await grant(ws, 'admin', epic, subject, 'write')).statusCode).toBe(201);
+
+      // B can edit the descendant T via subtree inheritance; cannot edit U (different subtree).
+      expect((await patchAs(ws, subject, child, 'B edits child')).statusCode).toBe(200);
+      expect((await patchAs(ws, subject, siblingChild, 'B edits other')).statusCode).toBe(403);
+
+      // Zero per-child grant edges were created (only the single container grant exists).
+      const grants = await pool.query(
+        `SELECT to_id FROM edges WHERE workspace_id=$1 AND type='granted_access' AND deleted IS NULL`,
+        [ws],
+      );
+      expect(grants.rows.map((r) => (r as { to_id: string }).to_id)).toEqual([epic]);
+    });
+
+    // US4 (Acceptance 4.1–4.3): effective-permission preview returns the right level + citations.
+    it('US4: effective-permission cites ownership, subtree grant, and none', async () => {
+      const ws = await newWs();
+      const epic = await mk(ws, 'admin', 'Task', { title: 'E' }, 'org_admin');
+      const child = await mk(ws, 'admin', 'Task', { title: 'T' }, 'org_admin');
+      await app.inject({ method: 'POST', url: '/v1/edges', headers: hdr(ws, 'admin', 'org_admin'), payload: { from: child, to: epic, type: 'part_of' } });
+      const owned = await mk(ws, 'owner', 'Task', { title: 'owned' });
+      const subject = await mk(ws, 'admin', 'Person', { name: 'B' }, 'org_admin');
+      await grant(ws, 'admin', epic, subject, 'read');
+
+      // Owner preview on their own node → admin, ownership cited.
+      const ownerView = await app.inject({
+        method: 'GET',
+        url: `/v1/nodes/${owned}/effective-permission`,
+        headers: hdr(ws, 'owner'),
+      });
+      expect(ownerView.json().data.level).toBe('admin');
+      expect(ownerView.json().data.explanation.some((e: { kind: string }) => e.kind === 'ownership')).toBe(true);
+
+      // Admin previews subject B on child T → read via subtree grant, grant edge + path cited.
+      const subView = await app.inject({
+        method: 'GET',
+        url: `/v1/nodes/${child}/effective-permission?subject=${subject}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(subView.json().data.level).toBe('read');
+      const sub = subView.json().data.explanation.find((e: { kind: string }) => e.kind === 'subtree-grant');
+      expect(sub).toBeDefined();
+      expect(sub.containmentPath).toEqual([epic]);
+
+      // A subject with no grant + no ownership falls back to the role default (members are role-open
+      // read per Assumptions); the role rule is cited, and there is NO grant/ownership citation.
+      const orphan = await mk(ws, 'admin', 'Person', { name: 'C' }, 'org_admin');
+      const defView = await app.inject({
+        method: 'GET',
+        url: `/v1/nodes/${child}/effective-permission?subject=${orphan}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(defView.json().data.level).toBe('read');
+      const expl = defView.json().data.explanation as Array<{ kind: string }>;
+      expect(expl.some((e) => e.kind === 'role-default')).toBe(true);
+      expect(expl.some((e) => e.kind === 'subtree-grant' || e.kind === 'direct-grant')).toBe(false);
+    });
+
+    // US5 (Acceptance 5.1–5.3): group + edge-scoped grants.
+    it('US5: a group grant via team membership unlocks read; removing membership denies', async () => {
+      const ws = await newWs();
+      const epic = await mk(ws, 'admin', 'Task', { title: 'E' }, 'org_admin');
+      const team = await mk(ws, 'admin', 'Team', { name: 'T' }, 'org_admin');
+      const person = await mk(ws, 'admin', 'Person', { name: 'P' }, 'org_admin');
+
+      // P assigned_to team T.
+      const membership = await app.inject({
+        method: 'POST',
+        url: '/v1/edges',
+        headers: hdr(ws, 'admin', 'org_admin'),
+        payload: { from: person, to: team, type: 'assigned_to' },
+      });
+      const membershipId = membership.json().data.id as string;
+
+      // Grant team T write on E.
+      expect((await grant(ws, 'admin', epic, team, 'write')).statusCode).toBe(201);
+
+      // P inherits write via team membership → can edit E.
+      expect((await patchAs(ws, person, epic, 'P edits via team')).statusCode).toBe(200);
+
+      // The preview cites the group grant while membership stands.
+      const withTeam = await app.inject({
+        method: 'GET',
+        url: `/v1/nodes/${epic}/effective-permission?subject=${person}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(withTeam.json().data.level).toBe('write');
+      expect(
+        (withTeam.json().data.explanation as Array<{ kind: string }>).some((e) => e.kind === 'group-grant'),
+      ).toBe(true);
+
+      // Remove P from the team (soft-delete the membership edge). The INHERITED write is gone — P drops
+      // to the role default (read) with NO group-grant citation, and can no longer edit E.
+      await pool.query(`UPDATE edges SET deleted = now() WHERE id = $1`, [membershipId]);
+      const afterRemoval = await app.inject({
+        method: 'GET',
+        url: `/v1/nodes/${epic}/effective-permission?subject=${person}`,
+        headers: hdr(ws, 'admin', 'org_admin'),
+      });
+      expect(afterRemoval.json().data.level).toBe('read');
+      expect(
+        (afterRemoval.json().data.explanation as Array<{ kind: string }>).some((e) => e.kind === 'group-grant'),
+      ).toBe(false);
+      // And enforcement agrees: P can no longer modify E.
+      expect((await patchAs(ws, person, epic, 'no longer')).statusCode).toBe(403);
+    });
+  });
 });

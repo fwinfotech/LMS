@@ -26,6 +26,8 @@ export interface GraphNode {
   workspaceId: string;
   type: string;
   properties: Properties;
+  /** The account that created the node (056 FR-002); null for pre-existing/system nodes. */
+  createdBy: string | null;
   created: string;
   updated: string;
   deleted: string | null;
@@ -41,6 +43,42 @@ export interface GraphEdge {
   created: string;
   deleted: string | null;
 }
+
+// --- 056 fine-grained authorization (shared web + mobile) ---
+
+/** Permission level ladder mirrored from @novaflow/authz (read < comment < write < admin). */
+export type PermissionLevel = 'read' | 'comment' | 'write' | 'admin';
+
+/** The computed effective level, including the absence of any access. */
+export type EffectiveLevel = PermissionLevel | 'none';
+
+/** One citation in an effective-permission explanation (FR-022). */
+export interface EffectivePermissionExplanation {
+  kind:
+    | 'ownership'
+    | 'role-default'
+    | 'admin'
+    | 'none'
+    | 'direct-grant'
+    | 'subtree-grant'
+    | 'group-grant'
+    | 'edge-grant';
+  level: EffectiveLevel;
+  reason?: string;
+  grantEdgeId?: string;
+  grantedOn?: string;
+  subject?: string;
+  containmentPath?: string[];
+}
+
+/** GET /v1/nodes/:id/effective-permission result (FR-021). */
+export interface EffectivePermission {
+  level: EffectiveLevel;
+  explanation: EffectivePermissionExplanation[];
+}
+
+/** A grant edge (the wire view of a `granted_access` edge). */
+export type Grant = GraphEdge;
 
 export interface ImpactResult {
   root: string;
