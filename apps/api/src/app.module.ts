@@ -37,6 +37,7 @@ import { IntegrationsModule } from './integrations/integrations.module.js';
 import { MachineAuthGuard } from './integrations/machine-auth.guard.js';
 import { RateLimitGuard } from './integrations/rate-limit.guard.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
+import { LegalAgreementsModule } from './legal-agreements/legal-agreements.module.js';
 import { LobbyModule } from './lobby/lobby.module.js';
 import { MediaModule } from './media/media.module.js';
 import { MeetingsModule } from './meetings/meetings.module.js';
@@ -160,6 +161,12 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 012 — consent, notices & acknowledgments. Owns consent; supplies the real
     // verdicts behind the four gate seams (008/010/011 + the additive 004 join seam).
     ConsentModule,
+    // Feature 026 — versioned legal agreements + Trust Center. A ConsentModule SIBLING
+    // (no import — cycle-free) owning org-level versioned legal agreements (TOS/Privacy/DPA),
+    // the append-only version-pinned org acceptance trail (the procurement gate), and the
+    // @Public Trust-Center content surface. DISTINCT from feature-001 TermsAcceptance + 012
+    // per-meeting consent. Imports only Auth/Rbac/Audit.
+    LegalAgreementsModule,
     // Feature 020 — subject-data erasure engine (DPDP s.12 executor). @Global; rebinds
     // RETENTION_ERASURE_PORT to the real orchestrator so 012's erasure request executes.
     ErasureModule,

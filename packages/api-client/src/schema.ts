@@ -3712,6 +3712,143 @@ export interface paths {
         patch: operations["BreakoutTimerController_extendTimer"];
         trace?: never;
     };
+    "/orgs/{orgId}/legal-agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org legal-agreement catalog — legal:read */
+        get: operations["LegalAgreementAdminController_list"];
+        put?: never;
+        /** Author a legal agreement (+ its v1) — legal:manage */
+        post: operations["LegalAgreementAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one agreement + all versions — legal:read */
+        get: operations["LegalAgreementAdminController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a new version (monotonic) — legal:manage */
+        post: operations["LegalAgreementAdminController_publishVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire an agreement (idempotent) — legal:manage */
+        post: operations["LegalAgreementAdminController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the org acceptance of the currently-effective version (append-only, version-pinned) — legal:manage */
+        post: operations["LegalAgreementAdminController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Acceptances (newest-first) — legal:read */
+        get: operations["LegalAgreementAdminController_acceptances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/legal-agreements/{id}/acceptances/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export acceptances (CSV/JSON) — legal:read, read-only */
+        get: operations["LegalAgreementAdminController_exportAcceptances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust-center/{orgId}/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read an org's currently-effective published legal agreements (no auth, content-only) */
+        get: operations["LegalAgreementsPublicController_agreements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/rights-requests": {
         parameters: {
             query?: never;
@@ -7506,6 +7643,141 @@ export interface components {
         };
         ClearTimerRequest: {
             sessionToken: string;
+        };
+        LegalAgreementVersionInputDto: {
+            /** @description Monotonic; must be 1 on create, strictly greater on publish */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When this version becomes governing (may be future-dated)
+             */
+            effectiveFrom: string;
+            /** @description The agreement-body i18n key */
+            bodyI18nKey: string;
+            /** @description Org-authored body overrides per locale */
+            bodyByLocale?: {
+                [key: string]: string;
+            } | null;
+        };
+        CreateLegalAgreementDto: {
+            /** @description Stable logical key (unique per org) */
+            key: string;
+            /** @enum {string} */
+            agreementType: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            name: string;
+            description?: string;
+            version: components["schemas"]["LegalAgreementVersionInputDto"];
+        };
+        LegalAgreementVersionDto: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** Format: date-time */
+            effectiveFrom: string;
+            bodyI18nKey: string;
+            bodyByLocale: {
+                [key: string]: string;
+            } | null;
+            /** Format: uuid */
+            publishedByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LegalAgreementDetailDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            agreementType: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "RETIRED";
+            /** Format: uuid */
+            createdByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The currently-effective version (effectiveFrom <= now), or null */
+            currentlyEffectiveVersion: number | null;
+            versions: components["schemas"]["LegalAgreementVersionDto"][];
+        };
+        LegalAgreementSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            agreementType: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "RETIRED";
+            /** @description The greatest published version, or null */
+            latestVersion: number | null;
+            /** Format: date-time */
+            latestEffectiveFrom: string | null;
+            /** @description The currently-effective version (effectiveFrom <= now), or null */
+            currentlyEffectiveVersion: number | null;
+        };
+        LegalAgreementListDto: {
+            agreements: components["schemas"]["LegalAgreementSummaryDto"][];
+        };
+        PublishLegalAgreementVersionDto: {
+            /** @description Monotonic; must be 1 on create, strictly greater on publish */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When this version becomes governing (may be future-dated)
+             */
+            effectiveFrom: string;
+            /** @description The agreement-body i18n key */
+            bodyI18nKey: string;
+            /** @description Org-authored body overrides per locale */
+            bodyByLocale?: {
+                [key: string]: string;
+            } | null;
+        };
+        AcceptLegalAgreementDto: {
+            /** @description Optional signatory name captured as evidence (PII — never audited) */
+            signerName?: string | null;
+            /** @description Optional signatory title captured as evidence (PII — never audited) */
+            signerTitle?: string | null;
+        };
+        LegalAgreementAcceptanceItemDto: {
+            /** Format: uuid */
+            acceptanceId: string;
+            /** Format: uuid */
+            agreementId: string;
+            agreementKey: string;
+            /** @enum {string} */
+            agreementType: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            /** @description The EXACT accepted version (auditor can tell v1 from v2) */
+            version: number;
+            /** Format: uuid */
+            acceptedByAccountId: string;
+            /** @description Optional signatory name captured as evidence */
+            signerName: string | null;
+            /** @description Optional signatory title captured as evidence */
+            signerTitle: string | null;
+            /** Format: date-time */
+            acceptedAt: string;
+        };
+        LegalAgreementAcceptanceListDto: {
+            items: components["schemas"]["LegalAgreementAcceptanceItemDto"][];
+        };
+        TrustCenterAgreementDto: {
+            key: string;
+            /** @enum {string} */
+            agreementType: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            name: string;
+            version: number;
+            /** Format: date-time */
+            effectiveFrom: string;
+            bodyI18nKey: string;
+            bodyByLocale: {
+                [key: string]: string;
+            } | null;
+        };
+        TrustCenterDto: {
+            agreements: components["schemas"]["TrustCenterAgreementDto"][];
         };
         CreateRightsRequestDto: {
             /** @enum {string} */
@@ -14066,6 +14338,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BreakoutTimerResponseDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_list: {
+        parameters: {
+            query?: {
+                status?: "ACTIVE" | "RETIRED";
+                agreementType?: "TOS" | "PRIVACY" | "DPA" | "OTHER";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementListDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLegalAgreementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementDetailDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementDetailDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_publishVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishLegalAgreementVersionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementDetailDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementDetailDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptLegalAgreementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementAcceptanceItemDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_acceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementAcceptanceListDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementAdminController_exportAcceptances: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAgreementAcceptanceListDto"];
+                };
+            };
+        };
+    };
+    LegalAgreementsPublicController_agreements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustCenterDto"];
                 };
             };
         };

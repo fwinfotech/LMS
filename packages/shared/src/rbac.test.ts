@@ -153,6 +153,13 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // (read-only).
   'breach:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'breach:manage': ['OWNER', 'ADMIN'],
+  // Feature 026 — versioned legal agreements + Trust Center. legal:read (the agreement
+  // catalog + a single agreement + its acceptance evidence list/export) is mapped to the
+  // compliance roles (mirrors audit:read); the AUDITOR holds it read-only. legal:manage
+  // (author/version/retire/accept) is Owner/Admin-only mutating + privileged (MFA-gated) —
+  // NOT the Auditor (read-only).
+  'legal:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'legal:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -758,5 +765,43 @@ describe('Breach permissions (feature 022, DPDP s.8(6))', () => {
   it('breach:manage is MUTATING + PRIVILEGED (Owner/Admin org compliance mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('breach:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('breach:manage')).toBe(true);
+  });
+});
+
+describe('Legal-agreement permissions (feature 026)', () => {
+  it('legal:read + legal:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('legal:read');
+    expect(PERMISSIONS).toContain('legal:manage');
+  });
+
+  it('legal:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'legal:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'legal:read')).toBe(false);
+    }
+  });
+
+  it('legal:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only, SC-004)', () => {
+    expect(MUTATING_PERMISSIONS.has('legal:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('legal:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('legal:manage is held by {OWNER, ADMIN} only (least privilege) — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'legal:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'legal:manage')).toBe(false);
+    }
+  });
+
+  it('legal:manage is MUTATING + PRIVILEGED (Owner/Admin org compliance mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('legal:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('legal:manage')).toBe(true);
   });
 });

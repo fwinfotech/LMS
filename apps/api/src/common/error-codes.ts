@@ -169,6 +169,9 @@ export const ERROR_CODES = [
   // Feature 024 — GST-compliant invoicing.
   'CREDIT_NOTE_NO_LINES', // 422 — a credit note was issued with no lines (at least one is required)
   'EINVOICE_DISABLED', // 422 — e-invoice IRN generation requested while EINVOICE_ENABLED=false
+  // Feature 026 — versioned legal agreements + Trust Center.
+  'LEGAL_AGREEMENT_NOT_FOUND', // 404 — unknown agreement/id OR another org's (indistinguishable — tenant isolation)
+  'LEGAL_AGREEMENT_VERSION_CONFLICT', // 409 — non-monotonic version publish / initial version != 1 / duplicate key / accept with no currently-effective version
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -398,3 +398,25 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 026 — versioned legal agreements + Trust Center. The
+-- legal_agreement_acceptance table is the APPEND-ONLY org-acceptance trail (the
+-- version-pinned procurement evidence): UPDATE/DELETE are refused at the DB level
+-- (the audit_event/consent_record/erasure_execution template; reuses
+-- audit_append_only()). LegalAgreement (the mutable status flip on retire) and
+-- LegalAgreementVersion (immutable-by-convention, but no DB trigger — a new
+-- version is a new row, never an edit) are INTENTIONALLY left without a trigger.
+-- No-op until 026 has created the table; binds thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.legal_agreement_acceptance') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS legal_agreement_acceptance_no_update ON legal_agreement_acceptance';
+    EXECUTE 'CREATE TRIGGER legal_agreement_acceptance_no_update BEFORE UPDATE ON legal_agreement_acceptance
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS legal_agreement_acceptance_no_delete ON legal_agreement_acceptance';
+    EXECUTE 'CREATE TRIGGER legal_agreement_acceptance_no_delete BEFORE DELETE ON legal_agreement_acceptance
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

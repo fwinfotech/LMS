@@ -658,6 +658,31 @@ export const BREACH_ACTIONS = [
 
 export type BreachAction = (typeof BREACH_ACTIONS)[number];
 
+/**
+ * Feature 026 — versioned legal agreements + Trust Center. Mirrors the
+ * CONSENT_ACTIONS block: the typed constructors
+ * (api/src/audit/legal-agreement-events.ts) carry FACTS / ids / key / type /
+ * version ONLY — NEVER the signatory's name/title or the agreement body
+ * (PII-free, the consent-events precedent). Every legal.* event flows through
+ * the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Lifecycle / acceptance semantics: legal.agreement_published records a new
+ * logical agreement (+ its v1); legal.version_published records each new
+ * immutable version (supersession); legal.agreement_retired records the retire;
+ * legal.accepted records the org's append-only, version-pinned acceptance of an
+ * exact version (the procurement gate, SC-006). The API recorder's runtime
+ * allow-list must include these (see audit-recorder.service.ts) or a legal.*
+ * write throws "Unknown audit action".
+ */
+export const LEGAL_AGREEMENT_ACTIONS = [
+  'legal.agreement_published',
+  'legal.version_published',
+  'legal.agreement_retired',
+  'legal.accepted',
+] as const;
+
+export type LegalAgreementAction = (typeof LEGAL_AGREEMENT_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -695,6 +720,7 @@ export interface AuditEventInput {
     | IntegrationAction
     | RightsRequestAction
     | BreachAction
+    | LegalAgreementAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

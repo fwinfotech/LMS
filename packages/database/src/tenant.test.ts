@@ -349,6 +349,13 @@ describe('createTenantClient', () => {
       'InvoiceSequence',
       'CreditNote',
       'InvoiceIrn',
+      // Feature 026 — versioned legal agreements + Trust Center. The mutable agreement + its
+      // immutable versions + the append-only org acceptance trail are all organizationId-scoped;
+      // the @Public Trust-Center read uses the raw client (the branding-public split), but the
+      // three models are registered for the request-scoped admin plane.
+      'LegalAgreement',
+      'LegalAgreementVersion',
+      'LegalAgreementAcceptance',
     ].sort());
   });
 
