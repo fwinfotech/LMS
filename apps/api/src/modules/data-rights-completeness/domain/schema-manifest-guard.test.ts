@@ -93,6 +93,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   coupon_redemption: 'billing',
   seat_assignment: 'billing',
   trial: 'billing',
+  // 042 refunds/renewals/dunning: money-lifecycle records keyed to an already-pseudonymized subscriber by
+  // id only (no free text). `refund` is an append-only money ledger (statutory financial record, retained
+  // like billing_payment); `subscription_dunning` is the per-subscription retry-cycle state. Both under the
+  // `billing` store (same treatment as billing_invoice/billing_payment — retained, subject linkage already
+  // pseudonymized account-side).
+  refund: 'billing',
+  subscription_dunning: 'billing',
   // 048 reviews: learner reviews / reports / responses — free text redacted on erasure (reviews store)
   course_review: 'reviews',
   review_report: 'reviews',
@@ -134,6 +141,9 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // billing catalogue (products/plans — not a person)
   'billing_product',
   'billing_plan',
+  // 042 money-lifecycle config — per-org dunning/cancellation/proration settings (counts, offsets, toggles),
+  // no subject PII.
+  'billing_config',
   // 041 coupons & seats config — org-owned definitions, no subject PII. `coupon` is a discount-code
   // definition (code + value + caps + scope); `seat_pool` is an org's bought seat quantity (counts +
   // courseId). The subject-referencing redemption/assignment/trial tables are classified under `billing`.

@@ -25,6 +25,42 @@ DROP TRIGGER IF EXISTS consent_record_no_delete ON consent_record;
 CREATE TRIGGER consent_record_no_delete BEFORE DELETE ON consent_record
   FOR EACH ROW EXECUTE FUNCTION lumen_block_mutation();
 
+-- 042: refund is an immutable money ledger (Art. II/IX). Written once, never mutated — except the async
+-- credit-note ref stamp-back (the 038 worker raises the CRN after the refund row commits, then records the
+-- number). The stamp is therefore done via a TRUNCATE-bypassing service path; the trigger blocks all other
+-- UPDATE/DELETE. To keep the ledger append-only while still allowing the one-time creditNoteRef stamp, the
+-- trigger blocks UPDATEs that change any column OTHER than credit_note_ref (and blocks all DELETEs).
+CREATE OR REPLACE FUNCTION lumen_block_refund_mutation() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'append-only: DELETE on refund is not permitted'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  -- UPDATE: permit only a one-time credit_note_ref stamp (was NULL → now set); reject everything else.
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+     OR NEW.payment_id IS DISTINCT FROM OLD.payment_id
+     OR NEW.invoice_id IS DISTINCT FROM OLD.invoice_id
+     OR NEW.refund_intent_key IS DISTINCT FROM OLD.refund_intent_key
+     OR NEW.amount_cents IS DISTINCT FROM OLD.amount_cents
+     OR NEW.currency IS DISTINCT FROM OLD.currency
+     OR NEW.kind IS DISTINCT FROM OLD.kind
+     OR NEW.reason IS DISTINCT FROM OLD.reason
+     OR NEW.provider_ref IS DISTINCT FROM OLD.provider_ref
+     OR NEW.actor_id IS DISTINCT FROM OLD.actor_id
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at
+     OR OLD.credit_note_ref IS NOT NULL THEN
+    RAISE EXCEPTION 'append-only: refund is immutable (only a one-time credit_note_ref stamp is allowed)'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS refund_append_only ON refund;
+CREATE TRIGGER refund_append_only BEFORE UPDATE OR DELETE ON refund
+  FOR EACH ROW EXECUTE FUNCTION lumen_block_refund_mutation();
+
 -- 049: moderation_action is an immutable hide/remove/restore history (Art. II/IX). No update/delete.
 DROP TRIGGER IF EXISTS moderation_action_no_update ON moderation_action;
 CREATE TRIGGER moderation_action_no_update BEFORE UPDATE ON moderation_action

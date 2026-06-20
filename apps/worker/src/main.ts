@@ -1,6 +1,7 @@
 import { disconnectAll, getClient } from '@repo/database';
 import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs';
 
+import { runLapseSweep, runRenewalSweep } from './billing-lifecycle/billing-lifecycle-tick';
 import { handleNotificationEvent } from './modules/notifications/notification-outbox-subscriber';
 import { fireDueReminders, planReminders } from './modules/notifications/reminder-tick';
 import { runSendTick } from './modules/notifications/send-tick';
@@ -21,6 +22,7 @@ type Mode =
   | 'worker'
   | 'notifications'
   | 'scheduler'
+  | 'billing-lifecycle'
   | 'webhook-consumer'
   | 'search-indexer'
   | 'analytics-ingestion';
@@ -29,6 +31,7 @@ const MODE = (process.env.WORKER_MODE ?? 'worker') as Mode;
 const RELAY_INTERVAL_MS = Number(process.env.OUTBOX_RELAY_INTERVAL_MS ?? 1000);
 const SEND_TICK_INTERVAL_MS = Number(process.env.NOTIFICATIONS_SEND_INTERVAL_MS ?? 2000);
 const REMINDER_TICK_INTERVAL_MS = Number(process.env.REMINDER_TICK_INTERVAL_MS ?? 30000);
+const BILLING_TICK_INTERVAL_MS = Number(process.env.BILLING_LIFECYCLE_INTERVAL_MS ?? 3600000);
 
 const log = (msg: string): void => {
   process.stdout.write(`[worker:${MODE}] ${msg}\n`);
@@ -138,6 +141,19 @@ const startScheduler = (): (() => Promise<void>) =>
     await fireDueReminders(now, getClient('primary'));
   });
 
+/**
+ * 042 `billing-lifecycle` mode — the daily money-lifecycle sweeps (renewal + lapse). Each per-entity effect
+ * is wrapped in `runOnce` (idempotent under re-run/redelivery, INV-R10); due rows are claimed FOR UPDATE
+ * SKIP LOCKED (no double-claim); the dunning-retry settlement reuses the same exactly-once payment write
+ * 029 uses. `new Date()` here is the mode's clock (the api use cases inject a testable Clock).
+ */
+const startBillingLifecycle = (): (() => Promise<void>) =>
+  startIntervalLoop(BILLING_TICK_INTERVAL_MS, async () => {
+    const now = new Date();
+    await runRenewalSweep(getClient('primary'))(now);
+    await runLapseSweep(getClient('primary'))(now);
+  });
+
 async function main(): Promise<void> {
   log('starting');
   let stop: () => Promise<void> = async () => undefined;
@@ -151,6 +167,9 @@ async function main(): Promise<void> {
   } else if (MODE === 'scheduler') {
     stop = startScheduler();
     log(`reminder scheduler running every ${REMINDER_TICK_INTERVAL_MS}ms`);
+  } else if (MODE === 'billing-lifecycle') {
+    stop = startBillingLifecycle();
+    log(`billing-lifecycle sweeps running every ${BILLING_TICK_INTERVAL_MS}ms`);
   } else {
     log('mode reserved — wired by the owning feature');
   }

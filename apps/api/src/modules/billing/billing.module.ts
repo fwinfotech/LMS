@@ -39,7 +39,34 @@ import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
 import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
 import { ConsentModule } from '../consent/consent.module';
+import {
+  BILLING_CONFIG_REPOSITORY,
+  CREDIT_NOTE_PORT,
+  DUNNING_REPOSITORY,
+  REFUND_REPOSITORY,
+  RENEWAL_REPOSITORY,
+  REVOKE_ENTITLEMENT_PORT,
+} from './billing-lifecycle.tokens';
+import { BillingRevokeHooks } from './billing-revoke-hooks';
+
+// Re-exported so the entitlement module (which fills the revoke hooks at init) and tests can import the
+// 042 → 039 revoke-trigger registry from the billing module surface, as they do for BillingGrantHooks.
+export { BillingRevokeHooks } from './billing-revoke-hooks';
+import { CancellationService } from './cancellation/application/cancellation.service';
+import { BillingConfigService } from './config/application/billing-config.service';
+import { DunningService } from './dunning/application/dunning.service';
+import { PrismaDunningRepository } from './dunning/infrastructure/prisma-dunning.repository';
 import { BillingSubjectDataAdapter } from './infrastructure/billing-subject-data.adapter';
+import { BillingLifecycleController } from './presentation/billing-lifecycle.controller';
+import { RefundService } from './refund/application/refund.service';
+import { EntitlementRevokeAdapter } from './refund/infrastructure/entitlement-revoke.adapter';
+import { GstCreditNoteAdapter } from './refund/infrastructure/gst-credit-note.adapter';
+import { PrismaRefundRepository } from './refund/infrastructure/prisma-refund.repository';
+import { RenewalService, SETTLEMENT_RAIL } from './renewal/application/renewal.service';
+import {
+  PrismaBillingConfigRepository,
+  PrismaRenewalRepository,
+} from './renewal/infrastructure/prisma-renewal.repository';
 
 const db = () => getClient('primary');
 
@@ -549,15 +576,46 @@ class BillingController {
 @Module({
   // ConsentModule → SubjectDataRegistry (037: register the billing PII provider/eraser).
   imports: [AuthModule, ConsentModule],
-  controllers: [BillingController],
+  controllers: [BillingController, BillingLifecycleController],
   providers: [
     BillingService,
     BillingEntitlementService,
     BillingGrantHooks,
     BillingCouponHooks,
+    BillingRevokeHooks,
     BillingSubjectDataAdapter,
+    // 042 money-lifecycle use cases
+    RefundService,
+    RenewalService,
+    DunningService,
+    CancellationService,
+    BillingConfigService,
+    // 042 ports → infrastructure (Art. XII)
+    { provide: REFUND_REPOSITORY, useClass: PrismaRefundRepository },
+    { provide: DUNNING_REPOSITORY, useClass: PrismaDunningRepository },
+    { provide: BILLING_CONFIG_REPOSITORY, useClass: PrismaBillingConfigRepository },
+    { provide: RENEWAL_REPOSITORY, useClass: PrismaRenewalRepository },
+    // 038 credit-note ref reader + 039 revoke trigger (default adapters; real wiring via the hook registries).
+    { provide: CREDIT_NOTE_PORT, useClass: GstCreditNoteAdapter },
+    { provide: REVOKE_ENTITLEMENT_PORT, useClass: EntitlementRevokeAdapter },
+    // The renewal/dunning paths settle via 029's exactly-once pay rail (no live PSP SDK; research D2).
+    { provide: SETTLEMENT_RAIL, useExisting: BillingService },
   ],
-  exports: [BillingService, BillingEntitlementService, BillingGrantHooks, BillingCouponHooks],
+  exports: [
+    BillingService,
+    BillingEntitlementService,
+    BillingGrantHooks,
+    BillingCouponHooks,
+    BillingRevokeHooks,
+    RefundService,
+    RenewalService,
+    DunningService,
+    CancellationService,
+    BillingConfigService,
+    RENEWAL_REPOSITORY,
+    DUNNING_REPOSITORY,
+    BILLING_CONFIG_REPOSITORY,
+  ],
 })
 export class BillingModule implements OnModuleInit {
   constructor(
