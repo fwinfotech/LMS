@@ -27,6 +27,17 @@ export {
 export { buildKanban, type KanbanColumn, type KanbanOptions, type KanbanView, UNASSIGNED } from './kanban';
 export { myDay,type MyDaySections } from './my-day';
 export { rankAfter, rankBefore, reorderRank } from './rank';
+export {
+  buildScheduleView,
+  type ScheduledTaskInput,
+  type ScheduleFilter,
+  type ScheduleResultInput,
+  type ScheduleRow,
+  type ScheduleSort,
+  type ScheduleView,
+  type ScheduleViewOptions,
+  type SlipRisk,
+} from './schedule';
 export { SelectionModel } from './selection';
 export {
   buildTable,

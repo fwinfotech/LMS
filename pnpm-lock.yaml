@@ -92,6 +92,9 @@ importers:
       '@novaflow/rollups':
         specifier: workspace:*
         version: link:../../packages/rollups
+      '@novaflow/scheduling':
+        specifier: workspace:*
+        version: link:../../packages/scheduling
       '@novaflow/search':
         specifier: workspace:*
         version: link:../../packages/search
@@ -377,6 +380,9 @@ importers:
 
   packages/scheduling:
     dependencies:
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../graph-core
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel

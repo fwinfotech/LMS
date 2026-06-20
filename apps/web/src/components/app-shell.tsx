@@ -24,6 +24,7 @@ import { MembersView } from './members-view';
 import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
+import { ScheduleView } from './schedule-view';
 import { SearchBox } from './search-box';
 import { SyncIndicator } from './sync-indicator';
 import { TableView } from './table-view';
@@ -38,6 +39,7 @@ const NAV: Array<[path: string, msgId: string]> = [
   ['/timeline', 'nav.timeline'],
   ['/calendar', 'nav.calendar'],
   ['/insights', 'nav.insights'],
+  ['/schedule', 'nav.schedule'],
   ['/inspect', 'nav.query'],
   ['/query', 'nav.query'],
   ['/docs', 'nav.query'],
@@ -53,6 +55,7 @@ const RAW_LABEL: Record<string, string> = {
   '/docs': 'Docs',
   '/history': 'History',
   '/api-keys': 'API Keys',
+  '/schedule': 'Schedule',
 };
 
 const selectStyle: React.CSSProperties = {
@@ -208,6 +211,7 @@ export function AppShell() {
             <Route path="/timeline" element={<TimelineView />} />
             <Route path="/calendar" element={<CalendarView />} />
             <Route path="/insights" element={<InsightsView />} />
+            <Route path="/schedule" element={<ScheduleView />} />
             <Route path="/inspect" element={<NodeInspector />} />
             <Route path="/query" element={<QueryConsole />} />
             <Route path="/docs" element={<DocEditor />} />

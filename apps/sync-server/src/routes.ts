@@ -14,6 +14,7 @@ import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/nov
 import { PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
+import { SchedulingService } from '@novaflow/scheduling';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
 import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
@@ -378,6 +379,80 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
         'analytics.summary',
       );
       return envelope(summary);
+    },
+  );
+
+  // --- 047 critical-path & scheduling (read-only) ---
+  // GET  /v1/schedule        → computes the workspace CPM schedule (duration, critical path, per-task
+  //                            ES/EF/LS/LF + slack + slip-risk). A pure read: workspace-scoped, behind
+  //                            node:read, no writes to nodes/edges/crdt_ops/audit_log (Art. II/III/V).
+  // POST /v1/schedule/whatif → models one task's slip and returns baseline/new duration + moved; a
+  //                            safe read with NO Idempotency-Key (Principle VI N/A), persists nothing.
+  const scheduling = new SchedulingService({ graph });
+
+  // A dependency cycle (incl. self-dependency) makes CPM uncomputable. The engine throws a generic
+  // ValidationFailedError; surface it with a machine-readable DEPENDENCY_CYCLE detail (never a 500,
+  // FR-006/SC-004). Any other ValidationFailedError (e.g. a bad duration) is re-thrown untouched.
+  const surfaceCycle = (err: unknown): never => {
+    if (err instanceof ValidationFailedError && /cycle/i.test(err.message)) {
+      throw new ValidationFailedError(err.message, { ...err.details, reason: 'DEPENDENCY_CYCLE' });
+    }
+    throw err;
+  };
+
+  app.get(
+    '/v1/schedule',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { atRiskThreshold: { type: 'integer', minimum: 0 } },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'node:read');
+      const { atRiskThreshold } = req.query as { atRiskThreshold?: number };
+      try {
+        const result = await scheduling.schedule(
+          p.workspaceId,
+          atRiskThreshold !== undefined ? { atRiskThreshold } : {},
+        );
+        return envelope(result);
+      } catch (err) {
+        return surfaceCycle(err);
+      }
+    },
+  );
+
+  app.post(
+    '/v1/schedule/whatif',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['taskId', 'duration'],
+          additionalProperties: false,
+          properties: {
+            taskId: { type: 'string', minLength: 1 },
+            duration: { type: 'number', minimum: 0 },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'node:read');
+      const body = req.body as { taskId: string; duration: number };
+      try {
+        return envelope(await scheduling.whatIf(p.workspaceId, body));
+      } catch (err) {
+        return surfaceCycle(err);
+      }
     },
   );
 

@@ -19,12 +19,15 @@ import type {
   Member,
   Properties,
   QueryResult,
+  ScheduleResult,
   SearchResult,
   Session,
   SprintBurndown,
   SprintForecast,
   SprintSummary,
   StoredOp,
+  WhatIfInput,
+  WhatIfResult,
   WorkloadRow,
 } from './types';
 
@@ -43,6 +46,8 @@ interface RequestOptions {
   query?: Record<string, string | number | undefined>;
   /** Stable key for exactly-once POSTs (the offline queue supplies the natural id here). */
   idempotencyKey?: string;
+  /** A safe-read POST (e.g. what-if): carry a body but send NO Idempotency-Key (Principle VI N/A). */
+  safeRead?: boolean;
 }
 
 /**
@@ -82,7 +87,7 @@ export class NovaFlowClient {
     const serialized = opts.body !== undefined ? JSON.stringify(opts.body) : undefined;
     // Generate the Idempotency-Key ONCE, so the refresh-retry reuses it (stays exactly-once).
     const idemKey =
-      method === 'POST' ? (opts.idempotencyKey ?? this.genId()) : undefined;
+      method === 'POST' && !opts.safeRead ? (opts.idempotencyKey ?? this.genId()) : undefined;
 
     const baseHeaders: Record<string, string> = {};
     if (serialized !== undefined) baseHeaders['content-type'] = 'application/json';
@@ -208,6 +213,30 @@ export class NovaFlowClient {
    */
   getAnalyticsSummary(req: AnalyticsRequestInput = {}): Promise<AnalyticsSummary> {
     return this.request('POST', '/v1/analytics/summary', { body: req });
+  }
+
+  // --- 047 critical-path & scheduling (read-only) ------------------------------------------
+
+  /**
+   * Fetch the workspace's computed CPM schedule (GET /v1/schedule): project duration, ordered
+   * critical path, and per-task ES/EF/LS/LF + slack + slip-risk. Returns the unwrapped `.data` and
+   * maps `{ error: { code } }` to a typed ApiError (FR-016). An optional at-risk slack threshold
+   * tunes the slip-risk classification.
+   */
+  schedule(opts?: { atRiskThreshold?: number }): Promise<ScheduleResult> {
+    return this.request('GET', '/v1/schedule', {
+      query: { atRiskThreshold: opts?.atRiskThreshold },
+    });
+  }
+
+  /**
+   * Model a slip for one task (POST /v1/schedule/whatif). A pure read: it carries a body but sends
+   * NO Idempotency-Key (Principle VI N/A — no side effect) and never persists the modeled duration.
+   * Returns baseline / recomputed duration + whether the milestone moved; maps error codes to typed
+   * errors (FR-009/FR-016).
+   */
+  scheduleWhatIf(input: WhatIfInput): Promise<WhatIfResult> {
+    return this.request('POST', '/v1/schedule/whatif', { body: input, safeRead: true });
   }
 
   // --- CRDT documents ----------------------------------------------------------------------

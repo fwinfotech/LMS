@@ -120,6 +120,37 @@ describe('NovaFlowClient', () => {
     await expect(mk(t).query('tasks(filter: {')).rejects.toMatchObject({ code: 'PARSE_ERROR' });
   });
 
+  // --- 047 critical-path & scheduling ---
+
+  it('schedule() unwraps .data and threads the at-risk threshold (FR-016)', async () => {
+    const result = { duration: 6, criticalPath: ['A'], tasks: [] };
+    const t = new FakeTransport(() => ok(result));
+    expect(await mk(t).schedule({ atRiskThreshold: 2 })).toEqual(result);
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/schedule?atRiskThreshold=2');
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
+
+  it('schedule() maps an error code to a typed ApiError', async () => {
+    const t = new FakeTransport(() => errEnvelope(422, 'VALIDATION_FAILED', 'cycle', { reason: 'DEPENDENCY_CYCLE' }));
+    await expect(mk(t).schedule()).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('scheduleWhatIf() POSTs the body, sends NO Idempotency-Key (pure read), unwraps .data', async () => {
+    const result = { baselineDuration: 6, newDuration: 9, movedMilestone: true };
+    const t = new FakeTransport(() => ok(result));
+    expect(await mk(t).scheduleWhatIf({ taskId: 'B', duration: 6 })).toEqual(result);
+    const req = t.sent[0]!;
+    expect(req.method).toBe('POST');
+    expect(req.url).toBe('http://api.test/v1/schedule/whatif');
+    expect(req.headers['idempotency-key']).toBeUndefined();
+    expect(JSON.parse(req.body!)).toEqual({ taskId: 'B', duration: 6 });
+  });
+
+  it('scheduleWhatIf() maps an error code to a typed ApiError (FR-016)', async () => {
+    const t = new FakeTransport(() => errEnvelope(404, 'NOT_FOUND', 'no task'));
+    await expect(mk(t).scheduleWhatIf({ taskId: 'zzz', duration: 1 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('maps a transport rejection to NETWORK_ERROR', async () => {
     const t = new FakeTransport(() => {
       throw new Error('connection reset');
