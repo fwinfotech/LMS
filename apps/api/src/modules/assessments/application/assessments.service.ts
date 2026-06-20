@@ -10,7 +10,7 @@ import { CoursesService } from '../../courses/application/courses.service';
 import { EnrollmentsService } from '../../enrollments/application/enrollments.service';
 import { Assessment, type AssessmentSnapshot, type AttemptRules } from '../domain/assessment';
 import type { AssessmentRepository } from '../domain/ports';
-import type { QuestionInput } from '../domain/question';
+import type { QuestionContent, QuestionInput } from '../domain/question';
 
 export const ASSESSMENT_REPOSITORY = Symbol('ASSESSMENT_REPOSITORY');
 
@@ -26,6 +26,24 @@ const authorView = (s: AssessmentSnapshot) => ({
   questions: s.questions, // includes correctAnswers — author only
 });
 
+/**
+ * Sanitize a question's `options` for the learner take view (044, INV-8 / FR-010). The answer KEY must
+ * never reach a learner for any kind: `correctAnswers` is dropped wholesale, and for `matching` the option
+ * pairs' `right` (the match key) is stripped — learners see only the left prompts and the shuffled choices.
+ */
+const learnerOptions = (q: AssessmentSnapshot['questions'][number]): unknown[] => {
+  if (q.type === 'matching') {
+    const pairs = q.options as Array<{ left: string; right: string }>;
+    return {
+      lefts: pairs.map((p) => p.left),
+      // the candidate right choices, sorted so order does not betray the pairing
+      choices: [...pairs.map((p) => p.right)].sort(),
+    } as unknown as unknown[];
+  }
+  // mcq/* expose their (non-key) display options; numeric/fill_blank/long_text/file_upload have none.
+  return Array.isArray(q.options) ? q.options : [];
+};
+
 const learnerView = (s: AssessmentSnapshot, now: Date) => ({
   id: s.id,
   courseId: s.courseId,
@@ -39,9 +57,9 @@ const learnerView = (s: AssessmentSnapshot, now: Date) => ({
     position: q.position,
     type: q.type,
     prompt: q.prompt,
-    options: q.options,
+    options: learnerOptions(q),
     points: q.points,
-  })), // correctAnswers stripped
+  })), // correctAnswers + numeric tolerances/expected + match keys all withheld
 });
 
 /** Assessment authoring + learner take (Art. II). Author = course owner; take = enrolled learner. */
@@ -124,6 +142,81 @@ export class AssessmentsService {
 
   async getForAuthor(actor: Principal, id: string) {
     return authorView((await this.load(actor, id)).snapshot());
+  }
+
+  // ─── 044 question-bank / pool / rubric extensions (called by the question-bank & rubrics modules) ───
+
+  /** 044: append snapshot questions copied from bank versions onto a draft assessment (FR-003/004). */
+  async applyBankSnapshots(
+    actor: Principal,
+    id: string,
+    items: ReadonlyArray<{
+      content: QuestionContent;
+      bankItemId: string;
+      bankVersionId: string;
+    }>,
+  ) {
+    const a = await this.load(actor, id);
+    a.addSnapshotQuestions(items.map((it) => ({ id: this.ids.uuid(), ...it })));
+    await this.repo.save(a);
+    return authorView(a.snapshot());
+  }
+
+  /** 044: re-sync a single bank-linked question to a newer version content (draft only, FR-004). */
+  async resyncBankQuestion(
+    actor: Principal,
+    id: string,
+    questionId: string,
+    content: QuestionContent,
+    bankVersionId: string,
+  ) {
+    const a = await this.load(actor, id);
+    a.resyncQuestion(questionId, content, bankVersionId);
+    await this.repo.save(a);
+    return authorView(a.snapshot());
+  }
+
+  /** 044: read a single snapshot question (provenance) — author-scoped. */
+  async getQuestion(actor: Principal, id: string, questionId: string) {
+    const a = await this.load(actor, id);
+    const q = a.snapshot().questions.find((x) => x.id === questionId);
+    if (!q) throw new NotFoundError('Question not found');
+    return q;
+  }
+
+  /** 044: back the assessment by a pool drawing N (draft only, FR-005). Sufficiency is checked upstream. */
+  async setPoolSection(actor: Principal, id: string, poolId: string, drawCount: number) {
+    const a = await this.load(actor, id);
+    a.setPoolSection(poolId, drawCount);
+    await this.repo.save(a);
+    return authorView(a.snapshot());
+  }
+
+  async removePoolSection(actor: Principal, id: string) {
+    const a = await this.load(actor, id);
+    a.removePoolSection();
+    await this.repo.save(a);
+  }
+
+  /** 044: attach an assessment-level rubric + mandate flag (FR-012/FR-018). */
+  async attachRubric(actor: Principal, id: string, rubricId: string, requireRubric: boolean) {
+    const a = await this.load(actor, id);
+    a.attachRubric(rubricId, requireRubric);
+    await this.repo.save(a);
+    return authorView(a.snapshot());
+  }
+
+  /** 044: opt the assessment in/out of negative marking (FR-011). */
+  async setNegativeMarking(actor: Principal, id: string, on: boolean) {
+    const a = await this.load(actor, id);
+    a.setNegativeMarking(on);
+    await this.repo.save(a);
+    return authorView(a.snapshot());
+  }
+
+  /** 044: the full author snapshot (used by grading to read scoring flags). Owner-authorized. */
+  async getSnapshotForAuthor(actor: Principal, id: string): Promise<AssessmentSnapshot> {
+    return (await this.load(actor, id)).snapshot();
   }
 
   async listByCourse(actor: Principal, courseId: string) {

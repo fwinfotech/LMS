@@ -32,8 +32,10 @@ import { MediaModule } from './modules/media/media.module';
 import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProgressModule } from './modules/progress/progress.module';
+import { QuestionBankModule } from './modules/question-bank/question-bank.module';
 import { RetentionModule } from './modules/retention/retention.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
+import { RubricsModule } from './modules/rubrics/rubrics.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
@@ -66,6 +68,8 @@ import { buildPinoOptions } from './observability/logger.config';
     ProgressModule,
     AssessmentsModule,
     SubmissionsModule,
+    RubricsModule,
+    QuestionBankModule,
     GradingModule,
     CertificatesModule,
     NotificationsModule,

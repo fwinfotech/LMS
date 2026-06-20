@@ -17,6 +17,11 @@ const row = (s: AssessmentSnapshot) => ({
   maxAttempts: s.maxAttempts,
   shuffle: s.shuffle,
   published: s.published,
+  negativeMarking: s.negativeMarking,
+  requireRubric: s.requireRubric,
+  rubricId: s.rubricId,
+  poolId: s.poolId,
+  poolDrawCount: s.poolDrawCount,
 });
 
 interface AssessmentRow {
@@ -29,6 +34,11 @@ interface AssessmentRow {
   maxAttempts: number;
   shuffle: boolean;
   published: boolean;
+  negativeMarking: boolean;
+  requireRubric: boolean;
+  rubricId: string | null;
+  poolId: string | null;
+  poolDrawCount: number | null;
   questions: {
     id: string;
     position: number;
@@ -37,6 +47,9 @@ interface AssessmentRow {
     options: unknown;
     correctAnswers: unknown;
     points: number;
+    weight: number;
+    bankItemId: string | null;
+    bankVersionId: string | null;
   }[];
 }
 
@@ -50,6 +63,11 @@ const toSnapshot = (r: AssessmentRow): AssessmentSnapshot => ({
   maxAttempts: r.maxAttempts,
   shuffle: r.shuffle,
   published: r.published,
+  negativeMarking: r.negativeMarking,
+  requireRubric: r.requireRubric,
+  rubricId: r.rubricId,
+  poolId: r.poolId,
+  poolDrawCount: r.poolDrawCount,
   questions: [...r.questions]
     .sort((a, b) => a.position - b.position)
     .map(
@@ -58,11 +76,12 @@ const toSnapshot = (r: AssessmentRow): AssessmentSnapshot => ({
         position: q.position,
         type: q.type as QuestionType,
         prompt: q.prompt,
-        options: Array.isArray(q.options) ? (q.options as string[]) : [],
-        correctAnswers: Array.isArray(q.correctAnswers)
-          ? (q.correctAnswers as (number | string)[])
-          : [],
+        options: Array.isArray(q.options) ? (q.options as unknown[]) : [],
+        correctAnswers: Array.isArray(q.correctAnswers) ? (q.correctAnswers as unknown[]) : [],
         points: q.points,
+        weight: q.weight,
+        bankItemId: q.bankItemId,
+        bankVersionId: q.bankVersionId,
       }),
     ),
 });
@@ -137,6 +156,9 @@ const reconcile = async (tx: Prisma.TransactionClient, s: AssessmentSnapshot): P
       options: q.options as Prisma.InputJsonValue,
       correctAnswers: q.correctAnswers as Prisma.InputJsonValue,
       points: q.points,
+      weight: q.weight,
+      bankItemId: q.bankItemId,
+      bankVersionId: q.bankVersionId,
     };
     const updated = await tx.question.updateMany({ where: { id: q.id, assessmentId: s.id }, data });
     if (updated.count === 0) {

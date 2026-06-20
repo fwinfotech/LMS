@@ -1,43 +1,34 @@
 import type { QuestionData } from '../../assessments/domain/question';
+import { isHumanGraded } from '../../assessments/domain/question';
 import type { AnswerEntry } from '../../submissions/domain/submission';
+import { autoScore } from './score-question';
 
 export interface GradeResult {
   score: number;
   maxScore: number;
 }
 
-const sameSet = (a: number[], b: number[]): boolean =>
-  a.length === b.length && a.every((x) => b.includes(x));
-
-/** Auto-grade objective questions (FR: auto where possible). Returns earned + max points. Pure. */
+/**
+ * Auto-grade objective questions (FR: auto where possible). Returns earned + max points. Pure.
+ *
+ * 044: delegates to per-kind PARTIAL-CREDIT scoring (`autoScore`) instead of all-or-nothing, honoring the
+ * per-question weight and the per-assessment negative-marking opt-in. Human-graded kinds are excluded from
+ * both earned and max (they are scored via the rubric/manual path).
+ */
 export const gradeAnswers = (
   questions: readonly QuestionData[],
   answers: readonly AnswerEntry[],
-): GradeResult => {
-  const byId = new Map(answers.map((a) => [a.questionId, a.response]));
-  let score = 0;
-  let maxScore = 0;
-  for (const q of questions) {
-    maxScore += q.points;
-    const resp = byId.get(q.id) ?? [];
-    let correct = false;
-    if (q.type === 'mcq_single' || q.type === 'mcq_multi' || q.type === 'true_false') {
-      const given = resp.filter((x): x is number => typeof x === 'number').sort((a, b) => a - b);
-      const key = q.correctAnswers
-        .filter((x): x is number => typeof x === 'number')
-        .sort((a, b) => a - b);
-      correct = sameSet(given, key);
-    } else {
-      const given = (typeof resp[0] === 'string' ? resp[0] : '').trim().toLowerCase();
-      correct = q.correctAnswers.some(
-        (c) => typeof c === 'string' && c.trim().toLowerCase() === given,
-      );
-    }
-    if (correct) score += q.points;
-  }
-  return { score, maxScore };
-};
+  opts: { negativeMarking?: boolean } = {},
+): GradeResult =>
+  autoScore(
+    questions,
+    answers.map((a) => ({ questionId: a.questionId, response: a.response })),
+    opts,
+  );
 
-/** Total available points for an assessment (used as maxScore for manual grades). */
+/**
+ * Total available (auto-gradable) points for an assessment, honoring per-question weight (used as the
+ * default maxScore for manual grades). Human-graded kinds are excluded — their max comes from a rubric.
+ */
 export const totalPoints = (questions: readonly QuestionData[]): number =>
-  questions.reduce((sum, q) => sum + q.points, 0);
+  questions.reduce((sum, q) => (isHumanGraded(q.type) ? sum : sum + q.points * q.weight), 0);
