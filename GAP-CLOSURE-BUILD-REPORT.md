@@ -3,8 +3,8 @@
 You asked me to analyse all the specs, then start building the P0/P1/P2 gap-closure items
 "one by one — first create the specs, plan, then tasks, then implement," accepting auto-defaults
 and using parallel agents where possible. This run established the build environment, produced the
-analysis + roadmap, and shipped **all seven P0 features (020–026) end-to-end, each gate-green and
-merged `--no-ff` to `main`**, with P1 (027–034) in progress. `main` is green and coherent after every
+analysis + roadmap, and shipped **the entire P0 + P1 + P2 roadmap — all 22 features (020–041)
+end-to-end, each gate-green and merged `--no-ff` to `main`**. `main` is green and coherent after every
 merge — nothing is half-built on it.
 
 > **How this was built (the pattern):** a **parallel design workflow** (read-only fan-out, one agent
@@ -35,22 +35,32 @@ merge — nothing is half-built on it.
 | 032 | **SSO + SCIM** | `e39feab` | SSO (mock SAML/OIDC) JIT + SCIM. `NEVER-OWNER-VIA-JIT`, `NO-BROADENING`, `SCIM-DEPROVISION-REVOKES-SESSIONS`. |
 | 033 | **AI Consent + Transcription** | `3e9ae55` | AI-processing consent gate (opt-in/default-BLOCKED, distinct key) + transcription + SOAP summary, encrypted-at-rest. `NO-AI-PROCESSING-WITHOUT-CONSENT`. |
 | 034 | **Booking + Client Payments** | `21ac458` | Public bookable page + exactly-once reserve + FIFO waitlist + client pay + signed exactly-once collection webhook (separate from SaaS billing). `NO-DOUBLE-BOOK`, `IDEMPOTENT-PAID`. |
+| 035 | **Clinical Documentation** (tele-therapy) | `100545d` | PHQ-9/GAD-7 server-scored screening + append-only SOAP/treatment-plan version chain + ICD-10, encrypted-at-rest, default-deny audited access. |
+| 036 | **Matter Management** (tele-law) | `8c85e94` | Matter/case + gap-free exhibit numbering + §65B-style recording certification (append-only) + bulk legal-hold. |
+| 037 | **Courses + Enrollment** (education) | `839d02a` | Course/cohort/enrollment over meetings; completion from real attendance. `NO-CERTIFICATE-BEFORE-COMPLETION`, capacity-bounded, FIFO waitlist. |
+| 038 | **In-session Engagement** | `c2f358e` | Live polls/quizzes + Q&A + reactions on the @Public session surface. `ONE-VOTE-PER-IDENTITY` (append-only), quiz-answer-no-leak, rate-limited reactions. |
+| 039 | **Interop + Data Import** | `c10da5d` | FHIR/DMS/LMS export ports (mock) + CSV import with `DRY-RUN-THEN-APPLY` (idempotent). PII-minimized, audited, tenant-scoped. |
+| 040 | **Multi-currency + Usage Metering** | `6cc1eed` | Per-currency invoicing + append-only usage meters (SFU min / recording GB / AI tokens) + COGS read-model + dunning + coupons. `METERING-IDEMPOTENT`, `DUNNING-EXACTLY-ONCE`. |
+| 041 | **Quality Gates** (test/CI infra) | `4660667` | axe-core WCAG-AA gates (join/consent/lobby) + a reusable tenant-isolation matrix + a security gate (audit + diff secret-scan + generalized PII assertion). |
 
 ## Verification
 
 - **Every feature passed the full gate before merge:** `pnpm -r typecheck` (no `any`) · `pnpm -r lint`
   (no `console.log`) · `pnpm -r build` · `pnpm -r test` — each on its own branch, merged `--no-ff`. Each
   feature's gate was re-run on the merged `main`.
-- **Test growth (api package):** baseline 1367 → **1647** (`+280` tests, the new safety-invariants + coverage).
-  Other packages on the final `main`: web 189, admin 190, mobile 133, shared 158, database 46, api-client 2.
-  (The api suite now exceeds a single 6 GB vitest process — run it in 4 shards: `vitest run --shard=N/4
+- **Test growth (api package):** baseline 1367 → **1835** (`+468` tests, the new safety-invariants + coverage).
+  Other packages on the final `main`: web 194, admin 190, mobile 133, shared 189, database 46, api-client 2.
+  (The api suite exceeds a single 6 GB vitest process — run it in 4 shards: `vitest run --shard=N/4
   --no-file-parallelism`. Other packages run whole.)
-- **15 new migrations** (`20260620051813_020` … `20260620161749_034`); `prisma migrate status` = up to date;
-  append-only triggers reproduced in each migration tail + `migrations-extra/append_only.sql`.
-- Full spec-kit artifacts for each: [specs/020…034/](specs/) (spec, plan, data-model/tasks).
-- **Three new RBAC permission pairs** added with the exhaustive `rbac.test.ts` matrix updated: `breach:*` (022),
-  `legal:*` (026), `booking:*` (034); 027 granted the reserved `session:moderate`. The rest deliberately reused
-  existing permissions to avoid matrix churn.
+- **21 new migrations** (`20260620051813_020` … `20260620203655_040`; 041 adds no schema); `prisma migrate
+  status` = up to date; append-only triggers reproduced in each migration tail + `migrations-extra/append_only.sql`.
+- Full spec-kit artifacts for each: [specs/020…041/](specs/) (spec, plan, data-model/tasks).
+- **New continuous quality gates (041):** `pnpm gate:security` (dependency audit + diff secret-scan + a
+  generalized audit-PII-free spec) and `pnpm gate` (the full chain); axe-core WCAG-AA tests on the participant
+  surfaces; a reusable `apps/api/test/tenant-isolation-matrix.spec.ts` (add a row per new org-scoped surface).
+- **Six new RBAC permission pairs** with the exhaustive `rbac.test.ts` matrix updated: `breach:*` (022),
+  `legal:*` (026), `booking:*` (034), `matter:*` (036), `course:*` (037), `interop:*` (039), plus `engagement:manage`
+  (038) and the reserved `session:moderate` granted (027). The rest reused existing permissions to avoid churn.
 
 ## Notable engineering decisions (feature 020)
 
@@ -88,14 +98,16 @@ merge — nothing is half-built on it.
 - **Live infra unchanged** (consistent with the existing 19 features): no real LiveKit/Razorpay/IdP/IDV/
   transcription/SMS — all behind deterministic mock adapters. "Implemented" = code-complete + tested with
   mocked boundaries, not validated against live third-party services.
-- **All P0 (020–026) + all P1 (027–034) shipped (15 features).** **P2 (035–041) not yet built** —
-  clinical-docs, matter-mgmt, courses/enrollment, engagement (polls/reactions), interop (FHIR/LTI/DMS + import),
-  multi-currency/metering, quality-gates (axe/isolation/security CI). See [ROADMAP.md](ROADMAP.md); resume continues
-  the same parallel-design → serial-implement loop.
-- **034 latent design notes (flagged, not blocking):** the `@Public /booking/:slug` resolves by slug alone but
-  slug is only `@@unique` per-org, and `processorOrderRef` is not `@unique` — fine with globally-unique live
-  provider order ids, but a global slug + unique orderRef are advisable defensively. The 034 implementation agent
-  died mid-run (connection drop); I completed its tests + gate + merge by hand.
+- **The entire roadmap (020–041) is shipped.** What remains is the per-feature **follow-ups**, each captured in
+  its `specs/0NN/tasks.md`: live-infra swaps behind the unchanged mock ports (LiveKit SFU/TURN, real Razorpay
+  collection, live SAML/OIDC + SCIM, live FHIR/LTI/DMS, live ASR/LLM, SMS/WhatsApp providers, e-invoice IRN);
+  the web/admin UI surfaces (every feature shipped API + contract only — no React UI was built); the **034**
+  global-slug + unique-`processorOrderRef` hardening; the **025** `RecipientContact` erasure-registry contributor;
+  live-media slices (whiteboard/webinar-broadcast/music-audio, byte-level privilege redaction, native mobile media).
+- **Agent reliability (transparency):** four of the implementation agents hit the flaky environment mid-run — 034
+  and 040 dropped the connection, 035 and 041 stalled after building — but each had finished (or nearly finished)
+  the implementation; I verified the WIP, wrote/finished the tests where needed, ran the full gate, and merged by
+  hand. Every merge on `main` passed the full gate regardless of how the feature was produced.
 - **Environment note:** this machine has no Docker; Postgres runs via a local **Postgres.app** cluster on
   port 5434 (see *How to resume*). A fresh checkout must `pnpm --filter @repo/api openapi:emit` before
   `pnpm -r test` (one contract test reads the gitignored `openapi.json`). The append-only-trigger features use
@@ -103,12 +115,17 @@ merge — nothing is half-built on it.
 
 ## Where to review first
 
-1. **`apps/api/src/erasure/`** — the orchestrator + registry + the `RETENTION_ERASURE_PORT` rebind
-   (`erasure.module.ts`). This is the security-/compliance-sensitive core.
-2. **`apps/api/test/subject-erasure-engine.spec.ts`** — the 5 safety invariants (read these to trust the rest).
-3. **`apps/api/src/accounts/accounts.service.ts`** — the extracted `anonymizeAccount` (verify the
-   self-service `/me/erase` path is unchanged — `privacy-rights.spec.ts` still green).
-4. **`specs/020-subject-data-erasure/`** + **[ROADMAP.md](ROADMAP.md)** — to ratify the plan for 021+.
+Start with the **money- and compliance-sensitive** features (a silent bug here is worst), reading each
+feature's invariant spec to anchor trust:
+1. **Money:** `apps/api/src/billing/` — 024 GST (`invoice-issuer.service.ts`, `billing-gst-*.spec.ts`),
+   040 metering/dunning/coupons (`money-metering.e2e.spec.ts`), and 034 booking collection
+   (`apps/api/src/booking/`, `booking.e2e.spec.ts`). Verify the SaaS-vs-client-pay ledger separation.
+2. **DPDP / compliance:** `apps/api/src/erasure/` (020, `subject-erasure-engine.spec.ts`), 022 breach,
+   023 consent-minors, 035 clinical (`apps/api/src/clinical/`, encrypted-at-rest + append-only).
+3. **Auth/identity:** 032 `apps/api/src/sso/` (never-OWNER-via-JIT, SCIM-deprovision-revokes-sessions),
+   029 verified-identity, 028 access-hardening.
+4. **The trust spine:** `apps/api/test/tenant-isolation-matrix.spec.ts` + `audit-pii-free-generalized.spec.ts`
+   (041) — the cross-cutting backstops. Then [ROADMAP.md](ROADMAP.md) for the per-feature follow-ups.
 
 ## How to resume (next session)
 
