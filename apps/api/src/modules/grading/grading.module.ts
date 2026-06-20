@@ -1,7 +1,18 @@
 import { Body, Controller, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 import { AssessmentsModule } from '../assessments/assessments.module';
 import type { Principal } from '../auth/application/policy.service';
@@ -10,14 +21,31 @@ import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
 import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
 import { ConsentModule } from '../consent/consent.module';
+import { RubricsModule } from '../rubrics/rubrics.module';
+import { RUBRIC_ASSESSMENT_REPOSITORY } from '../rubrics/rubrics.tokens';
 import { SubmissionsModule } from '../submissions/submissions.module';
 import { GradingService } from './application/grading.service';
 import { GradingSubjectDataAdapter } from './infrastructure/grading-subject-data.adapter';
+import { PrismaRubricAssessmentRepository } from './infrastructure/prisma-rubric-assessment.repository';
 
 class ManualGradeDto {
   @IsInt() @Min(0) score!: number;
   @IsOptional() @IsInt() @Min(0) maxScore?: number;
   @IsOptional() @IsString() @MaxLength(5000) feedback?: string;
+}
+
+class RubricSelectionDto {
+  @IsUUID() criterionId!: string;
+  @IsUUID() levelId!: string;
+  @IsOptional() @IsString() @MaxLength(2000) comment?: string;
+}
+class RubricGradeDto {
+  @IsUUID() rubricId!: string;
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => RubricSelectionDto)
+  selections!: RubricSelectionDto[];
 }
 
 @ApiTags('grading')
@@ -44,13 +72,28 @@ class GradingController {
   manual(@CurrentUser() user: Principal, @Param('id') id: string, @Body() dto: ManualGradeDto) {
     return this.grading.manualGrade(user, id, dto);
   }
+
+  // 044: rubric grade — one level per criterion → weighted score; idempotent on (submission, rubric).
+  @Post(':id/rubric-grade')
+  @HttpCode(200)
+  rubricGrade(
+    @CurrentUser() user: Principal,
+    @Param('id') id: string,
+    @Body() dto: RubricGradeDto,
+  ) {
+    return this.grading.rubricGrade(user, id, dto);
+  }
 }
 
 /** Grading workflows (019, GATE). Auto + manual grading; resource-scoped to the owning instructor. */
 @Module({
-  imports: [AuthModule, AssessmentsModule, SubmissionsModule, ConsentModule],
+  imports: [AuthModule, AssessmentsModule, SubmissionsModule, ConsentModule, RubricsModule],
   controllers: [GradingController],
-  providers: [GradingService, GradingSubjectDataAdapter],
+  providers: [
+    GradingService,
+    GradingSubjectDataAdapter,
+    { provide: RUBRIC_ASSESSMENT_REPOSITORY, useClass: PrismaRubricAssessmentRepository },
+  ],
   exports: [GradingService],
 })
 export class GradingModule implements OnModuleInit {

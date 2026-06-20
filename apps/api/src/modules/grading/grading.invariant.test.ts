@@ -19,9 +19,12 @@ import {
   PrismaEnrollmentRepository,
 } from '../enrollments/infrastructure/prisma-enrollment.repository';
 import { MediaAvailabilityAdapter } from '../media/infrastructure/default-adapters';
+import { RubricsService } from '../rubrics/application/rubrics.service';
+import { PrismaRubricRepository } from '../rubrics/infrastructure/prisma-rubric.repository';
 import { SubmissionsService } from '../submissions/application/submissions.service';
 import { PrismaSubmissionRepository } from '../submissions/infrastructure/prisma-submission.repository';
 import { GradingService } from './application/grading.service';
+import { PrismaRubricAssessmentRepository } from './infrastructure/prisma-rubric-assessment.repository';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -63,7 +66,16 @@ const submissions = new SubmissionsService(
   clock,
   audit,
 );
-const grading = new GradingService(submissions, assessments, clock, audit);
+const rubrics = new RubricsService(new PrismaRubricRepository(), assessments, ids, clock);
+const grading = new GradingService(
+  submissions,
+  assessments,
+  rubrics,
+  new PrismaRubricAssessmentRepository(),
+  ids,
+  clock,
+  audit,
+);
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
   tenantId,

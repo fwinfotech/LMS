@@ -458,6 +458,12 @@ model Assessment {
   maxAttempts      Int       @default(1) @map("max_attempts")
   shuffle          Boolean   @default(false)
   published        Boolean   @default(false)
+  // 044: scoring flags + single pool/rubric attachment (all defaulted so 017 rows are unaffected)
+  negativeMarking  Boolean   @default(false) @map("negative_marking")
+  requireRubric    Boolean   @default(false) @map("require_rubric")
+  rubricId         String?   @map("rubric_id") @db.Uuid
+  poolId           String?   @map("pool_id") @db.Uuid
+  poolDrawCount    Int?      @map("pool_draw_count")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
@@ -469,21 +475,192 @@ model Assessment {
 }
 
 /// A question within an assessment (017). options/correctAnswers as JSON; answers stripped for learners.
+/// 044 widens `type` (long_text | numeric | matching | fill_blank | file_upload) and adds bank provenance
+/// + per-question weight. A bank-sourced question is a SNAPSHOT (copy) stamped with the exact version.
 model Question {
   id             String   @id @default(uuid(7)) @db.Uuid
   tenantId       String   @map("tenant_id") @db.Uuid
   assessmentId   String   @map("assessment_id") @db.Uuid
   position       Int
-  type           String // mcq_single | mcq_multi | true_false | short_text
+  type           String // mcq_single | mcq_multi | true_false | short_text | long_text | numeric | matching | fill_blank | file_upload
   prompt         String
   options        Json     @default("[]")
   correctAnswers Json     @default("[]") @map("correct_answers")
   points         Int      @default(1)
+  // 044: snapshot provenance (null for hand-authored) + weighting in the overall result
+  bankItemId     String?  @map("bank_item_id") @db.Uuid
+  bankVersionId  String?  @map("bank_version_id") @db.Uuid
+  weight         Int      @default(1)
 
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
 
   @@index([assessmentId, position])
+  @@index([tenantId, bankItemId])
   @@map("question")
+}
+
+// ─── 044 Question Bank & Rubric Grading ──────────────────────────────────────────────────────────────
+// Org-scoped reusable question library (versioned), pools (random selection), rubrics (criteria×levels),
+// and the per-submission rubric grading record. All authoring content — no data-subject PII.
+
+/// A reusable, org-scoped library question (044). Content lives in an append-only BankItemVersion chain.
+model BankItem {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  authorId         String    @map("author_id") @db.Uuid
+  currentVersionId String?   @map("current_version_id") @db.Uuid
+  tags             String[]  @default([])
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  versions BankItemVersion[]
+
+  @@index([tenantId, authorId])
+  @@index([tags], type: Gin)
+  @@map("bank_item")
+}
+
+/// One immutable revision of a bank item's content (044). Editing an item appends a new version (FR-004).
+model BankItemVersion {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  bankItemId     String   @map("bank_item_id") @db.Uuid
+  versionNumber  Int      @map("version_number")
+  type           String
+  prompt         String
+  options        Json     @default("[]")
+  correctAnswers Json     @default("[]") @map("correct_answers")
+  points         Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  bankItem BankItem @relation(fields: [bankItemId], references: [id], onDelete: Cascade)
+
+  @@unique([bankItemId, versionNumber])
+  @@index([tenantId, bankItemId])
+  @@map("bank_item_version")
+}
+
+/// A named selection source for an assessment section (044): a tag predicate or an explicit item set.
+model Pool {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  authorId    String    @map("author_id") @db.Uuid
+  name        String
+  selectorTag String?   @map("selector_tag")
+  drawCount   Int       @map("draw_count")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  items PoolItem[]
+
+  @@index([tenantId, authorId])
+  @@map("pool")
+}
+
+/// Explicit membership of a BankItem in a Pool (044, explicit-set pools).
+model PoolItem {
+  id         String @id @default(uuid(7)) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  poolId     String @map("pool_id") @db.Uuid
+  bankItemId String @map("bank_item_id") @db.Uuid
+
+  pool Pool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@unique([poolId, bankItemId])
+  @@index([tenantId, poolId])
+  @@map("pool_item")
+}
+
+/// A reusable grid of criteria × levels, attachable to an assessment or question (044, FR-012).
+model Rubric {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  authorId  String    @map("author_id") @db.Uuid
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  criteria RubricCriterion[]
+
+  @@index([tenantId, authorId])
+  @@map("rubric")
+}
+
+model RubricCriterion {
+  id       String @id @default(uuid(7)) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  rubricId String @map("rubric_id") @db.Uuid
+  position Int
+  label    String
+  weight   Int    @default(1)
+
+  rubric Rubric        @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+  levels RubricLevel[]
+
+  @@index([rubricId, position])
+  @@map("rubric_criterion")
+}
+
+model RubricLevel {
+  id          String @id @default(uuid(7)) @db.Uuid
+  tenantId    String @map("tenant_id") @db.Uuid
+  criterionId String @map("criterion_id") @db.Uuid
+  position    Int
+  label       String
+  points      Int    @default(0)
+
+  criterion RubricCriterion @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+
+  @@index([criterionId, position])
+  @@map("rubric_level")
+}
+
+/// The grader's per-submission rubric result (044). The score itself is written to Submission; this
+/// records HOW it was reached. Unique on (tenant, submission, rubric) → one rubric grade (INV-5).
+model RubricAssessment {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  rubricId     String   @map("rubric_id") @db.Uuid
+  gradedBy     String   @map("graded_by") @db.Uuid
+  gradedAt     DateTime @default(now()) @map("graded_at")
+
+  scores RubricCriterionScore[]
+
+  @@unique([tenantId, submissionId, rubricId])
+  @@index([tenantId, submissionId])
+  @@map("rubric_assessment")
+}
+
+model RubricCriterionScore {
+  id                 String  @id @default(uuid(7)) @db.Uuid
+  tenantId           String  @map("tenant_id") @db.Uuid
+  rubricAssessmentId String  @map("rubric_assessment_id") @db.Uuid
+  criterionId        String  @map("criterion_id") @db.Uuid
+  levelId            String  @map("level_id") @db.Uuid
+  comment            String?
+
+  rubricAssessment RubricAssessment @relation(fields: [rubricAssessmentId], references: [id], onDelete: Cascade)
+
+  @@unique([rubricAssessmentId, criterionId])
+  @@map("rubric_criterion_score")
+}
+
+/// The pool draw bound to one submission attempt — sampled once and fixed (044, FR-007, INV-4).
+model AttemptSelection {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  submissionId        String   @map("submission_id") @db.Uuid
+  poolId              String   @map("pool_id") @db.Uuid
+  selectedQuestionIds String[] @map("selected_question_ids") @db.Uuid
+  drawnAt             DateTime @default(now()) @map("drawn_at")
+
+  @@unique([tenantId, submissionId, poolId])
+  @@index([tenantId, submissionId])
+  @@map("attempt_selection")
 }
 
 /// A learner's submission for an assessment attempt (018). Grade fields filled by 019. Captured once.

@@ -16,6 +16,9 @@ const q = (
   options: type === 'mcq_single' || type === 'mcq_multi' ? ['a', 'b', 'c'] : [],
   correctAnswers,
   points,
+  weight: 1,
+  bankItemId: null,
+  bankVersionId: null,
 });
 
 describe('gradeAnswers (auto-grading)', () => {

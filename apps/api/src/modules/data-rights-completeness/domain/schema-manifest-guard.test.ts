@@ -130,6 +130,24 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'curriculum_section',
   'assessment',
   'question',
+  // 044 question bank + pools + rubrics — AUTHORING content (like course/lesson/assessment/question),
+  // no data-subject PII. bank_item/bank_item_version = a reusable, versioned library question (kind +
+  // prompt + key + tags). pool/pool_item = a selection rule + its bank-item membership. rubric/
+  // rubric_criterion/rubric_level = a grading grid (criteria × levels × points). attempt_selection holds
+  // only the drawn QUESTION ids for a submission attempt (no learner attributes). rubric_assessment /
+  // rubric_criterion_score record a grader's level choices for a submission (graderId + level ids +
+  // optional comment) — instructor-authored grading metadata referencing a submission, not a data
+  // subject's personal data; the submission/grade itself is reachable via 018 (`submission`).
+  'bank_item',
+  'bank_item_version',
+  'pool',
+  'pool_item',
+  'rubric',
+  'rubric_criterion',
+  'rubric_level',
+  'rubric_assessment',
+  'rubric_criterion_score',
+  'attempt_selection',
   // infra: outbox / inbox / scheduler / webhooks / api keys
   'outbox_event',
   'processed_message',
