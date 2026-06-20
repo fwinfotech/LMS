@@ -27,6 +27,7 @@ import {
   RECORDING_ACTIONS,
   RIGHTS_REQUEST_ACTIONS,
   SCREEN_SHARE_ACTIONS,
+  SSO_SCIM_ACTIONS,
   TEMPLATE_ACTIONS,
   type AuditEventInput,
   type AuditPort,
@@ -134,6 +135,14 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // it records) fails — the no-unaudited-path guarantee (FR-007). PII-free by construction (the
   // typed crisis-events.ts builders OMIT location text / phone / note).
   ...CRISIS_ACTIONS,
+  // Feature 032 — enterprise SSO + SCIM actions (sso.* / scim.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every sso.*/scim.*
+  // emission throws "Unknown audit action" at runtime, so the in-tx audit write (and
+  // the login/provision/deprovision/config state change it records) fails — the
+  // no-unaudited-path guarantee (FR-008). PII-free by construction (the typed
+  // sso-scim-events.ts builders carry only ids / mapped role / a sha256 assertionDigest —
+  // never the assertion body, email-as-key, or SCIM bearer secret).
+  ...SSO_SCIM_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

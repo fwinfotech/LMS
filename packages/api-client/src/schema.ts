@@ -4844,6 +4844,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/sso/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org SSO connections (never the SCIM secret) */
+        get: operations["SsoConfigController_list"];
+        put?: never;
+        /** Create a domain-bound SSO connection (Owner/Admin, MFA-gated) */
+        post: operations["SsoConfigController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sso/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a connection + its group→role mappings */
+        get: operations["SsoConfigController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a connection default role / IdP config */
+        patch: operations["SsoConfigController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/sso/connections/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable a connection (releases the domain; JIT + SCIM default-deny) */
+        post: operations["SsoConfigController_disable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sso/connections/{id}/scim-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue/rotate the per-connection SCIM bearer (shown once, MFA-gated) */
+        post: operations["SsoConfigController_issueScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sso/connections/{id}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a group→role mapping (idempotent; OWNER rejected) */
+        put: operations["SsoConfigController_setMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/sso/connections/{id}/mappings/{idpGroup}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a group→role mapping (idempotent) */
+        delete: operations["SsoConfigController_deleteMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SSO login (JIT) — verify assertion, provision, return the /auth/signin contract */
+        post: operations["SsoCallbackController_callback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -9166,6 +9287,82 @@ export interface components {
         };
         BreachIncidentListDto: {
             items: components["schemas"]["BreachIncidentSummaryDto"][];
+        };
+        SsoIdpConfigDto: {
+            /** @description IdP issuer (SAML entityId / OIDC issuer). */
+            issuer: string;
+            /** @description A REFERENCE to the verifying material (cert fingerprint / JWKS key id) — NEVER a secret in clear. */
+            verificationKeyRef: string;
+        };
+        CreateSsoConnectionDto: {
+            /** @enum {string} */
+            protocol: "SAML" | "OIDC";
+            /** @description The email domain this connection authoritatively owns (lowercased). */
+            boundDomain: string;
+            /**
+             * @description The clamp FLOOR an unmapped group falls to (NEVER OWNER).
+             * @enum {string}
+             */
+            defaultRole: "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            idpConfig: components["schemas"]["SsoIdpConfigDto"];
+        };
+        SsoConnectionDto: {
+            id: string;
+            /** @enum {string} */
+            protocol: "SAML" | "OIDC";
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED";
+            boundDomain: string;
+            /** @enum {string} */
+            defaultRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            idpConfig: components["schemas"]["SsoIdpConfigDto"];
+            /** @description Whether a SCIM bearer has been issued. */
+            scimTokenIssued: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SsoGroupMappingDto: {
+            id: string;
+            idpGroup: string;
+            /** @enum {string} */
+            mappedRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+        };
+        SsoConnectionDetailDto: {
+            id: string;
+            /** @enum {string} */
+            protocol: "SAML" | "OIDC";
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED";
+            boundDomain: string;
+            /** @enum {string} */
+            defaultRole: "OWNER" | "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            idpConfig: components["schemas"]["SsoIdpConfigDto"];
+            /** @description Whether a SCIM bearer has been issued. */
+            scimTokenIssued: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            groupMappings: components["schemas"]["SsoGroupMappingDto"][];
+        };
+        UpdateSsoConnectionDto: {
+            /** @enum {string} */
+            defaultRole?: "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+            idpConfig?: components["schemas"]["SsoIdpConfigDto"];
+        };
+        IssuedScimTokenDto: {
+            connectionId: string;
+            /** @description The SCIM bearer token — shown exactly once, never re-readable. */
+            token: string;
+            /** @description The SCIM 2.0 base URL the IdP/HR system posts Users to. */
+            scimBaseUrl: string;
+        };
+        SetGroupMappingDto: {
+            /** @description The IdP group/role claim value. */
+            idpGroup: string;
+            /**
+             * @description The mapped org role (NEVER OWNER — rejected at mapping creation).
+             * @enum {string}
+             */
+            mappedRole: "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
         };
         HealthResponseDto: {
             /**
@@ -17028,6 +17225,209 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BreachIncidentDetailDto"];
                 };
+            };
+        };
+    };
+    SsoConfigController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionDto"][];
+                };
+            };
+        };
+    };
+    SsoConfigController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSsoConnectionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionDetailDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSsoConnectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoConnectionDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_issueScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedScimTokenDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_setMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGroupMappingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoGroupMappingDto"];
+                };
+            };
+        };
+    };
+    SsoConfigController_deleteMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                id: string;
+                idpGroup: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SsoCallbackController_callback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The /auth/signin token-pair contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

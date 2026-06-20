@@ -314,6 +314,13 @@ model Organization {
   // organizationId-scoped (cascade-deleted with the org).
   patientSafetyContexts    PatientSafetyContext[]
   crisisEvents             CrisisEvent[]
+  // Feature 032 back-relations (additive) — enterprise SSO + SCIM. The domain-bound SSO
+  // connection + its group→role mappings + the SCIM-provisioned users + the APPEND-ONLY
+  // per-login evidence ledger, all organizationId-scoped (cascade-deleted with the org).
+  ssoConnections           SsoConnection[]
+  ssoGroupRoleMappings     SsoGroupRoleMapping[]
+  scimUsers                ScimUser[]
+  ssoLoginEvents           SsoLoginEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -4790,4 +4797,118 @@ model ProcessedReproof {
   @@unique([joinLinkId, resolvedIdentityKey]) // exactly-once re-proof (idempotent, FR-004)
   @@index([organizationId, joinLinkId])
   @@map("processed_reproof") // MUST match the append-only trigger's unquoted identifier
+}
+
+// =============================================================================
+// Feature 032 — Enterprise SSO (SAML 2.0 / OIDC) + SCIM 2.0 provisioning. A new
+// external-identity boundary that resolves INTO the existing six-role matrix and
+// can never broaden it (the feature-019 machine-auth discipline). All rows are
+// org-scoped (Article VII). The SCIM bearer secret is argon2id-hashed at rest (the
+// credential-secret precedent — NEVER the plaintext). idpConfig holds non-secret
+// IdP metadata (issuer / login URL / a cert REFERENCE) — never a secret in clear.
+// =============================================================================
+
+enum SsoProtocol {
+  SAML
+  OIDC
+}
+
+enum SsoConnectionStatus {
+  ENABLED
+  DISABLED
+}
+
+/// SsoConnection — an org's domain-bound SSO config (FR-001/FR-002; US3). One ENABLED
+/// connection authoritatively owns a domain so a JIT login resolves the org from the
+/// email domain — enforced by a PARTIAL unique index on boundDomain WHERE status='ENABLED'
+/// (migrations-extra; Prisma cannot express a partial unique). The SCIM bearer secret is
+/// argon2id-hashed (scimSecretHash) and presented once at issue; defaultRole is the clamp
+/// FLOOR an unmapped group falls to. idpConfig is non-secret IdP metadata only.
+model SsoConnection {
+  id                  String              @id @default(uuid())
+  organizationId      String // tenant boundary (Article VII)
+  protocol            SsoProtocol
+  status              SsoConnectionStatus @default(ENABLED)
+  boundDomain         String // lowercased email domain this connection authoritatively owns
+  defaultRole         OrgRole // the clamp floor an unmapped group falls to (never OWNER)
+  idpConfig           Json // non-secret IdP metadata (issuer / loginUrl / certRef) — never a secret in clear
+  scimSecretHash      String? // argon2id hash of the per-connection SCIM bearer — NEVER the plaintext
+  scimKeyId           String?             @unique // public id embedded in the SCIM bearer (vmk_<keyId>)
+  createdByAccountId  String
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  groupMappings SsoGroupRoleMapping[]
+  scimUsers     ScimUser[]
+
+  @@index([organizationId, status])
+  // NOTE: the GLOBAL partial unique on boundDomain WHERE status='ENABLED' lives in
+  // migrations-extra/append_only.sql + the migration tail (Prisma cannot express it).
+}
+
+/// SsoGroupRoleMapping — a per-connection IdP-group → 6-role mapping (FR-003). The mapped
+/// role is clamped by the pure role-mapper to the connection ceiling and is NEVER OWNER
+/// (rejected at mapping-creation AND clamped by the mapper — belt-and-suspenders). Idempotent
+/// on (connection, idpGroup) — a re-set updates the mapped role (P2002 caught on create).
+model SsoGroupRoleMapping {
+  id              String   @id @default(uuid())
+  organizationId  String // tenant boundary (denormalized for org-scoped reads)
+  ssoConnectionId String
+  idpGroup        String // the IdP group/role claim value
+  mappedRole      OrgRole // one of the six roles (NEVER OWNER via JIT)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  connection   SsoConnection @relation(fields: [ssoConnectionId], references: [id], onDelete: Cascade)
+
+  @@unique([ssoConnectionId, idpGroup]) // idempotent set (a duplicate insert → P2002 → update)
+  @@index([organizationId, ssoConnectionId])
+}
+
+/// ScimUser — the SCIM-provisioned user record, keyed by the IdP's stable externalId
+/// (FR-005; US2/US5). accountId is linked on the JIT login (an SSO sign-in finds-or-creates
+/// the Account and binds it); membershipId is the membership the JIT provisioned. A
+/// deprovision (active=false / DELETE) sets active=false AND revokes the membership + all
+/// sessions in ONE transaction (FR-006). Idempotent on (connection, externalId) — a re-POST
+/// returns the existing record (P2002 caught).
+model ScimUser {
+  id              String   @id @default(uuid())
+  organizationId  String // tenant boundary (Article VII)
+  ssoConnectionId String
+  externalId      String // the IdP's stable provisioning key (the idempotency natural key)
+  accountId       String? // linked on JIT (find-or-create Account)
+  membershipId    String? // the membership the JIT provisioned (revoked on deprovision)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  connection   SsoConnection @relation(fields: [ssoConnectionId], references: [id], onDelete: Cascade)
+
+  @@unique([ssoConnectionId, externalId]) // SCIM idempotency natural key (FR-005)
+  @@index([organizationId, ssoConnectionId])
+  @@index([accountId])
+}
+
+/// SsoLoginEvent — APPEND-ONLY per-login evidence (FR-008). Records the FACTS of a JIT login
+/// (org / connection / account / mapped role + a sha256 assertionDigest) — NEVER the assertion
+/// body or the asserted email. UPDATE/DELETE-refused at the DB level (migrations-extra trigger;
+/// the audit_event / crisis_event precedent). Maps to the lowercase physical table so the
+/// append-only trigger (unquoted identifier) binds.
+model SsoLoginEvent {
+  id              String   @id @default(uuid())
+  organizationId  String // tenant boundary (Article VII)
+  ssoConnectionId String
+  accountId       String // the JIT-resolved account
+  mappedRole      OrgRole // the role the login provisioned/refreshed
+  assertionDigest String // sha256 of the verified assertion blob — NEVER the assertion body
+  occurredAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, ssoConnectionId, occurredAt])
+  @@index([accountId])
+  @@map("sso_login_event") // MUST match the append-only trigger's unquoted identifier
 }

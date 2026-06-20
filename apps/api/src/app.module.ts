@@ -51,6 +51,7 @@ import { RbacModule } from './rbac/rbac.module.js';
 import { RecordingModule } from './recording/recording.module.js';
 import { PrivilegeModule } from './privilege/privilege.module.js';
 import { RightsModule } from './rights/rights.module.js';
+import { SsoModule } from './sso/sso.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
 import { CrisisModule } from './crisis/crisis.module.js';
@@ -244,6 +245,12 @@ import { CrisisModule } from './crisis/crisis.module.js';
     // the frozen 016 delivery/recipient seams + the 009 AuditRecorder unchanged. Registered
     // after IntegrationsModule (it depends on NotificationsModule's exported delivery seam).
     BreachModule,
+    // Feature 032 — enterprise SSO (SAML/OIDC) + SCIM 2.0 provisioning. An IntegrationsModule
+    // sibling that adds an external-identity boundary resolving INTO the existing six-role
+    // matrix (the 019 machine-auth discipline). Imports Auth (the /auth/signin contract) /
+    // Rbac / Audit / Organizations (DomainRestrictionService) / Database; binds the
+    // IdentityProviderPort to the deterministic MockSamlOidcAdapter (no live xml-dsig/JWKS).
+    SsoModule,
     HealthModule,
   ],
   providers: [

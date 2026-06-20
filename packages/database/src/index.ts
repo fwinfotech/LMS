@@ -414,6 +414,18 @@ export type {
   CrisisEvent,
 } from './generated/prisma/client.js';
 
+// Feature 032 — enterprise SSO + SCIM provisioning.
+export {
+  SsoProtocol,
+  SsoConnectionStatus,
+} from './generated/prisma/client.js';
+export type {
+  SsoConnection,
+  SsoGroupRoleMapping,
+  ScimUser,
+  SsoLoginEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

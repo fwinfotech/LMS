@@ -58,6 +58,7 @@ export {
   RECORDING_ACTIONS,
   RIGHTS_REQUEST_ACTIONS,
   SCREEN_SHARE_ACTIONS,
+  SSO_SCIM_ACTIONS,
   TEMPLATE_ACTIONS,
   type AdminAction,
   type AnalyticsAction,
@@ -82,6 +83,7 @@ export {
   type RecordingAction,
   type RightsRequestAction,
   type ScreenShareAction,
+  type SsoScimAction,
   type TemplateAction,
 } from './audit.js';
 export {

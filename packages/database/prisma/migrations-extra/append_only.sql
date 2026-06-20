@@ -606,3 +606,34 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 032 — enterprise SSO + SCIM. TWO non-declarative constraints Prisma
+-- cannot express, pasted into the generated migration 20260620145941_032_sso_scim/
+-- migration.sql tail (Article XVI). APPEND-ONLY: never edit a shipped statement.
+--
+-- (1) The GLOBAL partial unique index enforcing ONE ENABLED SsoConnection per
+--     boundDomain so a JIT login resolves EXACTLY ONE connection from the email
+--     domain (FR-002). A DISABLED connection releases the domain. The
+--     CalendarConnection one-CONNECTED-per-(org,provider) precedent.
+-- (2) The sso_login_event APPEND-ONLY trigger: it IS the per-login evidence and
+--     refuses ANY UPDATE/DELETE (reuse audit_append_only's RAISE; the audit_event /
+--     consent_record / crisis_event precedent). PII-free by construction (the typed
+--     sso-scim-events.ts builders carry only ids / mapped role / a sha256
+--     assertionDigest — never the assertion body or asserted email).
+-- =============================================================================
+CREATE UNIQUE INDEX IF NOT EXISTS "SsoConnection_bound_domain_enabled_key"
+  ON "SsoConnection" ("boundDomain")
+  WHERE "status" = 'ENABLED';
+
+DO $$
+BEGIN
+  IF to_regclass('public.sso_login_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS sso_login_event_no_update ON sso_login_event';
+    EXECUTE 'CREATE TRIGGER sso_login_event_no_update BEFORE UPDATE ON sso_login_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS sso_login_event_no_delete ON sso_login_event';
+    EXECUTE 'CREATE TRIGGER sso_login_event_no_delete BEFORE DELETE ON sso_login_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;
