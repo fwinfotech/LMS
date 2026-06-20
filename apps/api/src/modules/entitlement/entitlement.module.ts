@@ -4,6 +4,7 @@ import { EntitlementRegistry } from '../auth/application/entitlement.registry';
 import { AuthModule } from '../auth/auth.module';
 import { ENTITLEMENT } from '../auth/auth.tokens';
 import { BillingGrantHooks, BillingModule } from '../billing/billing.module';
+import { BillingRevokeHooks } from '../billing/billing-revoke-hooks';
 import { EntitlementGuard } from './application/entitlement.guard';
 import { EntitlementGrantService } from './application/entitlement-grant.service';
 import { EntitlementResolverService } from './application/entitlement-resolver.service';
@@ -81,6 +82,7 @@ export class EntitlementModule implements OnModuleInit {
     private readonly resolver: EntitlementResolverService,
     private readonly grants: EntitlementGrantService,
     private readonly billingHooks: BillingGrantHooks,
+    private readonly billingRevokeHooks: BillingRevokeHooks,
   ) {}
 
   onModuleInit(): void {
@@ -96,10 +98,17 @@ export class EntitlementModule implements OnModuleInit {
     this.billingHooks.registerSubscriptionHook((tenantId, accountId, subscriptionId) =>
       this.grants.grantFromSubscription(tenantId, accountId, subscriptionId),
     );
-    // NOTE: only the GRANT hooks are wired here. The billing-side refund/cancel TRIGGER that would call
-    // `grants.revokeForRefundedResources` / `grants.revokeSubscription` lands in feature
-    // 042-refund-renewal-dunning (029 billing has no refund/cancel operation yet). 039 provides the revoke
-    // CAPABILITY + read-time fail-closed liveness; the subscription-expiry sweep (below, injected clock) IS
-    // wired and revokes at period end without any external trigger.
+    // 042 → 039: the billing-side refund/cancel/lapse TRIGGER 039 left for this slice. Billing fires these
+    // hooks; 039's revoke CAPABILITY (built + unit-tested in 039) now has a production caller. A full refund
+    // revokes only the refunded resources (partial leaves access); a subscription cancel/lapse revokes all
+    // of that subscription's entitlements. The subscription-expiry sweep (below) still revokes at period end
+    // independently; this seam adds the explicit-action trigger.
+    this.billingRevokeHooks.registerRefundHook((tenantId, report) =>
+      this.grants.revokeForRefundedResources(tenantId, report),
+    );
+    this.billingRevokeHooks.registerSubscriptionRevokeHook(
+      (tenantId, accountId, subscriptionId, reason) =>
+        this.grants.revokeSubscription(tenantId, accountId, subscriptionId, reason),
+    );
   }
 }
