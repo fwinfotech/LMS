@@ -758,6 +758,33 @@ export const MEETING_ACCESS_ACTIONS = [
 
 export type MeetingAccessAction = (typeof MEETING_ACCESS_ACTIONS)[number];
 
+/**
+ * Feature 029 — verified party/witness identity (spec FR-001..FR-008). Mirrors the
+ * CONSENT_ACTIONS / MEETING_ACCESS_ACTIONS blocks: the typed constructors
+ * (api/src/verified-identity/identity-verification-events.ts) carry FACTS / ids /
+ * subjectKey / status / method label ONLY — NEVER a document image/number, a name, or
+ * any identity-document PII (FR-005/SC — the consent/file-events PII-free precedent).
+ * Every identity_verification.* event flows through the UNCHANGED AuditRecorder (the
+ * live 009 hash-chained store).
+ *
+ * Owned-action set (4): identity_verification.started (a proofing ceremony was started,
+ * PENDING); identity_verification.verified (the PENDING → VERIFIED transition that unblocks
+ * admission + the required step); identity_verification.rejected (the PENDING → REJECTED
+ * proofing failure — stays blocked); identity_verification.join_denied (the media NO-ADMIT
+ * gate refused a subject without a standing VERIFIED record, FR-001/FR-007). The API
+ * recorder's runtime allowlist must include these (see audit-recorder.service.ts) or an
+ * identity_verification.* write throws "Unknown audit action".
+ */
+export const IDENTITY_VERIFICATION_ACTIONS = [
+  'identity_verification.started',
+  'identity_verification.verified',
+  'identity_verification.rejected',
+  'identity_verification.join_denied',
+] as const;
+
+export type IdentityVerificationAction =
+  (typeof IDENTITY_VERIFICATION_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -798,6 +825,7 @@ export interface AuditEventInput {
     | LegalAgreementAction
     | ModerationAction
     | MeetingAccessAction
+    | IdentityVerificationAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

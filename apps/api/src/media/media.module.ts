@@ -32,6 +32,10 @@ import {
   JOIN_CONSENT_GATE_PORT,
   AllowAllJoinConsentGateAdapter,
 } from './join-consent-gate.port.js';
+import {
+  JOIN_IDENTITY_GATE_PORT,
+  AllowAllJoinIdentityGateAdapter,
+} from './join-identity-gate.port.js';
 import { UnlimitedMediaCapacityAdapter } from './media-capacity.port.js';
 import { BillingModule } from '../billing/billing.module.js';
 import {
@@ -63,6 +67,8 @@ import { TemplatesModule } from '../templates/templates.module.js';
 import { TemplateBackedSharePolicyAdapter } from '../templates/template-backed-share-policy.adapter.js';
 import { ConsentModule } from '../consent/consent.module.js';
 import { JoinConsentGateAdapter } from '../consent/join-consent-gate.adapter.js';
+import { VerifiedIdentityModule } from '../verified-identity/verified-identity.module.js';
+import { JoinIdentityGateAdapter } from '../verified-identity/join-identity-gate.adapter.js';
 
 /**
  * The realtime providers are env-gated (R8): when SESSION_REALTIME_ENABLED is
@@ -113,6 +119,12 @@ function realtimeProviders(): Provider[] {
     // REQUIRED_STEP_GATE_PORT additive precedent; the mintToken response shape is UNCHANGED).
     // ConsentModule imports no consumer, so this is acyclic.
     ConsentModule,
+    // Feature 029 — MediaModule imports VerifiedIdentityModule to repoint the additive
+    // JOIN_IDENTITY_GATE_PORT binding to the verified-identity-owned JoinIdentityGateAdapter
+    // (the JOIN_CONSENT_GATE_PORT additive precedent; the mintToken response shape is UNCHANGED).
+    // VerifiedIdentityModule imports only Auth/Rbac/Audit and reads via the raw PRISMA — never
+    // MediaModule — so this is acyclic. AllowAllJoinIdentityGateAdapter stays the documented fallback.
+    VerifiedIdentityModule,
     // Feature 013 (T019) — MediaModule imports AttendanceModule (via forwardRef — the
     // RECORDING_RESOLVE_PORT precedent) to repoint the additive PRESENCE_SEGMENT_PORT
     // binding to the attendance-owned PresenceSegmentAdapter (the real append-only segment
@@ -167,6 +179,12 @@ function realtimeProviders(): Provider[] {
     // stays ALLOWED. AllowAllJoinConsentGateAdapter is retained as the documented fallback.
     { provide: JOIN_CONSENT_GATE_PORT, useExisting: JoinConsentGateAdapter },
     AllowAllJoinConsentGateAdapter,
+    // Feature 029 — the additive NO-ADMIT-WITHOUT-VERIFIED-IDENTITY join seam, repointed to the
+    // verified-identity-owned JoinIdentityGateAdapter (real per-subject identity verification;
+    // the SAME hasVerified check the host required-step verdict reads). The no-IDENTITY_CHECK path
+    // stays ALLOWED. AllowAllJoinIdentityGateAdapter is retained as the documented fallback.
+    { provide: JOIN_IDENTITY_GATE_PORT, useExisting: JoinIdentityGateAdapter },
+    AllowAllJoinIdentityGateAdapter,
     // Feature 011 (T041) — the 005 stub→real replacement: the share default now
     // reflects the meeting's template snapshot (was always HOST_ONLY). The
     // no-template path stays HOST_ONLY (the adapter's safe default when the snapshot

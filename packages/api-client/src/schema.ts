@@ -1292,6 +1292,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/identity/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run my identity-proofing ceremony — identity_verification.verified|rejected */
+        post: operations["IdentityVerificationController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/identity/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My current identity-verification status — not audited */
+        get: operations["IdentityVerificationController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/identity-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a meeting's identity-verification records (evidence) — consent:read */
+        get: operations["IdentityVerificationAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -5764,6 +5815,36 @@ export interface components {
             channelsByKind: {
                 [key: string]: ("EMAIL" | "SMS" | "PUSH" | "WHATSAPP")[];
             };
+        };
+        VerifyIdentityDto: {
+            /** @description The 002 guest_session/meeting_host session token (verified in-handler). */
+            sessionToken: string;
+            /** @description An OPTIONAL PII-free proofing challenge/method label. NEVER a document number or image. */
+            challenge?: string | null;
+            correlationId?: string;
+        };
+        IdentityVerificationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @description 'acct:<id>' | 'guest:<id>' — the subject. */
+            subjectKey: string;
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "REJECTED";
+            /** @description PII-free method label. */
+            method: string | null;
+            /** @description PII-free rejection reason label. */
+            rejectedReason: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IdentityVerificationListDto: {
+            /** Format: uuid */
+            meetingId: string;
+            verifications: components["schemas"]["IdentityVerificationDto"][];
         };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
@@ -10893,6 +10974,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelPolicyDto"];
+                };
+            };
+        };
+    };
+    IdentityVerificationController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyIdentityDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityVerificationDto"];
+                };
+            };
+        };
+    };
+    IdentityVerificationController_status: {
+        parameters: {
+            query?: {
+                sessionToken?: string;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityVerificationDto"];
+                };
+            };
+        };
+    };
+    IdentityVerificationAdminController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityVerificationListDto"];
                 };
             };
         };

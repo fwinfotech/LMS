@@ -387,6 +387,17 @@ const envSchema = z.object({
    * Board channel (an operational change, no interface change).
    */
   BREACH_BOARD_NOTICE_ADDRESS: z.string().default('dpb@notices.invalid'),
+  // --- Verified party/witness identity (feature 029) --------------------------
+  /**
+   * Whether a LIVE identity-proofing vendor is permitted behind IDENTITY_PROOFING_PORT.
+   * Default false EVERYWHERE tonight: the deterministic MockIdentityProofingAdapter is bound,
+   * NO live IDV call is made in dev/tests. A live adapter rebinds the port with no interface
+   * change when this is true (a documented follow-up — no live vendor integration in this slice).
+   */
+  IDENTITY_PROOFING_LIVE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -489,6 +500,8 @@ export interface ApiEnv {
   readonly rightsRequestSlaDays: number;
   // Feature 022 — personal-data breach notification.
   readonly breachBoardNoticeAddress: string;
+  // Feature 029 — verified party/witness identity.
+  readonly identityProofingLiveEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -613,6 +626,7 @@ export function loadApiEnv(): ApiEnv {
     rightsRequestOverdueSweepEnabled: env.RIGHTS_REQUEST_OVERDUE_SWEEP_ENABLED,
     rightsRequestSlaDays: env.RIGHTS_REQUEST_SLA_DAYS,
     breachBoardNoticeAddress: env.BREACH_BOARD_NOTICE_ADDRESS,
+    identityProofingLiveEnabled: env.IDENTITY_PROOFING_LIVE_ENABLED,
   };
   return cached;
 }

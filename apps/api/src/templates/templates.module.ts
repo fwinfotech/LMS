@@ -16,8 +16,14 @@ import {
   ATTENDANCE_VERDICT_PORT,
   RecordedAttendanceVerdictAdapter,
 } from './attendance-verdict.port.js';
+import {
+  IDENTITY_VERDICT_PORT,
+  RecordedIdentityVerdictAdapter,
+} from './identity-verdict.port.js';
 import { AttendanceModule } from '../attendance/attendance.module.js';
 import { AttendanceVerdictAdapter } from '../attendance/attendance-verdict.adapter.js';
+import { VerifiedIdentityModule } from '../verified-identity/verified-identity.module.js';
+import { IdentityVerdictAdapter } from '../verified-identity/identity-verdict.adapter.js';
 import { ConsentModule } from '../consent/consent.module.js';
 import { TemplateConsentGateAdapter } from '../consent/template-consent-gate.adapter.js';
 import { MeetingSelectionRegistry } from './meeting-selection.registry.js';
@@ -74,6 +80,13 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
     ConsentModule,
     AttendanceModule,
     AdminDefaultsModule,
+    // Feature 029 — TemplatesModule imports VerifiedIdentityModule to repoint the
+    // IDENTITY_VERDICT_PORT binding to the verified-identity-owned IdentityVerdictAdapter (the
+    // same consuming-imports-owner direction as ConsentModule/AttendanceModule;
+    // VerifiedIdentityModule imports ONLY Auth/Rbac/Audit and reads via the raw PRISMA — never
+    // TemplatesModule — so this is acyclic). required-steps.service.ts delegates IDENTITY_CHECK
+    // to the port; the safe-default RecordedIdentityVerdictAdapter stays the documented fallback.
+    VerifiedIdentityModule,
   ],
   controllers: [TemplatesAdminController, RequiredStepsController],
   providers: [
@@ -98,6 +111,13 @@ import { TemplatesSelectionService } from './templates-selection.service.js';
     // RecordedAttendanceVerdictAdapter is retained as the documented no-engine fallback.
     { provide: ATTENDANCE_VERDICT_PORT, useExisting: AttendanceVerdictAdapter },
     RecordedAttendanceVerdictAdapter,
+    // Feature 029 — the IDENTITY_CHECK verdict seam, repointed to the real verified-identity-
+    // owned IdentityVerdictAdapter (ALLOWED only once a subject is VERIFIED; the
+    // ConsentModule→Templates / AttendanceModule→Templates precedent). RequiredStepsService /
+    // MeetingRequiredStep are UNCHANGED (Article XI). The safe-default
+    // RecordedIdentityVerdictAdapter is retained as the documented no-engine fallback.
+    { provide: IDENTITY_VERDICT_PORT, useExisting: IdentityVerdictAdapter },
+    RecordedIdentityVerdictAdapter,
     TemplateRequiredStepGateAdapter,
     // The three meeting-keyed adapters (005/006/008) + their port bindings — exported
     // so the consuming modules repoint to them.

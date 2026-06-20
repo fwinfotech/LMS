@@ -11,6 +11,7 @@ import { MediaParticipantRole, Prisma } from '@repo/database';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ConsentEvents } from '../audit/consent-events.js';
 import { MediaEvents, type MediaActor } from '../audit/media-events.js';
+import { IdentityVerificationEvents } from '../verified-identity/identity-verification-events.js';
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';
@@ -28,6 +29,10 @@ import {
   JOIN_CONSENT_GATE_PORT,
   type JoinConsentGatePort,
 } from './join-consent-gate.port.js';
+import {
+  JOIN_IDENTITY_GATE_PORT,
+  type JoinIdentityGatePort,
+} from './join-identity-gate.port.js';
 import {
   MEDIA_CAPACITY_PORT,
   type MediaCapacityPort,
@@ -95,6 +100,12 @@ export class MediaService {
     @Inject(TELEMETRY_PORT) private readonly telemetry: TelemetryPort,
     @Inject(JOIN_CONSENT_GATE_PORT)
     private readonly joinConsentGate: JoinConsentGatePort,
+    // Feature 029 — the additive NO-ADMIT-WITHOUT-VERIFIED-IDENTITY gate (US1/FR-001). A
+    // meeting carrying an IDENTITY_CHECK required step refuses a media credential for any
+    // subject without a standing VERIFIED IdentityVerification. The safe default ALLOWS (a
+    // meeting without an IDENTITY_CHECK step is NOT gated); 029 rebinds it to the real adapter.
+    @Inject(JOIN_IDENTITY_GATE_PORT)
+    private readonly joinIdentityGate: JoinIdentityGatePort,
     @Inject(PRESENCE_SEGMENT_PORT)
     private readonly presenceSegments: PresenceSegmentPort,
     // Feature 028 — the meetings-owned host-grant read-model (US4). A promoted co-host /
@@ -127,6 +138,13 @@ export class MediaService {
     // DENIED (default-deny, 403 CONSENT_REQUIRED + consent.join_denied) BEFORE any mint.
     // The no-required-consent path (and the safe-default adapter) returns ALLOWED.
     await this.requireConsent(principal, correlationId);
+
+    // Feature 029 NO-ADMIT-WITHOUT-VERIFIED-IDENTITY gate (additive): after consent, a meeting
+    // carrying an IDENTITY_CHECK required step must have a standing VERIFIED IdentityVerification
+    // for this subject or the credential is DENIED (default-deny, 403 IDENTITY_REQUIRED +
+    // identity_verification.join_denied) BEFORE any mint. The no-IDENTITY_CHECK path (and the
+    // safe-default adapter) returns ALLOWED, so existing meetings are unaffected.
+    await this.requireVerifiedIdentity(principal, correlationId);
 
     const role = await this.effectiveRole(arrival, principal);
 
@@ -587,6 +605,43 @@ export class MediaService {
         HttpStatus.FORBIDDEN,
         'CONSENT_REQUIRED',
         'Required consent has not been accepted for this meeting',
+      );
+    }
+  }
+
+  /**
+   * Feature 029 — the NO-ADMIT-WITHOUT-VERIFIED-IDENTITY gate (default-deny, FR-001/FR-007). A
+   * BLOCKED verdict raises 403 IDENTITY_REQUIRED and records identity_verification.join_denied;
+   * no credential is minted. The no-IDENTITY_CHECK path resolves to ALLOWED (the safe default +
+   * the real adapter agree — a meeting without an IDENTITY_CHECK step is unaffected). The gate
+   * reads via the org-claim-scoped raw client inside the adapter, using the SAME hasVerified
+   * check the host required-step verdict reads (the two seams AGREE).
+   */
+  private async requireVerifiedIdentity(
+    principal: ResolvedPrincipal,
+    correlationId: string,
+  ): Promise<void> {
+    const verdict = await this.joinIdentityGate.evaluateForJoin({
+      meetingId: principal.meetingId,
+      occurrenceId: principal.occurrenceId,
+      resolvedIdentityKey: principal.resolvedIdentityKey,
+      isHostToken: principal.isHostToken,
+    });
+    if (verdict.outcome === 'BLOCKED') {
+      await this.audit.record(
+        IdentityVerificationEvents.joinDenied({
+          organizationId: principal.organizationId,
+          actor: principal.auditActor,
+          meetingId: principal.meetingId,
+          subjectKey: principal.resolvedIdentityKey,
+          reason: 'identity_required',
+          correlationId,
+        }),
+      );
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'IDENTITY_REQUIRED',
+        'Your identity has not been verified for this meeting',
       );
     }
   }
