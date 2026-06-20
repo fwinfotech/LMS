@@ -16,6 +16,14 @@ const post = (payload?: unknown): RequestInit => ({
   ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
 });
 
+const put = (payload?: unknown): RequestInit => ({
+  method: 'PUT',
+  headers: { 'content-type': 'application/json' },
+  ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+});
+
+const del = (): RequestInit => ({ method: 'DELETE' });
+
 export interface CatalogCourse {
   id: string;
   title: string;
@@ -223,5 +231,118 @@ export const useCompleteLesson = (courseId: string) => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['progress', courseId] });
     },
+  });
+};
+
+// --- Course ratings & reviews (048) ---
+
+export interface RatingAggregate {
+  average: number | null;
+  count: number;
+  distribution: Record<'1' | '2' | '3' | '4' | '5', number>;
+}
+export interface ReviewResponseView {
+  id: string;
+  responderId: string;
+  body: string;
+  createdAt: string;
+}
+export interface ReviewListItem {
+  id: string;
+  stars: number;
+  comment: string | null;
+  state: 'visible' | 'hidden';
+  learnerId: string;
+  createdAt: string;
+  editedAt: string | null;
+  response: ReviewResponseView | null;
+}
+export interface ReviewPage {
+  items: ReviewListItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export const useCourseRating = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['course-rating', courseId],
+    queryFn: () => json<RatingAggregate>(apiFetch, `/v1/courses/${courseId}/rating`),
+    enabled: courseId.length > 0,
+  });
+};
+
+export const useCourseReviews = (courseId: string, includeHidden = false) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['course-reviews', courseId, includeHidden],
+    queryFn: () =>
+      json<ReviewPage>(
+        apiFetch,
+        `/v1/courses/${courseId}/reviews?includeHidden=${includeHidden ? 'true' : 'false'}`,
+      ),
+    enabled: courseId.length > 0,
+  });
+};
+
+/** Invalidate both the rating aggregate and the review list after any write (FR-004). */
+const invalidateReviews = (qc: ReturnType<typeof useQueryClient>, courseId: string): void => {
+  void qc.invalidateQueries({ queryKey: ['course-rating', courseId] });
+  void qc.invalidateQueries({ queryKey: ['course-reviews', courseId] });
+};
+
+export const useSubmitReview = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { stars: number; comment?: string }) =>
+      json<ReviewListItem>(apiFetch, `/v1/courses/${courseId}/review`, put(input)),
+    onSuccess: () => invalidateReviews(qc, courseId),
+  });
+};
+
+export const useDeleteReview = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch(`/v1/courses/${courseId}/review`, del()),
+    onSuccess: () => invalidateReviews(qc, courseId),
+  });
+};
+
+export const useReportReview = () => {
+  const { apiFetch } = useAuth();
+  return useMutation({
+    mutationFn: (input: { reviewId: string; reason: string }) =>
+      json<{ id: string }>(
+        apiFetch,
+        `/v1/reviews/${input.reviewId}/report`,
+        post({ reason: input.reason }),
+      ),
+  });
+};
+
+export const useModerateReview = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { reviewId: string; action: 'hide' | 'restore' }) =>
+      json<ReviewListItem>(apiFetch, `/v1/reviews/${input.reviewId}/${input.action}`, post()),
+    onSuccess: () => invalidateReviews(qc, courseId),
+  });
+};
+
+export const useRespondToReview = (courseId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { reviewId: string; body: string }) =>
+      json<ReviewResponseView>(
+        apiFetch,
+        `/v1/reviews/${input.reviewId}/response`,
+        post({ body: input.body }),
+      ),
+    onSuccess: () => invalidateReviews(qc, courseId),
   });
 };

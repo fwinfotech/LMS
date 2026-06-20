@@ -757,3 +757,50 @@ model BillingPayment {
   @@index([tenantId, invoiceId])
   @@map("billing_payment")
 }
+
+/// One learner's review of one course (048). At most one per (tenant, course, learner) — the unique
+/// powers the upsert. Counts toward the aggregate iff state='visible' AND deletedAt IS NULL.
+model CourseReview {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  courseId  String    @map("course_id") @db.Uuid
+  learnerId String    @map("learner_id") @db.Uuid
+  stars     Int
+  comment   String?
+  state     String    @default("visible") // visible | hidden
+  editedAt  DateTime? @map("edited_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([tenantId, courseId, learnerId])
+  @@index([tenantId, courseId, state, deletedAt])
+  @@map("course_review")
+}
+
+/// A member's flag that a review is objectionable (048), surfaced to moderators.
+model ReviewReport {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  reviewId   String   @map("review_id") @db.Uuid
+  reporterId String   @map("reporter_id") @db.Uuid
+  reason     String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, reviewId])
+  @@map("review_report")
+}
+
+/// The single moderator (owning instructor / org-admin) response attached to a review (048).
+model ReviewResponse {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  reviewId    String   @map("review_id") @db.Uuid
+  responderId String   @map("responder_id") @db.Uuid
+  body        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([reviewId])
+  @@map("review_response")
+}
