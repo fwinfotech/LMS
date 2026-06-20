@@ -10,6 +10,14 @@ export type {
 } from './ast';
 export { makeContext, type QueryContext } from './context';
 export {
+  assertWithinVisitedCap,
+  DEFAULT_MAX_DEPTH,
+  effectiveDepth,
+  MAX_DEPTH,
+  MAX_VISITED_NODES,
+  TraversalLimitError,
+} from './cost-guard';
+export {
   type AggregateResult,
   type NodesResult,
   NovaqlExecutor,
@@ -17,5 +25,5 @@ export {
 } from './executor';
 export { tokenize } from './lexer';
 export { parse } from './parser';
-export { plan, type PlannedQuery } from './planner';
+export { plan, planMultiHop, type PlannedQuery } from './planner';
 export type { Token, TokenType } from './token';

@@ -113,12 +113,12 @@ Non-negotiable for a sellable product and largely *unbuilt*, not merely unexpose
 - **[G] Risk/slip-radar narratives** — narrate CPM + Monte-Carlo and validate each claim by *re-running the engine*, never inventing schedule math. *(M)*
 
 ### Lens B — Core PM competitiveness
-- **[G] Multi-hop NovaQL (recursive traverse + traverse-then-aggregate).** The **enabling primitive** the executor lacks today (single-hop only). Unlocks OKR roll-up, workload, sprint counts, time roll-up at once. **Highest-leverage backend investment.** *(L)*
-- **[G] Goal/OKR roll-up** — make `Goal.progress` a *derived* downstream traversal over `part_of`/`child_of` instead of a static number. *(M, inSpecs)*
+- **[RESOLVED 046] Multi-hop NovaQL (recursive traverse + traverse-then-aggregate).** Shipped: the executor now compiles recursive (`*`), reverse (`<-edge<-`), depth-bounded (`depth(n)`) traversal + post-traversal aggregate into ONE recursive-CTE statement (cycle-safe, workspace-pinned every hop, soft-delete excluded). Default max depth **32**, hard ceiling 64, visited-node cap 10 000 (`packages/novaql/src/cost-guard.ts`). Syntax: `goals(filter:{id:"…"}) <-part_of*<- tasks aggregate: sum estimate`.
+- **[RESOLVED 046] Goal/OKR roll-up** — `Goal.progress` is now a *derived* read-time roll-up over transitive `part_of`/`child_of` leaves (`GET /v1/goals/:id/progress`, `@novaflow/rollups`); the stored field is legacy and never overwritten.
 - **[G] Comments + @mentions as Comment nodes** — `mentions` is already a SYSTEM_EDGE_TYPE; body via existing CRDT doc plumbing; "everything I'm mentioned in" = reverse traversal. **Biggest collaboration gap.** *(M)*
 - **[G] Saved Views** — persist NovaQL + the unused `render` clause as View nodes; `ShareScope` already makes shared views leak-proof. *(S, inSpecs)*
-- **[G] Sprints/Iterations as nodes** with auto burndown + Monte-Carlo "P85 you finish 14 of 18." *(M)*
-- **[G] Workload/capacity board** — `traverse assigned_to (reverse) → aggregate sum estimate`; motivating use case for multi-hop NovaQL. *(M)*
+- **[RESOLVED 046] Sprints/Iterations as nodes** with auto burndown + Monte-Carlo "P85 you finish 14 of 18." Shipped: `Sprint` node type + `GET /v1/sprints/:id?view=summary|burndown|forecast` narrating the deterministic `monteCarloCompletion` engine.
+- **[RESOLVED 046] Workload/capacity board** — `<-assigned_to<- → aggregate sum estimate group by person/team` (`GET /v1/workload?team=`); the motivating use case for multi-hop NovaQL.
 - **[G] Dashboards** (widget canvas of saved aggregates) — builds on Saved Views + `selection.ts`. *(M, inSpecs)*
 - **[G] Templates** — clone a *subgraph* (epic + tasks + dependencies), idempotency-key-safe. *(L)*
 - **[G] Native time-tracking** (TimeEntry nodes) — persist the evaporating Pomodoro sessions; feeds real throughput into forecasting. *(M)*

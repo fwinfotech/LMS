@@ -40,4 +40,30 @@ describe('tokenize', () => {
   it('throws ParseError on an unterminated string', () => {
     expect(() => tokenize('tasks(filter: {t: "open')).toThrow(ParseError);
   });
+
+  // 046 T008: multi-hop tokens — reverse arrow `<-`, recursion `*`.
+  it('lexes the reverse-arrow operator', () => {
+    expect(tokenize('<-x<-')[0]).toMatchObject({ type: 'RARROW', value: '<-' });
+  });
+
+  it('lexes the recursion marker', () => {
+    const tokens = tokenize('->part_of*->');
+    expect(tokens.map((t) => t.type)).toEqual(['ARROW', 'IDENT', 'STAR', 'ARROW', 'EOF']);
+  });
+
+  it('distinguishes forward and reverse arrows in one stream', () => {
+    const tokens = tokenize('goals ->part_of*-> tasks <-assigned_to<- people');
+    expect(tokens.filter((t) => t.type === 'ARROW').length).toBe(2);
+    expect(tokens.filter((t) => t.type === 'RARROW').length).toBe(2);
+    expect(tokens.filter((t) => t.type === 'STAR').length).toBe(1);
+  });
+
+  it('still lexes a bare negative number (not a reverse arrow)', () => {
+    const tokens = tokenize('tasks(filter: {n: -3})');
+    expect(tokens.some((t) => t.type === 'NUMBER' && t.value === '-3')).toBe(true);
+  });
+
+  it('tracks line/column for the reverse arrow', () => {
+    expect(tokenize('a\n<-')[1]).toMatchObject({ type: 'RARROW', line: 2, column: 1 });
+  });
 });

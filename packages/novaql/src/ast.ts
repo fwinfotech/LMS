@@ -21,6 +21,15 @@ export interface SortClause {
 export interface Traversal {
   edgeType: string;
   targetType?: string;
+  /**
+   * Walk direction over the edge type. `'out'` (default) follows `from_id -> to_id`; `'in'`
+   * reverses it (`to_id -> from_id`), so `assigned_to` (Task -> Person) can be walked Person -> Tasks.
+   */
+  direction: 'out' | 'in';
+  /** When true the edge type is followed transitively (one hop to fixpoint), not exactly once. */
+  recursive: boolean;
+  /** Optional max depth for a recursive traversal; omitted = the system default (see cost-guard). */
+  depth?: number;
 }
 
 export interface Aggregate {

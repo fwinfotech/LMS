@@ -30,6 +30,7 @@ export type {
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
+  GoalProgress,
   GraphEdge,
   GraphNode,
   HistoryEntry,
@@ -42,7 +43,11 @@ export type {
   SearchHit,
   SearchResult,
   Session,
+  SprintBurndown,
+  SprintForecast,
+  SprintSummary,
   StoredOp,
+  WorkloadRow,
 } from './types';
 export type {
   AgeBand,

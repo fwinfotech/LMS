@@ -13,6 +13,7 @@ import {
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
 import { PolicyService } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
+import { goalProgress, sprintView, workloadBoard } from '@novaflow/rollups';
 import { PgSearchAdapter, SearchService } from '@novaflow/search';
 import { envelope, NotFoundError, systemClock, ValidationFailedError } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
@@ -227,6 +228,71 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
       }
       const ctx = makeContext(p.accountId, systemClock);
       return envelope(await executor.run(p.workspaceId, body.query, ctx));
+    },
+  );
+
+  // --- 046: multi-hop roll-up read surfaces (US2/US3/US4) ---
+  // All are READ-ONLY downstream computations over the workspace subgraph: they go through
+  // requirePrincipal + node:read authorization (a roll-up never reveals nodes the principal cannot
+  // read), return via envelope(), and NEVER overwrite stored history (Art. V, FR-030, FR-031).
+
+  // US2 (FR-012..FR-017): derived Goal/OKR progress.
+  app.get('/v1/goals/:id/progress', async (req) => {
+    const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
+    authorize(p, 'node:read');
+    const { id } = req.params as { id: string };
+    // Assert the goal exists in the caller's workspace (typed 404, never a 500 on a stale id).
+    const node = await graph.getNode(p.workspaceId, id);
+    if (node.type !== 'Goal') throw new NotFoundError(`Goal ${id} not found`, { id });
+    return envelope(await goalProgress({ pool }, p.workspaceId, id));
+  });
+
+  // US3 (FR-018..FR-022): per-Person/Team workload roll-up.
+  app.get(
+    '/v1/workload',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            team: { type: 'string', minLength: 1 },
+            sort: { type: 'string', enum: ['total'] },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'node:read');
+      const { team } = req.query as { team?: string; sort?: string };
+      return envelope(await workloadBoard({ pool }, p.workspaceId, team ? { team } : {}));
+    },
+  );
+
+  // US4 (FR-023..FR-029): Sprint summary | burndown | forecast.
+  app.get(
+    '/v1/sprints/:id',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { view: { type: 'string', enum: ['summary', 'burndown', 'forecast'] } },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'node:read');
+      const { id } = req.params as { id: string };
+      const { view } = req.query as { view?: 'summary' | 'burndown' | 'forecast' };
+      const node = await graph.getNode(p.workspaceId, id);
+      if (node.type !== 'Sprint') throw new NotFoundError(`Sprint ${id} not found`, { id });
+      return envelope(await sprintView({ pool }, p.workspaceId, node, view ?? 'summary'));
     },
   );
 

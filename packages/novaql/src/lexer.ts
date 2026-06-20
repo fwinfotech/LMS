@@ -53,6 +53,21 @@ export function tokenize(input: string): Token[] {
       continue;
     }
 
+    // 046: reverse-traversal arrow `<-` (walk incoming edges of the named type).
+    if (c === '<' && input[pos + 1] === '-') {
+      advance();
+      advance();
+      tokens.push({ type: 'RARROW', value: '<-', line: startLine, column: startCol });
+      continue;
+    }
+
+    // 046: recursion marker `*` (follow the edge type transitively to a bounded depth/fixpoint).
+    if (c === '*') {
+      advance();
+      tokens.push({ type: 'STAR', value: '*', line: startLine, column: startCol });
+      continue;
+    }
+
     const single = SINGLE[c];
     if (single) {
       advance();

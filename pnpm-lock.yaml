@@ -89,6 +89,9 @@ importers:
       '@novaflow/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@novaflow/rollups':
+        specifier: workspace:*
+        version: link:../../packages/rollups
       '@novaflow/search':
         specifier: workspace:*
         version: link:../../packages/search
@@ -350,6 +353,27 @@ importers:
       yjs:
         specifier: ^13.6.20
         version: 13.6.31
+
+  packages/rollups:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/forecasting':
+        specifier: workspace:*
+        version: link:../forecasting
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../graph-core
+      '@novaflow/novaql':
+        specifier: workspace:*
+        version: link:../novaql
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+      '@novaflow/temporal':
+        specifier: workspace:*
+        version: link:../temporal
 
   packages/scheduling:
     dependencies:

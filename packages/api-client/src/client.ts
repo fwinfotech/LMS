@@ -9,6 +9,7 @@ import type {
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
+  GoalProgress,
   GraphEdge,
   GraphNode,
   HistoryEntry,
@@ -20,7 +21,11 @@ import type {
   QueryResult,
   SearchResult,
   Session,
+  SprintBurndown,
+  SprintForecast,
+  SprintSummary,
   StoredOp,
+  WorkloadRow,
 } from './types';
 
 export interface ClientConfig {
@@ -151,6 +156,30 @@ export class NovaFlowClient {
 
   query(novaql: string): Promise<QueryResult> {
     return this.request('POST', '/v1/query', { body: { query: novaql } });
+  }
+
+  // --- 046 multi-hop roll-ups (read-only) -------------------------------------------------
+
+  /** Derived Goal/OKR progress as a downstream roll-up (GET /v1/goals/:id/progress). */
+  goalProgress(id: string): Promise<GoalProgress> {
+    return this.request('GET', `/v1/goals/${encodeURIComponent(id)}/progress`);
+  }
+
+  /** Per-Person/Team workload board (GET /v1/workload), optionally scoped to a team. */
+  workload(scope?: { team?: string }): Promise<{ rows: WorkloadRow[] }> {
+    return this.request('GET', '/v1/workload', { query: { team: scope?.team } });
+  }
+
+  /** Sprint summary | burndown | forecast (GET /v1/sprints/:id?view=). */
+  sprint(id: string, view: 'summary'): Promise<SprintSummary>;
+  sprint(id: string, view: 'burndown'): Promise<SprintBurndown>;
+  sprint(id: string, view: 'forecast'): Promise<SprintForecast>;
+  sprint(id: string): Promise<SprintSummary>;
+  sprint(
+    id: string,
+    view: 'summary' | 'burndown' | 'forecast' = 'summary',
+  ): Promise<SprintSummary | SprintBurndown | SprintForecast> {
+    return this.request('GET', `/v1/sprints/${encodeURIComponent(id)}`, { query: { view } });
   }
 
   // --- 044 search & discovery -------------------------------------------------------------

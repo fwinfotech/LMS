@@ -194,3 +194,86 @@ describe.skipIf(!hasTestDb)('INVARIANT INV-TENANT-UNDER-CREDENTIAL: credentials 
     expect(res.statusCode).toBe(404);
   });
 });
+
+/**
+ * INV-WORKSPACE-ISOLATION (roll-up routes) (046, FR-006, FR-030, SC-005; T051): every new roll-up
+ * read route — /v1/goals/:id/progress, /v1/workload, /v1/sprints/:id — never returns or counts a
+ * cross-workspace node, even with a foreign edge planted across the tenant boundary.
+ */
+describe.skipIf(!hasTestDb)('API-TENANT-SCOPE: roll-up routes never cross workspaces', () => {
+  let pool: Pool;
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+    app = buildApp({ pool });
+    await app.ready();
+  });
+  beforeEach(() => resetDatabase(pool));
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  const newWs = async () =>
+    (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('W') RETURNING id`))
+      .rows[0]!.id;
+  const h = (ws: string) => ({ 'x-account-id': 'acct', 'x-workspace-id': ws });
+  const mk = (ws: string, type: string, props: Record<string, unknown>) =>
+    app
+      .inject({ method: 'POST', url: '/v1/nodes', headers: h(ws), payload: { type, properties: props } })
+      .then((r) => r.json().data.id as string);
+  // A cross-workspace edge inserted directly (the API refuses to create one).
+  const rawEdge = (ws: string, from: string, to: string, type: string) =>
+    pool.query(
+      `INSERT INTO edges (id, workspace_id, from_id, to_id, type, properties)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, '{}'::jsonb)`,
+      [ws, from, to, type],
+    );
+
+  it('goal progress never counts a foreign-workspace leaf', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const goal = await mk(wsA, 'Goal', { title: 'G' });
+    const own = await mk(wsA, 'Task', { title: 'own', status: 'done' });
+    await rawEdge(wsA, own, goal, 'part_of');
+    const foreign = await mk(wsB, 'Task', { title: 'foreign', status: 'open' });
+    await rawEdge(wsB, foreign, goal, 'part_of'); // foreign leaf via a wsB edge
+
+    const res = await app.inject({ method: 'GET', url: `/v1/goals/${goal}/progress`, headers: h(wsA) });
+    expect(res.statusCode).toBe(200);
+    const d = res.json().data;
+    expect(d.totalCount).toBe(1); // only the wsA leaf
+    expect(d.fraction).toBe(1);
+    expect(d.contributingNodeIds).not.toContain(foreign);
+  });
+
+  it('workload never sums foreign-workspace estimates', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const person = await mk(wsA, 'Person', { name: 'P' });
+    const own = await mk(wsA, 'Task', { title: 'own', estimate: 4 });
+    await rawEdge(wsA, own, person, 'assigned_to');
+    const foreign = await mk(wsB, 'Task', { title: 'foreign', estimate: 1000 });
+    await rawEdge(wsB, foreign, person, 'assigned_to');
+
+    const res = await app.inject({ method: 'GET', url: '/v1/workload', headers: h(wsA) });
+    const rows = res.json().data.rows as Array<{ groupId: string; totalEstimate: number }>;
+    const row = rows.find((r) => r.groupId === person)!;
+    expect(row.totalEstimate).toBe(4);
+  });
+
+  it('a sprint summary never counts a foreign-workspace member', async () => {
+    const wsA = await newWs();
+    const wsB = await newWs();
+    const sprint = await mk(wsA, 'Sprint', { name: 'S' });
+    const own = await mk(wsA, 'Task', { title: 'own', status: 'open', estimate: 3 });
+    await rawEdge(wsA, own, sprint, 'part_of');
+    const foreign = await mk(wsB, 'Task', { title: 'foreign', status: 'open', estimate: 99 });
+    await rawEdge(wsB, foreign, sprint, 'part_of');
+
+    const res = await app.inject({ method: 'GET', url: `/v1/sprints/${sprint}`, headers: h(wsA) });
+    expect(res.json().data).toMatchObject({ total: 1, remaining: 1, remainingEstimate: 3 });
+  });
+});

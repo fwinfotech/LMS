@@ -32,6 +32,8 @@ const TYPE_ALIASES: Record<string, string> = {
   person: 'Person',
   teams: 'Team',
   team: 'Team',
+  sprints: 'Sprint',
+  sprint: 'Sprint',
   externalobjects: 'ExternalObject',
 };
 
@@ -99,7 +101,7 @@ class Parser {
 
     while (this.peek().type !== 'EOF') {
       const t = this.peek();
-      if (t.type === 'ARROW') {
+      if (t.type === 'ARROW' || t.type === 'RARROW') {
         query.traversals.push(this.parseTraversal());
         continue;
       }
@@ -201,15 +203,58 @@ class Parser {
   }
 
   private parseTraversal(): Traversal {
-    this.expect('ARROW');
+    // Opening arrow chooses direction: `->` forward (out), `<-` reverse (in). 046: FR-002.
+    const open = this.next(); // ARROW | RARROW (guarded by caller)
+    const direction: 'out' | 'in' = open.type === 'RARROW' ? 'in' : 'out';
+
     const edgeType = this.expect('IDENT').value;
-    this.expect('ARROW');
-    const t = this.peek();
-    if (t.type === 'IDENT' && !CLAUSE_KEYWORDS.has(t.value.toLowerCase())) {
+
+    // Optional recursion marker `*` right after the edge type (046: FR-001).
+    let recursive = false;
+    if (this.peek().type === 'STAR') {
       this.next();
-      return { edgeType, targetType: resolveType(t.value) };
+      recursive = true;
     }
-    return { edgeType };
+
+    // Closing arrow MUST match the opening direction so a query states direction unambiguously.
+    const closeType = direction === 'in' ? 'RARROW' : 'ARROW';
+    const close = this.peek();
+    if (close.type !== closeType) {
+      throw new ParseError(
+        `Expected ${closeType === 'RARROW' ? "'<-'" : "'->'"} to close the ${direction === 'in' ? 'reverse' : 'forward'} traversal but found ${this.describe(close)}`,
+        close.line,
+        close.column,
+      );
+    }
+    this.next();
+
+    const traversal: Traversal = { edgeType, direction, recursive };
+
+    // Optional target-type filter.
+    const t = this.peek();
+    if (t.type === 'IDENT' && t.value.toLowerCase() !== 'depth' && !CLAUSE_KEYWORDS.has(t.value.toLowerCase())) {
+      this.next();
+      traversal.targetType = resolveType(t.value);
+    }
+
+    // Optional `depth(n)` bound (046: FR-003). Only meaningful on a recursive traversal; a depth on a
+    // single-hop traversal is a validation error (it would silently do nothing).
+    if (this.isKeyword('depth')) {
+      const kw = this.next();
+      this.expect('LPAREN');
+      const numTok = this.expect('NUMBER');
+      const n = Number(numTok.value);
+      if (!Number.isInteger(n) || n < 1) {
+        throw new ParseError('depth must be a positive integer', numTok.line, numTok.column);
+      }
+      this.expect('RPAREN');
+      if (!recursive) {
+        throw new ParseError('depth(n) is only valid on a recursive traversal (use `*`)', kw.line, kw.column);
+      }
+      traversal.depth = n;
+    }
+
+    return traversal;
   }
 
   private parseSort(): SortClause {
