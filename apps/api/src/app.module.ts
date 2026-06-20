@@ -17,6 +17,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
 import { BillingModule } from './billing/billing.module.js';
 import { BrandingModule } from './branding/branding.module.js';
+import { BreachModule } from './breach/breach.module.js';
 import { BreakoutModule } from './breakout/breakout.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { AppExceptionFilter } from './common/http-exception.filter.js';
@@ -200,6 +201,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // IntegrationEventBus. Registered last among the feature modules (it consumes 002's
     // calendar seam; MeetingsModule imports IntegrationsModule to rebind it).
     IntegrationsModule,
+    // Feature 022 — personal-data breach notification (DPDP s.8(6)). A sibling org-admin
+    // module that OWNS the breach lifecycle + the append-only evidence ledger and consumes
+    // the frozen 016 delivery/recipient seams + the 009 AuditRecorder unchanged. Registered
+    // after IntegrationsModule (it depends on NotificationsModule's exported delivery seam).
+    BreachModule,
     HealthModule,
   ],
   providers: [

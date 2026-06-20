@@ -3966,6 +3966,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/breach-incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org breach-incident register — breach:read */
+        get: operations["BreachController_list"];
+        put?: never;
+        /** File a personal-data breach incident — breach:manage */
+        post: operations["BreachController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/breach-incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one breach incident + its evidence ledger — breach:read */
+        get: operations["BreachController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/breach-incidents/{id}/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Derive + persist the affected-principal cohort — breach:manage */
+        post: operations["BreachController_assess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/breach-incidents/{id}/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dispatch the Board + each principal notice (idempotent) — breach:manage */
+        post: operations["BreachController_notify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/breach-incidents/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a resolved breach incident — breach:manage */
+        post: operations["BreachController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -7381,6 +7467,82 @@ export interface components {
              * @enum {string}
              */
             vertical?: "LEGAL" | "THERAPY" | "EDUCATION" | "FITNESS";
+        };
+        CreateBreachIncidentDto: {
+            /** @description PII-light description of the breach — never copied into audit/notice bodies */
+            description: string;
+            /**
+             * Format: date-time
+             * @description When the breach was discovered
+             */
+            discoveredAt: string;
+            /** @enum {string} */
+            severity?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @description Affected data-class LABELS (e.g. "contact", "health") — never values */
+            affectedDataClasses?: string[];
+            /** @description Affected meeting ids */
+            affectedMeetingIds?: string[];
+            /** @description Affected recording ids */
+            affectedRecordingIds?: string[];
+        };
+        BreachNotificationDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            audience: "BOARD" | "PRINCIPAL";
+            /** @enum {string} */
+            recipientKind: "BOARD" | "ACCOUNT" | "GUEST";
+            /** Format: uuid */
+            notificationLogId: string | null;
+            /** @enum {string} */
+            status: "RECORDED" | "DEDUPED" | "SUPPRESSED";
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BreachIncidentDetailDto: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            description: string;
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @enum {string} */
+            status: "OPEN" | "ASSESSED" | "NOTIFYING" | "NOTIFIED" | "CLOSED";
+            affectedDataClasses: string[];
+            affectedMeetingIds: string[];
+            affectedRecordingIds: string[];
+            cohortAccountCount: number;
+            cohortGuestCount: number;
+            /** Format: date-time */
+            discoveredAt: string;
+            /** Format: date-time */
+            boardNotifiedAt: string | null;
+            /** Format: date-time */
+            principalsNotifiedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            notifications: components["schemas"]["BreachNotificationDto"][];
+        };
+        BreachIncidentSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @enum {string} */
+            status: "OPEN" | "ASSESSED" | "NOTIFYING" | "NOTIFIED" | "CLOSED";
+            cohortAccountCount: number;
+            cohortGuestCount: number;
+            /** Format: date-time */
+            discoveredAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BreachIncidentListDto: {
+            items: components["schemas"]["BreachIncidentSummaryDto"][];
         };
         HealthResponseDto: {
             /**
@@ -13769,6 +13931,142 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BreachController_list: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "ASSESSED" | "NOTIFYING" | "NOTIFIED" | "CLOSED";
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentListDto"];
+                };
+            };
+        };
+    };
+    BreachController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBreachIncidentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentDetailDto"];
+                };
+            };
+        };
+    };
+    BreachController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentDetailDto"];
+                };
+            };
+        };
+    };
+    BreachController_assess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentDetailDto"];
+                };
+            };
+        };
+    };
+    BreachController_notify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentDetailDto"];
+                };
+            };
+        };
+    };
+    BreachController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreachIncidentDetailDto"];
+                };
             };
         };
     };

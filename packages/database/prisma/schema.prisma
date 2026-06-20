@@ -256,6 +256,11 @@ model Organization {
   calendarConnections      CalendarConnection[]
   calendarSyncMappings     CalendarSyncMapping[]
   connectors               Connector[]
+  // Feature 022 back-relations (additive) — personal-data breach notification (DPDP s.8(6)).
+  // The mutable incident lifecycle + its append-only per-dispatch evidence ledger, both
+  // organizationId-scoped (cascade-deleted with the org).
+  breachIncidents          BreachIncident[]
+  breachNotifications      BreachNotification[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2823,6 +2828,10 @@ enum NotificationKind {
   BILLING_PAYMENT_FAILED
   BILLING_PAYMENT_RECEIPT
   BILLING_SUBSCRIPTION_CANCELLED
+  // Feature 022 — personal-data breach notification (DPDP s.8(6)). Both are REQUIRED
+  // (never comm-preference-suppressed): a breach notice must always be delivered.
+  BREACH_BOARD_NOTICE
+  BREACH_PRINCIPAL_NOTICE
 }
 
 /// The lifecycle of one delivery-log row. RENDERED is the NO-LIVE-SEND
@@ -3448,4 +3457,101 @@ model DataPrincipalRightsTransition {
   @@index([requestId])
   @@index([organizationId, createdAt])
   @@map("data_principal_rights_transition")
+}
+
+// =============================================================================
+// Feature 022 — Personal-Data Breach Notification (DPDP s.8(6)).
+//
+// When a personal-data breach is discovered, the Data Fiduciary (the org) must
+// notify the Data Protection Board and each affected Data Principal. The workflow
+// runs on a MUTABLE BreachIncident (status lifecycle OPEN → ASSESSED → NOTIFYING →
+// NOTIFIED → CLOSED — no append-only trigger, the rights-request precedent) with a
+// per-dispatch APPEND-ONLY BreachNotification evidence ledger (compute-then-create,
+// never updated — UPDATE/DELETE-refused at the DB level via migrations-extra, the
+// erasure_execution / consent_record template). Audit payloads are PII-FREE (ids /
+// reference / status / counts / data-class labels — never the description body,
+// recipient addresses, or a principal-identity list).
+// =============================================================================
+
+enum BreachIncidentStatus {
+  OPEN
+  ASSESSED
+  NOTIFYING
+  NOTIFIED
+  CLOSED
+}
+
+enum BreachSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum BreachAudience {
+  BOARD
+  PRINCIPAL
+}
+
+enum BreachRecipientKind {
+  BOARD
+  ACCOUNT
+  GUEST
+}
+
+enum BreachNotificationStatus {
+  RECORDED
+  DEDUPED
+  SUPPRESSED
+}
+
+model BreachIncident {
+  id                   String               @id @default(uuid())
+  organizationId       String // tenant scope (Article VII)
+  reference            String // human reference, e.g. BR-2026-0001 (unique per org)
+  description          String // PII-light free text — NEVER copied into audit/notice
+  discoveredAt         DateTime
+  affectedDataClasses  String[] // data-class LABELS only (e.g. 'contact', 'health') — never values
+  affectedMeetingIds   String[] // the meetings whose participants form the cohort
+  affectedRecordingIds String[] // affected recordings (resolved to their meetings during assess)
+  severity             BreachSeverity       @default(MEDIUM)
+  status               BreachIncidentStatus @default(OPEN)
+  cohortAccountCount   Int                  @default(0) // persisted by assess (no notify before assess)
+  cohortGuestCount     Int                  @default(0)
+  boardNotifiedAt      DateTime?
+  principalsNotifiedAt DateTime?
+  closedAt             DateTime?
+  openedByAccountId    String
+  correlationId        String // Article XIII
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  notifications BreachNotification[]
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, status, createdAt])
+  @@map("breach_incident")
+}
+
+model BreachNotification {
+  id                String                   @id @default(uuid())
+  organizationId    String // tenant scope (Article VII)
+  incidentId        String
+  audience          BreachAudience
+  recipientKind     BreachRecipientKind
+  recipientAccountId String?
+  recipientGuestId  String?
+  notificationLogId String? // the 016 NotificationLog row id (the delivery-log evidence)
+  dedupeKey         String                   @unique // `{incidentId}:{audience}:{recipientRef}` — idempotency guard
+  status            BreachNotificationStatus
+  reason            String? // PII-free reason for a DEDUPED/SUPPRESSED outcome
+  correlationId     String
+  createdAt         DateTime                 @default(now())
+
+  incident     BreachIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, incidentId])
+  @@map("breach_notification")
 }

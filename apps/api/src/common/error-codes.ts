@@ -157,6 +157,10 @@ export const ERROR_CODES = [
   // Feature 021 — data-principal rights portal (contracts/README.md "Error codes").
   'RIGHTS_REQUEST_NOT_FOUND', // 404 — unknown rights-request id OR another org's (indistinguishable — tenant isolation)
   'RIGHTS_REQUEST_NOT_VERIFIED', // 409 — fulfil attempted before IDENTITY_VERIFIED (NO-FULFIL-BEFORE-VERIFY); nothing erased, no FULFILLED transition
+  // Feature 022 — personal-data breach notification (DPDP s.8(6)).
+  'BREACH_INCIDENT_NOT_FOUND', // 404 — unknown breach-incident id OR another org's (indistinguishable — tenant isolation)
+  'BREACH_NOT_ASSESSED', // 409 — notify attempted before the cohort was assessed (NO-NOTIFY-BEFORE-ASSESS); nothing dispatched
+  'BREACH_INVALID_STATE', // 409 — a lifecycle transition refused as an invalid state change (Article XII)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

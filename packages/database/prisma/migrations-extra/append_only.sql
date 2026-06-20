@@ -304,3 +304,24 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 022 — Personal-Data Breach Notification ledger. The breach_notification
+-- table is an APPEND-ONLY per-dispatch evidence record (compute-then-create, never
+-- updated); UPDATE/DELETE are refused at the DB level (the audit_event/consent_record/
+-- erasure_execution/data_principal_rights_transition template; reuses audit_append_only()).
+-- breach_incident is INTENTIONALLY mutable (the status lifecycle OPEN → ASSESSED →
+-- NOTIFYING → NOTIFIED → CLOSED) so it gets NO trigger. No-op until 022 has created the
+-- table; binds thereafter.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.breach_notification') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS breach_notification_no_update ON breach_notification';
+    EXECUTE 'CREATE TRIGGER breach_notification_no_update BEFORE UPDATE ON breach_notification
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS breach_notification_no_delete ON breach_notification';
+    EXECUTE 'CREATE TRIGGER breach_notification_no_delete BEFORE DELETE ON breach_notification
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

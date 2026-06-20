@@ -604,6 +604,32 @@ export const RIGHTS_REQUEST_ACTIONS = [
 
 export type RightsRequestAction = (typeof RIGHTS_REQUEST_ACTIONS)[number];
 
+/**
+ * Feature 022 — personal-data breach notification (DPDP s.8(6)). Mirrors the
+ * RIGHTS_REQUEST_ACTIONS block: the typed constructors
+ * (api/src/audit/breach-events.ts) carry FACTS / ids / reference / status / counts /
+ * data-class labels ONLY — NEVER the breach description body, a recipient address, or
+ * an affected-principal identity list (PII-minimized, the rights/consent precedent).
+ * Every breach.* event flows through the UNCHANGED AuditRecorder (the live 009
+ * hash-chained store).
+ *
+ * Lifecycle semantics: breach.incident_opened records intake (OPEN); breach.assessed
+ * records the cohort-derivation flip (OPEN→ASSESSED, counts only); breach.board_notified
+ * + breach.principals_notified record the s.8(6) dispatch (ASSESSED→NOTIFIED, counts only);
+ * breach.incident_closed records the terminal close. The API recorder's runtime allow-list
+ * must include these (see audit-recorder.service.ts) or a breach.* write throws "Unknown
+ * audit action".
+ */
+export const BREACH_ACTIONS = [
+  'breach.incident_opened',
+  'breach.assessed',
+  'breach.board_notified',
+  'breach.principals_notified',
+  'breach.incident_closed',
+] as const;
+
+export type BreachAction = (typeof BREACH_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -640,6 +666,7 @@ export interface AuditEventInput {
     | AnalyticsAction
     | IntegrationAction
     | RightsRequestAction
+    | BreachAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

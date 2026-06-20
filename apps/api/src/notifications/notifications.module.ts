@@ -103,6 +103,10 @@ import {
     // consumer) can rebind it via useExisting to the OrgBrandingNotificationAdapter.
     // The default binding stays the plain-shell adapter until BrandingModule overrides.
     NOTIFICATION_BRANDING_PORT,
+    // Feature 022 — export the delivery + recipient-resolution seams so the breach
+    // dispatcher (BreachModule) consumes them UNCHANGED (the frozen-seam reuse, Article XI).
+    NotificationDeliveryService,
+    NotificationRecipientsService,
   ],
 })
 export class NotificationsModule {}

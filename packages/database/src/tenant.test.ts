@@ -322,6 +322,13 @@ describe('createTenantClient', () => {
       // client (the sweeper precedent), stamping each row with its own org.
       'DataPrincipalRightsRequest',
       'DataPrincipalRightsTransition',
+      // Feature 022 — personal-data breach notification. The mutable incident + its
+      // append-only per-dispatch evidence ledger are both organizationId-scoped; the
+      // breach services are singletons (consumed by the dispatcher) and scope by orgId
+      // explicitly via the raw client, but the models are registered for catalog
+      // completeness + the request-scoped read paths.
+      'BreachIncident',
+      'BreachNotification',
     ].sort());
   });
 

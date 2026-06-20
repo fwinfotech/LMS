@@ -151,6 +151,15 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // it claims due rows across orgs and stamps each with its own organizationId).
   'DataPrincipalRightsRequest',
   'DataPrincipalRightsTransition',
+  // Feature 022 — personal-data breach notification (Article VII). Both the mutable
+  // incident + its append-only per-dispatch evidence ledger are organizationId-scoped so
+  // every admin list/get/lifecycle write through TenantPrismaService is tenant-bounded and
+  // a foreign org/id is NOT_FOUND by construction. The breach SERVICES are singletons (they
+  // are consumed by the notification dispatcher) and use the RAW client, scoping by
+  // organizationId explicitly — registering here keeps the catalog complete + defends the
+  // request-scoped reads against a forgotten orgId.
+  'BreachIncident',
+  'BreachNotification',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by
