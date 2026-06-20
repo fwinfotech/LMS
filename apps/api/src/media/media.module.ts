@@ -36,6 +36,10 @@ import {
   JOIN_IDENTITY_GATE_PORT,
   AllowAllJoinIdentityGateAdapter,
 } from './join-identity-gate.port.js';
+import {
+  CRISIS_READINESS_GATE_PORT,
+  AllowAllCrisisReadinessGateAdapter,
+} from './crisis-readiness-gate.port.js';
 import { UnlimitedMediaCapacityAdapter } from './media-capacity.port.js';
 import { BillingModule } from '../billing/billing.module.js';
 import {
@@ -69,6 +73,8 @@ import { ConsentModule } from '../consent/consent.module.js';
 import { JoinConsentGateAdapter } from '../consent/join-consent-gate.adapter.js';
 import { VerifiedIdentityModule } from '../verified-identity/verified-identity.module.js';
 import { JoinIdentityGateAdapter } from '../verified-identity/join-identity-gate.adapter.js';
+import { CrisisModule } from '../crisis/crisis.module.js';
+import { CrisisReadinessGateAdapter } from '../crisis/crisis-readiness-gate.adapter.js';
 
 /**
  * The realtime providers are env-gated (R8): when SESSION_REALTIME_ENABLED is
@@ -125,6 +131,13 @@ function realtimeProviders(): Provider[] {
     // VerifiedIdentityModule imports only Auth/Rbac/Audit and reads via the raw PRISMA — never
     // MediaModule — so this is acyclic. AllowAllJoinIdentityGateAdapter stays the documented fallback.
     VerifiedIdentityModule,
+    // Feature 031 — MediaModule imports CrisisModule to repoint the additive CRISIS_READINESS_GATE_PORT
+    // binding to the crisis-owned CrisisReadinessGateAdapter (the JOIN_IDENTITY_GATE_PORT additive
+    // precedent; the mintToken response shape is UNCHANGED). CrisisModule imports only Auth/Rbac/Audit
+    // and reads via the raw PRISMA — never MediaModule — so this is acyclic. The port + the safe-default
+    // AllowAllCrisisReadinessGateAdapter are OWNED BY MediaModule (so there is no cycle); CrisisModule
+    // provides only the real adapter, which MediaModule rebinds via useExisting below.
+    CrisisModule,
     // Feature 013 (T019) — MediaModule imports AttendanceModule (via forwardRef — the
     // RECORDING_RESOLVE_PORT precedent) to repoint the additive PRESENCE_SEGMENT_PORT
     // binding to the attendance-owned PresenceSegmentAdapter (the real append-only segment
@@ -185,6 +198,13 @@ function realtimeProviders(): Provider[] {
     // stays ALLOWED. AllowAllJoinIdentityGateAdapter is retained as the documented fallback.
     { provide: JOIN_IDENTITY_GATE_PORT, useExisting: JoinIdentityGateAdapter },
     AllowAllJoinIdentityGateAdapter,
+    // Feature 031 — the additive CRISIS-READINESS join seam, repointed to the crisis-owned
+    // CrisisReadinessGateAdapter (real per-meeting LOCATION + EMERGENCY_CONTACT readiness; the SAME
+    // MeetingRequiredStep state the host checklist reads). The no-crisis-step path stays ALLOWED and
+    // the HOST token is never gated. AllowAllCrisisReadinessGateAdapter is retained as the documented
+    // fallback (owned here so there is no MediaModule↔CrisisModule cycle).
+    { provide: CRISIS_READINESS_GATE_PORT, useExisting: CrisisReadinessGateAdapter },
+    AllowAllCrisisReadinessGateAdapter,
     // Feature 011 (T041) — the 005 stub→real replacement: the share default now
     // reflects the meeting's template snapshot (was always HOST_ONLY). The
     // no-template path stays HOST_ONLY (the adapter's safe default when the snapshot

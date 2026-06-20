@@ -6,7 +6,8 @@
  *
  *  - US1-AS1 (one-action apply): create with the seeded therapy templateId → the
  *    meeting's appliedTemplateConfig carries the FULL resolved config + slices,
- *    requiredSteps = ['INTAKE','CONSENT'], admissionPolicy = WAITING_ROOM, and ONE
+ *    requiredSteps = ['INTAKE','CONSENT','LOCATION','EMERGENCY_CONTACT'] (031), admissionPolicy
+ *    = WAITING_ROOM, and ONE
  *    MeetingRequiredStep row per declared step (PENDING).
  *  - US1-AS4 (audited): a template.selected event is recorded in addition to 002's
  *    meeting.created.
@@ -82,7 +83,13 @@ describe('US1 — one-action apply + snapshot (real resolver, T016)', () => {
     expect(meeting.admissionPolicy).toBe('WAITING_ROOM');
     expect(meeting.recordingDefault).toBe(false);
     expect(meeting.layoutMode).toBe('SPEAKER');
-    expect(meeting.requiredSteps.sort()).toEqual(['CONSENT', 'INTAKE']);
+    // Feature 031 — the THERAPY template now also mandates LOCATION + EMERGENCY_CONTACT.
+    expect(meeting.requiredSteps.sort()).toEqual([
+      'CONSENT',
+      'EMERGENCY_CONTACT',
+      'INTAKE',
+      'LOCATION',
+    ]);
 
     // The FULL resolved config (the 5 fields + the slices + the vertical) is snapshotted.
     const row = await h.prisma.meeting.findUniqueOrThrow({ where: { id: meeting.id } });
@@ -101,7 +108,12 @@ describe('US1 — one-action apply + snapshot (real resolver, T016)', () => {
     const steps = await h.prisma.meetingRequiredStep.findMany({
       where: { meetingId: meeting.id },
     });
-    expect(steps.map((s) => s.stepType).sort()).toEqual(['CONSENT', 'INTAKE']);
+    expect(steps.map((s) => s.stepType).sort()).toEqual([
+      'CONSENT',
+      'EMERGENCY_CONTACT',
+      'INTAKE',
+      'LOCATION',
+    ]);
     expect(steps.every((s) => s.status === 'PENDING')).toBe(true);
     expect(steps.every((s) => s.organizationId === org.orgId)).toBe(true);
   });
@@ -128,7 +140,12 @@ describe('US1 — one-action apply + snapshot (real resolver, T016)', () => {
     const newValue = selected[0]?.newValue as Record<string, unknown>;
     expect(newValue['templateId']).toBe(templateId);
     expect(newValue['vertical']).toBe('THERAPY');
-    expect((newValue['requiredSteps'] as string[]).sort()).toEqual(['CONSENT', 'INTAKE']);
+    expect((newValue['requiredSteps'] as string[]).sort()).toEqual([
+      'CONSENT',
+      'EMERGENCY_CONTACT',
+      'INTAKE',
+      'LOCATION',
+    ]);
     // 002's own meeting.created still fires (the selection is additive).
     const created = await findAuditEvents(h, {
       action: 'meeting.created',

@@ -53,6 +53,7 @@ import { PrivilegeModule } from './privilege/privilege.module.js';
 import { RightsModule } from './rights/rights.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
+import { CrisisModule } from './crisis/crisis.module.js';
 
 @Module({
   imports: [
@@ -181,6 +182,11 @@ import { VerifiedIdentityModule } from './verified-identity/verified-identity.mo
     // gate adapters; Templates/Media import IT and rebind their IDENTITY_VERDICT_PORT /
     // JOIN_IDENTITY_GATE_PORT via useExisting. Registered explicitly for module-graph clarity.
     VerifiedIdentityModule,
+    // Feature 031 — tele-therapy crisis safety. A MediaModule/ConsentModule SIBLING (imports only
+    // Auth/Rbac/Audit) owning the PatientSafetyContext capture + the append-only CrisisEvent
+    // evidence + the admin safety register; MediaModule imports IT and rebinds its
+    // CRISIS_READINESS_GATE_PORT via useExisting. Registered explicitly for module-graph clarity.
+    CrisisModule,
     // Feature 026 — versioned legal agreements + Trust Center. A ConsentModule SIBLING
     // (no import — cycle-free) owning org-level versioned legal agreements (TOS/Privacy/DPA),
     // the append-only version-pinned org acceptance trail (the procurement gate), and the

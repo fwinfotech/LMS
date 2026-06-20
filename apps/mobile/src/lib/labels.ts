@@ -114,7 +114,10 @@ export type RequiredStep =
   | 'CONSENT'
   | 'IDENTITY_CHECK'
   | 'ATTENDANCE'
-  | 'CERTIFICATE';
+  | 'CERTIFICATE'
+  // Feature 031 — tele-therapy crisis safety required steps.
+  | 'LOCATION'
+  | 'EMERGENCY_CONTACT';
 
 export function requiredStepLabel(t: TFunction, step: RequiredStep): string {
   switch (step) {
@@ -128,6 +131,10 @@ export function requiredStepLabel(t: TFunction, step: RequiredStep): string {
       return t('templates.requiredStep.ATTENDANCE');
     case 'CERTIFICATE':
       return t('templates.requiredStep.CERTIFICATE');
+    case 'LOCATION':
+      return t('templates.requiredStep.LOCATION');
+    case 'EMERGENCY_CONTACT':
+      return t('templates.requiredStep.EMERGENCY_CONTACT');
   }
 }
 

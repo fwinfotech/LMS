@@ -25,7 +25,10 @@ export const TELE_THERAPY_CONFIG: MeetingTemplateConfigInput = {
   recordingDefault: false,
   layoutMode: 'SPEAKER',
   reminderOffsetsMinutes: [1440, 60],
-  requiredSteps: ['INTAKE', 'CONSENT'],
+  // Feature 031 — the THERAPY template now also mandates the patient's physical LOCATION +
+  // an EMERGENCY_CONTACT (telemedicine duty-of-care). Both materialize PENDING and gate a
+  // participant mintToken until captured (the host is never gated).
+  requiredSteps: ['INTAKE', 'CONSENT', 'LOCATION', 'EMERGENCY_CONTACT'],
   share: { permissionMode: 'HOST_ONLY' },
   chat: {
     announceMode: 'HOST_ONLY',

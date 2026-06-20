@@ -309,6 +309,11 @@ model Organization {
   privilegeIntervalEvents  PrivilegeIntervalEvent[]
   sealedSessions           SealedSession[]
   sealedSessionAccessEvents SealedSessionAccessEvent[]
+  // Feature 031 back-relations (additive) — tele-therapy crisis safety. The MUTABLE
+  // per-(meeting, subject) safety context + the APPEND-ONLY crisis-event evidence ledger,
+  // organizationId-scoped (cascade-deleted with the org).
+  patientSafetyContexts    PatientSafetyContext[]
+  crisisEvents             CrisisEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -545,6 +550,8 @@ model Meeting {
   files              File[] // feature 010 — documents linked to this meeting (additive back-relation)
   requiredStepStates MeetingRequiredStep[] // feature 011 — per-meeting required-step satisfaction (additive back-relation)
   identityVerifications IdentityVerification[] // feature 029 — per-meeting identity-verification records (additive)
+  patientSafetyContexts PatientSafetyContext[] // feature 031 — per-meeting patient safety contexts (additive)
+  crisisEvents          CrisisEvent[] // feature 031 — per-meeting crisis-escalation evidence (additive)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -1933,6 +1940,129 @@ model SealedSessionAccessEvent {
   @@map("sealed_session_access_event") // MUST match the append-only trigger's unquoted identifier
 }
 
+// ============================================================================
+// Feature 031 — tele-therapy crisis safety (patient location + emergency contact
+// + crisis escalation). A clinician running a remote session must know WHERE the
+// patient is (to dispatch help) and WHO to contact, and must be able to record a
+// duty-to-warn / safety escalation as tamper-evident evidence. Two new models:
+// a MUTABLE PatientSafetyContext (an idempotent upsert on capture — NO append-only
+// trigger; the SubjectAgeProfile precedent) and an APPEND-ONLY CrisisEvent (the
+// duty-to-warn responder evidence — DB-hardened no_update/no_delete, the
+// consent_record / privilege_interval_event precedent). All tenant-scoped.
+// ============================================================================
+
+/// Feature 031 — the kind of crisis escalation a clinician recorded (FR-004). DUTY_TO_WARN =
+/// a third-party warning obligation; SAFETY_CONCERN = a general welfare concern; SELF_HARM_RISK
+/// = a self-harm/suicide risk; EMERGENCY_SERVICES_CONTACTED = emergency services were contacted.
+enum CrisisEscalationKind {
+  DUTY_TO_WARN
+  SAFETY_CONCERN
+  EMERGENCY_SERVICES_CONTACTED
+  SELF_HARM_RISK
+}
+
+/// Feature 031 — the assessed severity of a crisis escalation (FR-004). PII-free triage label.
+enum CrisisSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+/// PatientSafetyContext (feature 031) — the per-(meeting, subject) physical location +
+/// emergency contact a patient supplies before joining a therapy session (FR-002). MUTABLE:
+/// an idempotent upsert on capture (the SubjectAgeProfile precedent — NO append-only trigger).
+/// Capture flips the matching MeetingRequiredStep (LOCATION / EMERGENCY_CONTACT) PENDING→
+/// SATISFIED. The physical-location text + the emergency-contact phone are PII (a
+/// telemedicine-emergency requirement) retained on the row for the clinician but NEVER copied
+/// into an audit payload (FR-007). Tenant-scoped.
+model PatientSafetyContext {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-006)
+  meetingId      String // the 002 meeting this safety context gates (FR-002)
+  occurrenceId   String? // the occurrence the capture happened in (null for a single meeting)
+
+  /// A stable resolved key mirroring the lobby/media `resolvedIdentityKey`
+  /// ('acct:<id>' | 'guest:<id>') so the gate matches the subject deterministically.
+  subjectKey String
+
+  /// The patient's stated current physical location (FR-002) — free text (the patient states
+  /// where they are; NOT geocoded). PII: retained as a telemedicine-emergency requirement;
+  /// NEVER copied into an audit payload (FR-007).
+  physicalLocationText String
+
+  /// The emergency contact (FR-002). The phone is PII (NEVER into audit, FR-007); name +
+  /// relationship are PII-adjacent and likewise never audited. Optional — a patient may
+  /// capture location first and the contact in a second call (idempotent upsert).
+  emergencyContactName         String?
+  emergencyContactPhone        String?
+  emergencyContactRelationship String?
+
+  /// Who captured this context — the acting account (a host/staff capture-on-behalf) or null
+  /// when the patient captured it themselves through their own session token.
+  capturedByAccountId String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the capture correlation id (Article XIII); flows to the audit event
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  meeting      Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  crisisEvents CrisisEvent[]
+
+  // One safety context per (meeting, subject) — capture is an idempotent upsert (FR-002).
+  @@unique([meetingId, subjectKey])
+  @@index([organizationId, meetingId]) // a meeting's safety contexts (the admin register read)
+  @@map("patient_safety_context")
+}
+
+/// CrisisEvent (feature 031) — the APPEND-ONLY duty-to-warn / safety-escalation evidence a
+/// clinician records during or after a session (FR-004). It IS the responder evidence:
+/// DB-hardened append-only (no_update/no_delete, migrations-extra — the consent_record /
+/// privilege_interval_event precedent). `subjectKey` null = a whole-room escalation; set =
+/// patient-targeted. The `note` is responder evidence (PII) retained on the row but NEVER copied
+/// into an audit payload (FR-007). Idempotent on (meeting, idempotencyKey) — the escalation
+/// double-tap guard. Tenant-scoped.
+model CrisisEvent {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-006)
+  meetingId      String // the 002 meeting this escalation concerns (FR-004)
+  occurrenceId   String? // the occurrence the escalation happened in (null for a single meeting)
+
+  /// The escalation subject ('acct:<id>' | 'guest:<id>'); null = whole-room escalation (FR-004).
+  subjectKey String?
+
+  /// The patient safety context snapshotted at escalation time (the location + emergency contact
+  /// the responder evidence references); null when no context had been captured.
+  safetyContextId String?
+
+  escalationKind CrisisEscalationKind // DUTY_TO_WARN | SAFETY_CONCERN | EMERGENCY_SERVICES_CONTACTED | SELF_HARM_RISK
+  severity       CrisisSeverity // LOW | MEDIUM | HIGH | CRITICAL (PII-free triage label)
+
+  /// The responder's free-text evidence note (FR-004). PII: retained on the immutable row as
+  /// duty-to-warn evidence; NEVER copied into an audit payload (FR-007).
+  note String?
+
+  escalatedByAccountId String // the host/staff who recorded the escalation (FR-005)
+
+  /// The escalation double-tap guard (FR-004): a repeat POST with the same key upserts to the
+  /// same row (no duplicate). Null = no idempotency key supplied.
+  idempotencyKey String?
+
+  createdAt     DateTime @default(now())
+  correlationId String // the escalation correlation id (Article XIII); flows to the audit event
+
+  organization  Organization          @relation(fields: [organizationId], references: [id])
+  meeting       Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  safetyContext PatientSafetyContext? @relation(fields: [safetyContextId], references: [id])
+
+  // One escalation per (meeting, idempotencyKey) — the double-tap guard (FR-004).
+  @@unique([meetingId, idempotencyKey])
+  @@index([organizationId, meetingId, createdAt]) // a meeting's crisis register (the admin read)
+  @@index([organizationId, createdAt]) // the org-wide crisis register (the admin read)
+  @@map("crisis_event") // MUST match the append-only trigger's unquoted identifier
+}
+
 // =============================================================================
 // Feature 010 — files & document workflow
 // Additive only (no feature-001..009 model is altered; back-relations added to
@@ -2226,6 +2356,12 @@ enum RequiredStepType {
   IDENTITY_CHECK
   ATTENDANCE
   CERTIFICATE
+  // Feature 031 — tele-therapy crisis safety. LOCATION = the patient's current physical
+  // location (telemedicine-emergency dispatch); EMERGENCY_CONTACT = who to contact in a
+  // crisis. Both materialize PENDING on a THERAPY-template meeting and are satisfied by the
+  // crisis-safety capture (the consent/identity required-step precedent).
+  LOCATION
+  EMERGENCY_CONTACT
 }
 
 /// Feature 011 — per-meeting required-step satisfaction state (FR-015/FR-016).

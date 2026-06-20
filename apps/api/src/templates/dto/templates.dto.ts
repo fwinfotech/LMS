@@ -38,6 +38,9 @@ export const REQUIRED_STEP_TYPE_VALUES = [
   'IDENTITY_CHECK',
   'ATTENDANCE',
   'CERTIFICATE',
+  // Feature 031 — tele-therapy crisis safety required steps (LOCATION + EMERGENCY_CONTACT).
+  'LOCATION',
+  'EMERGENCY_CONTACT',
 ] as const;
 export type RequiredStepTypeDto = (typeof REQUIRED_STEP_TYPE_VALUES)[number];
 

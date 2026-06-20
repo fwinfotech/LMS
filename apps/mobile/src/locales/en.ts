@@ -550,6 +550,8 @@ export const en = {
       IDENTITY_CHECK: 'Identity check',
       ATTENDANCE: 'Attendance',
       CERTIFICATE: 'Certificate',
+      LOCATION: 'Location',
+      EMERGENCY_CONTACT: 'Emergency contact',
     },
   },
   files: {

@@ -11,6 +11,7 @@ import {
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
+  CRISIS_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   IDENTITY_VERIFICATION_ACTIONS,
@@ -127,6 +128,12 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // throws "Unknown audit action" at runtime, so the in-tx audit write (and the privilege/
   // seal state change it records) fails — the no-unaudited-path guarantee (FR-007).
   ...PRIVILEGE_ACTIONS,
+  // Feature 031 — tele-therapy crisis-safety actions (crisis.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every crisis.* emission throws "Unknown
+  // audit action" at runtime, so the in-tx audit write (and the capture/escalation state change
+  // it records) fails — the no-unaudited-path guarantee (FR-007). PII-free by construction (the
+  // typed crisis-events.ts builders OMIT location text / phone / note).
+  ...CRISIS_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

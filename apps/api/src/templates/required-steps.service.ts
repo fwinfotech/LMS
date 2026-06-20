@@ -31,6 +31,11 @@ const REQUIRED_STEP_TYPES = new Set<string>([
   'IDENTITY_CHECK',
   'ATTENDANCE',
   'CERTIFICATE',
+  // Feature 031 — tele-therapy crisis safety. LOCATION + EMERGENCY_CONTACT are satisfied by the
+  // crisis-safety capture (the guarded PENDING→SATISFIED updateMany in crisis-safety.service.ts);
+  // a host `satisfy` of these routes to the safe-default 'RECORDED' verdict here (no backing port).
+  'LOCATION',
+  'EMERGENCY_CONTACT',
 ]);
 
 /** A principal that may act on a meeting's required steps (host/staff). */
@@ -266,7 +271,9 @@ export class RequiredStepsService {
       });
       return { outcome: decision.outcome, source: decision.source };
     }
-    // INTAKE — the safe default records and gates (no backing verdict port).
+    // INTAKE + the feature-031 LOCATION / EMERGENCY_CONTACT crisis-safety steps — the safe
+    // default records and gates (no backing verdict port; the crisis-safety capture flips
+    // LOCATION / EMERGENCY_CONTACT directly via its own guarded updateMany).
     return { outcome: 'ALLOWED', source: 'RECORDED' };
   }
 
