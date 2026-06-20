@@ -16,7 +16,9 @@
     "db:migrate:dev": "pnpm --filter @repo/database migrate:dev",
     "db:migrate:deploy": "pnpm --filter @repo/database migrate:deploy",
     "db:studio": "pnpm --filter @repo/database studio",
-    "openapi:generate": "pnpm --filter @repo/api-client generate"
+    "openapi:generate": "pnpm --filter @repo/api-client generate",
+    "gate:security": "node scripts/security-gate.mjs",
+    "gate": "pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build && pnpm gate:security"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",
