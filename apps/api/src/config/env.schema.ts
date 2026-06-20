@@ -70,6 +70,18 @@ export const envSchema = z.object({
   // 046 instructor gradebook: inactivity window (days) before an active, not-yet-completed learner is
   // counted as "stalled" on the cohort dashboard. Default 14; the service clamps it to [1,365].
   GRADEBOOK_STALLED_DAYS: z.coerce.number().int().positive().default(14),
+  // 052 content-standards: LTI 1.3 platform launch-signing key (RS256 PEM) + its kid (consumer role,
+  // Lumen signs the launch id_token). MUST be overridden in production (real key from the secrets
+  // manager); a dev-only ephemeral PEM is generated at boot when unset. Plus the platform issuer, the
+  // signed-delivery TTL, and the max import package size. Never logged.
+  LTI_PLATFORM_ISSUER: z.string().url().default('http://localhost:3000'),
+  LTI_PLATFORM_PRIVATE_KEY_PEM: z.string().optional(),
+  LTI_PLATFORM_KEY_ID: z.string().default('lumen-lti-dev'),
+  CONTENT_PACKAGE_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(200 * 1024 * 1024),
 });
 
 export type Env = z.infer<typeof envSchema>;

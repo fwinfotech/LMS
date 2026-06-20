@@ -113,4 +113,22 @@ export class AppConfigService {
   get trialDefaultDays(): number {
     return this.get('TRIAL_DEFAULT_DAYS');
   }
+
+  // --- 052 content-standards (SCORM/xAPI/LTI) ---
+  /** Platform issuer asserted in the LTI 1.3 launch id_token. */
+  get ltiPlatformIssuer(): string {
+    return this.get('LTI_PLATFORM_ISSUER');
+  }
+  /** RS256 PEM the platform signs launch id_tokens with (secrets manager in prod). Never log. */
+  get ltiPlatformPrivateKeyPem(): string | undefined {
+    return this.get('LTI_PLATFORM_PRIVATE_KEY_PEM');
+  }
+  /** The `kid` published in the platform JWKS for the launch-signing key. */
+  get ltiPlatformKeyId(): string {
+    return this.get('LTI_PLATFORM_KEY_ID');
+  }
+  /** Max accepted import package size in bytes (reuses 013 limits; default 200MB). */
+  get contentPackageMaxBytes(): number {
+    return this.get('CONTENT_PACKAGE_MAX_BYTES');
+  }
 }

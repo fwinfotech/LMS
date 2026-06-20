@@ -25,7 +25,7 @@ describe('subjectPseudonym (037, FR-009)', () => {
 });
 
 describe('PERSONAL_DATA_STORES manifest (037)', () => {
-  it('declares all sixteen personal-data stores with unique keys', () => {
+  it('declares all seventeen personal-data stores with unique keys', () => {
     const keys = PERSONAL_DATA_STORES.map((s) => s.key);
     const expected: StoreKey[] = [
       'enrollments',
@@ -44,6 +44,7 @@ describe('PERSONAL_DATA_STORES manifest (037)', () => {
       'reviews',
       'integrity',
       'live_classes',
+      'content_standards',
     ];
     expect([...keys].sort()).toEqual([...expected].sort());
     expect(new Set(keys).size).toBe(keys.length);

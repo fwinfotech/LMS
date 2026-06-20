@@ -130,6 +130,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   live_session: 'live_classes',
   attendance_record: 'live_classes',
   recording: 'live_classes',
+  // 052 content-standards: a learner's imported-package run-time state — package_session (completion/
+  // score/resume), learning_record (xAPI statements), tool_launch (LTI launches the learner performed).
+  // Exported + erased by ContentStandardsPiiAdapter under the `content_standards` store (the learner's
+  // rows are deleted; the imported package + tool registration config are retained as org artifacts).
+  package_session: 'content_standards',
+  learning_record: 'content_standards',
+  tool_launch: 'content_standards',
 };
 
 /**
@@ -231,6 +238,16 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'program_prerequisite',
   'program_competency',
   'program_competency_course',
+  // 052 content-standards: AUTHORING/config tables (no data-subject PII). content_package is an imported
+  // SCORM/xAPI package (owner + manifest + asset ref); external_tool_registration is an org's LTI tool
+  // config (issuer/clientId/URLs/jwks); tool_placement is a tool placed in a lesson; gradable_binding is
+  // the 1:1 activity→gradebook-item map; score_line is the idempotent score-write ledger keyed by attempt
+  // (the attempt's learner PII lives in the `content_standards`-classified tables above).
+  'content_package',
+  'external_tool_registration',
+  'tool_placement',
+  'gradable_binding',
+  'score_line',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

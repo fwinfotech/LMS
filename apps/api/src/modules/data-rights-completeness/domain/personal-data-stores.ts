@@ -25,7 +25,8 @@ export type StoreKey =
   | 'notifications'
   | 'reviews'
   | 'integrity'
-  | 'live_classes';
+  | 'live_classes'
+  | 'content_standards';
 
 export interface PersonalDataStore {
   readonly key: StoreKey;
@@ -129,6 +130,12 @@ export const PERSONAL_DATA_STORES: ReadonlyArray<PersonalDataStore> = [
     owningModule: 'live-sessions',
     description:
       "A learner's live-session attendance (join/leave times + attended duration) and their recording presence (043). Exported for the subject; on erasure attendance rows for the subject are deleted and any recording presence is dropped, while the sessions themselves are retained.",
+  },
+  {
+    key: 'content_standards',
+    owningModule: 'content-standards',
+    description:
+      "A learner's imported-package run-time state (052): package sessions (completion/score/resume), xAPI learning records, and LTI tool launches the learner performed. Authoring/config tables (content_package, external_tool_registration, tool_placement, gradable_binding, score_line) are NON_PII. Exported for the subject; on erasure the learner's package sessions, learning records and tool launches are deleted, while the imported package and tool registrations are retained.",
   },
 ];
 

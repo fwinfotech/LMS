@@ -1,6 +1,8 @@
 import { ValidationFailedError } from '@repo/shared-kernel';
 
-export const BLOCK_KINDS = ['text', 'video', 'file', 'embed'] as const;
+// 'scorm'/'lti' (052) are richer standards-based content kinds deferred by 012; the block carries only a
+// reference (packageId / toolPlacementId) in `assetKey` — package/tool bytes live in the 052 tables.
+export const BLOCK_KINDS = ['text', 'video', 'file', 'embed', 'scorm', 'lti'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export const isBlockKind = (v: string): v is BlockKind =>
   (BLOCK_KINDS as readonly string[]).includes(v);
@@ -57,5 +59,19 @@ export const validateBlock = (input: BlockInput): Omit<BlockData, 'id' | 'positi
       }
       return { kind: 'embed', text: input.text ?? null, assetKey: null, url: input.url ?? '' };
     }
+    case 'scorm':
+    case 'lti':
+      // 052: the reference (packageId / toolPlacementId) rides in assetKey; bytes/config live in 052 tables.
+      if (input.assetKey === undefined || input.assetKey.length === 0) {
+        fail(
+          `A ${input.kind} block needs a ${input.kind === 'scorm' ? 'package' : 'placement'} reference`,
+        );
+      }
+      return {
+        kind: input.kind,
+        text: input.text ?? null,
+        assetKey: input.assetKey ?? '',
+        url: null,
+      };
   }
 };

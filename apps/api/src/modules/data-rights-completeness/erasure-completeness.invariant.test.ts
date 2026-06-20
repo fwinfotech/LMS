@@ -25,6 +25,7 @@ import {
   PrismaDataExportRepository,
   PrismaErasureRepository,
 } from '../consent/infrastructure/prisma-consent.repository';
+import { ContentStandardsPiiAdapter } from '../content-standards/infrastructure/content-standards-pii.adapter';
 import { DiscussionsSubjectDataAdapter } from '../discussions/infrastructure/discussions-subject-data.adapter';
 import { EnrollmentsSubjectDataAdapter } from '../enrollments/infrastructure/enrollments-subject-data.adapter';
 import { GamificationSubjectDataAdapter } from '../gamification/infrastructure/gamification-subject-data.adapter';
@@ -86,6 +87,7 @@ const buildFullyRegisteredRegistry = (): SubjectDataRegistry => {
     new ReviewsPiiAdapter(),
     new IntegrityPiiAdapter(),
     new LiveSessionsPiiAdapter(),
+    new ContentStandardsPiiAdapter(),
   ];
   for (const a of adapters) {
     registry.registerProvider(a);
