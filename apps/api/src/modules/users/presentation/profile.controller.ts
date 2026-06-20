@@ -27,6 +27,8 @@ export class ProfileController {
       avatarUrl:
         dto.avatarUrl === undefined ? undefined : dto.avatarUrl === '' ? null : dto.avatarUrl,
       phone: dto.phone === undefined ? undefined : dto.phone === '' ? null : dto.phone,
+      dateOfBirth:
+        dto.dateOfBirth === undefined ? undefined : dto.dateOfBirth === '' ? null : dto.dateOfBirth,
     });
   }
 

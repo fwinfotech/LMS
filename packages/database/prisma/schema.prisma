@@ -171,6 +171,7 @@ model UserProfile {
   displayName String    @map("display_name")
   avatarUrl   String?   @map("avatar_url")
   phone       String? // consent-gated PII (purpose: contact_details)
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date // consent-gated PII (purpose: date_of_birth, 036)
   locale      String    @default("en")
   timezone    String    @default("Asia/Kolkata")
   notifyEmail Boolean   @default(true) @map("notify_email")
@@ -203,6 +204,45 @@ model Invitation {
   @@index([tenantId, email])
   @@index([tenantId, status])
   @@map("invitation")
+}
+
+/// Verified guardian↔minor relationship (036). Cleartext linkage lives ONLY here; the consent ledger
+/// carries a one-way-hashed guardian ref. Only `active` links are honored by the consent gate.
+model GuardianLink {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  guardianAccountId String    @map("guardian_account_id") @db.Uuid
+  minorAccountId    String    @map("minor_account_id") @db.Uuid
+  relationship      String    @default("guardian") // parent | guardian | other
+  status            String    @default("pending") // pending | active | revoked
+  verifiedAt        DateTime? @map("verified_at")
+  verifiedVia       String?   @map("verified_via") // assurance level used (verified_contact floor or up)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  @@unique([tenantId, guardianAccountId, minorAccountId])
+  @@index([tenantId, guardianAccountId])
+  @@index([tenantId, minorAccountId])
+  @@map("guardian_link")
+}
+
+/// Single-use, expiring verified-contact challenge to a guardian (036). Token stored hashed, never
+/// cleartext (Art. V). Mirrors 008's VerificationChallenge. `purpose` null = linkage-only challenge.
+model GuardianVerificationChallenge {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  guardianAccountId String    @map("guardian_account_id") @db.Uuid
+  minorAccountId    String    @map("minor_account_id") @db.Uuid
+  purpose           String?
+  assuranceLevel    String    @default("verified_contact") @map("assurance_level")
+  tokenHash         String    @map("token_hash")
+  expiresAt         DateTime  @map("expires_at")
+  usedAt            DateTime? @map("used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, guardianAccountId, minorAccountId])
+  @@map("guardian_verification_challenge")
 }
 
 /// Account / identity (Art. V). One per (tenant, email). Credential + role folded in for 008 scope.

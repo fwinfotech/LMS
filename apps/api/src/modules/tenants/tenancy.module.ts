@@ -17,6 +17,8 @@ import { DEPARTMENT_REPOSITORY, POLICY_REPOSITORY, TENANT_REPOSITORY } from './t
     { provide: DEPARTMENT_REPOSITORY, useClass: PrismaDepartmentRepository },
     { provide: POLICY_REPOSITORY, useClass: PrismaPolicyRepository },
   ],
-  exports: [TenantService],
+  // POLICY_REPOSITORY is exported so 036 (minor-guardian) can read the minorAgeThreshold /
+  // guardianAssuranceLevel / minorBannedCategoriesExtra policies it seeds into the catalog.
+  exports: [TenantService, POLICY_REPOSITORY],
 })
 export class TenancyModule {}

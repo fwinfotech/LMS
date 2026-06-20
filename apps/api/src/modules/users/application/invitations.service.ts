@@ -127,6 +127,7 @@ export class InvitationsService {
       displayName: displayName?.trim() || snap.email,
       avatarUrl: null,
       phone: null,
+      dateOfBirth: null,
       locale: 'en',
       timezone: 'Asia/Kolkata',
       notifications: { email: true, push: true, inApp: true },

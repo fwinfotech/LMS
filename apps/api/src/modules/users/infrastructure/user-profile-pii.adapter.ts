@@ -24,6 +24,7 @@ export class UserProfilePiiAdapter implements SubjectDataProvider, SubjectDataEr
             displayName: p.displayName,
             avatarUrl: p.avatarUrl,
             phone: p.phone,
+            dateOfBirth: p.dateOfBirth ? p.dateOfBirth.toISOString().slice(0, 10) : null,
             locale: p.locale,
             timezone: p.timezone,
             notifications: { email: p.notifyEmail, push: p.notifyPush, inApp: p.notifyInApp },
@@ -35,7 +36,14 @@ export class UserProfilePiiAdapter implements SubjectDataProvider, SubjectDataEr
   async erase(tenantId: string, subjectId: string, now: Date): Promise<void> {
     await db().userProfile.updateMany({
       where: { accountId: subjectId, tenantId },
-      data: { displayName: 'Erased member', avatarUrl: null, phone: null, deletedAt: now },
+      // DOB is scrubbed alongside the rest of the profile PII on erasure (036, FR-010).
+      data: {
+        displayName: 'Erased member',
+        avatarUrl: null,
+        phone: null,
+        dateOfBirth: null,
+        deletedAt: now,
+      },
     });
   }
 }
