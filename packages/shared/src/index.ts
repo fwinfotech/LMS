@@ -60,6 +60,7 @@ export {
   SCREEN_SHARE_ACTIONS,
   SSO_SCIM_ACTIONS,
   TEMPLATE_ACTIONS,
+  TRANSCRIPTION_ACTIONS,
   type AdminAction,
   type AnalyticsAction,
   type AttendanceAction,
@@ -85,6 +86,7 @@ export {
   type ScreenShareAction,
   type SsoScimAction,
   type TemplateAction,
+  type TranscriptionAction,
 } from './audit.js';
 export {
   WEBHOOK_EVENT_TYPES,

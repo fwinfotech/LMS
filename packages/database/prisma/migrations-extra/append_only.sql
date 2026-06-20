@@ -637,3 +637,30 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 033 — AI consent & transcription. The ai_transcription_event ledger IS
+-- the AI-processing custody + access + retention evidence and is APPEND-ONLY: it
+-- refuses ANY UPDATE/DELETE (reuse audit_append_only's RAISE — the % refused message
+-- names the op; the consent_record / crisis_event / sso_login_event precedent). NOTE:
+-- ai_transcription_session is deliberately NOT triggered — it is MUTABLE (status
+-- PENDING→ACTIVE→FINALIZED, the retention sweeper NULLs storageKey via a guarded
+-- UPDATE → DELETED_BY_RETENTION, the Recording precedent). AiSummary is likewise NOT
+-- triggered — it has a legitimate PENDING→FINALIZED/BLOCKED_NO_CONSENT lifecycle.
+-- PII-free by construction (the typed transcription-events.ts builders carry only ids /
+-- outcome / contentHash / reason — NEVER transcript/summary text). No-op until 033 has
+-- created the table; binds thereafter (to_regclass guard). These statements are pasted
+-- into the generated migration 20260620153341_033_ai_transcription/migration.sql tail
+-- (Article XVI). APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.ai_transcription_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS ai_transcription_event_no_update ON ai_transcription_event';
+    EXECUTE 'CREATE TRIGGER ai_transcription_event_no_update BEFORE UPDATE ON ai_transcription_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS ai_transcription_event_no_delete ON ai_transcription_event';
+    EXECUTE 'CREATE TRIGGER ai_transcription_event_no_delete BEFORE DELETE ON ai_transcription_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

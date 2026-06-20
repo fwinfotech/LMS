@@ -204,6 +204,47 @@ const envSchema = z.object({
   RECORDING_ENC_KEY: base64Bytes(32, true).default(
     Buffer.alloc(32, 0).toString('base64'),
   ),
+  // --- AI consent & transcription (feature 033, FR-001/FR-006) -----------------
+  /**
+   * Mount the live ASR/caption streaming + summarization adapters? false ⇒ the mock
+   * deterministic adapters are bound (the control-plane is buildable now; live ASR /
+   * Claude summarization are a flagged follow-up behind the ports). Today the mock
+   * adapters are always used; this flag gates the future real binding (Article XVII).
+   */
+  TRANSCRIPTION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Mount the transcript/summary retention @Cron sweeper? false ⇒ tests invoke it directly (Article X). */
+  TRANSCRIPTION_RETENTION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Safe-default retention window: transcription-end + N days (FR-006). The 008 precedent. */
+  TRANSCRIPTION_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(30),
+  /**
+   * Optional per-vertical retention override map (JSON string → record). Shorter for
+   * therapy, longer for education. A malformed/absent value is the safe empty map (the
+   * default-days applies) — the boundary-validation rule (Article XVII): never throw.
+   */
+  TRANSCRIPTION_RETENTION_DEFAULT_BY_VERTICAL: z
+    .string()
+    .default('{}')
+    .transform((value) => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return {} as Record<string, number>;
+        }
+        const out: Record<string, number> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
+        }
+        return out;
+      } catch {
+        return {} as Record<string, number>;
+      }
+    }),
   // --- Audit logs & compliance evidence (feature 009, FR-032) -----------------
   /**
    * The audit log's OWN retention default. The audit trail is the
@@ -472,6 +513,10 @@ export interface ApiEnv {
   readonly recordingRetentionSweepEnabled: boolean;
   readonly recordingStorageDir: string;
   readonly recordingEncKey: Uint8Array;
+  readonly transcriptionEnabled: boolean;
+  readonly transcriptionRetentionSweepEnabled: boolean;
+  readonly transcriptionRetentionDefaultDays: number;
+  readonly transcriptionRetentionDefaultByVertical: Readonly<Record<string, number>>;
   readonly auditRetentionDefault: 'retain';
   readonly fileStorageDir: string;
   readonly fileEncKey: Uint8Array;
@@ -610,6 +655,11 @@ export function loadApiEnv(): ApiEnv {
     recordingRetentionSweepEnabled: env.RECORDING_RETENTION_SWEEP_ENABLED,
     recordingStorageDir: env.RECORDING_STORAGE_DIR,
     recordingEncKey: new Uint8Array(Buffer.from(env.RECORDING_ENC_KEY, 'base64')),
+    transcriptionEnabled: env.TRANSCRIPTION_ENABLED,
+    transcriptionRetentionSweepEnabled: env.TRANSCRIPTION_RETENTION_SWEEP_ENABLED,
+    transcriptionRetentionDefaultDays: env.TRANSCRIPTION_RETENTION_DEFAULT_DAYS,
+    transcriptionRetentionDefaultByVertical:
+      env.TRANSCRIPTION_RETENTION_DEFAULT_BY_VERTICAL,
     auditRetentionDefault: env.AUDIT_RETENTION_DEFAULT,
     fileStorageDir: env.FILE_STORAGE_DIR,
     fileEncKey: new Uint8Array(Buffer.from(env.FILE_ENC_KEY, 'base64')),

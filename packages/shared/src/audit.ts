@@ -886,6 +886,44 @@ export const SSO_SCIM_ACTIONS = [
 
 export type SsoScimAction = (typeof SSO_SCIM_ACTIONS)[number];
 
+/**
+ * Feature 033 — AI consent & transcription (live captions / transcription behind a
+ * TranscriptionPort + a post-session AI summary / SOAP-note draft behind a
+ * SummarizationPort, both AI-consent-gated). Mirrors the RECORDING_ACTIONS /
+ * CRISIS_ACTIONS blocks: the typed constructors (api/src/audit/transcription-events.ts)
+ * carry FACTS / ids / outcome / a sha256 contentHash / a PII-free reason code ONLY —
+ * NEVER the transcript or summary text (FR-008/SC — the recording/consent/crisis PII-free
+ * precedent). Every transcription.* event flows through the UNCHANGED AuditRecorder (the
+ * live 009 hash-chained store).
+ *
+ * AI-OPT-IN / default-deny semantics (the headline behavior): transcription.blocked_no_consent
+ * is the AI-consent gate's default-deny verdict — a start whose AI consent is NOT ALLOWED
+ * produces NOTHING (FR-001/FR-003); transcription.consent_decision records the gate outcome at
+ * start (ALLOWED|BLOCKED, FR-002). Lifecycle (started/finalized/failed) records the transcript
+ * production; transcription.summary_generated records a GENERIC/SOAP draft (a withdraw-after-
+ * transcript REFUSES it, FR-007). transcription.transcript_accessed records every admin/auditor
+ * read (access ALWAYS has evidentiary value, default-deny + audited, FR-005); a refused read is
+ * the standard access.denied (the 001/002/008 convention). transcription.retention_deleted /
+ * legal_hold_suppressed are the server-authoritative retention custody (actorType=SYSTEM — the
+ * media is deleted while the contentHash + evidence survive, FR-006). The API recorder's runtime
+ * allowlist must include these (KNOWN_ACTIONS spreads TRANSCRIPTION_ACTIONS) or a transcription.*
+ * write throws "Unknown audit action".
+ */
+export const TRANSCRIPTION_ACTIONS = [
+  'transcription.consent_decision',
+  'transcription.started',
+  'transcription.finalized',
+  'transcription.failed',
+  'transcription.blocked_no_consent',
+  'transcription.summary_generated',
+  'transcription.transcript_accessed',
+  'transcription.access_denied',
+  'transcription.retention_deleted',
+  'transcription.legal_hold_suppressed',
+] as const;
+
+export type TranscriptionAction = (typeof TRANSCRIPTION_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -930,6 +968,7 @@ export interface AuditEventInput {
     | PrivilegeAction
     | CrisisAction
     | SsoScimAction
+    | TranscriptionAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

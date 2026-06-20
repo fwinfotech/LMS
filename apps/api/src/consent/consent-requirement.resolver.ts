@@ -63,17 +63,59 @@ export class ConsentRequirementResolver {
     return this.forMeeting(meeting);
   }
 
+  /**
+   * Feature 033 — resolve the meeting's required AI-PROCESSING-consent policy from the DISTINCT
+   * snapshot path `appliedTemplateConfig.ai.consentNoticeKey` (NOT recording's path, so an
+   * accepted recording-consent does NOT satisfy AI-consent, FR-002). Returns the matching ACTIVE
+   * ConsentPolicy key, or empty. The AI gate's DEFAULT-DENY direction (no-policy ⇒ BLOCKED, the
+   * opt-in stance) lives in the gate adapter, NOT here — this resolver only reports the required
+   * key. No `requiresConsent(meeting)` CONSENT-step coupling: an AI-consent policy is its OWN
+   * opt-in declaration (a meeting need not also list a CONSENT required step to gate AI).
+   */
+  async forMeetingAi(meeting: Meeting): Promise<MeetingConsentRequirement> {
+    const consentNoticeKey = this.aiNoticeKeyOf(meeting);
+    if (consentNoticeKey === null) {
+      return { meeting, requiredPolicyKeys: [] };
+    }
+    const policy = await this.prisma.consentPolicy.findFirst({
+      where: {
+        organizationId: meeting.organizationId,
+        key: consentNoticeKey,
+        status: 'ACTIVE',
+      },
+      select: { key: true },
+    });
+    return {
+      meeting,
+      requiredPolicyKeys: policy !== null ? [policy.key] : [],
+    };
+  }
+
   /** The template-snapshot consent-notice key (the policy join key), or null. */
   private noticeKeyOf(meeting: Meeting): string | null {
+    return this.noticeKeyUnder(meeting, 'recording');
+  }
+
+  /**
+   * Feature 033 — the DISTINCT AI-processing consent-notice key from
+   * `appliedTemplateConfig.ai.consentNoticeKey`. A SEPARATE namespace from `recording` so an
+   * accepted recording-consent can never satisfy AI-consent (FR-002).
+   */
+  private aiNoticeKeyOf(meeting: Meeting): string | null {
+    return this.noticeKeyUnder(meeting, 'ai');
+  }
+
+  /** Read `appliedTemplateConfig.<section>.consentNoticeKey`, or null. */
+  private noticeKeyUnder(meeting: Meeting, section: string): string | null {
     const config = meeting.appliedTemplateConfig;
     if (config === null || typeof config !== 'object' || Array.isArray(config)) {
       return null;
     }
-    const recording = (config as Record<string, unknown>)['recording'];
-    if (recording === null || typeof recording !== 'object' || Array.isArray(recording)) {
+    const node = (config as Record<string, unknown>)[section];
+    if (node === null || typeof node !== 'object' || Array.isArray(node)) {
       return null;
     }
-    const key = (recording as Record<string, unknown>)['consentNoticeKey'];
+    const key = (node as Record<string, unknown>)['consentNoticeKey'];
     return typeof key === 'string' && key.length > 0 ? key : null;
   }
 

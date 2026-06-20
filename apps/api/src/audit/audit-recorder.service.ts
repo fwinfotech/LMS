@@ -29,6 +29,7 @@ import {
   SCREEN_SHARE_ACTIONS,
   SSO_SCIM_ACTIONS,
   TEMPLATE_ACTIONS,
+  TRANSCRIPTION_ACTIONS,
   type AuditEventInput,
   type AuditPort,
 } from '@repo/shared';
@@ -143,6 +144,13 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // sso-scim-events.ts builders carry only ids / mapped role / a sha256 assertionDigest —
   // never the assertion body, email-as-key, or SCIM bearer secret).
   ...SSO_SCIM_ACTIONS,
+  // Feature 033 — AI consent & transcription actions (transcription.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every transcription.*
+  // emission throws "Unknown audit action" at runtime, so the in-tx audit write (and the
+  // transcription/summary/retention state change it records) fails — the no-unaudited-path
+  // guarantee (FR-008). PII-free by construction (the typed transcription-events.ts builders
+  // carry only ids / outcome / contentHash / reason — NEVER the transcript or summary text).
+  ...TRANSCRIPTION_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,
