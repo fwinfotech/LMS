@@ -5,8 +5,8 @@
  * full vertical journey a clinic actually performs:
  *
  *   org create (seeds tele-therapy) → picker lists it → create meeting from it
- *   → required steps INTAKE + CONSENT are PENDING → host satisfies both
- *   → recording start (refused before CONSENT, then) proceeds
+ *   → required steps INTAKE + CONSENT (+ 031 LOCATION + EMERGENCY_CONTACT) are PENDING → host
+ *     satisfies INTAKE + CONSENT → recording start (refused before CONSENT, then) proceeds
  *   → the niche telehealth consent-notice key surfaces (US3)
  *   → the template.selected + required_step_* events land hash-chained, the chain
  *     verifies intact (Article XIV).
@@ -70,7 +70,13 @@ describe('Tele-therapy end-to-end (SC-014)', () => {
     const therapy = templates.find((t) => t.vertical === 'THERAPY');
     expect(therapy).toBeDefined();
     expect(therapy?.status).toBe('ACTIVE');
-    expect([...(therapy?.requiredSteps ?? [])].sort()).toEqual(['CONSENT', 'INTAKE']);
+    // Feature 031 — the THERAPY template now also mandates LOCATION + EMERGENCY_CONTACT.
+    expect([...(therapy?.requiredSteps ?? [])].sort()).toEqual([
+      'CONSENT',
+      'EMERGENCY_CONTACT',
+      'INTAKE',
+      'LOCATION',
+    ]);
   });
 
   it('the full therapy session journey: apply → enforce → satisfy → record → niche notice → chain intact', async () => {
@@ -101,7 +107,12 @@ describe('Tele-therapy end-to-end (SC-014)', () => {
     expect(listed.status).toBe(200);
     const steps = listed.body['steps'] as { stepType: string; status: string }[];
     expect(steps.every((s) => s.status === 'PENDING')).toBe(true);
-    expect(steps.map((s) => s.stepType).sort()).toEqual(['CONSENT', 'INTAKE']);
+    expect(steps.map((s) => s.stepType).sort()).toEqual([
+      'CONSENT',
+      'EMERGENCY_CONTACT',
+      'INTAKE',
+      'LOCATION',
+    ]);
 
     // 3) Recording is refused before CONSENT (US2 enforcement).
     await mintMediaToken(h, hostToken);

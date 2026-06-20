@@ -197,6 +197,8 @@ export const ERROR_CODES = [
   'SEAL_NOT_PERMITTED', // 403 — a non-host seal/unseal attempt (default-deny, FR-005)
   'SESSION_NOT_SEALED', // 409 — an unseal of a session that is not sealed
   'SEALED_SESSION_ACCESS_DENIED', // 403 — a non-host non-admin read of a sealed session's manifest (default-deny, FR-005); records privilege.seal_access_denied
+  // Feature 031 — tele-therapy crisis safety.
+  'CRISIS_SAFETY_REQUIRED', // 403 — the media CRISIS-READINESS gate denies a credential; the THERAPY meeting carries LOCATION/EMERGENCY_CONTACT steps and a participant has not captured both (default-deny); records crisis.readiness_blocked
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

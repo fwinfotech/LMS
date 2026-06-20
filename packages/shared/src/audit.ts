@@ -820,6 +820,31 @@ export const PRIVILEGE_ACTIONS = [
 
 export type PrivilegeAction = (typeof PRIVILEGE_ACTIONS)[number];
 
+/**
+ * Feature 031 — tele-therapy crisis safety (patient location + emergency contact + crisis
+ * escalation). Mirrors the CONSENT_ACTIONS / PRIVILEGE_ACTIONS blocks: the typed constructors
+ * (api/src/audit/crisis-events.ts) carry FACTS / ids / subjectKey / kind / severity ONLY —
+ * NEVER the physical-location text, the emergency-contact phone/name, or the responder note
+ * (the FORBIDDEN_KEY scrub does NOT catch `physicalLocationText` / `note`, so the typed builder
+ * must OMIT them, FR-007/SC). Every crisis.* event flows through the UNCHANGED AuditRecorder
+ * (the live 009 hash-chained store). The API recorder's runtime allowlist must include these
+ * (KNOWN_ACTIONS spreads CRISIS_ACTIONS) or a crisis.* write throws "Unknown audit action".
+ *
+ * crisis.location_captured = the patient supplied their physical location (the LOCATION step
+ * flipped SATISFIED); crisis.emergency_contact_captured = the emergency contact was captured
+ * (the EMERGENCY_CONTACT step flipped SATISFIED); crisis.readiness_blocked = a participant
+ * mintToken was refused for an unsatisfied safety step (default-deny); crisis.escalated = a
+ * clinician recorded an append-only CrisisEvent (kind + severity facts only).
+ */
+export const CRISIS_ACTIONS = [
+  'crisis.location_captured',
+  'crisis.emergency_contact_captured',
+  'crisis.readiness_blocked',
+  'crisis.escalated',
+] as const;
+
+export type CrisisAction = (typeof CRISIS_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -862,6 +887,7 @@ export interface AuditEventInput {
     | MeetingAccessAction
     | IdentityVerificationAction
     | PrivilegeAction
+    | CrisisAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

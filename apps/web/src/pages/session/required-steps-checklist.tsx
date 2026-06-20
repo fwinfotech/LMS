@@ -28,6 +28,9 @@ function stepLabelKey(step: RequiredStepTypeDto): string {
     IDENTITY_CHECK: 'templates.requiredStep.identityCheck',
     ATTENDANCE: 'templates.requiredStep.attendance',
     CERTIFICATE: 'templates.requiredStep.certificate',
+    // Feature 031 — tele-therapy crisis safety required steps.
+    LOCATION: 'templates.requiredStep.location',
+    EMERGENCY_CONTACT: 'templates.requiredStep.emergencyContact',
   };
   return map[step];
 }

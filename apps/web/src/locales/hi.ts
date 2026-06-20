@@ -425,6 +425,8 @@ export const hi = {
       identityCheck: 'पहचान जाँच',
       attendance: 'उपस्थिति',
       certificate: 'प्रमाणपत्र',
+      location: 'स्थान',
+      emergencyContact: 'आपातकालीन संपर्क',
     },
     checklist: {
       title: 'आवश्यक चरण',

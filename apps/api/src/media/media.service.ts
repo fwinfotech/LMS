@@ -10,6 +10,7 @@ import type {
 import { MediaParticipantRole, Prisma } from '@repo/database';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ConsentEvents } from '../audit/consent-events.js';
+import { CrisisEvents } from '../audit/crisis-events.js';
 import { MediaEvents, type MediaActor } from '../audit/media-events.js';
 import { IdentityVerificationEvents } from '../verified-identity/identity-verification-events.js';
 import { TokenService } from '../auth/token.service.js';
@@ -33,6 +34,10 @@ import {
   JOIN_IDENTITY_GATE_PORT,
   type JoinIdentityGatePort,
 } from './join-identity-gate.port.js';
+import {
+  CRISIS_READINESS_GATE_PORT,
+  type CrisisReadinessGatePort,
+} from './crisis-readiness-gate.port.js';
 import {
   MEDIA_CAPACITY_PORT,
   type MediaCapacityPort,
@@ -106,6 +111,12 @@ export class MediaService {
     // meeting without an IDENTITY_CHECK step is NOT gated); 029 rebinds it to the real adapter.
     @Inject(JOIN_IDENTITY_GATE_PORT)
     private readonly joinIdentityGate: JoinIdentityGatePort,
+    // Feature 031 — the additive CRISIS-READINESS gate (the JOIN_IDENTITY_GATE precedent). A
+    // THERAPY-template meeting (carrying LOCATION + EMERGENCY_CONTACT steps) BLOCKS a participant
+    // mintToken until BOTH are captured; the host token is NEVER gated; a meeting without those
+    // steps is NEVER gated. The safe default ALLOWS; 031 rebinds it to the real adapter.
+    @Inject(CRISIS_READINESS_GATE_PORT)
+    private readonly crisisReadinessGate: CrisisReadinessGatePort,
     @Inject(PRESENCE_SEGMENT_PORT)
     private readonly presenceSegments: PresenceSegmentPort,
     // Feature 028 — the meetings-owned host-grant read-model (US4). A promoted co-host /
@@ -145,6 +156,13 @@ export class MediaService {
     // identity_verification.join_denied) BEFORE any mint. The no-IDENTITY_CHECK path (and the
     // safe-default adapter) returns ALLOWED, so existing meetings are unaffected.
     await this.requireVerifiedIdentity(principal, correlationId);
+
+    // Feature 031 CRISIS-READINESS gate (additive): after identity, a THERAPY-template meeting
+    // carrying LOCATION + EMERGENCY_CONTACT required steps must have BOTH captured for a
+    // PARTICIPANT or the credential is DENIED (default-deny, 403 CRISIS_SAFETY_REQUIRED +
+    // crisis.readiness_blocked) BEFORE any mint. The HOST token is NEVER gated (the clinician must
+    // join to triage); a meeting WITHOUT those steps (and the safe-default adapter) returns ALLOWED.
+    await this.requireCrisisReadiness(principal, correlationId);
 
     const role = await this.effectiveRole(arrival, principal);
 
@@ -642,6 +660,44 @@ export class MediaService {
         HttpStatus.FORBIDDEN,
         'IDENTITY_REQUIRED',
         'Your identity has not been verified for this meeting',
+      );
+    }
+  }
+
+  /**
+   * Feature 031 — the CRISIS-READINESS gate (default-deny, FR-003). A BLOCKED verdict raises 403
+   * CRISIS_SAFETY_REQUIRED and records crisis.readiness_blocked; no credential is minted. The
+   * no-crisis-step path resolves to ALLOWED (the safe default + the real adapter agree — a meeting
+   * without LOCATION/EMERGENCY_CONTACT steps is unaffected). The HOST token is NEVER gated (the
+   * adapter short-circuits on isHostToken so the clinician can join to triage). The gate reads the
+   * SAME MeetingRequiredStep state the host checklist reads via the org-claim-scoped raw client.
+   */
+  private async requireCrisisReadiness(
+    principal: ResolvedPrincipal,
+    correlationId: string,
+  ): Promise<void> {
+    const verdict = await this.crisisReadinessGate.evaluateForJoin({
+      meetingId: principal.meetingId,
+      occurrenceId: principal.occurrenceId,
+      resolvedIdentityKey: principal.resolvedIdentityKey,
+      isHostToken: principal.isHostToken,
+    });
+    if (verdict.outcome === 'BLOCKED') {
+      await this.audit.record(
+        CrisisEvents.readinessBlocked({
+          organizationId: principal.organizationId,
+          actor: principal.auditActor,
+          meetingId: principal.meetingId,
+          subjectKey: principal.resolvedIdentityKey,
+          unsatisfiedStepTypes: verdict.unsatisfiedStepTypes,
+          reason: 'crisis_safety_required',
+          correlationId,
+        }),
+      );
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'CRISIS_SAFETY_REQUIRED',
+        'Your safety information (location + emergency contact) has not been captured for this meeting',
       );
     }
   }

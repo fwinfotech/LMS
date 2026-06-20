@@ -404,6 +404,16 @@ export type {
   SealedSessionAccessEvent,
 } from './generated/prisma/client.js';
 
+// Feature 031 — tele-therapy crisis safety.
+export {
+  CrisisEscalationKind,
+  CrisisSeverity,
+} from './generated/prisma/client.js';
+export type {
+  PatientSafetyContext,
+  CrisisEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

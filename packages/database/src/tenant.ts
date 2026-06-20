@@ -254,6 +254,17 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'PrivilegeIntervalEvent',
   'SealedSession',
   'SealedSessionAccessEvent',
+  // Feature 031 — tele-therapy crisis safety (Article VII). The MUTABLE per-(meeting, subject)
+  // safety context (an idempotent upsert — no append-only trigger) + the APPEND-ONLY crisis-event
+  // evidence ledger are organizationId-scoped so the request-scoped admin safety-register read
+  // plane (TenantPrismaService — @RequirePermission('consent:read')) is tenant-bounded and a
+  // foreign org/id is NOT_FOUND by construction. The @Public capture surface + the escalation
+  // service run OUTSIDE any HTTP member request and use the RAW global client scoping by the
+  // session token's org claim explicitly (the 004/005/012/027/028/029/030 media split — a
+  // guest/host token has no membership). Registering both keeps the catalog complete + defends
+  // the request-scoped admin read against a forgotten orgId.
+  'PatientSafetyContext',
+  'CrisisEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

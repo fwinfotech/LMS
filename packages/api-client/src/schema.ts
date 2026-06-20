@@ -3522,6 +3522,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/crisis/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture my physical location (gates join) — crisis.location_captured */
+        post: operations["CrisisSessionController_captureLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/crisis/emergency-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture my emergency contact (gates join) — crisis.emergency_contact_captured */
+        post: operations["CrisisSessionController_captureEmergencyContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/crisis/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One-tap crisis escalation (host only, append-only) — crisis.escalated */
+        post: operations["CrisisSessionController_escalate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/crisis-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The org crisis safety register (newest-first) — consent:read */
+        get: operations["CrisisAdminController_listForOrg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/meetings/{meetingId}/crisis-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A meeting's crisis events (newest-first) — consent:read */
+        get: operations["CrisisAdminController_listForMeeting"];
+        put?: never;
+        /** Record a crisis escalation on behalf (append-only) — consent:manage */
+        post: operations["CrisisAdminController_escalate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/chat/messages": {
         parameters: {
             query?: never;
@@ -5163,7 +5249,7 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "ARCHIVED";
             /** @description projected from config for the list */
-            requiredSteps: ("INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE")[];
+            requiredSteps: ("INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE" | "LOCATION" | "EMERGENCY_CONTACT")[];
             /** Format: uuid */
             clonedFromId: string | null;
             /** Format: uuid */
@@ -5224,7 +5310,7 @@ export interface components {
             /** Format: uuid */
             meetingId: string;
             /** @enum {string} */
-            stepType: "INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE";
+            stepType: "INTAKE" | "CONSENT" | "IDENTITY_CHECK" | "ATTENDANCE" | "CERTIFICATE" | "LOCATION" | "EMERGENCY_CONTACT";
             /** @enum {string} */
             status: "PENDING" | "SATISFIED" | "BLOCKED";
             /** Format: date-time */
@@ -7695,6 +7781,88 @@ export interface components {
             integrityOk: boolean;
             /** Format: date-time */
             verifiedAt: string;
+        };
+        CaptureLocationDto: {
+            /** @description the 002 meeting_host/guest_session token (in-body) */
+            sessionToken: string;
+            /** @description the patient-stated current physical location (free text; PII, never audited) */
+            physicalLocationText: string;
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        SafetyContextResultDto: {
+            /** Format: uuid */
+            safetyContextId: string;
+            /** Format: uuid */
+            meetingId: string;
+            subjectKey: string;
+            /** @description a physical location has been captured */
+            hasLocation: boolean;
+            /** @description an emergency contact has been captured */
+            hasEmergencyContact: boolean;
+            /** @description both safety steps are satisfied (join no longer gated) */
+            allSatisfied: boolean;
+        };
+        CaptureEmergencyContactDto: {
+            /** @description the 002 meeting_host/guest_session token (in-body) */
+            sessionToken: string;
+            /** @description the emergency contact name (PII, never audited) */
+            emergencyContactName: string;
+            /** @description the emergency contact phone (PII, never audited) */
+            emergencyContactPhone: string;
+            /** @description relationship to the patient (optional) */
+            emergencyContactRelationship?: string;
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        EscalateDto: {
+            /** @description the 002 meeting_host/guest_session token (in-body) */
+            sessionToken: string;
+            /** @enum {string} */
+            escalationKind: "DUTY_TO_WARN" | "SAFETY_CONCERN" | "EMERGENCY_SERVICES_CONTACTED" | "SELF_HARM_RISK";
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @description the escalation subject ('acct:<id>'|'guest:<id>'); omit for a whole-room escalation */
+            subjectKey?: string;
+            /** @description the responder evidence note (PII, retained on the immutable row, never audited) */
+            note?: string;
+            /** @description the escalation double-tap idempotency key (a repeat upserts the same row) */
+            idempotencyKey?: string;
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        CrisisEventResultDto: {
+            /** Format: uuid */
+            crisisEventId: string;
+            /** Format: uuid */
+            meetingId: string;
+            subjectKey: string | null;
+            /** @enum {string} */
+            escalationKind: "DUTY_TO_WARN" | "SAFETY_CONCERN" | "EMERGENCY_SERVICES_CONTACTED" | "SELF_HARM_RISK";
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** @description true when the notify port recorded a delivery attempt */
+            notifyAttempted: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CrisisRegisterEntryDto: {
+            /** Format: uuid */
+            crisisEventId: string;
+            /** Format: uuid */
+            meetingId: string;
+            subjectKey: string | null;
+            /** @enum {string} */
+            escalationKind: "DUTY_TO_WARN" | "SAFETY_CONCERN" | "EMERGENCY_SERVICES_CONTACTED" | "SELF_HARM_RISK";
+            /** @enum {string} */
+            severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+            /** Format: uuid */
+            escalatedByAccountId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CrisisRegisterDto: {
+            events: components["schemas"]["CrisisRegisterEntryDto"][];
         };
         PostRoomMessageDto: {
             /** @description the 002 session token (host/guest) */
@@ -14678,6 +14846,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordingVerifyDto"];
+                };
+            };
+        };
+    };
+    CrisisSessionController_captureLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureLocationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyContextResultDto"];
+                };
+            };
+        };
+    };
+    CrisisSessionController_captureEmergencyContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureEmergencyContactDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyContextResultDto"];
+                };
+            };
+        };
+    };
+    CrisisSessionController_escalate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscalateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisEventResultDto"];
+                };
+            };
+        };
+    };
+    CrisisAdminController_listForOrg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisRegisterDto"];
+                };
+            };
+        };
+    };
+    CrisisAdminController_listForMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisRegisterDto"];
+                };
+            };
+        };
+    };
+    CrisisAdminController_escalate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscalateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrisisEventResultDto"];
                 };
             };
         };

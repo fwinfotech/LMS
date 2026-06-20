@@ -553,6 +553,8 @@ export const hi: typeof en = {
       IDENTITY_CHECK: 'पहचान जाँच',
       ATTENDANCE: 'उपस्थिति',
       CERTIFICATE: 'प्रमाणपत्र',
+      LOCATION: 'स्थान',
+      EMERGENCY_CONTACT: 'आपातकालीन संपर्क',
     },
   },
   files: {

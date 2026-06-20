@@ -425,6 +425,8 @@ export const en = {
       identityCheck: 'Identity check',
       attendance: 'Attendance',
       certificate: 'Certificate',
+      location: 'Location',
+      emergencyContact: 'Emergency contact',
     },
     checklist: {
       title: 'Required steps',

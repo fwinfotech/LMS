@@ -583,3 +583,26 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 031 — tele-therapy crisis safety. The crisis_event ledger IS the
+-- duty-to-warn responder evidence and is APPEND-ONLY: it refuses ANY UPDATE/DELETE
+-- (reuse audit_append_only's RAISE — the % refused message names the op; the
+-- consent_record / privilege_interval_event precedent). NOTE: patient_safety_context
+-- is deliberately NOT triggered — it is MUTABLE (an idempotent upsert on capture,
+-- the subject_age_profile precedent). No-op until 031 has created the table; binds
+-- thereafter (to_regclass guard). These statements are pasted into the generated
+-- migration 20260620141719_031_crisis_safety/migration.sql tail (Article XVI).
+-- APPEND-ONLY: never edit a shipped statement.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.crisis_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS crisis_event_no_update ON crisis_event';
+    EXECUTE 'CREATE TRIGGER crisis_event_no_update BEFORE UPDATE ON crisis_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS crisis_event_no_delete ON crisis_event';
+    EXECUTE 'CREATE TRIGGER crisis_event_no_delete BEFORE DELETE ON crisis_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

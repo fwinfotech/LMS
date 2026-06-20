@@ -18,7 +18,14 @@ export class TemplateRequiredStepGateAdapter implements RequiredStepGatePort {
   async requireSatisfied(input: {
     organizationId: string;
     meetingId: string;
-    stepType: 'CONSENT' | 'INTAKE' | 'IDENTITY_CHECK' | 'ATTENDANCE' | 'CERTIFICATE';
+    stepType:
+      | 'CONSENT'
+      | 'INTAKE'
+      | 'IDENTITY_CHECK'
+      | 'ATTENDANCE'
+      | 'CERTIFICATE'
+      | 'LOCATION'
+      | 'EMERGENCY_CONTACT';
     attemptedAction: string;
     actor: RequiredStepGateActor;
     correlationId: string;

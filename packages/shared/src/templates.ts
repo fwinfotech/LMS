@@ -52,6 +52,11 @@ export const TEMPLATE_REQUIRED_STEP_TYPES = [
   'IDENTITY_CHECK',
   'ATTENDANCE',
   'CERTIFICATE',
+  // Feature 031 — tele-therapy crisis safety. LOCATION + EMERGENCY_CONTACT materialize on a
+  // THERAPY-template meeting and are satisfied by the crisis-safety capture (the consent/
+  // identity required-step precedent).
+  'LOCATION',
+  'EMERGENCY_CONTACT',
 ] as const;
 export type TemplateRequiredStepType =
   (typeof TEMPLATE_REQUIRED_STEP_TYPES)[number];

@@ -390,6 +390,13 @@ describe('createTenantClient', () => {
       'PrivilegeIntervalEvent',
       'SealedSession',
       'SealedSessionAccessEvent',
+      // Feature 031 — tele-therapy crisis safety. The MUTABLE per-(meeting, subject) safety
+      // context (idempotent upsert) + the APPEND-ONLY crisis-event evidence ledger are
+      // organizationId-scoped; the @Public capture surface + the escalation service use the raw
+      // client scoping by the token org claim (the 004/005/.../030 media split), registered for
+      // catalog completeness + the request-scoped admin safety-register read.
+      'PatientSafetyContext',
+      'CrisisEvent',
     ].sort());
   });
 
