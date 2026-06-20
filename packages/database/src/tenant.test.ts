@@ -450,6 +450,19 @@ describe('createTenantClient', () => {
       'MatterLink',
       'Exhibit',
       'RecordingCertification',
+      // Feature 037 — EDUCATION courses, cohorts & enrollment. The MUTABLE Course curriculum shell
+      // + the MUTABLE Cohort run + its CohortSession links + the MUTABLE capacity-bounded Enrollment
+      // roster + the APPEND-ONLY attendance-DERIVED CohortCompletion ledger are all organizationId-
+      // scoped (the @OrgScoped admin plane — @RequirePermission('course:read'|'course:manage'); HOST
+      // own-scope via Cohort.instructorAccountId). There is NO @Public plane; cohort sessions are 002
+      // meetings minted via the singleton JoinLinksService; the completion derivation reads 013
+      // attendance via the raw global client scoping by orgId (the 013 split). Registered for catalog
+      // completeness + forced tenant scoping on every request-scoped read/write.
+      'Course',
+      'Cohort',
+      'CohortSession',
+      'Enrollment',
+      'CohortCompletion',
     ].sort());
   });
 

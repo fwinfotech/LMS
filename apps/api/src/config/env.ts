@@ -505,6 +505,17 @@ const envSchema = z.object({
    * live xml-dsig/JWKS adapter applies its own NotBefore/NotOnOrAfter). Default 300 (5 min).
    */
   SSO_ASSERTION_MAX_SKEW_SEC: z.coerce.number().int().min(1).default(300),
+  // --- EDUCATION courses, cohorts & enrollment (feature 037, FR-004) -----------
+  /**
+   * Mount the @Cron cohort-completion sweeper (auto-finalize once every cohort session has
+   * ended)? false ⇒ the explicit admin completion:finalize ships first and tests invoke the
+   * derivation directly (Article X — server-authoritative, not timing-dependent). Default false;
+   * the AppModule disables ALL crons under NODE_ENV=test anyway. A flagged follow-up.
+   */
+  COURSE_COMPLETION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 export interface ApiEnv {
@@ -625,6 +636,8 @@ export interface ApiEnv {
   // Feature 032 — enterprise SSO + SCIM.
   readonly scimProvisioningEnabled: boolean;
   readonly ssoAssertionMaxSkewSec: number;
+  // Feature 037 — EDUCATION courses, cohorts & enrollment.
+  readonly courseCompletionSweepEnabled: boolean;
 }
 
 /** Injection token for the validated environment. */
@@ -763,6 +776,7 @@ export function loadApiEnv(): ApiEnv {
     privilegeResolveSweepEnabled: env.PRIVILEGE_RESOLVE_SWEEP_ENABLED,
     scimProvisioningEnabled: env.SCIM_PROVISIONING_ENABLED,
     ssoAssertionMaxSkewSec: env.SSO_ASSERTION_MAX_SKEW_SEC,
+    courseCompletionSweepEnabled: env.COURSE_COMPLETION_SWEEP_ENABLED,
   };
   return cached;
 }

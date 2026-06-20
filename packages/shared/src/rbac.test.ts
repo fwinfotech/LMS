@@ -177,6 +177,14 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // US5/FR-009).
   'matter:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'matter:manage': ['OWNER', 'ADMIN'],
+  // Feature 037 — EDUCATION courses, cohorts & enrollment. course:read (courses / cohorts /
+  // rosters / completions) is mapped to the compliance roles AND the Host (own-scope at the
+  // service layer); the AUDITOR holds it read-only. course:manage (create/publish, cohort/session,
+  // enroll/withdraw, completion:finalize, certificates:issue) is Owner/Admin + Host (own-scope) —
+  // NOT the Auditor (read-only). Host own-scope is a service-layer gate, not a guard cell. Mirrors
+  // attendance:read/manage EXACTLY.
+  'course:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
+  'course:manage': ['OWNER', 'ADMIN', 'HOST'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -595,6 +603,44 @@ describe('Booking permissions (feature 034 — public booking + client payment c
   it('booking:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the attendance:manage precedent)', () => {
     expect(MUTATING_PERMISSIONS.has('booking:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('booking:manage')).toBe(false);
+  });
+});
+
+describe('Course permissions (feature 037 — EDUCATION courses, cohorts & enrollment)', () => {
+  it('course:read + course:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('course:read');
+    expect(PERMISSIONS).toContain('course:manage');
+  });
+
+  it('course:read is held by {OWNER, ADMIN, HOST, AUDITOR} but NOT Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'course:read')).toBe(true);
+    }
+    for (const role of ['ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'course:read')).toBe(false);
+    }
+  });
+
+  it('course:read is a READ — absent from MUTATING (AUDITOR stays read-only, FR-008)', () => {
+    expect(MUTATING_PERMISSIONS.has('course:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('course:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('course:manage is held by {OWNER, ADMIN, HOST} (Host own-scope) — NOT Auditor', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'course:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'course:manage')).toBe(false);
+    }
+  });
+
+  it('course:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the attendance:manage precedent)', () => {
+    expect(MUTATING_PERMISSIONS.has('course:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('course:manage')).toBe(false);
   });
 });
 

@@ -769,3 +769,54 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 037 — EDUCATION courses, cohorts & enrollment. The cohort_completion
+-- ledger is the APPEND-ONLY, attendance-DERIVED, server-authoritative completion FACT (outcome
+-- PASSED|FAILED + the PII-free derivation snapshot + credit/grade/expiry). It is column-level
+-- immutable (the certificate_immutable_issuance() precedent, NOT strict audit_append_only): it
+-- refuses ALL DELETE, and refuses any UPDATE that changes a completion FACT column (cohortId /
+-- resolvedIdentityKey / outcome / derivation / creditValue / grade / finalizedAt — so a completion
+-- can never be silently re-derived or reversed, FR-006). It PERMITS exactly ONE forward linkage —
+-- setting certificateId from NULL to a value ONCE when a completion certificate is issued for a
+-- PASSED completion (NO-CERTIFICATE-BEFORE-COMPLETION, FR-005; once set it can never change or
+-- clear). Revocation lives on the linked 013 Certificate (whose issuance fact persists, FR-006).
+-- NOTE: course / cohort / cohort_session / enrollment are MUTABLE (lifecycle / roster / waitlist)
+-- and are deliberately NOT triggered. PII-free by construction (the typed courses-events.ts
+-- builders + the row carry only ids / outcomes / counts / a credit value / a grade — NEVER a
+-- learner's PII beyond a display-name label, NEVER a raw verify token). No-op until 037 has created
+-- the table; binds thereafter (to_regclass guard). These statements are pasted into the generated
+-- migration 20260620183234_037_courses_enrollment/migration.sql tail (Article XVI). APPEND-ONLY:
+-- never edit a shipped statement.
+-- =============================================================================
+CREATE OR REPLACE FUNCTION cohort_completion_immutable_fact() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'CohortCompletion is append-only (feature 037): DELETE refused';
+  END IF;
+  IF NEW."cohortId" IS DISTINCT FROM OLD."cohortId"
+     OR NEW."resolvedIdentityKey" IS DISTINCT FROM OLD."resolvedIdentityKey"
+     OR NEW."outcome" IS DISTINCT FROM OLD."outcome"
+     OR NEW."derivation" IS DISTINCT FROM OLD."derivation"
+     OR NEW."creditValue" IS DISTINCT FROM OLD."creditValue"
+     OR NEW."grade" IS DISTINCT FROM OLD."grade"
+     OR NEW."finalizedAt" IS DISTINCT FROM OLD."finalizedAt" THEN
+    RAISE EXCEPTION 'CohortCompletion facts are immutable (feature 037): UPDATE refused';
+  END IF;
+  -- The certificate linkage is a ONE-TIME forward set (NULL -> value); it can never change or clear.
+  IF OLD."certificateId" IS NOT NULL
+     AND NEW."certificateId" IS DISTINCT FROM OLD."certificateId" THEN
+    RAISE EXCEPTION 'CohortCompletion certificateId is set once (feature 037): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$
+BEGIN
+  IF to_regclass('public.cohort_completion') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS cohort_completion_no_fact_change ON cohort_completion';
+    EXECUTE 'CREATE TRIGGER cohort_completion_no_fact_change BEFORE UPDATE OR DELETE ON cohort_completion
+             FOR EACH ROW EXECUTE FUNCTION cohort_completion_immutable_fact()';
+  END IF;
+END $$;

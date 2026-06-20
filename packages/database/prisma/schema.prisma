@@ -354,6 +354,16 @@ model Organization {
   matterLinks                  MatterLink[]
   exhibits                     Exhibit[]
   recordingCertifications      RecordingCertification[]
+  // Feature 037 back-relations (additive) — EDUCATION courses, cohorts & enrollment. The MUTABLE
+  // Course curriculum shell + the MUTABLE Cohort run + its CohortSession links + the MUTABLE
+  // capacity-bounded Enrollment roster + the APPEND-ONLY attendance-DERIVED CohortCompletion
+  // ledger, all organizationId-scoped (cascade-deleted with the org). A completion certificate
+  // EXTENDS the 013 Certificate (no new certificate table).
+  courses                      Course[]
+  cohorts                      Cohort[]
+  cohortSessions               CohortSession[]
+  enrollments                  Enrollment[]
+  cohortCompletions            CohortCompletion[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -3315,6 +3325,11 @@ model Certificate {
   organization     Organization     @relation(fields: [organizationId], references: [id])
   attendanceRecord AttendanceRecord @relation(fields: [attendanceRecordId], references: [id], onDelete: Cascade)
 
+  // Feature 037 — an OPTIONAL back-relation to the CohortCompletion this certificate
+  // satisfies (a completion certificate extends the 013 Certificate; the per-session
+  // attendance certificate has none). 1:1 — CohortCompletion.certificateId is the FK.
+  cohortCompletion CohortCompletion?
+
   @@unique([organizationId, mediaSessionId, subjectKey]) // idempotent: one identity per subject+session
   @@index([organizationId, meetingId]) // per-meeting/report
   @@index([status]) // revoked scans
@@ -5702,4 +5717,269 @@ model RecordingCertification {
 
   @@index([organizationId, matterId, createdAt]) // a matter's certifications (US3)
   @@map("recording_certification") // MUST match the append-only trigger's unquoted identifier
+}
+
+// ============================================================================
+// Feature 037 — EDUCATION courses, cohorts & enrollment
+// An EDUCATION layer ABOVE a single meeting: a Course (reusable curriculum shell with a
+// credit value + completion rule), a Cohort (a scheduled run of a course owned by a HOST/
+// instructor), CohortSessions (each IS a 002 meeting), Enrollments (learners in a cohort —
+// idempotent, capacity-bounded, optional FIFO waitlist), and an APPEND-ONLY CohortCompletion
+// (the attendance-DERIVED pass/fail record). A completion certificate EXTENDS the 013
+// Certificate (no new certificate table). All five models are org-scoped (an organizationId FK
+// + a @@unique/@@index leading with it), participating in the TenantPrismaService tenant
+// boundary (Article VII). Additive ONLY — no existing model/column is rewritten.
+// ============================================================================
+
+/// A Course's publication lifecycle (US1). DRAFT → PUBLISHED (cohorts/enrollment open) →
+/// ARCHIVED (no new cohorts). Mirrors the MeetingTemplate / LegalAgreement lifecycle precedent.
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// A Cohort's lifecycle (US2/US4). OPEN (enrollment + sessions) → COMPLETED (the completion was
+/// finalized; the immutable run is sealed). Mirrors the Matter OPEN/CLOSED precedent.
+enum CohortStatus {
+  OPEN
+  COMPLETED
+}
+
+/// A learner's enrollment state in a cohort (US3). ENROLLED (counts against capacity) →
+/// WITHDRAWN (releases a seat, audited); WAITLISTED (FIFO overflow when capacity is full and the
+/// cohort has a waitlist) → ENROLLED on promotion. Mirrors the 034 booking/waitlist precedent.
+enum EnrollmentStatus {
+  ENROLLED
+  WAITLISTED
+  WITHDRAWN
+}
+
+/// A CohortCompletion's derived outcome (US4/FR-004). PASSED (the attendance completion rule was
+/// met across the cohort's sessions — a completion certificate is issuable) | FAILED (the rule was
+/// not met — NO certificate, FR-005). Server-authoritative; a client can never assert it.
+enum CompletionOutcome {
+  PASSED
+  FAILED
+}
+
+/// Course (feature 037) — the org-scoped, reusable EDUCATION curriculum shell (US1). MUTABLE: a
+/// title / status lifecycle + the credit value + the completion rule + the certificate expiry (no
+/// append-only trigger). `slug` is unique per org (create is idempotent on it). The completionRule
+/// is a PII-free Json snapshot ({ minSessionsAttended?, minAttendancePercent? }) read + Zod-parsed
+/// at finalize time (the 013 completion-rule reader precedent); the cohort SAFE_DEFAULT is "every
+/// session attended" when neither the cohort template nor the course rule supplies one. Tenant-
+/// scoped. PII-free: the title is a business label (no learner data).
+model Course {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+
+  slug  String // a stable per-org identifier for the course (create idempotent; @@unique below)
+  title String // a business label for the course (no PII)
+
+  status CourseStatus @default(DRAFT)
+
+  /// The course's credit value carried onto a completion certificate (US5/FR-011). A non-negative
+  /// integer (e.g. CE/CPD credits). 0 = no credit value.
+  creditValue Int @default(0)
+
+  /// The PII-free completion-rule snapshot ({ minSessionsAttended?, minAttendancePercent? }). The
+  /// VALUE lives here; the EVALUATION is owned by the completion-rule evaluator (Article X). A
+  /// malformed/absent rule falls back to SAFE_DEFAULT_ALL_SESSIONS at finalize time (Article XVII).
+  completionRule Json?
+
+  /// Optional certificate validity window (days). A completion certificate's expiry =
+  /// finalizedAt + certificateExpiryDays; null = the certificate does not expire (FR-011).
+  certificateExpiryDays Int?
+
+  createdByAccountId String // the instructor/admin who created the course (FR-009)
+  publishedAt        DateTime? // set on the DRAFT → PUBLISHED transition (US1)
+  archivedAt         DateTime? // set on the → ARCHIVED transition
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the create correlation id (Article XIII); flows to the audit event
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohorts      Cohort[]
+
+  @@unique([organizationId, slug]) // slug unique per org (create idempotent, FR-001-shaped)
+  @@index([organizationId, status, createdAt(sort: Desc)]) // the courses catalog (US1)
+  @@map("course")
+}
+
+/// Cohort (feature 037) — a scheduled RUN of a course owned by a HOST/instructor (US2). MUTABLE: a
+/// title + capacity + waitlist toggle + the status lifecycle + the completion-finalized marker (no
+/// append-only trigger). `instructorAccountId` is the HOST own-scope key (a HOST sees/manages only
+/// its own cohorts, the booking BookablePage.practitionerAccountId precedent). `capacity` (> 0)
+/// bounds the ENROLLED count; `waitlistEnabled` admits FIFO overflow. Tenant-scoped. PII-free.
+model Cohort {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  courseId       String // the course this cohort runs
+
+  slug  String // a stable per-org identifier for the cohort (create idempotent; @@unique below)
+  title String // a business label for the cohort run (no PII)
+
+  status CohortStatus @default(OPEN)
+
+  /// The instructor of record — the HOST own-scope key (FR-008). A HOST only sees/manages its own
+  /// cohorts; OWNER/ADMIN/AUDITOR are org-wide (the attendance/booking own-scope precedent).
+  instructorAccountId String
+
+  /// The maximum ENROLLED count (> 0, app-validated). Over capacity → WAITLISTED (if waitlist) or
+  /// 409 COHORT_FULL (FR-002).
+  capacity        Int
+  waitlistEnabled Boolean @default(false)
+
+  /// The completion-rule snapshot for THIS cohort run ({ minSessionsAttended?, minAttendancePercent? }),
+  /// optionally overriding the course rule (precedence COHORT_TEMPLATE → COURSE_RULE →
+  /// SAFE_DEFAULT_ALL_SESSIONS, FR-004). PII-free; Zod-parsed at finalize time (Article XVII).
+  completionRule Json?
+
+  completionFinalizedAt DateTime? // set when completion was finalized across the cohort (US4)
+
+  createdByAccountId String // the instructor/admin who created the cohort (FR-009)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the create correlation id (Article XIII)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sessions     CohortSession[]
+  enrollments  Enrollment[]
+  completions  CohortCompletion[]
+
+  @@unique([organizationId, slug]) // slug unique per org (create idempotent)
+  @@index([organizationId, courseId, createdAt(sort: Desc)]) // a course's cohorts
+  @@index([organizationId, instructorAccountId, status]) // the HOST own-scope roster (US2/US3)
+  @@map("cohort")
+}
+
+/// CohortSession (feature 037) — links a cohort to a 002 Meeting (each cohort session IS a
+/// meeting, FR-010). MUTABLE join row (no append-only trigger). The Meeting + its occurrence +
+/// HOST/PARTICIPANT join links are minted via the SINGLETON JoinLinksService outside request scope
+/// (FR-010; the booking BookingMeetingMinter precedent). Idempotent on (cohort, meetingId).
+/// Tenant-scoped. PII-free: the title is a business label.
+model CohortSession {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  cohortId       String // the cohort this session belongs to
+  meetingId      String // the 002 meeting this session IS (minted via JoinLinksService)
+
+  title    String // a business label for the session (no PII)
+  sequence Int    @default(0) // the session's ordinal in the cohort (display order)
+
+  createdByAccountId String // the instructor/admin who added the session (FR-009)
+
+  createdAt     DateTime @default(now())
+  correlationId String // the add correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohort       Cohort       @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, meetingId]) // one session row per (cohort, meeting) — add is idempotent (FR-010)
+  @@index([organizationId, cohortId, sequence]) // a cohort's sessions, ordered (US2)
+  @@map("cohort_session")
+}
+
+/// Enrollment (feature 037) — a learner in a cohort (US3). MUTABLE: the status lifecycle + the
+/// waitlist position (no append-only trigger). IDEMPOTENT + capacity-bounded: @@unique([cohortId,
+/// resolvedIdentityKey]) (a re-enroll is a no-op via P2002 → reuse, FR-001); the ENROLLED count
+/// never exceeds Cohort.capacity (FR-002). A learner is an account ('acct:<id>') or a guest
+/// display-name ('guest:<slug>') — resolvedIdentityKey is the identity key (the 013/003 precedent).
+/// Tenant-scoped. PII-free beyond a display-name label.
+model Enrollment {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  cohortId       String // the cohort enrolled into
+
+  /// The resolved learner identity key ('acct:<id>' | 'guest:<slug>'). The idempotency + capacity
+  /// key (the 013 AttendanceRecord.resolvedIdentityKey precedent). Set exactly one of accountId /
+  /// the guest label below.
+  resolvedIdentityKey String
+  accountId           String? // the enrolled account (null for a guest display-name learner)
+  displayName         String // the learner's display name as enrolled (a label, no other PII)
+
+  status EnrollmentStatus @default(ENROLLED)
+
+  /// The FIFO waitlist position when WAITLISTED (1-based); null when ENROLLED/WITHDRAWN. The
+  /// promote-on-withdraw head is the lowest waitlistPosition (the 034 booking waitlist precedent).
+  waitlistPosition Int?
+
+  enrolledByAccountId String // the instructor/admin who enrolled the learner (FR-009)
+  enrolledAt          DateTime  @default(now())
+  withdrawnAt         DateTime? // set on the → WITHDRAWN transition
+  promotedAt          DateTime? // set on the WAITLISTED → ENROLLED promotion
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the enroll correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohort       Cohort       @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, resolvedIdentityKey]) // one enrollment per (cohort, learner) — idempotent (FR-001)
+  @@index([organizationId, cohortId, status]) // the cohort roster + capacity count (US3)
+  @@index([organizationId, cohortId, status, waitlistPosition]) // the FIFO waitlist head (US3)
+  @@index([accountId])
+  @@map("enrollment")
+}
+
+/// CohortCompletion (feature 037) — the APPEND-ONLY, attendance-DERIVED completion record for one
+/// learner in one cohort (US4/FR-004/FR-006). The DB trigger refuses ANY UPDATE/DELETE (migrations-
+/// extra; the credit_note / cohort... — reuse audit_append_only). The outcome (PASSED|FAILED) is
+/// SERVER-AUTHORITATIVE: a pure rule over real 013 effective-PRESENT verdicts across the cohort's
+/// sessions; a client can never assert it. NO-CERTIFICATE-BEFORE-COMPLETION (FR-005): a completion
+/// certificate is issuable ONLY for outcome=PASSED + certificateId == null; once issued the
+/// certificateId is set ONCE via the issuance transaction (the certificate is a 013 Certificate; an
+/// append-only row carries an immutable certificateId at insert — set in the SAME insert that mints
+/// the cert, never an UPDATE, to honor the no_update trigger). Idempotent per (cohort,
+/// resolvedIdentityKey). Tenant-scoped. PII-free: the displayName is a label; credit/grade/expiry
+/// are facts; NEVER a verify token.
+model CohortCompletion {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  cohortId       String // the cohort completed
+
+  /// The resolved learner identity key (mirrors Enrollment.resolvedIdentityKey).
+  resolvedIdentityKey String
+  accountId           String? // the completing account (null for a guest learner)
+  displayName         String // the learner's display name as completed (a label, no other PII)
+
+  outcome CompletionOutcome // PASSED | FAILED — the server-authoritative derived outcome (FR-004)
+
+  /// The PII-free derivation snapshot ({ sessionsTotal, sessionsAttended, attendancePercent,
+  /// appliedRuleSource }) — explainability facts only (the 013 criteriaMet precedent).
+  derivation Json
+
+  /// The credit value carried onto the certificate (= Course.creditValue at finalize time, US5).
+  creditValue Int @default(0)
+
+  /// The derived grade label (e.g. 'PASS' | 'DISTINCTION'); null when none. PII-free.
+  grade String?
+
+  /// Optional certificate expiry = finalizedAt + Course.certificateExpiryDays; null = never expires.
+  certificateExpiresAt DateTime?
+
+  /// The linked 013 Certificate when a completion certificate was issued (US5/FR-005). null = none
+  /// issued (the NO-CERTIFICATE-BEFORE-COMPLETION gate); set ONCE at issuance time. Append-only:
+  /// the row carries the certificateId from the issuance insert (revocation lives on the
+  /// Certificate, whose issuance fact persists — FR-006).
+  certificateId String? @unique
+
+  finalizedByAccountId String // the instructor/admin who finalized the completion (FR-009)
+  finalizedAt          DateTime @default(now())
+
+  createdAt     DateTime @default(now())
+  correlationId String // the finalize correlation id (Article XIII)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cohort       Cohort       @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  certificate  Certificate? @relation(fields: [certificateId], references: [id])
+
+  @@unique([cohortId, resolvedIdentityKey]) // one completion per (cohort, learner) — idempotent (FR-006)
+  @@index([organizationId, cohortId, outcome]) // a cohort's completions by outcome (US4)
+  @@map("cohort_completion") // MUST match the append-only trigger's unquoted identifier
 }

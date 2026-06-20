@@ -1039,6 +1039,44 @@ export const MATTER_ACTIONS = [
 
 export type MatterAction = (typeof MATTER_ACTIONS)[number];
 
+/**
+ * Feature 037 — EDUCATION courses, cohorts & enrollment. Mirrors the ATTENDANCE_ACTIONS /
+ * BOOKING_ACTIONS blocks: the typed constructors (api/src/courses/courses-events.ts) carry
+ * FACTS / ids / outcomes / counts ONLY — NEVER a learner's raw PII beyond a display-name-free
+ * id, NEVER a raw certificate verify token, NEVER credentials (FR-009; the booking/attendance
+ * PII-free precedent). Every course.* / cohort.* / enrollment.* / completion.* event flows
+ * through the UNCHANGED AuditRecorder (the live 009 hash-chained store), in the SAME transaction
+ * as the state change where one exists.
+ *
+ * Trust-relevant / lifecycle semantics: course.created / course.published / course.archived are
+ * the curriculum control plane (ACCOUNT actor — instructor/admin); cohort.created records a
+ * scheduled run; cohort.session_added records a 002 meeting minted + linked to a cohort;
+ * enrollment.enrolled records a learner placed (idempotent on (cohort, identity)); enrollment.
+ * waitlisted records FIFO overflow; enrollment.withdrawn records a withdraw (releases a seat);
+ * enrollment.promoted records the FIFO waitlist head promoted on a withdraw; completion.finalized
+ * records the server-authoritative, attendance-DERIVED per-learner PASSED/FAILED completion;
+ * completion.certificate_issued records a completion certificate minted ONLY for a PASSED
+ * completion (the NO-CERTIFICATE-BEFORE-COMPLETION gate; the credit/grade/expiry facts, NEVER the
+ * token). The API recorder's runtime allowlist must include these (KNOWN_ACTIONS spreads
+ * COURSE_ACTIONS) or a course.* / cohort.* / enrollment.* / completion.* write throws "Unknown
+ * audit action".
+ */
+export const COURSE_ACTIONS = [
+  'course.created',
+  'course.published',
+  'course.archived',
+  'cohort.created',
+  'cohort.session_added',
+  'enrollment.enrolled',
+  'enrollment.waitlisted',
+  'enrollment.withdrawn',
+  'enrollment.promoted',
+  'completion.finalized',
+  'completion.certificate_issued',
+] as const;
+
+export type CourseAction = (typeof COURSE_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -1087,6 +1125,7 @@ export interface AuditEventInput {
     | BookingAction
     | ClinicalAction
     | MatterAction
+    | CourseAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

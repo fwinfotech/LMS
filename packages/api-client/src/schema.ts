@@ -5533,6 +5533,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org courses (filterable, cursor-paged) — course:read */
+        get: operations["CoursesAdminController_listCourses"];
+        put?: never;
+        /** Create a course (DRAFT; idempotent on slug) — course:manage */
+        post: operations["CoursesAdminController_createCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/{courseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one course — course:read */
+        get: operations["CoursesAdminController_getCourse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/{courseId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a course (idempotent) — course:manage */
+        post: operations["CoursesAdminController_publishCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/{courseId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a course (idempotent) — course:manage */
+        post: operations["CoursesAdminController_archiveCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/{courseId}/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a course's cohorts (org-wide / Host own-scope) — course:read */
+        get: operations["CoursesAdminController_listCohorts"];
+        put?: never;
+        /** Create a cohort run (Host own-scope instructor) — course:manage */
+        post: operations["CoursesAdminController_createCohort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one cohort — course:read */
+        get: operations["CoursesAdminController_getCohort"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a cohort's sessions (ordered) — course:read */
+        get: operations["CoursesAdminController_listCohortSessions"];
+        put?: never;
+        /** Add a cohort session (mints a 002 meeting + join links) — course:manage */
+        post: operations["CoursesAdminController_addCohortSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a cohort's roster (enrolled + FIFO waitlist) — course:read */
+        get: operations["CoursesAdminController_listEnrollments"];
+        put?: never;
+        /** Enroll a learner (idempotent, capacity-bounded → 409 COHORT_FULL) — course:manage */
+        post: operations["CoursesAdminController_enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/enrollments/{enrollmentId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw a learner + promote the FIFO waitlist head — course:manage */
+        post: operations["CoursesAdminController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/completions/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize attendance-derived completion for every enrolled learner (append-only) — course:manage */
+        post: operations["CoursesAdminController_finalizeCompletions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a cohort's completions — course:read */
+        get: operations["CoursesAdminController_listCompletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/courses/cohorts/{cohortId}/completions/{completionId}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a completion certificate (ONLY for a PASSED completion; idempotent) — course:manage */
+        post: operations["CoursesAdminController_issueCompletionCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -10398,6 +10606,184 @@ export interface components {
             feeKind: "NO_SHOW_FEE" | "LATE_CANCEL_FEE" | "NONE";
             /** @description The fee amount in minor units (0 if none) */
             feeAmountMinor: number;
+        };
+        CompletionRuleDto: {
+            /** @description minimum sessions attended (inclusive) */
+            minSessionsAttended?: number;
+            /** @description minimum % of sessions attended (inclusive) */
+            minAttendancePercent?: number;
+        };
+        CreateCourseDto: {
+            /** @description a stable per-org identifier (unique per org) */
+            slug: string;
+            /** @description a business label for the course (no PII) */
+            title: string;
+            /** @description the course credit value carried onto a completion certificate */
+            creditValue?: number;
+            /** @description the PII-free completion rule (omit ⇒ SAFE_DEFAULT all-sessions) */
+            completionRule?: components["schemas"]["CompletionRuleDto"];
+            /** @description optional certificate validity window (days); omit ⇒ never expires */
+            certificateExpiryDays?: number;
+        };
+        CourseDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+            creditValue: number;
+            completionRule: components["schemas"]["CompletionRuleDto"] | null;
+            certificateExpiryDays: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CourseListDto: {
+            items: components["schemas"]["CourseDto"][];
+            nextCursor: string | null;
+        };
+        CreateCohortDto: {
+            /** @description a stable per-org identifier (unique per org) */
+            slug: string;
+            /** @description a business label for the cohort run (no PII) */
+            title: string;
+            /** @description the maximum ENROLLED count (> 0) */
+            capacity: number;
+            /** @description admit FIFO overflow to a waitlist (default false) */
+            waitlistEnabled?: boolean;
+            /**
+             * Format: uuid
+             * @description the instructor account (HOST own-scope key); defaults to the creating actor
+             */
+            instructorAccountId?: string;
+            /** @description an optional cohort-specific completion rule (overrides the course rule) */
+            completionRule?: components["schemas"]["CompletionRuleDto"];
+        };
+        CohortDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            courseId: string;
+            slug: string;
+            title: string;
+            /** @enum {string} */
+            status: "OPEN" | "COMPLETED";
+            /** Format: uuid */
+            instructorAccountId: string;
+            capacity: number;
+            waitlistEnabled: boolean;
+            /** @description the current ENROLLED count */
+            enrolledCount: number;
+            /** Format: date-time */
+            completionFinalizedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CohortListDto: {
+            items: components["schemas"]["CohortDto"][];
+        };
+        AddCohortSessionDto: {
+            /** @description a business label for the session (no PII) */
+            title: string;
+            /**
+             * Format: date-time
+             * @description the session start (ISO-8601)
+             */
+            startsAt: string;
+            /** @description the session duration in minutes (default 60) */
+            durationMinutes?: number;
+            /** @description the IANA timezone (defaults to the org default) */
+            timezone?: string;
+        };
+        CohortSessionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cohortId: string;
+            /** Format: uuid */
+            meetingId: string;
+            title: string;
+            sequence: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CohortSessionListDto: {
+            items: components["schemas"]["CohortSessionDto"][];
+        };
+        EnrollLearnerDto: {
+            /**
+             * Format: uuid
+             * @description the learner account id; omit for a guest display-name learner
+             */
+            accountId?: string;
+            /** @description the learner's display name (a label, no other PII) */
+            displayName: string;
+        };
+        EnrollmentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cohortId: string;
+            resolvedIdentityKey: string;
+            /** Format: uuid */
+            accountId: string | null;
+            displayName: string;
+            /** @enum {string} */
+            status: "ENROLLED" | "WAITLISTED" | "WITHDRAWN";
+            /** @description the FIFO waitlist position when WAITLISTED */
+            waitlistPosition: number | null;
+            /** Format: date-time */
+            enrolledAt: string;
+        };
+        EnrollmentListDto: {
+            items: components["schemas"]["EnrollmentDto"][];
+        };
+        CohortCompletionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cohortId: string;
+            resolvedIdentityKey: string;
+            displayName: string;
+            /** @enum {string} */
+            outcome: "PASSED" | "FAILED";
+            /** @description PII-free derivation snapshot (counts + applied rule source) */
+            derivation: Record<string, never>;
+            creditValue: number;
+            grade: string | null;
+            /** Format: date-time */
+            certificateExpiresAt: string | null;
+            /**
+             * Format: uuid
+             * @description the linked 013 Certificate when a completion certificate was issued
+             */
+            certificateId: string | null;
+            /** Format: date-time */
+            finalizedAt: string;
+        };
+        FinalizeCompletionsResultDto: {
+            /** @description the number of enrolled learners evaluated */
+            evaluated: number;
+            /** @description the number derived PASSED */
+            passed: number;
+            /** @description the number derived FAILED */
+            failed: number;
+            items: components["schemas"]["CohortCompletionDto"][];
+        };
+        CohortCompletionListDto: {
+            items: components["schemas"]["CohortCompletionDto"][];
+        };
+        IssueCompletionCertificateResultDto: {
+            /** Format: uuid */
+            completionId: string;
+            /** Format: uuid */
+            certificateId: string;
+            creditValue: number;
+            grade: string | null;
+            /** Format: date-time */
+            certificateExpiresAt: string | null;
+            /** @description the verify link; present ONLY when the certificate was newly minted on this run */
+            verifyUrl: string | null;
         };
         HealthResponseDto: {
             /**
@@ -19408,6 +19794,378 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChargeFeeResponseDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_listCourses: {
+        parameters: {
+            query?: {
+                status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseListDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_createCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourseDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_getCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_publishCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_archiveCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_listCohorts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortListDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_createCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCohortDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_getCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_listCohortSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortSessionListDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_addCohortSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCohortSessionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortSessionDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_listEnrollments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentListDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollLearnerDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                enrollmentId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_finalizeCompletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalizeCompletionsResultDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_listCompletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortCompletionListDto"];
+                };
+            };
+        };
+    };
+    CoursesAdminController_issueCompletionCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cohortId: string;
+                completionId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCompletionCertificateResultDto"];
                 };
             };
         };

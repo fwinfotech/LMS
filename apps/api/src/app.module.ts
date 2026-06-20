@@ -59,6 +59,7 @@ import { CrisisModule } from './crisis/crisis.module.js';
 import { TranscriptionModule } from './transcription/transcription.module.js';
 import { ClinicalModule } from './clinical/clinical.module.js';
 import { MatterModule } from './matters/matters.module.js';
+import { CoursesModule } from './courses/courses.module.js';
 
 @Module({
   imports: [
@@ -290,6 +291,17 @@ import { MatterModule } from './matters/matters.module.js';
     // PaymentProcessorPort it re-provides locally) and MeetingsModule (whose JoinLinksService
     // it reuses to mint meetings in-tx from the singleton paths).
     BookingModule,
+    // Feature 037 — EDUCATION courses, cohorts & enrollment. A 034 BookingModule / 013
+    // AttendanceModule SIBLING (one-way courses → { rbac, auth, audit, meetings, attendance })
+    // owning the Course curriculum shell + the Cohort run + its CohortSession links + the
+    // capacity-bounded idempotent Enrollment roster (+ FIFO waitlist) + the APPEND-ONLY
+    // attendance-DERIVED CohortCompletion + completion-certificate issuance. A cohort session is
+    // a 002 meeting minted via the EXPORTED singleton JoinLinksService (the booking minter
+    // precedent); a completion certificate EXTENDS the 013 Certificate via the EXPORTED
+    // CertificateService (NO new certificate table); NO-CERTIFICATE-BEFORE-COMPLETION. The admin
+    // plane is @OrgScoped + course:read/manage (Host own-scope via Cohort.instructorAccountId).
+    // Registered after AttendanceModule + MeetingsModule (whose exports it reuses).
+    CoursesModule,
     HealthModule,
   ],
   providers: [

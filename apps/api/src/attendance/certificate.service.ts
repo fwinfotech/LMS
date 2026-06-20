@@ -271,6 +271,60 @@ export class CertificateService {
       select: { meetingId: true },
     });
   }
+
+  /**
+   * Feature 037 — mint a COMPLETION certificate (a 013 Certificate row) inside the caller's
+   * transaction `tx`, for a learner who PASSED a cohort. REUSES the exact 013 minting primitives
+   * (the once-generated raw token stored only as its sha256 hash; the UNCHANGED public
+   * /verify/certificates/:token surface; toCertificateDto) so a completion certificate verifies
+   * identically to a per-session one. The completion FACTS (creditValue, grade, the cohort id +
+   * sessions attended, an optional expiry) ride `criteriaMet` — PII-free, NEVER a token. It is
+   * keyed to a REPRESENTATIVE attendance record the caller resolved (a record the learner attended
+   * in one of the cohort's sessions, with NO existing certificate — the Certificate.
+   * attendanceRecordId @unique 1:1). The caller (the courses certificate service) owns the
+   * NO-CERTIFICATE-BEFORE-COMPLETION gate (outcome=PASSED + no prior completion certificate) and
+   * records the `completion.certificate_issued` audit; this method does NOT emit an
+   * attendance.* event (a completion certificate is a distinct construct). Returns the minted cert
+   * + its raw verify URL/QR (returned ONCE — only the hash is stored). */
+  async issueCompletionCertificate(
+    tx: Prisma.TransactionClient,
+    params: {
+      record: {
+        id: string;
+        organizationId: string;
+        mediaSessionId: string;
+        meetingId: string;
+        resolvedIdentityKey: string;
+        accountId: string | null;
+        guestIdentityId: string | null;
+        displayName: string;
+      };
+      criteriaMet: Prisma.InputJsonValue;
+      actorAccountId: string | null;
+      correlationId: string;
+    },
+  ): Promise<{ certificate: Certificate; verifyUrl: string }> {
+    const rawToken = randomBytes(32).toString('base64url');
+    const verifyTokenHash = sha256Hex(rawToken);
+    const cert = await tx.certificate.create({
+      data: {
+        organizationId: params.record.organizationId,
+        mediaSessionId: params.record.mediaSessionId,
+        meetingId: params.record.meetingId,
+        attendanceRecordId: params.record.id,
+        subjectKey: params.record.resolvedIdentityKey,
+        subjectAccountId: params.record.accountId,
+        subjectGuestId: params.record.guestIdentityId,
+        subjectDisplayName: params.record.displayName,
+        criteriaMet: params.criteriaMet,
+        verifyTokenHash,
+        issuedByActorType: params.actorAccountId !== null ? 'ACCOUNT' : 'SYSTEM',
+        issuedByAccountId: params.actorAccountId,
+        correlationId: params.correlationId,
+      },
+    });
+    return { certificate: cert, verifyUrl: verifyUrlFor(rawToken) };
+  }
 }
 
 function notFound(): AppException {
