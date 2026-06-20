@@ -543,6 +543,94 @@ model Notification {
   @@map("notification")
 }
 
+/// 033 — per-recipient opt-out for OPTIONAL categories on a contact channel (in-app always on; the
+/// per-channel master switch is UserProfile.notify{Email,Push,InApp}). Required categories are never
+/// persisted here (a mute attempt on a required category is rejected at the boundary, 409).
+model NotificationPreference {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  recipientId String   @map("recipient_id") @db.Uuid
+  category    String
+  channel     String
+  enabled     Boolean  @default(true)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, recipientId, category, channel])
+  @@map("notification_preference")
+}
+
+/// 033 — localized title/body pattern per category × locale × channel (tenant_id NULL = platform default).
+model NotificationTemplate {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  tenantId     String? @map("tenant_id") @db.Uuid
+  category     String
+  locale       String
+  channel      String
+  titlePattern String  @map("title_pattern")
+  bodyPattern  String  @map("body_pattern")
+
+  @@unique([tenantId, category, locale, channel])
+  @@map("notification_template")
+}
+
+/// 033 — per-channel delivery attempt with a status machine + bounded retry. The unique
+/// (tenant,recipient,sourceEventId,channel) makes at-most-one attempt per channel per event the dedup
+/// anchor (INV-1). `address` is a recipient CONTACT address (email/push token) = personal data; scrubbed
+/// on erasure via the `notifications` store (037) and never logged in cleartext.
+model DeliveryAttempt {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  recipientId       String   @map("recipient_id") @db.Uuid
+  notificationId    String?  @map("notification_id") @db.Uuid
+  sourceEventId     String   @map("source_event_id")
+  category          String
+  channel           String
+  status            String   @default("queued")
+  reason            String?
+  address           String?
+  providerMessageId String?  @map("provider_message_id")
+  attempts          Int      @default(0)
+  lastError         String?  @map("last_error")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, recipientId, sourceEventId, channel])
+  @@index([tenantId, status, channel])
+  @@index([tenantId, providerMessageId])
+  @@map("delivery_attempt")
+}
+
+/// 033 — suppression of hard-bounced / complained contact addresses. `address` is personal data; covered
+/// by the `notifications` store (037) and hashed/redacted in logs, never delivered to (INV-5).
+model SuppressionEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  channel   String
+  address   String
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, channel, address])
+  @@map("suppression_entry")
+}
+
+/// 033 — pre-scheduled 24h/1h reminder derived from an assessment due date. The schedule row + `firedAt`
+/// make both the planning and firing ticks idempotent; the unique (tenant,recipient,assessment,leadTime)
+/// guarantees a reminder fires at most once per lead time (INV-6).
+model ReminderSchedule {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  recipientId  String    @map("recipient_id") @db.Uuid
+  assessmentId String    @map("assessment_id") @db.Uuid
+  dueAt        DateTime  @map("due_at")
+  leadTime     String    @map("lead_time")
+  fireAt       DateTime  @map("fire_at")
+  firedAt      DateTime? @map("fired_at")
+
+  @@unique([tenantId, recipientId, assessmentId, leadTime])
+  @@index([tenantId, firedAt, fireAt])
+  @@map("reminder_schedule")
+}
+
 /// A discussion thread (or announcement) within a course (022). Course- + tenant-scoped.
 model DiscussionThread {
   id        String   @id @default(uuid(7)) @db.Uuid

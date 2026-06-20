@@ -9,9 +9,10 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { getClient, Prisma } from '@repo/database';
-import type { IdGenerator } from '@repo/shared-kernel';
+import { appendToOutbox } from '@repo/jobs';
+import type { Clock, IdGenerator } from '@repo/shared-kernel';
 
-import { ID_GENERATOR } from '../../common/tokens';
+import { CLOCK, ID_GENERATOR } from '../../common/tokens';
 import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
@@ -28,7 +29,10 @@ type SourceType = keyof typeof POINTS;
 /** Gamification (024). Idempotent points/badges keyed on the source event; org-scoped leaderboard. */
 @Injectable()
 export class GamificationService {
-  constructor(@Inject(ID_GENERATOR) private readonly ids: IdGenerator) {}
+  constructor(
+    @Inject(ID_GENERATOR) private readonly ids: IdGenerator,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
   /** Idempotent: a given (learner, sourceType, sourceId) is awarded at most once (no duplicate points). */
   async award(input: {
@@ -38,17 +42,41 @@ export class GamificationService {
     sourceId: string;
     badge?: string;
   }): Promise<void> {
+    const id = this.ids.uuid();
     try {
-      await db().gamificationAward.create({
-        data: {
-          id: this.ids.uuid(),
-          tenantId: input.tenantId,
-          learnerId: input.learnerId,
-          sourceType: input.sourceType,
-          sourceId: input.sourceId,
-          points: POINTS[input.sourceType],
-          badge: input.badge ?? null,
-        },
+      // 033: the badge award and its BadgeAwarded outbox event are written in one transaction, so the
+      // single-owner notifications subscriber can fan out the `badges` (optional) notification (Art. XIV).
+      // No business-logic change — points/idempotency are unchanged; the event is emitted only when a badge
+      // is actually awarded, within the same tx (a duplicate award throws P2002 and emits nothing).
+      await db().$transaction(async (tx) => {
+        await tx.gamificationAward.create({
+          data: {
+            id,
+            tenantId: input.tenantId,
+            learnerId: input.learnerId,
+            sourceType: input.sourceType,
+            sourceId: input.sourceId,
+            points: POINTS[input.sourceType],
+            badge: input.badge ?? null,
+          },
+        });
+        if (input.badge !== undefined && input.badge !== '') {
+          await appendToOutbox(
+            tx,
+            {
+              name: 'BadgeAwarded',
+              occurredAt: this.clock.now(),
+              tenantId: input.tenantId,
+              payload: {
+                learnerId: input.learnerId,
+                badge: input.badge,
+                sourceType: input.sourceType,
+                sourceId: input.sourceId,
+              },
+            },
+            { aggregateType: 'GamificationAward', aggregateId: id, tenantId: input.tenantId },
+          );
+        }
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return; // already awarded

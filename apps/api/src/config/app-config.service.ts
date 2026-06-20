@@ -54,4 +54,20 @@ export class AppConfigService {
   get heldErasureSlaDays(): number {
     return this.get('HELD_ERASURE_SLA_DAYS');
   }
+  /** 033: selected email notifier adapter (`logging` default = NoOp/log until a vendor is provisioned). */
+  get notificationsEmailProvider(): Env['NOTIFICATIONS_EMAIL_PROVIDER'] {
+    return this.get('NOTIFICATIONS_EMAIL_PROVIDER');
+  }
+  /** 033: selected push notifier adapter (`logging` default). */
+  get notificationsPushProvider(): Env['NOTIFICATIONS_PUSH_PROVIDER'] {
+    return this.get('NOTIFICATIONS_PUSH_PROVIDER');
+  }
+  /** 033: bounded retry count for a transient contact-channel send before the attempt lands `failed`. */
+  get notificationsMaxDeliveryAttempts(): number {
+    return this.get('NOTIFICATIONS_MAX_DELIVERY_ATTEMPTS');
+  }
+  /** 033: HMAC secret for the public provider deliverability callback (signature + replay verified). */
+  get notificationsCallbackSigningSecret(): string {
+    return this.get('NOTIFICATIONS_CALLBACK_SIGNING_SECRET');
+  }
 }

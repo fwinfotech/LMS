@@ -25,6 +25,17 @@ export const envSchema = z.object({
   // 037: days a legal-hold-suspended erasure may remain `held` before it is escalated to the compliance
   // operator (never auto-lifted). Default 30 (FR-016).
   HELD_ERASURE_SLA_DAYS: z.coerce.number().int().min(0).default(30),
+  // 033: notification delivery adapters (plan-level choice). Default `logging` (a NoOp/log notifier) until
+  // a real vendor is provisioned; the port + status machine + suppression are exercised against it.
+  NOTIFICATIONS_EMAIL_PROVIDER: z.enum(['logging', 'ses', 'sendgrid']).default('logging'),
+  NOTIFICATIONS_PUSH_PROVIDER: z.enum(['logging', 'fcm', 'apns']).default('logging'),
+  // 033: bounded retry for transient contact-channel send failures before the attempt lands `failed` (DLQ).
+  NOTIFICATIONS_MAX_DELIVERY_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+  // 033: HMAC secret for the public provider deliverability callback (signature + replay verified, 028).
+  NOTIFICATIONS_CALLBACK_SIGNING_SECRET: z
+    .string()
+    .min(16)
+    .default('dev-notif-callback-secret-change-me'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,4 +1,4 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
+import { Module, type OnApplicationBootstrap } from '@nestjs/common';
 import type { AuditRecordPort, Clock } from '@repo/shared-kernel';
 
 import { AUDIT_RECORD, CLOCK } from '../../common/tokens';
@@ -35,10 +35,14 @@ import { CompletenessController } from './presentation/completeness.controller';
   ],
   exports: [CompletenessService, HeldErasureEscalationService],
 })
-export class DataRightsCompletenessModule implements OnModuleInit {
+export class DataRightsCompletenessModule implements OnApplicationBootstrap {
   constructor(private readonly completeness: CompletenessService) {}
 
-  onModuleInit(): void {
+  // MUST be onApplicationBootstrap, NOT onModuleInit: feature modules register their SubjectData
+  // provider+eraser in their own onModuleInit, which NestJS runs in dependency order — so an onModuleInit
+  // assertion here fires before they've all registered and crashes boot (false "uncovered"). The bootstrap
+  // hook runs after every module's onModuleInit, so the registry is complete when we assert.
+  onApplicationBootstrap(): void {
     // Fail-closed startup assertion (FR-002/014): a manifest store with no registered provider+eraser
     // (and no declared exemption) blocks boot, so a forgotten registration never reaches production.
     const report = this.completeness.check();

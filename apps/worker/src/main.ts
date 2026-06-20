@@ -1,6 +1,9 @@
 import { disconnectAll, getClient } from '@repo/database';
 import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs';
 
+import { handleNotificationEvent } from './modules/notifications/notification-outbox-subscriber';
+import { fireDueReminders, planReminders } from './modules/notifications/reminder-tick';
+import { runSendTick } from './modules/notifications/send-tick';
 import { handleCourseCompleted } from './subscribers/course-completed';
 import {
   handleBillingInvoicePaid,
@@ -14,10 +17,18 @@ import {
  * The `worker` mode runs the transactional-outbox relay (Art. VII/XIV). Other modes are wired by the
  * features that own them (notifications, search, analytics, integrations). Run via tsx.
  */
-type Mode = 'worker' | 'scheduler' | 'webhook-consumer' | 'search-indexer' | 'analytics-ingestion';
+type Mode =
+  | 'worker'
+  | 'notifications'
+  | 'scheduler'
+  | 'webhook-consumer'
+  | 'search-indexer'
+  | 'analytics-ingestion';
 
 const MODE = (process.env.WORKER_MODE ?? 'worker') as Mode;
 const RELAY_INTERVAL_MS = Number(process.env.OUTBOX_RELAY_INTERVAL_MS ?? 1000);
+const SEND_TICK_INTERVAL_MS = Number(process.env.NOTIFICATIONS_SEND_INTERVAL_MS ?? 2000);
+const REMINDER_TICK_INTERVAL_MS = Number(process.env.REMINDER_TICK_INTERVAL_MS ?? 30000);
 
 const log = (msg: string): void => {
   process.stdout.write(`[worker:${MODE}] ${msg}\n`);
@@ -34,6 +45,13 @@ const startOutboxRelay = (): (() => Promise<void>) => {
   bus.register('BillingPaymentRefunded', handleBillingPaymentRefunded());
   bus.register('TaxInvoiceFinalized', handleGstDocumentRender());
   bus.register('CreditNoteIssued', handleGstDocumentRender());
+  // 033 notifications: the SINGLE owner that turns the six in-scope events into notifications (Art. XIV).
+  const notify = handleNotificationEvent();
+  bus.register('LearnerEnrolled', notify); // 015 enrollment
+  bus.register('GradeCalculated', notify); // 019 grading
+  bus.register('CertificateIssued', notify); // 020 certificates
+  bus.register('BadgeAwarded', notify); // 024 gamification (event added by 033)
+  bus.register('AnnouncementPosted', notify); // 022 announcements (event added by 033)
 
   const dispatcher = new OutboxDispatcher(
     new OutboxRepository(getClient('primary')),
@@ -75,6 +93,51 @@ const startOutboxRelay = (): (() => Promise<void>) => {
   };
 };
 
+/** A generic interval loop that runs `step` every `intervalMs` and stops cleanly. */
+const startIntervalLoop = (
+  intervalMs: number,
+  step: () => Promise<void>,
+): (() => Promise<void>) => {
+  let running = true;
+  const loop = async (): Promise<void> => {
+    while (running) {
+      try {
+        await step();
+      } catch (e) {
+        log(`tick error: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      await sleep(intervalMs);
+    }
+  };
+  void loop();
+  return async () => {
+    running = false;
+    await disconnectAll();
+  };
+};
+
+/**
+ * 033 `notifications` mode — drains the contact-channel send queue (claimed DeliveryAttempts through the
+ * default logging notifier, consent/suppression-gated). The event→notification fan-out itself runs in the
+ * `worker` relay (the single-owner subscriber registered above), so this mode only sends.
+ */
+const startNotificationsSender = (): (() => Promise<void>) =>
+  startIntervalLoop(SEND_TICK_INTERVAL_MS, async () => {
+    await runSendTick(getClient('primary'));
+  });
+
+/**
+ * 033 `scheduler` mode — plans the 24h/1h reminders from upcoming due dates and fires due, un-fired ones
+ * (FOR UPDATE SKIP LOCKED), idempotent per (tenant,recipient,assessment,leadTime). Uses the injected clock
+ * boundary (`new Date()` here is the mode's clock; the api use cases inject a testable Clock).
+ */
+const startScheduler = (): (() => Promise<void>) =>
+  startIntervalLoop(REMINDER_TICK_INTERVAL_MS, async () => {
+    const now = new Date();
+    await planReminders(now, getClient('primary'));
+    await fireDueReminders(now, getClient('primary'));
+  });
+
 async function main(): Promise<void> {
   log('starting');
   let stop: () => Promise<void> = async () => undefined;
@@ -82,6 +145,12 @@ async function main(): Promise<void> {
   if (MODE === 'worker') {
     stop = startOutboxRelay();
     log(`outbox relay running every ${RELAY_INTERVAL_MS}ms`);
+  } else if (MODE === 'notifications') {
+    stop = startNotificationsSender();
+    log(`notifications send loop running every ${SEND_TICK_INTERVAL_MS}ms`);
+  } else if (MODE === 'scheduler') {
+    stop = startScheduler();
+    log(`reminder scheduler running every ${REMINDER_TICK_INTERVAL_MS}ms`);
   } else {
     log('mode reserved — wired by the owning feature');
   }
