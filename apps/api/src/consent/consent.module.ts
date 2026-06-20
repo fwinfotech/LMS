@@ -16,10 +16,6 @@ import { FileConsentGateAdapter } from './file-consent-gate.adapter.js';
 import { JoinConsentGateAdapter } from './join-consent-gate.adapter.js';
 import { RecordingConsentGateAdapter } from './recording-consent-gate.adapter.js';
 import { TemplateConsentGateAdapter } from './template-consent-gate.adapter.js';
-import {
-  RETENTION_ERASURE_PORT,
-  RecordOnlyErasureAdapter,
-} from './retention-erasure.port.js';
 
 /**
  * ConsentModule (feature 012) — a 008/010/011 SIBLING module (NOT an extension of any
@@ -60,8 +56,9 @@ import {
     { provide: RECORDING_CONSENT_GATE_PORT, useExisting: RecordingConsentGateAdapter },
     { provide: FILE_CONSENT_GATE_PORT, useExisting: FileConsentGateAdapter },
     { provide: TEMPLATE_CONSENT_GATE_PORT, useExisting: TemplateConsentGateAdapter },
-    // The 014/010 retention/erasure seam — a safe-default no-op (records, executes nothing).
-    { provide: RETENTION_ERASURE_PORT, useClass: RecordOnlyErasureAdapter },
+    // Feature 020 — the retention/erasure seam is now bound by the @Global ErasureModule
+    // (the real DPDP s.12 executor), replacing the former RecordOnlyErasureAdapter no-op.
+    // consent-admin resolves RETENTION_ERASURE_PORT from that global binding.
   ],
   exports: [
     ConsentEvaluator,

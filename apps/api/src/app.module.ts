@@ -27,6 +27,7 @@ import {
 import { ConsentModule } from './consent/consent.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
+import { ErasureModule } from './erasure/erasure.module.js';
 import { FilesModule } from './files/files.module.js';
 import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -152,6 +153,9 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 012 — consent, notices & acknowledgments. Owns consent; supplies the real
     // verdicts behind the four gate seams (008/010/011 + the additive 004 join seam).
     ConsentModule,
+    // Feature 020 — subject-data erasure engine (DPDP s.12 executor). @Global; rebinds
+    // RETENTION_ERASURE_PORT to the real orchestrator so 012's erasure request executes.
+    ErasureModule,
     // Feature 013 — attendance & participation tracking. Owns attendance/certificates;
     // fills the 004 presence-segment seam + the 011 attendance/certificate verdict seam.
     AttendanceModule,
