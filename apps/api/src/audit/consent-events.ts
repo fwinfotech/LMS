@@ -266,6 +266,125 @@ export const ConsentEvents = {
       },
       { newValue: { subjectKey: p.subjectKey, routedTo: p.routedTo } },
     ),
+
+  // --- Feature 023 — verifiable parental consent + age-gating (DPDP s.9). -------------------
+  // PII-FREE: ageBand / isMinor / status / method / version / subjectKey only — NEVER a DOB,
+  // a name, the acknowledgment text, or any free-form PII.
+
+  /** An org declared a subject's age band (Admin → SubjectAgeProfile). Facts only — NO DOB. */
+  minorFlagged: (
+    p: {
+      actor: ConsentActor;
+      profileId: string;
+      subjectKey: string;
+      ageBand: string;
+      isMinor: boolean;
+    } & Ctx,
+  ): AuditEventInput =>
+    consentEvent(
+      'consent.minor_flagged',
+      {
+        organizationId: p.organizationId,
+        actor: p.actor,
+        targetType: 'SubjectAgeProfile',
+        targetId: p.profileId,
+        correlationId: p.correlationId,
+      },
+      {
+        newValue: {
+          subjectKey: p.subjectKey,
+          ageBand: p.ageBand,
+          isMinor: p.isMinor,
+        },
+      },
+    ),
+
+  /** A guardian ceremony was started (PENDING) (Admin → GuardianConsentVerification). */
+  guardianVerificationStarted: (
+    p: {
+      actor: ConsentActor;
+      verificationId: string;
+      subjectKey: string;
+      policyId: string;
+      version: number;
+      relationship: string | null;
+    } & Ctx,
+  ): AuditEventInput =>
+    consentEvent(
+      'consent.guardian_verification_started',
+      {
+        organizationId: p.organizationId,
+        actor: p.actor,
+        targetType: 'GuardianConsentVerification',
+        targetId: p.verificationId,
+        correlationId: p.correlationId,
+      },
+      {
+        newValue: {
+          subjectKey: p.subjectKey,
+          policyId: p.policyId,
+          version: p.version,
+          relationship: p.relationship,
+        },
+      },
+    ),
+
+  /** A guardian ceremony was verified (PENDING → VERIFIED) (Admin → GuardianConsentVerification). */
+  guardianVerified: (
+    p: {
+      actor: ConsentActor;
+      verificationId: string;
+      subjectKey: string;
+      policyId: string;
+      version: number;
+      method: string | null;
+    } & Ctx,
+  ): AuditEventInput =>
+    consentEvent(
+      'consent.guardian_verified',
+      {
+        organizationId: p.organizationId,
+        actor: p.actor,
+        targetType: 'GuardianConsentVerification',
+        targetId: p.verificationId,
+        correlationId: p.correlationId,
+      },
+      {
+        newValue: {
+          subjectKey: p.subjectKey,
+          policyId: p.policyId,
+          version: p.version,
+          method: p.method,
+        },
+      },
+    ),
+
+  /** A declared minor was blocked at the join gate for want of a verified guardian (subject → Meeting). */
+  minorConsentBlocked: (
+    p: {
+      actor: ConsentActor;
+      meetingId: string;
+      subjectKey: string;
+      blockedPolicyVersionIds: string[];
+    } & Ctx,
+  ): AuditEventInput =>
+    consentEvent(
+      'consent.minor_consent_blocked',
+      {
+        organizationId: p.organizationId,
+        actor: p.actor,
+        targetType: 'Meeting',
+        targetId: p.meetingId,
+        correlationId: p.correlationId,
+      },
+      {
+        newValue: {
+          subjectKey: p.subjectKey,
+          blockedPolicyVersionIds: p.blockedPolicyVersionIds,
+          reason: 'GUARDIAN_REQUIRED',
+        },
+      },
+    ),
 } as const;
 
 export type ConsentEventConstructors = typeof ConsentEvents;

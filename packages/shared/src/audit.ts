@@ -386,6 +386,16 @@ export const CONSENT_ACTIONS = [
   'consent.withdrawn',
   'consent.join_denied',
   'consent.erasure_requested',
+  // Feature 023 — verifiable parental consent + age-gating (DPDP s.9). PII-FREE facts only
+  // (ageBand / isMinor / status / method / version — NEVER DOB, name, or acknowledgment text).
+  // consent.minor_flagged = an org's age declaration; consent.guardian_verification_started = a
+  // ceremony start (PENDING); consent.guardian_verified = the PENDING → VERIFIED verification;
+  // consent.minor_consent_blocked = a declared minor blocked at join for want of a verified
+  // guardian. KNOWN_ACTIONS spreads CONSENT_ACTIONS so these auto-register (no recorder edit).
+  'consent.minor_flagged',
+  'consent.guardian_verification_started',
+  'consent.guardian_verified',
+  'consent.minor_consent_blocked',
 ] as const;
 
 export type ConsentAction = (typeof CONSENT_ACTIONS)[number];

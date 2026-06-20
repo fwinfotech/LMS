@@ -85,6 +85,9 @@ export class ConsentSessionController {
     return this.consent.accept(meetingId, {
       sessionToken: dto.sessionToken,
       policyVersionId: dto.policyVersionId,
+      ...(dto.presentedLocale !== undefined ? { presentedLocale: dto.presentedLocale } : {}),
+      ...(dto.acknowledgmentText !== undefined ? { acknowledgmentText: dto.acknowledgmentText } : {}),
+      ...(dto.acknowledgmentMethod !== undefined ? { acknowledgmentMethod: dto.acknowledgmentMethod } : {}),
       ...(correlationId !== '' ? { correlationId } : {}),
     });
   }

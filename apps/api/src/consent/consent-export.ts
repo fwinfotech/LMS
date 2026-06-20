@@ -31,6 +31,9 @@ export function acceptancesToCsv(
     'onBehalfBasis',
     'relationship',
     'meetingId',
+    // Feature 023 — acknowledgment provenance (PII-free; never the raw acknowledgmentText).
+    'presentedLocale',
+    'acknowledgmentMethod',
     'createdAt',
   ];
   const rows = items.map((item) =>
@@ -46,6 +49,8 @@ export function acceptancesToCsv(
       item.onBehalfBasis,
       item.relationship,
       item.meetingId,
+      item.presentedLocale,
+      item.acknowledgmentMethod,
       item.createdAt,
     ]
       .map(csvField)

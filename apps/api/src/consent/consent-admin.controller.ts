@@ -22,6 +22,7 @@ import type { ActorRequest } from '../common/request-actor.js';
 import { OrgScoped } from '../rbac/org-scoped.decorator.js';
 import { RequirePermission } from '../rbac/require-permission.decorator.js';
 import { ConsentAdminService } from './consent-admin.service.js';
+import { ConsentMinorService } from './consent-minor.service.js';
 import {
   ConsentPolicyDetailDto,
   ConsentPolicyListDto,
@@ -29,6 +30,13 @@ import {
   ListConsentPoliciesQueryDto,
   PublishConsentVersionDto,
 } from './dto/consent-policy.dto.js';
+import {
+  CompleteGuardianVerificationDto,
+  DeclareSubjectAgeDto,
+  GuardianVerificationDto,
+  StartGuardianVerificationDto,
+  SubjectAgeProfileDto,
+} from './dto/consent-minor.dto.js';
 import {
   ConsentAcceptanceListDto,
   ExportAcceptancesQueryDto,
@@ -61,7 +69,10 @@ function actorOf(req: ActorRequest): NonNullable<ActorRequest['actor']> {
 @ApiTags('consent')
 @Controller('orgs/:orgId')
 export class ConsentAdminController {
-  constructor(private readonly admin: ConsentAdminService) {}
+  constructor(
+    private readonly admin: ConsentAdminService,
+    private readonly minor: ConsentMinorService,
+  ) {}
 
   @OrgScoped()
   @RequirePermission('consent:manage')
@@ -206,5 +217,53 @@ export class ConsentAdminController {
     @Req() req: ActorRequest,
   ): Promise<ErasureRequestResultDto> {
     return this.admin.recordErasureRequest(actorOf(req), dto);
+  }
+
+  // --- Feature 023 — verifiable parental consent + age-gating (DPDP s.9, manage) ----------
+
+  @OrgScoped()
+  @RequirePermission('consent:manage')
+  @Post('consent-subject-age')
+  @HttpCode(HttpStatus.OK)
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Declare a subject\'s age band (idempotent upsert) — consent:manage' })
+  @ApiOkResponse({ type: SubjectAgeProfileDto })
+  async declareSubjectAge(
+    @Body() dto: DeclareSubjectAgeDto,
+    @Req() req: ActorRequest,
+  ): Promise<SubjectAgeProfileDto> {
+    return this.minor.declareSubjectAge(actorOf(req), dto);
+  }
+
+  @OrgScoped()
+  @RequirePermission('consent:manage')
+  @Post('consent-policies/:id/guardian-verifications')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Start a guardian-consent ceremony (PENDING, version-pinned) — consent:manage' })
+  @ApiCreatedResponse({ type: GuardianVerificationDto })
+  async startGuardianVerification(
+    @Param('id') id: string,
+    @Body() dto: StartGuardianVerificationDto,
+    @Req() req: ActorRequest,
+  ): Promise<GuardianVerificationDto> {
+    return this.minor.startGuardianVerification(actorOf(req), id, dto);
+  }
+
+  @OrgScoped()
+  @RequirePermission('consent:manage')
+  @Post('guardian-verifications/:id/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiParam({ name: 'orgId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiOperation({ summary: 'Complete a guardian ceremony (PENDING → VERIFIED|REJECTED, idempotent) — consent:manage' })
+  @ApiOkResponse({ type: GuardianVerificationDto })
+  async completeGuardianVerification(
+    @Param('id') id: string,
+    @Body() dto: CompleteGuardianVerificationDto,
+    @Req() req: ActorRequest,
+  ): Promise<GuardianVerificationDto> {
+    return this.minor.completeGuardianVerification(actorOf(req), id, dto);
   }
 }

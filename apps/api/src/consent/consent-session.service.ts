@@ -81,7 +81,15 @@ export class ConsentSessionService {
   /** Record an immutable ACCEPT for the currently-effective version (US1-AS1). */
   async accept(
     meetingId: string,
-    input: { sessionToken: string; policyVersionId: string; correlationId?: string },
+    input: {
+      sessionToken: string;
+      policyVersionId: string;
+      correlationId?: string;
+      // Feature 023 — acknowledgment provenance (additive, optional, persisted onto the record).
+      presentedLocale?: string;
+      acknowledgmentText?: string;
+      acknowledgmentMethod?: string;
+    },
   ): Promise<ConsentDecisionResultDto> {
     const principal = await this.resolvePrincipal(input.sessionToken, meetingId);
     const corr = input.correlationId ?? newCorrelationId();
@@ -89,7 +97,11 @@ export class ConsentSessionService {
       principal.organizationId,
       input.policyVersionId,
     );
-    const record = await this.createRecord(principal, version, 'ACCEPT', corr);
+    const record = await this.createRecord(principal, version, 'ACCEPT', corr, {
+      ...(input.presentedLocale !== undefined ? { presentedLocale: input.presentedLocale } : {}),
+      ...(input.acknowledgmentText !== undefined ? { acknowledgmentText: input.acknowledgmentText } : {}),
+      ...(input.acknowledgmentMethod !== undefined ? { acknowledgmentMethod: input.acknowledgmentMethod } : {}),
+    });
     await this.audit.record(
       ConsentEvents.accepted({
         organizationId: principal.organizationId,
@@ -181,6 +193,13 @@ export class ConsentSessionService {
     version: ConsentPolicyVersion,
     decision: 'ACCEPT' | 'DECLINE' | 'WITHDRAW',
     correlationId: string,
+    // Feature 023 — acknowledgment provenance (additive, optional; spread only when defined so
+    // exactOptionalPropertyTypes is honored and legacy/unprovenanced rows stay null).
+    provenance: {
+      presentedLocale?: string;
+      acknowledgmentText?: string;
+      acknowledgmentMethod?: string;
+    } = {},
   ) {
     return this.prisma.consentRecord.create({
       data: {
@@ -199,6 +218,15 @@ export class ConsentSessionService {
         relationship: null,
         meetingId: principal.meetingId,
         occurrenceId: null,
+        ...(provenance.presentedLocale !== undefined
+          ? { presentedLocale: provenance.presentedLocale }
+          : {}),
+        ...(provenance.acknowledgmentText !== undefined
+          ? { acknowledgmentText: provenance.acknowledgmentText }
+          : {}),
+        ...(provenance.acknowledgmentMethod !== undefined
+          ? { acknowledgmentMethod: provenance.acknowledgmentMethod }
+          : {}),
         correlationId,
       },
     });

@@ -6,6 +6,7 @@ import type {
   PrismaClient,
 } from '@repo/database';
 import { PRISMA } from '../database/database.module.js';
+import { MinorConsentGate } from './minor-consent.gate.js';
 
 /** The standing of one required policy for a subject. */
 export type ConsentStanding = 'ACCEPTED' | 'REQUIRED';
@@ -53,7 +54,13 @@ export interface ConsentSubject {
  */
 @Injectable()
 export class ConsentEvaluator {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    // Feature 023 — the minor age-gate (a SINGLETON over raw PRISMA, matching this evaluator's
+    // shape so injecting it does not poison the singleton). Forces REQUIRED for a declared
+    // minor with no VERIFIED guardian consent for the effective version (FR-006).
+    private readonly minorGate: MinorConsentGate,
+  ) {}
 
   /**
    * Evaluate the subject's standing against every ACTIVE policy in the org whose `key`
@@ -140,12 +147,28 @@ export class ConsentEvaluator {
    * The LATEST decision for (org, subjectKey, version) governs (FR-008): ACCEPT ⇒
    * ACCEPTED; DECLINE/WITHDRAW/none ⇒ REQUIRED (default-deny). Version-pinned — an accept
    * of a DIFFERENT version never appears here.
+   *
+   * Feature 023 — the minor age-gate (FR-006): even if the latest decision is ACCEPT, a
+   * subject DECLARED a minor with NO VERIFIED guardian consent for THIS exact version is
+   * forced to REQUIRED (their self-acceptance is not valid under DPDP s.9). A non-minor (no
+   * profile / adult band) or a minor WITH a verified guardian is unaffected — the normal
+   * ACCEPT standing governs. This is the ONE place the block is enforced, so every consumer
+   * inherits it. The check runs FIRST so the gate is total even with no consent record yet.
    */
   private async standingFor(
     organizationId: string,
     subjectKey: string,
     policyVersionId: string,
   ): Promise<ConsentStanding> {
+    if (
+      await this.minorGate.isBlockedForMinor(
+        organizationId,
+        subjectKey,
+        policyVersionId,
+      )
+    ) {
+      return 'REQUIRED';
+    }
     const latest = await this.prisma.consentRecord.findFirst({
       where: { organizationId, subjectKey, policyVersionId },
       orderBy: { createdAt: 'desc' },

@@ -50,6 +50,8 @@ function record(
     onBehalfBasis: null,
     relationship: null,
     meetingId: 'd1e054a0-0000-4000-8000-000000000010',
+    presentedLocale: null,
+    acknowledgmentMethod: null,
     createdAt: '2026-06-12T10:30:00.000Z',
     ...over,
   };

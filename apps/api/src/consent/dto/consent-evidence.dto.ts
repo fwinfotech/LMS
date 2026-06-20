@@ -46,6 +46,15 @@ export class ConsentAcceptanceItemDto {
   @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
   meetingId!: string | null;
 
+  // --- Feature 023 — acknowledgment provenance (additive, null-safe for legacy rows). The
+  // presented locale + acknowledgment method are surfaced for evidence; the raw
+  // acknowledgmentText is INTENTIONALLY NOT surfaced here (retained on the record only). ---
+  @ApiProperty({ type: 'string', nullable: true, description: 'The locale the notice was presented in (null for legacy rows)' })
+  presentedLocale!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, description: 'How the subject acknowledged (null for legacy rows)' })
+  acknowledgmentMethod!: string | null;
+
   @ApiProperty({ type: 'string', format: 'date-time' })
   createdAt!: string;
 }

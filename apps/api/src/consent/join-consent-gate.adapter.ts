@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { OrgRole, PrismaClient } from '@repo/database';
+import { correlationId as newCorrelationId } from '@repo/shared';
+import { AuditRecorder } from '../audit/audit-recorder.service.js';
+import { ConsentEvents } from '../audit/consent-events.js';
 import { PRISMA } from '../database/database.module.js';
 import type {
   JoinConsentGateDecision,
@@ -7,7 +10,9 @@ import type {
 } from '../media/join-consent-gate.port.js';
 import { ConsentEvaluator } from './consent-evaluator.service.js';
 import { ConsentRequirementResolver } from './consent-requirement.resolver.js';
-import { subjectRoleFor } from './consent-subject.js';
+import { MinorConsentGate } from './minor-consent.gate.js';
+import { parseSubjectKey, subjectRoleFor } from './consent-subject.js';
+import type { ConsentActor } from '../audit/consent-events.js';
 
 /**
  * T024 — the REAL JoinConsentGatePort (repoints 004's AllowAllJoinConsentGateAdapter).
@@ -27,6 +32,10 @@ export class JoinConsentGateAdapter implements JoinConsentGatePort {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly evaluator: ConsentEvaluator,
     private readonly requirements: ConsentRequirementResolver,
+    // Feature 023 — to emit consent.minor_consent_blocked when the block is specifically a
+    // declared minor with no verified guardian (the 009 hash-chained recorder).
+    private readonly minorGate: MinorConsentGate,
+    private readonly audit: AuditRecorder,
   ) {}
 
   async evaluateForJoin(input: {
@@ -59,10 +68,65 @@ export class JoinConsentGateAdapter implements JoinConsentGatePort {
       requiredPolicyKeys: requirement.requiredPolicyKeys,
     });
 
+    if (evaluation.allSatisfied) {
+      return { outcome: 'ALLOWED', requiredPolicyVersionIds: [] };
+    }
+
+    // Feature 023 (FR-007) — if the block is SPECIFICALLY a declared minor with no verified
+    // guardian for one or more of the unaccepted versions, record consent.minor_consent_blocked
+    // (PII-free) through the hash-chained recorder, in addition to the join_denied the media
+    // layer records. A non-minor BLOCK (a missing adult acceptance) emits nothing extra here.
+    await this.recordMinorBlockIfApplicable(
+      meeting.organizationId,
+      input.meetingId,
+      input.resolvedIdentityKey,
+      evaluation.unacceptedVersionIds,
+    );
+
     return {
-      outcome: evaluation.allSatisfied ? 'ALLOWED' : 'BLOCKED',
+      outcome: 'BLOCKED',
       requiredPolicyVersionIds: [...evaluation.unacceptedVersionIds],
     };
+  }
+
+  /** Emit consent.minor_consent_blocked iff the subject is a declared minor blocked (no verified
+   * guardian) on at least one of the unaccepted versions (FR-007). PII-free; never throws. */
+  private async recordMinorBlockIfApplicable(
+    organizationId: string,
+    meetingId: string,
+    subjectKey: string,
+    unacceptedVersionIds: readonly string[],
+  ): Promise<void> {
+    if (!(await this.minorGate.isDeclaredMinor(organizationId, subjectKey))) {
+      return; // not a declared minor ⇒ the block is an ordinary adult requirement, nothing extra.
+    }
+    const blocked: string[] = [];
+    for (const versionId of unacceptedVersionIds) {
+      if (await this.minorGate.isBlockedForMinor(organizationId, subjectKey, versionId)) {
+        blocked.push(versionId);
+      }
+    }
+    if (blocked.length === 0) return;
+
+    await this.audit.record(
+      ConsentEvents.minorConsentBlocked({
+        organizationId,
+        actor: this.actorFor(subjectKey),
+        meetingId,
+        subjectKey,
+        blockedPolicyVersionIds: blocked,
+        correlationId: newCorrelationId(),
+      }),
+    );
+  }
+
+  /** A PII-free ConsentActor from the subjectKey (the data principal who was blocked). */
+  private actorFor(subjectKey: string): ConsentActor {
+    const parsed = parseSubjectKey(subjectKey);
+    if (parsed === null) return { actorType: 'SYSTEM' };
+    return parsed.type === 'ACCOUNT'
+      ? { actorType: 'ACCOUNT', actorAccountId: parsed.id }
+      : { actorType: 'GUEST', actorGuestId: parsed.id };
   }
 
   /** The subject's role for audienceRole filtering: HOST for a host token; the account's

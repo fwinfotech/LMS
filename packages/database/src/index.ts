@@ -205,6 +205,16 @@ export type {
   ConsentRecord,
 } from './generated/prisma/client.js';
 
+// Feature 023 — verifiable parental consent + age-gating (DPDP s.9).
+export {
+  ConsentAgeBand,
+  GuardianVerificationStatus,
+} from './generated/prisma/client.js';
+export type {
+  SubjectAgeProfile,
+  GuardianConsentVerification,
+} from './generated/prisma/client.js';
+
 // Feature 013 — attendance & participation tracking.
 export {
   AttendanceVerdict,

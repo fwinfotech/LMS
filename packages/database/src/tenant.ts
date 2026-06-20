@@ -71,6 +71,15 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'ConsentPolicy',
   'ConsentPolicyVersion',
   'ConsentRecord',
+  // Feature 023 — verifiable parental consent + age-gating (Article VII). The admin ceremony
+  // plane (declare age / start / verify) auto-scopes through the request-scoped tenant client;
+  // the singleton MinorConsentGate reads both via the RAW global client scoping by
+  // organizationId explicitly (the 012 evaluator split). SubjectAgeProfile is MUTABLE (an
+  // idempotent upsert — no append-only trigger); GuardianConsentVerification is append-only +
+  // state-guarded (no revert from VERIFIED, no delete — migrations-extra). Registering both
+  // keeps the catalog complete + defends the request-scoped reads against a forgotten orgId.
+  'SubjectAgeProfile',
+  'GuardianConsentVerification',
   // Feature 013 — attendance & participation tracking (Article VII). The admin report /
   // override / export / certificate surfaces auto-scope through the request-scoped tenant
   // client; the derivation/segment-recorder/verdict-adapter/public-verify paths use the

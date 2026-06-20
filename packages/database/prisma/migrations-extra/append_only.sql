@@ -325,3 +325,38 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 023 — verifiable parental consent + age-gating. The
+-- guardian_consent_verification ceremony is APPEND-ONLY + STATE-GUARDED: once a row
+-- reaches VERIFIED it can never be reverted (status moved away from VERIFIED) and
+-- verifiedAt can never be cleared; the row can never be DELETEd (the
+-- recording_immutable_integrity / certificate_immutable_issuance precedent — a
+-- BEFORE UPDATE/DELETE trigger that RAISEs). A PENDING ceremony may still transition
+-- to VERIFIED or REJECTED. subject_age_profile is INTENTIONALLY mutable (an idempotent
+-- upsert on re-declaration — the rights-request/breach-incident precedent) so it gets
+-- NO trigger. No-op until 023 has created the table; binds thereafter (to_regclass guard).
+-- =============================================================================
+CREATE OR REPLACE FUNCTION guardian_verification_immutable() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'GuardianConsentVerification is append-only (feature 023): DELETE refused';
+  END IF;
+  IF OLD."status" = 'VERIFIED' AND NEW."status" <> 'VERIFIED' THEN
+    RAISE EXCEPTION 'GuardianConsentVerification cannot revert from VERIFIED (feature 023): UPDATE refused';
+  END IF;
+  IF OLD."verifiedAt" IS NOT NULL AND NEW."verifiedAt" IS NULL THEN
+    RAISE EXCEPTION 'GuardianConsentVerification verifiedAt cannot be cleared (feature 023): UPDATE refused';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$
+BEGIN
+  IF to_regclass('public.guardian_consent_verification') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS guardian_verification_no_revert ON guardian_consent_verification';
+    EXECUTE 'CREATE TRIGGER guardian_verification_no_revert BEFORE UPDATE OR DELETE ON guardian_consent_verification
+             FOR EACH ROW EXECUTE FUNCTION guardian_verification_immutable()';
+  END IF;
+END $$;
