@@ -206,6 +206,14 @@ export const ERROR_CODES = [
   'SCIM_UNAUTHORIZED', // 401 — an invalid/missing SCIM bearer or a non-ENABLED connection on the @Public /scim/v2 surface (default-deny); records scim.request_rejected
   'SCIM_VALIDATION_FAILED', // 400 — a SCIM User/PATCH body failed Zod validation (before any logic)
   'SCIM_USER_NOT_FOUND', // 404 — a SCIM PATCH/PUT/DELETE addressed an id not owned by the bearer's connection (tenant isolation)
+  // Feature 033 — AI consent & transcription.
+  'AI_CONSENT_NOT_SATISFIED', // 403 — the AI-consent gate is not satisfied (AI is opt-in; default-deny); transcription/summary does not proceed; records transcription.consent_decision(BLOCKED)+blocked_no_consent
+  'NO_MEDIA_SESSION', // 409 — a transcription start with no media session for the meeting
+  'NO_ACTIVE_TRANSCRIPTION', // 409 — a stop with no active AI transcription to finalize
+  'TRANSCRIPTION_FAILED', // 500 — the ASR/finalize failed (never a silent success); records transcription.failed
+  'NO_FINALIZED_TRANSCRIPT', // 404 — a summary request with no finalized transcript to summarize
+  'TRANSCRIPT_UNAVAILABLE', // 410 — the transcript media was retention-deleted / is unreadable
+  'SUMMARY_UNAVAILABLE', // 410 — the summary media was retention-deleted / is unreadable
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

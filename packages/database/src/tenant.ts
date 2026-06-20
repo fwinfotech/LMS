@@ -278,6 +278,18 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'SsoGroupRoleMapping',
   'ScimUser',
   'SsoLoginEvent',
+  // Feature 033 — AI consent & transcription (Article VII). The MUTABLE transcription
+  // session + summary and the APPEND-ONLY transcription-event evidence ledger are all
+  // organizationId-scoped so the request-scoped admin read plane (TenantPrismaService —
+  // @RequirePermission('consent:read')) is tenant-bounded and a foreign org/id is NOT_FOUND
+  // by construction. The @Public session surface (start/stop/summary/state) + the retention
+  // sweeper run OUTSIDE any HTTP member request and use the RAW global client scoping by the
+  // session token's / claimed org explicitly (the 004/005/008/012/030/031 media + sweeper
+  // split — a guest/host token has no membership). Registering all three keeps the catalog
+  // complete + defends the request-scoped admin reads against a forgotten orgId.
+  'AiTranscriptionSession',
+  'AiTranscriptionEvent',
+  'AiSummary',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

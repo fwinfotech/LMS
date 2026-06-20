@@ -164,163 +164,169 @@ model Organization {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
-  memberships              Membership[]
-  invitations              Invitation[]
-  domains                  OrganizationDomain[]
-  guestAuthorizations      GuestJoinAuthorization[]
-  guestIdentities          GuestIdentity[]
-  auditEvents              AuditEvent[]
+  memberships                  Membership[]
+  invitations                  Invitation[]
+  domains                      OrganizationDomain[]
+  guestAuthorizations          GuestJoinAuthorization[]
+  guestIdentities              GuestIdentity[]
+  auditEvents                  AuditEvent[]
   // Feature 002 back-relations (additive).
-  meetings                 Meeting[]
-  recurrenceRules          RecurrenceRule[]
-  occurrences              MeetingOccurrence[]
-  joinLinks                JoinLink[]
-  reminderEntries          ReminderScheduleEntry[]
-  meetingDelegations       MeetingDelegation[]
+  meetings                     Meeting[]
+  recurrenceRules              RecurrenceRule[]
+  occurrences                  MeetingOccurrence[]
+  joinLinks                    JoinLink[]
+  reminderEntries              ReminderScheduleEntry[]
+  meetingDelegations           MeetingDelegation[]
   // Feature 003 back-relations (additive).
-  lobbyRooms               LobbyRoom[]
-  lobbyArrivals            LobbyArrival[]
-  lobbyArrivalFlags        LobbyArrivalFlag[]
-  autoAdmitRules           AutoAdmitRule[]
-  preScreeningGrants       PreScreeningGrant[]
+  lobbyRooms                   LobbyRoom[]
+  lobbyArrivals                LobbyArrival[]
+  lobbyArrivalFlags            LobbyArrivalFlag[]
+  autoAdmitRules               AutoAdmitRule[]
+  preScreeningGrants           PreScreeningGrant[]
   // Feature 004 back-relations (additive).
-  mediaSessions            MediaSession[]
-  participantMediaStates   ParticipantMediaState[]
+  mediaSessions                MediaSession[]
+  participantMediaStates       ParticipantMediaState[]
   // Feature 005 back-relations (additive).
-  screenShareStates        ScreenShareState[]
-  screenShareGrants        ScreenShareGrant[]
-  screenShareEvents        ScreenShareEvent[]
+  screenShareStates            ScreenShareState[]
+  screenShareGrants            ScreenShareGrant[]
+  screenShareEvents            ScreenShareEvent[]
   // Feature 006 back-relations (additive).
-  chatChannels             ChatChannel[]
-  chatPolicies             ChatPolicy[]
-  chatMessages             ChatMessage[]
-  chatMessageRecipients    ChatMessageRecipient[]
-  chatModerationEvents     ChatModerationEvent[]
+  chatChannels                 ChatChannel[]
+  chatPolicies                 ChatPolicy[]
+  chatMessages                 ChatMessage[]
+  chatMessageRecipients        ChatMessageRecipient[]
+  chatModerationEvents         ChatModerationEvent[]
   // Feature 007 back-relations (additive).
-  breakoutSessions         BreakoutSession[]
-  breakoutRooms            BreakoutRoom[]
-  breakoutMemberships      BreakoutMembership[]
-  breakoutEvents           BreakoutEvent[]
+  breakoutSessions             BreakoutSession[]
+  breakoutRooms                BreakoutRoom[]
+  breakoutMemberships          BreakoutMembership[]
+  breakoutEvents               BreakoutEvent[]
   // Feature 008 back-relations (additive).
-  recordings               Recording[]
-  recordingAccessGrants    RecordingAccessGrant[]
-  recordingAccessEvents    RecordingAccessEvent[]
-  recordingLifecycleEvents RecordingLifecycleEvent[]
+  recordings                   Recording[]
+  recordingAccessGrants        RecordingAccessGrant[]
+  recordingAccessEvents        RecordingAccessEvent[]
+  recordingLifecycleEvents     RecordingLifecycleEvent[]
   // Feature 010 back-relations (additive).
-  files                    File[]
-  fileVersions             FileVersion[]
-  fileAccessGrants         FileAccessGrant[]
-  fileUploadAuthorizations FileUploadAuthorization[]
-  fileAccessEvents         FileAccessEvent[]
+  files                        File[]
+  fileVersions                 FileVersion[]
+  fileAccessGrants             FileAccessGrant[]
+  fileUploadAuthorizations     FileUploadAuthorization[]
+  fileAccessEvents             FileAccessEvent[]
   // Feature 011 back-relations (additive) — niche workflow templates.
-  meetingTemplates         MeetingTemplate[]
-  meetingRequiredSteps     MeetingRequiredStep[]
+  meetingTemplates             MeetingTemplate[]
+  meetingRequiredSteps         MeetingRequiredStep[]
   // Feature 012 back-relations (additive) — consent, notices & acknowledgments.
-  consentPolicies          ConsentPolicy[]
-  consentPolicyVersions    ConsentPolicyVersion[]
-  consentRecords           ConsentRecord[]
+  consentPolicies              ConsentPolicy[]
+  consentPolicyVersions        ConsentPolicyVersion[]
+  consentRecords               ConsentRecord[]
   // Feature 023 back-relations (additive) — verifiable parental consent + age-gating.
-  subjectAgeProfiles       SubjectAgeProfile[]
+  subjectAgeProfiles           SubjectAgeProfile[]
   guardianConsentVerifications GuardianConsentVerification[]
   // Feature 013 back-relations (additive) — attendance & participation tracking.
-  attendanceSegments       AttendanceSegment[]
-  attendanceRecords        AttendanceRecord[]
-  certificates             Certificate[]
-  attendanceExports        AttendanceExport[]
+  attendanceSegments           AttendanceSegment[]
+  attendanceRecords            AttendanceRecord[]
+  certificates                 Certificate[]
+  attendanceExports            AttendanceExport[]
   // Feature 014 back-relations (additive) — admin console org-administration.
-  orgMeetingDefaults       OrgMeetingDefaults? // 1:1 org defaults (bottom of precedence)
-  retentionPolicies        RetentionPolicy[] // per-data-class retention values
-  legalHolds               LegalHold[] // legal-hold administration state
+  orgMeetingDefaults           OrgMeetingDefaults? // 1:1 org defaults (bottom of precedence)
+  retentionPolicies            RetentionPolicy[] // per-data-class retention values
+  legalHolds                   LegalHold[] // legal-hold administration state
   // Feature 015 back-relations (additive) — billing & subscriptions.
-  subscription             Subscription? // 1:1 org commercial state
-  seatGrants               SeatGrant[]
-  subscriptionAddOns       SubscriptionAddOn[]
-  invoices                 Invoice[]
-  paymentMethods           PaymentMethodRef[]
+  subscription                 Subscription? // 1:1 org commercial state
+  seatGrants                   SeatGrant[]
+  subscriptionAddOns           SubscriptionAddOn[]
+  invoices                     Invoice[]
+  paymentMethods               PaymentMethodRef[]
   // Feature 016 back-relations (additive) — notifications & reminders.
-  notificationTemplates    NotificationTemplate[]
-  notificationLogs         NotificationLog[]
+  notificationTemplates        NotificationTemplate[]
+  notificationLogs             NotificationLog[]
   // Feature 017 back-relations (additive) — branding & white-labeling.
-  brandingSettings         BrandingSettings? // 1:1 org branding record
-  brandAssets              BrandAsset[] // uploaded brand assets
+  brandingSettings             BrandingSettings? // 1:1 org branding record
+  brandAssets                  BrandAsset[] // uploaded brand assets
   // Feature 018 back-relations (additive) — analytics & reporting. AnalyticsRefreshRun is
   // org-agnostic (a single global refresh sweeps all orgs, like the retention sweepers) — no
   // back-relation. Only the per-org derived facts + the audit-of-export trail are back-related.
-  analyticsDailyFacts      AnalyticsDailyFact[]
-  analyticsExports         AnalyticsExport[]
+  analyticsDailyFacts          AnalyticsDailyFact[]
+  analyticsExports             AnalyticsExport[]
   // Feature 019 back-relations (additive) — integrations (calendar sync, webhooks, public
   // API). ProcessedInboundEvent carries no organization relation (a platform-level
   // exactly-once ledger, org resolved via the stored connection ref). CalendarSyncMapping
   // references a Meeting by id WITHOUT a Meeting FK (the denormalized-reference pattern, to
   // avoid altering the Meeting model).
-  machineCredentials       MachineCredential[]
-  webhookSubscriptions     WebhookSubscription[]
-  webhookDeliveries        WebhookDelivery[]
-  calendarConnections      CalendarConnection[]
-  calendarSyncMappings     CalendarSyncMapping[]
-  connectors               Connector[]
+  machineCredentials           MachineCredential[]
+  webhookSubscriptions         WebhookSubscription[]
+  webhookDeliveries            WebhookDelivery[]
+  calendarConnections          CalendarConnection[]
+  calendarSyncMappings         CalendarSyncMapping[]
+  connectors                   Connector[]
   // Feature 022 back-relations (additive) — personal-data breach notification (DPDP s.8(6)).
   // The mutable incident lifecycle + its append-only per-dispatch evidence ledger, both
   // organizationId-scoped (cascade-deleted with the org).
-  breachIncidents          BreachIncident[]
-  breachNotifications      BreachNotification[]
+  breachIncidents              BreachIncident[]
+  breachNotifications          BreachNotification[]
   // Feature 024 back-relations (additive) — GST-compliant invoicing. The per-org GST profile
   // (mutable) + the gap-free sequence counters (mutable) + the append-only credit notes + the
   // append-only e-invoice IRNs, all organizationId-scoped (cascade-deleted with the org).
-  billingGstProfile        BillingGstProfile? // 1:1 per-org GST identity + place-of-supply config
-  invoiceSequences         InvoiceSequence[] // gap-free per-(series,FY) counters
-  creditNotes              CreditNote[] // credit notes against immutable invoices
-  invoiceIrns              InvoiceIrn[] // e-invoice IRNs (one per invoice)
+  billingGstProfile            BillingGstProfile? // 1:1 per-org GST identity + place-of-supply config
+  invoiceSequences             InvoiceSequence[] // gap-free per-(series,FY) counters
+  creditNotes                  CreditNote[] // credit notes against immutable invoices
+  invoiceIrns                  InvoiceIrn[] // e-invoice IRNs (one per invoice)
   // Feature 025 back-relations (additive) — multichannel notifications (SMS + WhatsApp). The
   // per-recipient mobile contact + opt-in (mutable) and the per-org channel policy (mutable),
   // both organizationId-scoped (cascade-deleted with the org).
-  recipientContacts        RecipientContact[]
-  orgChannelPolicy         OrgChannelPolicy? // 1:1 per-org notification-kind → channels policy
+  recipientContacts            RecipientContact[]
+  orgChannelPolicy             OrgChannelPolicy? // 1:1 per-org notification-kind → channels policy
   // Feature 026 back-relations (additive) — versioned legal agreements + Trust Center. The
   // mutable agreement + its immutable versions + the APPEND-ONLY org acceptance trail, all
   // organizationId-scoped (cascade-deleted with the org). DISTINCT from feature-001
   // TermsAcceptance (per-account signup terms) and feature-012 per-meeting consent.
-  legalAgreements          LegalAgreement[]
-  legalAgreementVersions   LegalAgreementVersion[]
-  legalAgreementAcceptances LegalAgreementAcceptance[]
+  legalAgreements              LegalAgreement[]
+  legalAgreementVersions       LegalAgreementVersion[]
+  legalAgreementAcceptances    LegalAgreementAcceptance[]
   // Feature 027 back-relations (additive) — in-meeting moderation controls. The
   // append-only abuse-report evidence + its review-history events, and the mutable
   // hand-raise queue + its append-only event trail, all organizationId-scoped.
-  abuseReports             AbuseReport[]
-  abuseReportEvents        AbuseReportEvent[]
-  handRaiseRequests        HandRaiseRequest[]
-  handRaiseEvents          HandRaiseEvent[]
+  abuseReports                 AbuseReport[]
+  abuseReportEvents            AbuseReportEvent[]
+  handRaiseRequests            HandRaiseRequest[]
+  handRaiseEvents              HandRaiseEvent[]
   // Feature 028 back-relations (additive) — meeting access hardening. The mutable per-meeting
   // passcode + the mutable per-invitee binding, and the APPEND-ONLY host-grant ledger + the
   // APPEND-ONLY re-proof ledger, all organizationId-scoped (cascade-deleted with the org).
-  meetingPasscodes         MeetingPasscode[]
-  meetingInvitees          MeetingInvitee[]
-  meetingHostGrants        MeetingHostGrant[]
-  processedReproofs        ProcessedReproof[]
+  meetingPasscodes             MeetingPasscode[]
+  meetingInvitees              MeetingInvitee[]
+  meetingHostGrants            MeetingHostGrant[]
+  processedReproofs            ProcessedReproof[]
   // Feature 029 back-relations (additive) — verified party/witness identity. The
   // append-only, state-guarded identity-verification ledger, organizationId-scoped
   // (cascade-deleted with the org).
-  identityVerifications    IdentityVerification[]
+  identityVerifications        IdentityVerification[]
   // Feature 030 back-relations (additive) — tele-law privilege & evidence. The MUTABLE
   // privilege intervals + their APPEND-ONLY event ledger, and the MUTABLE sealed-session
   // construct + its APPEND-ONLY access ledger, all organizationId-scoped (cascade-deleted
   // with the org).
-  privilegeIntervals       RecordingPrivilegeInterval[]
-  privilegeIntervalEvents  PrivilegeIntervalEvent[]
-  sealedSessions           SealedSession[]
-  sealedSessionAccessEvents SealedSessionAccessEvent[]
+  privilegeIntervals           RecordingPrivilegeInterval[]
+  privilegeIntervalEvents      PrivilegeIntervalEvent[]
+  sealedSessions               SealedSession[]
+  sealedSessionAccessEvents    SealedSessionAccessEvent[]
   // Feature 031 back-relations (additive) — tele-therapy crisis safety. The MUTABLE
   // per-(meeting, subject) safety context + the APPEND-ONLY crisis-event evidence ledger,
   // organizationId-scoped (cascade-deleted with the org).
-  patientSafetyContexts    PatientSafetyContext[]
-  crisisEvents             CrisisEvent[]
+  patientSafetyContexts        PatientSafetyContext[]
+  crisisEvents                 CrisisEvent[]
+  // Feature 033 back-relations (additive) — AI consent & transcription. The MUTABLE
+  // transcription session + summary and the APPEND-ONLY transcription-event evidence ledger,
+  // all organizationId-scoped (cascade-deleted with the org).
+  aiTranscriptionSessions      AiTranscriptionSession[]
+  aiTranscriptionEvents        AiTranscriptionEvent[]
+  aiSummaries                  AiSummary[]
   // Feature 032 back-relations (additive) — enterprise SSO + SCIM. The domain-bound SSO
   // connection + its group→role mappings + the SCIM-provisioned users + the APPEND-ONLY
   // per-login evidence ledger, all organizationId-scoped (cascade-deleted with the org).
-  ssoConnections           SsoConnection[]
-  ssoGroupRoleMappings     SsoGroupRoleMapping[]
-  scimUsers                ScimUser[]
-  ssoLoginEvents           SsoLoginEvent[]
+  ssoConnections               SsoConnection[]
+  ssoGroupRoleMappings         SsoGroupRoleMapping[]
+  scimUsers                    ScimUser[]
+  ssoLoginEvents               SsoLoginEvent[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -549,16 +555,18 @@ model Meeting {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
-  organization       Organization          @relation(fields: [organizationId], references: [id])
-  recurrenceRule     RecurrenceRule?
-  occurrences        MeetingOccurrence[]
-  joinLinks          JoinLink[]
-  lobbyRoom          LobbyRoom? // feature 003 (1:1, additive)
-  files              File[] // feature 010 — documents linked to this meeting (additive back-relation)
-  requiredStepStates MeetingRequiredStep[] // feature 011 — per-meeting required-step satisfaction (additive back-relation)
-  identityVerifications IdentityVerification[] // feature 029 — per-meeting identity-verification records (additive)
-  patientSafetyContexts PatientSafetyContext[] // feature 031 — per-meeting patient safety contexts (additive)
-  crisisEvents          CrisisEvent[] // feature 031 — per-meeting crisis-escalation evidence (additive)
+  organization            Organization             @relation(fields: [organizationId], references: [id])
+  recurrenceRule          RecurrenceRule?
+  occurrences             MeetingOccurrence[]
+  joinLinks               JoinLink[]
+  lobbyRoom               LobbyRoom? // feature 003 (1:1, additive)
+  files                   File[] // feature 010 — documents linked to this meeting (additive back-relation)
+  requiredStepStates      MeetingRequiredStep[] // feature 011 — per-meeting required-step satisfaction (additive back-relation)
+  identityVerifications   IdentityVerification[] // feature 029 — per-meeting identity-verification records (additive)
+  patientSafetyContexts   PatientSafetyContext[] // feature 031 — per-meeting patient safety contexts (additive)
+  crisisEvents            CrisisEvent[] // feature 031 — per-meeting crisis-escalation evidence (additive)
+  aiTranscriptionSessions AiTranscriptionSession[] // feature 033 — AI transcriptions for this meeting (additive)
+  aiSummaries             AiSummary[] // feature 033 — AI summaries for this meeting (additive)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -640,10 +648,10 @@ model JoinLink {
   bindingConsumedAt            DateTime? // when the binding was first consumed
   reproofRequired              Boolean   @default(false) // a reconnecting guest must re-present the binding/passcode proof before the readmission fast-path (US3)
 
-  organization Organization       @relation(fields: [organizationId], references: [id])
-  meeting      Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  occurrence   MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
-  boundInvitee MeetingInvitee?    @relation("InviteeBoundJoinLink", fields: [boundInviteeId], references: [id], onDelete: SetNull)
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  meeting           Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  occurrence        MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  boundInvitee      MeetingInvitee?    @relation("InviteeBoundJoinLink", fields: [boundInviteeId], references: [id], onDelete: SetNull)
   processedReproofs ProcessedReproof[]
 
   @@index([organizationId, meetingId])
@@ -902,14 +910,15 @@ model MediaSession {
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
-  organization     Organization            @relation(fields: [organizationId], references: [id])
-  participants     ParticipantMediaState[]
-  screenShareState ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
-  chatChannel      ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
-  breakoutSession  BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
-  recordings       Recording[] // feature 008 — the segments captured from this room (additive back-relation)
-  privilegeIntervals RecordingPrivilegeInterval[] // feature 030 — privilege spans marked on this room (additive)
-  sealedSession    SealedSession? // feature 030 — the 1:1 sealed/in-camera construct (additive back-relation)
+  organization            Organization                 @relation(fields: [organizationId], references: [id])
+  participants            ParticipantMediaState[]
+  screenShareState        ScreenShareState? // feature 005 — the 1:1 share context (additive back-relation)
+  chatChannel             ChatChannel? // feature 006 — the 1:1 chat context (additive back-relation)
+  breakoutSession         BreakoutSession? // feature 007 — the 1:1 breakout segmentation context (additive back-relation)
+  recordings              Recording[] // feature 008 — the segments captured from this room (additive back-relation)
+  privilegeIntervals      RecordingPrivilegeInterval[] // feature 030 — privilege spans marked on this room (additive)
+  sealedSession           SealedSession? // feature 030 — the 1:1 sealed/in-camera construct (additive back-relation)
+  aiTranscriptionSessions AiTranscriptionSession[] // feature 033 — AI transcriptions over this room (additive)
 
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
@@ -1826,7 +1835,7 @@ enum SealedSessionAccessEventType {
 /// an interval still OPEN at read time excludes fail-closed to the recording end
 /// (FR-003). PII-free: label is an i18n KEY, reason is a short code. Tenant-scoped.
 model RecordingPrivilegeInterval {
-  id             String @id @default(uuid())
+  id             String  @id @default(uuid())
   organizationId String // tenant boundary (FR-008)
   mediaSessionId String // the 004 room this privilege span was marked on
   meetingId      String // denormalized for the per-meeting timeline (013)
@@ -2013,8 +2022,8 @@ model PatientSafetyContext {
   updatedAt     DateTime @updatedAt
   correlationId String // the capture correlation id (Article XIII); flows to the audit event
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  meeting      Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  meeting      Meeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   crisisEvents CrisisEvent[]
 
   // One safety context per (meeting, subject) — capture is an idempotent upsert (FR-002).
@@ -2068,6 +2077,175 @@ model CrisisEvent {
   @@index([organizationId, meetingId, createdAt]) // a meeting's crisis register (the admin read)
   @@index([organizationId, createdAt]) // the org-wide crisis register (the admin read)
   @@map("crisis_event") // MUST match the append-only trigger's unquoted identifier
+}
+
+// =============================================================================
+// Feature 033 — AI consent & transcription. An 008/012 SIBLING (a NEW
+// transcription module; no feature-001..032 model is altered — back-relations
+// added to Organization + Meeting above). The transcript + summary BYTES live
+// encrypted-at-rest in the object store (AES-256-GCM, the 008 OBJECT_STORAGE_PORT
+// precedent, a DISTINCT key namespace), NEVER in Postgres; the DB holds the
+// lifecycle facts + storage references + the sha256 contentHash. The session +
+// summary are MUTABLE; the event ledger is APPEND-ONLY (no_update/no_delete
+// triggers, migrations-extra — the consent_record / crisis_event precedent). All
+// tenant-scoped. PII-free: NEVER transcript/summary text on a row's audit-exposed
+// columns — only ids / outcome / contentHash / reason.
+// =============================================================================
+
+/// The AI-transcription session lifecycle (FR-001/FR-003). BLOCKED_NO_CONSENT is the
+/// AI-OPT-IN default-deny terminal (unlike recording's allowed default) — a start whose
+/// AI-consent gate did not return ALLOWED produces NO transcript. DELETED_BY_RETENTION =
+/// the media was retention-deleted (storageKey nulled) while the evidence survives.
+enum AiTranscriptionStatus {
+  PENDING // created, not yet started
+  ACTIVE // transcription is live (the mock/real ASR is producing)
+  FINALIZED // stopped + the encrypted transcript blob stored (contentHash set)
+  FAILED // the ASR/finalize failed -> never a silent success
+  BLOCKED_NO_CONSENT // the AI-consent gate did not allow -> nothing produced (FR-001)
+  DELETED_BY_RETENTION // the transcript media was retention-deleted (storageKey nulled)
+}
+
+/// The append-only AI-transcription lifecycle / custody event type (FR-006/FR-008).
+enum AiTranscriptionEventType {
+  CONSENT_GATE_DECISION // the AI-consent gate outcome at start (ALLOWED|BLOCKED, FR-002)
+  STARTED // transcription began (after the gate passed)
+  FINALIZED // the encrypted transcript blob stored (carries contentHash)
+  FAILED // the ASR/finalize failed (SC-013-style, never silent)
+  BLOCKED_NO_CONSENT // a start was blocked for want of AI consent (FR-001)
+  SUMMARY_GENERATED // a GENERIC/SOAP summary was produced (carries the summary contentHash)
+  TRANSCRIPT_ACCESSED // an admin/auditor read the stored transcript/summary (FR-005)
+  RETENTION_DELETED // the media was retention-deleted on schedule (FR-006)
+  LEGAL_HOLD_SUPPRESSED // a due deletion was suppressed by a legal hold (FR-006)
+}
+
+/// The summary kind (FR-007). SOAP_NOTE for a THERAPY meeting; GENERIC otherwise.
+enum AiSummaryType {
+  GENERIC // a generic meeting-summary draft
+  SOAP_NOTE // a tele-therapy SOAP-note draft (THERAPY vertical)
+}
+
+/// The summary lifecycle (FR-007). BLOCKED_NO_CONSENT = AI consent was withdrawn
+/// AFTER the transcript existed, so generation refused (no summary produced).
+enum AiSummaryStatus {
+  PENDING // requested, not yet produced
+  FINALIZED // the encrypted summary blob stored (contentHash set)
+  FAILED // the summarization/finalize failed
+  BLOCKED_NO_CONSENT // AI consent withdrawn after the transcript -> refused (FR-007)
+}
+
+/// AiTranscriptionSession (feature 033) — the MUTABLE control-plane record of an AI
+/// transcription over one 004 MediaSession. The transcript BYTES live encrypted in the
+/// object store under a DISTINCT key namespace (transcripts/<org>/<id>); the DB holds the
+/// lifecycle facts + the storageKey + the sha256 contentHash over the PLAINTEXT (the
+/// contentHash SURVIVES media deletion, FR-006). consentGateOutcome records the AI-consent
+/// gate verdict at start ('ALLOWED'|'BLOCKED'). Tenant-scoped.
+model AiTranscriptionSession {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-005)
+  mediaSessionId String // the 004 room this transcription is over
+  meetingId      String // denormalized for the per-meeting library/timeline
+  occurrenceId   String? // the occurrence the transcription happened in (null for a single meeting)
+
+  status AiTranscriptionStatus @default(PENDING) // lifecycle (FR-001/FR-003)
+
+  /// The AI-consent gate verdict captured at start ('ALLOWED'|'BLOCKED'); null until evaluated.
+  consentGateOutcome String?
+
+  // Storage reference. The encrypted transcript bytes live in the object store; the DB holds
+  // the DISTINCT-namespace key. CLEARED on retention deletion (FR-006).
+  storageKey  String? // transcripts/<org>/<id>; null until FINALIZED / after deletion
+  contentHash String? // sha256 hex of the PLAINTEXT transcript; null until FINALIZED; SURVIVES deletion
+
+  // Retention & legal hold (the 014/008 retention-sweeper precedent).
+  retentionDueAt DateTime? // delete-after time; the sweeper buckets by this (Article X)
+  legalHold      Boolean   @default(false) // when true, retention deletion is suppressed (FR-006)
+  deletedAt      DateTime? // media-deletion time (retention); null = media present
+  deletionReason String? // 'RETENTION_EXPIRY' (extensible)
+
+  // Lifecycle attribution — who authorized the start (FR-005).
+  startedByActorType AuditActorType // ACCOUNT | GUEST | SYSTEM (reuse the 001 enum)
+  startedByAccountId String?
+  startedByGuestId   String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the start correlation id (Article XIII); flows to the audit event
+
+  organization Organization           @relation(fields: [organizationId], references: [id])
+  meeting      Meeting                @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  mediaSession MediaSession           @relation(fields: [mediaSessionId], references: [id], onDelete: Cascade)
+  events       AiTranscriptionEvent[]
+  summaries    AiSummary[]
+
+  @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin transcription library
+  @@index([organizationId, mediaSessionId]) // per-session lookup at start/stop
+  @@index([status, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
+}
+
+/// AiTranscriptionEvent (feature 033) — the APPEND-ONLY lifecycle / custody / access
+/// evidence. Records FACTS, NEVER transcript/summary text. Carries the contentHash on a
+/// FINALIZED/SUMMARY_GENERATED event. DB-hardened append-only (no_update/no_delete,
+/// migrations-extra — the consent_record / crisis_event precedent). It SURVIVES media
+/// deletion (the retention sweeper preserves it, FR-006). Tenant-scoped.
+model AiTranscriptionEvent {
+  id                     String @id @default(uuid())
+  organizationId         String // tenant boundary (FR-005)
+  transcriptionSessionId String // the session this event concerns
+  meetingId              String // denormalized for the per-meeting timeline
+
+  eventType AiTranscriptionEventType // the trust-relevant action (FR-006/FR-008)
+
+  // Actor (FR-005) — the resolved identity that acted, or SYSTEM.
+  actorType      AuditActorType // ACCOUNT | GUEST | SYSTEM
+  actorAccountId String?
+  actorGuestId   String?
+
+  // Custody/explainability detail (FR-008) — PII-free, NEVER transcript/summary text.
+  consentOutcome String? // set on CONSENT_GATE_DECISION ('ALLOWED'|'BLOCKED', FR-002)
+  contentHash    String? // set on FINALIZED / SUMMARY_GENERATED (the integrity proof, FR-004)
+  reason         String? // denial/suppression/failure reason code
+
+  createdAt     DateTime @default(now())
+  correlationId String // flows to logs + the AuditRecorder event (same id, Article XIII)
+
+  organization         Organization           @relation(fields: [organizationId], references: [id])
+  transcriptionSession AiTranscriptionSession @relation(fields: [transcriptionSessionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline
+  @@index([transcriptionSessionId, eventType, createdAt]) // a session's custody history (the admin read)
+  @@map("ai_transcription_event") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// AiSummary (feature 033) — the MUTABLE post-session AI summary / SOAP-note draft over a
+/// FINALIZED transcript (FR-007). The summary BYTES live encrypted in the object store under
+/// a DISTINCT key namespace (summaries/<org>/<id>); the DB holds the lifecycle facts + the
+/// storageKey + the sha256 contentHash. Idempotent per (transcriptionSession, summaryType).
+/// Tenant-scoped.
+model AiSummary {
+  id                     String @id @default(uuid())
+  organizationId         String // tenant boundary (FR-005)
+  transcriptionSessionId String // the FINALIZED transcript this summary derives from
+  meetingId              String // denormalized for the per-meeting library
+
+  summaryType AiSummaryType // GENERIC | SOAP_NOTE (vertical-aware, FR-007)
+  status      AiSummaryStatus @default(PENDING) // lifecycle (FR-007)
+
+  // Storage reference. The encrypted summary bytes live in the object store; CLEARED on
+  // retention deletion (FR-006).
+  storageKey  String? // summaries/<org>/<id>; null until FINALIZED / after deletion
+  contentHash String? // sha256 hex of the PLAINTEXT summary; null until FINALIZED; SURVIVES deletion
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  correlationId String // the generate correlation id (Article XIII); flows to the audit event
+
+  organization         Organization           @relation(fields: [organizationId], references: [id])
+  transcriptionSession AiTranscriptionSession @relation(fields: [transcriptionSessionId], references: [id], onDelete: Cascade)
+  meeting              Meeting                @relation(fields: [meetingId], references: [id])
+
+  // One summary per (transcript, type) — generation is idempotent (FR-007).
+  @@unique([transcriptionSessionId, summaryType])
+  @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin summary library
 }
 
 // =============================================================================
@@ -2476,10 +2654,10 @@ model ConsentPolicy {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization           Organization                  @relation(fields: [organizationId], references: [id])
-  versions               ConsentPolicyVersion[]
-  records                ConsentRecord[]
-  guardianVerifications  GuardianConsentVerification[] // feature 023 (additive)
+  organization          Organization                  @relation(fields: [organizationId], references: [id])
+  versions              ConsentPolicyVersion[]
+  records               ConsentRecord[]
+  guardianVerifications GuardianConsentVerification[] // feature 023 (additive)
 
   // One logical policy per (org, key) — re-authoring/seed is idempotent (Article XII).
   @@unique([organizationId, key])
@@ -2568,8 +2746,8 @@ model ConsentRecord {
   // rows). Captured at accept time onto the immutable record (DPDP s.6 stronger evidence).
   // The 009 append-only trigger covers these automatically (no trigger change). The raw
   // acknowledgmentText is retained for evidence but is NEVER copied into an audit payload.
-  presentedLocale     String? // the locale the notice was presented in (e.g. 'en' | 'hi')
-  acknowledgmentText  String? // the exact acknowledgment label/text the subject affirmed
+  presentedLocale      String? // the locale the notice was presented in (e.g. 'en' | 'hi')
+  acknowledgmentText   String? // the exact acknowledgment label/text the subject affirmed
   acknowledgmentMethod String? // how it was acknowledged (e.g. 'CHECKBOX' | 'TYPED' | 'CLICK')
 
   correlationId String // Article XIII; flows from x-correlation-id (FR-006)
@@ -3615,11 +3793,11 @@ model NotificationTemplate {
 /// never the raw address (FR-006). Retention honored via the NOTIFICATION_LOG class
 /// (014); legal-hold-aware.
 model NotificationLog {
-  id             String                     @id @default(uuid())
+  id             String              @id @default(uuid())
   organizationId String // tenant boundary (FR-017/SC-011)
   kind           NotificationKind
-  channel        NotificationChannel        @default(EMAIL)
-  state          String                     @default("DEFAULT") // the rendered reminder state (or DEFAULT)
+  channel        NotificationChannel @default(EMAIL)
+  state          String              @default("DEFAULT") // the rendered reminder state (or DEFAULT)
   locale         String // the resolved recipient locale the body was rendered in
 
   /// Deterministic exactly-once key: {org}:{kind}:{sourceRef}:{recipientRef}[:{offset}].
@@ -3635,7 +3813,7 @@ model NotificationLog {
   recipientAccountId   String?
   recipientGuestId     String?
 
-  status NotificationDeliveryStatus @default(RENDERED)
+  status          NotificationDeliveryStatus @default(RENDERED)
   /// A reference to the rendered content for the admin "what was sent" view; NEVER copied
   /// into audit payloads, NEVER logged in clear.
   renderedSubject String?
@@ -3675,7 +3853,7 @@ model NotificationLog {
 /// defaults OFF (DPDP Article I); opt-out is honored by clearing the per-channel flag.
 /// `erasedAt` + nulled numbers are the feature-020 erasure hook (a contact carries a phone).
 model RecipientContact {
-  id             String  @id @default(uuid())
+  id             String @id @default(uuid())
   organizationId String // tenant boundary (Article VII)
 
   /// The subject reference — exactly one of accountId / guestIdentityId is set.
@@ -3953,22 +4131,22 @@ enum InboundEventSource {
 /// MachineCredential — API key / OAuth client (FR-006…FR-010; US1, US4). The secret is
 /// stored as a one-way argon2id hash (verify-only); the plaintext is shown ONCE at issue.
 model MachineCredential {
-  id               String                  @id @default(uuid())
-  organizationId   String // tenant boundary (FR-004)
-  kind             MachineCredentialKind
-  status           MachineCredentialStatus @default(ACTIVE)
-  label            String // human label shown in the admin list
-  keyId            String                  @unique // public id embedded in the credential (vmk_<keyId> / client_id)
-  secretHash       String // one-way argon2id hash — NEVER the plaintext
-  mappedRole       OrgRole // the RBAC role this credential authorizes as (no escalation)
-  permissionSubset String[]                @default([]) // optional further-narrowing subset
+  id                String                  @id @default(uuid())
+  organizationId    String // tenant boundary (FR-004)
+  kind              MachineCredentialKind
+  status            MachineCredentialStatus @default(ACTIVE)
+  label             String // human label shown in the admin list
+  keyId             String                  @unique // public id embedded in the credential (vmk_<keyId> / client_id)
+  secretHash        String // one-way argon2id hash — NEVER the plaintext
+  mappedRole        OrgRole // the RBAC role this credential authorizes as (no escalation)
+  permissionSubset  String[]                @default([]) // optional further-narrowing subset
   issuedByAccountId String // separation-of-duties bound (scope ≤ issuer's authority)
-  lastUsedAt       DateTime?
-  expiresAt        DateTime?
-  rotatedAt        DateTime?
-  revokedAt        DateTime?
-  createdAt        DateTime                @default(now())
-  updatedAt        DateTime                @updatedAt
+  lastUsedAt        DateTime?
+  expiresAt         DateTime?
+  rotatedAt         DateTime?
+  revokedAt         DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -4017,8 +4195,8 @@ model WebhookDelivery {
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 
-  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  subscription WebhookSubscription     @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subscription WebhookSubscription      @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   attempts     WebhookDeliveryAttempt[]
 
   @@unique([subscriptionId, idempotencyKey, replayOfDeliveryId]) // exactly-once enqueue guard
@@ -4336,19 +4514,19 @@ model BreachIncident {
 }
 
 model BreachNotification {
-  id                String                   @id @default(uuid())
-  organizationId    String // tenant scope (Article VII)
-  incidentId        String
-  audience          BreachAudience
-  recipientKind     BreachRecipientKind
+  id                 String                   @id @default(uuid())
+  organizationId     String // tenant scope (Article VII)
+  incidentId         String
+  audience           BreachAudience
+  recipientKind      BreachRecipientKind
   recipientAccountId String?
-  recipientGuestId  String?
-  notificationLogId String? // the 016 NotificationLog row id (the delivery-log evidence)
-  dedupeKey         String                   @unique // `{incidentId}:{audience}:{recipientRef}` — idempotency guard
-  status            BreachNotificationStatus
-  reason            String? // PII-free reason for a DEDUPED/SUPPRESSED outcome
-  correlationId     String
-  createdAt         DateTime                 @default(now())
+  recipientGuestId   String?
+  notificationLogId  String? // the 016 NotificationLog row id (the delivery-log evidence)
+  dedupeKey          String                   @unique // `{incidentId}:{audience}:{recipientRef}` — idempotency guard
+  status             BreachNotificationStatus
+  reason             String? // PII-free reason for a DEDUPED/SUPPRESSED outcome
+  correlationId      String
+  createdAt          DateTime                 @default(now())
 
   incident     BreachIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
   organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -4418,7 +4596,7 @@ model LegalAgreement {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   versions     LegalAgreementVersion[]
   acceptances  LegalAgreementAcceptance[]
 
@@ -4452,8 +4630,8 @@ model LegalAgreementVersion {
 
   createdAt DateTime @default(now())
 
-  organization Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  agreement    LegalAgreement            @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agreement    LegalAgreement             @relation(fields: [agreementId], references: [id], onDelete: Cascade)
   acceptances  LegalAgreementAcceptance[]
 
   // One row per (agreement, version) — monotonicity is enforced on write (FR-002).
@@ -4632,11 +4810,11 @@ model HandRaiseRequest {
   decidedByAccountId String?
   decidedAt          DateTime?
 
-  raisedAt      DateTime @default(now()) // FIFO ordering key (FR-004)
+  raisedAt      DateTime  @default(now()) // FIFO ordering key (FR-004)
   loweredAt     DateTime? // set on LOWERED/ACKNOWLEDGED/DISMISSED (terminal)
   correlationId String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   events       HandRaiseEvent[]
@@ -4656,8 +4834,8 @@ model HandRaiseRequest {
 /// state only). Maps to the lowercase physical table so the 009 append-only
 /// trigger (unquoted identifier) binds.
 model HandRaiseEvent {
-  id               String @id @default(uuid())
-  organizationId   String // tenant boundary
+  id                 String @id @default(uuid())
+  organizationId     String // tenant boundary
   handRaiseRequestId String
 
   // The acting actor — an account (host/assistant/self-member) or null for a guest self-action.
@@ -4756,13 +4934,13 @@ model MeetingHostGrant {
   occurrenceId   String? // per-occurrence scope (optional)
 
   // The grantee — EXACTLY ONE of the two (a member account XOR a guest identity key).
-  granteeAccountId        String? // 'acct:<id>' resolved identity is acct:<granteeAccountId>
-  granteeGuestIdentityKey String? // the resolvedIdentityKey of a guest grantee (e.g. 'guest:<id>')
+  granteeAccountId           String? // 'acct:<id>' resolved identity is acct:<granteeAccountId>
+  granteeGuestIdentityKey    String? // the resolvedIdentityKey of a guest grantee (e.g. 'guest:<id>')
   granteeResolvedIdentityKey String // the canonical resolvedIdentityKey of the grantee (the role-resolution lookup key)
 
-  grantType         MeetingHostGrantType // CO_HOST | PRIMARY_TRANSFER
-  grantedByAccountId String // the current primary host / owner / admin who granted it
-  supersededAt      DateTime? // set EXACTLY ONCE when a later grant supersedes this one (the only permitted UPDATE)
+  grantType           MeetingHostGrantType // CO_HOST | PRIMARY_TRANSFER
+  grantedByAccountId  String // the current primary host / owner / admin who granted it
+  supersededAt        DateTime? // set EXACTLY ONCE when a later grant supersedes this one (the only permitted UPDATE)
   supersededByGrantId String? // the grant that superseded this one (audit linkage)
 
   correlationId String // Article XIII; flows from x-correlation-id
@@ -4825,26 +5003,26 @@ enum SsoConnectionStatus {
 /// argon2id-hashed (scimSecretHash) and presented once at issue; defaultRole is the clamp
 /// FLOOR an unmapped group falls to. idpConfig is non-secret IdP metadata only.
 model SsoConnection {
-  id                  String              @id @default(uuid())
-  organizationId      String // tenant boundary (Article VII)
-  protocol            SsoProtocol
-  status              SsoConnectionStatus @default(ENABLED)
-  boundDomain         String // lowercased email domain this connection authoritatively owns
-  defaultRole         OrgRole // the clamp floor an unmapped group falls to (never OWNER)
-  idpConfig           Json // non-secret IdP metadata (issuer / loginUrl / certRef) — never a secret in clear
-  scimSecretHash      String? // argon2id hash of the per-connection SCIM bearer — NEVER the plaintext
-  scimKeyId           String?             @unique // public id embedded in the SCIM bearer (vmk_<keyId>)
-  createdByAccountId  String
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  id                 String              @id @default(uuid())
+  organizationId     String // tenant boundary (Article VII)
+  protocol           SsoProtocol
+  status             SsoConnectionStatus @default(ENABLED)
+  boundDomain        String // lowercased email domain this connection authoritatively owns
+  defaultRole        OrgRole // the clamp floor an unmapped group falls to (never OWNER)
+  idpConfig          Json // non-secret IdP metadata (issuer / loginUrl / certRef) — never a secret in clear
+  scimSecretHash     String? // argon2id hash of the per-connection SCIM bearer — NEVER the plaintext
+  scimKeyId          String?             @unique // public id embedded in the SCIM bearer (vmk_<keyId>)
+  createdByAccountId String
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 
-  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   groupMappings SsoGroupRoleMapping[]
   scimUsers     ScimUser[]
-
-  @@index([organizationId, status])
   // NOTE: the GLOBAL partial unique on boundDomain WHERE status='ENABLED' lives in
   // migrations-extra/append_only.sql + the migration tail (Prisma cannot express it).
+
+  @@index([organizationId, status])
 }
 
 /// SsoGroupRoleMapping — a per-connection IdP-group → 6-role mapping (FR-003). The mapped

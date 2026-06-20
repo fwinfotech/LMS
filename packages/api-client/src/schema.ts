@@ -4192,6 +4192,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/{meetingId}/transcription/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start AI transcription — AI-consent gate first (opt-in; BLOCKED ⇒ 403, nothing produced) */
+        post: operations["TranscriptionController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/transcription/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop AI transcription — finalize + encrypt the transcript at rest */
+        post: operations["TranscriptionController_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/transcription/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a summary / SOAP-note draft — re-checks AI consent (withdraw ⇒ 403) */
+        post: operations["TranscriptionController_summary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/{meetingId}/transcription/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI-transcription state for me — facts only, not audited */
+        get: operations["TranscriptionController_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org AI-transcriptions (facts + status) — consent:read (US4) */
+        get: operations["TranscriptionAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/transcriptions/{transcriptionSessionId}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a stored transcript (decrypted) — consent:read, default-deny + audited (US4) */
+        get: operations["TranscriptionAdminController_transcript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/transcriptions/summaries/{summaryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a stored summary (decrypted) — consent:read, default-deny + audited (US4) */
+        get: operations["TranscriptionAdminController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/legal-agreements": {
         parameters: {
             query?: never;
@@ -8625,6 +8744,75 @@ export interface components {
             segments: components["schemas"]["ManifestSegmentDto"][];
             /** @description at least one privileged span overlapped the captured span */
             hasPrivilegedExclusion: boolean;
+        };
+        StartTranscriptionDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        TranscriptionStateDto: {
+            /** Format: uuid */
+            transcriptionSessionId: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "FINALIZED" | "FAILED" | "BLOCKED_NO_CONSENT" | "DELETED_BY_RETENTION";
+            /** @description the AI-consent-notice i18n key to surface */
+            consentNoticeKey: string | null;
+            /** @description the gate outcome at start ('ALLOWED'|'BLOCKED') */
+            consentGateOutcome: string | null;
+            /** @description sha256 of the plaintext transcript (null until FINALIZED) */
+            contentHash: string | null;
+        };
+        StopTranscriptionDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+        };
+        TranscriptionStopResultDto: {
+            /** Format: uuid */
+            transcriptionSessionId: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "FINALIZED" | "FAILED" | "BLOCKED_NO_CONSENT" | "DELETED_BY_RETENTION";
+            contentHash: string | null;
+        };
+        GenerateSummaryDto: {
+            /** @description the 002 meeting_host session token (in-body) */
+            sessionToken: string;
+            /**
+             * @description optional override; defaults to SOAP_NOTE for a THERAPY meeting, GENERIC otherwise
+             * @enum {string}
+             */
+            summaryType?: "GENERIC" | "SOAP_NOTE";
+        };
+        SummaryResultDto: {
+            /** Format: uuid */
+            summaryId: string;
+            /** @enum {string} */
+            summaryType: "GENERIC" | "SOAP_NOTE";
+            /** @enum {string} */
+            status: "PENDING" | "FINALIZED" | "FAILED" | "BLOCKED_NO_CONSENT";
+            contentHash: string | null;
+        };
+        TranscriptionSummaryRowDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "FINALIZED" | "FAILED" | "BLOCKED_NO_CONSENT" | "DELETED_BY_RETENTION";
+            consentGateOutcome: string | null;
+            contentHash: string | null;
+            legalHold: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TranscriptionLibraryPageDto: {
+            items: components["schemas"]["TranscriptionSummaryRowDto"][];
+        };
+        TranscriptionContentDto: {
+            /** Format: uuid */
+            transcriptionSessionId: string;
+            /** @description the decrypted transcript/summary text */
+            content: string;
+            /** @description sha256 of the plaintext (the integrity proof) */
+            contentHash: string;
         };
         LegalAgreementVersionInputDto: {
             /** @description Monotonic; must be 1 on create, strictly greater on publish */
@@ -16167,6 +16355,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordingManifestDto"];
+                };
+            };
+        };
+    };
+    TranscriptionController_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTranscriptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStateDto"];
+                };
+            };
+        };
+    };
+    TranscriptionController_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopTranscriptionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStopResultDto"];
+                };
+            };
+        };
+    };
+    TranscriptionController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSummaryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryResultDto"];
+                };
+            };
+        };
+    };
+    TranscriptionController_state: {
+        parameters: {
+            query?: {
+                sessionToken?: string;
+            };
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionStateDto"];
+                };
+            };
+        };
+    };
+    TranscriptionAdminController_list: {
+        parameters: {
+            query?: {
+                meetingId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionLibraryPageDto"];
+                };
+            };
+        };
+    };
+    TranscriptionAdminController_transcript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transcriptionSessionId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionContentDto"];
+                };
+            };
+        };
+    };
+    TranscriptionAdminController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                summaryId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionContentDto"];
                 };
             };
         };

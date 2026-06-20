@@ -55,6 +55,7 @@ import { SsoModule } from './sso/sso.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
 import { CrisisModule } from './crisis/crisis.module.js';
+import { TranscriptionModule } from './transcription/transcription.module.js';
 
 @Module({
   imports: [
@@ -188,6 +189,14 @@ import { CrisisModule } from './crisis/crisis.module.js';
     // evidence + the admin safety register; MediaModule imports IT and rebinds its
     // CRISIS_READINESS_GATE_PORT via useExisting. Registered explicitly for module-graph clarity.
     CrisisModule,
+    // Feature 033 — AI consent & transcription. An 008/012 SIBLING (a NEW module) owning the
+    // AI-transcription control plane: the AI-PROCESSING consent gate (AI-opt-in default-deny — a
+    // DISTINCT policy key from recording's), the encrypt-at-rest transcript + summary (the 008
+    // OBJECT_STORAGE_PORT, a DISTINCT key namespace), and the idempotent retention sweep. Imports
+    // ConsentModule ONE-WAY for the real AI_CONSENT_GATE_PORT (bound there at the single
+    // gate-binding site); ConsentModule imports no consumer, so no cycle. Live ASR/LLM are flagged
+    // follow-ups behind the mock ports.
+    TranscriptionModule,
     // Feature 026 — versioned legal agreements + Trust Center. A ConsentModule SIBLING
     // (no import — cycle-free) owning org-level versioned legal agreements (TOS/Privacy/DPA),
     // the append-only version-pinned org acceptance trail (the procurement gate), and the

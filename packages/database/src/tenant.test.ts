@@ -407,6 +407,14 @@ describe('createTenantClient', () => {
       'SsoGroupRoleMapping',
       'ScimUser',
       'SsoLoginEvent',
+      // Feature 033 — AI consent & transcription. The MUTABLE transcription session + summary
+      // and the APPEND-ONLY transcription-event evidence ledger are organizationId-scoped; the
+      // @Public session surface + the retention sweeper use the raw client scoping by the token/
+      // claimed org (the 004/005/.../031 media + sweeper split), registered for catalog
+      // completeness + the request-scoped admin read plane (@RequirePermission('consent:read')).
+      'AiTranscriptionSession',
+      'AiTranscriptionEvent',
+      'AiSummary',
     ].sort());
   });
 
