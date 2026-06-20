@@ -405,9 +405,24 @@ export class AccountsService {
       );
     }
 
+    await this.anonymizeAccount(actor.accountId, actor.correlationId);
+  }
+
+  /**
+   * The pseudonymization core (FR-042 / C7), extracted so BOTH self-service
+   * `erase()` and feature 020's org-mediated erasure orchestrator share ONE
+   * implementation. Pseudonymizes the account (email/displayName/password/MFA),
+   * revokes sessions + recovery codes, and KEEPS the append-only audit
+   * (`account.erased`) — never deletes audit/consent rows. Throws LAST_OWNER (409)
+   * when the subject is the sole active OWNER (transfer ownership first).
+   */
+  async anonymizeAccount(
+    accountId: string,
+    correlationId: string,
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const membership = await tx.membership.findFirst({
-        where: { accountId: actor.accountId, status: 'ACTIVE' },
+        where: { accountId, status: 'ACTIVE' },
       });
 
       if (membership !== null && membership.role === 'OWNER') {
@@ -432,8 +447,8 @@ export class AccountsService {
       // the org-scoped history (data-model.md org-stamping rule).
       await this.audit.record(
         IdentityEvents.accountErased({
-          accountId: actor.accountId,
-          correlationId: actor.correlationId,
+          accountId,
+          correlationId,
         }),
         tx,
       );
@@ -445,11 +460,11 @@ export class AccountsService {
         });
         await this.audit.record(
           IdentityEvents.membershipLeft({
-            accountId: actor.accountId,
+            accountId,
             organizationId: membership.organizationId,
             membershipId: membership.id,
             roleHeld: membership.role,
-            correlationId: actor.correlationId,
+            correlationId,
           }),
           tx,
         );
@@ -457,9 +472,9 @@ export class AccountsService {
 
       // Anonymize: the row id remains as the pseudonymous reference (C7).
       await tx.account.update({
-        where: { id: actor.accountId },
+        where: { id: accountId },
         data: {
-          email: `erased+${actor.accountId}@erased.invalid`,
+          email: `erased+${accountId}@erased.invalid`,
           displayName: 'Erased user',
           passwordHash: this.passwords.erasedSentinel(),
           mfaState: 'DISABLED',
@@ -469,16 +484,16 @@ export class AccountsService {
         },
       });
       await tx.mfaRecoveryCode.deleteMany({
-        where: { accountId: actor.accountId },
+        where: { accountId },
       });
       await tx.verificationToken.updateMany({
-        where: { accountId: actor.accountId, usedAt: null },
+        where: { accountId, usedAt: null },
         data: { usedAt: new Date() },
       });
       await this.sessions.revokeAllForAccount(
-        actor.accountId,
+        accountId,
         'account_erased',
-        actor.correlationId,
+        correlationId,
         {},
         tx,
       );

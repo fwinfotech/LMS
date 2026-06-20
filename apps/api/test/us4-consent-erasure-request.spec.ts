@@ -74,11 +74,20 @@ describe('US4 — erasure request (T061, FR-017)', () => {
     });
     expect(events.length).toBeGreaterThan(0);
 
-    // NOTHING was deleted — the prior consent records are untouched.
+    // NOTHING was deleted — the prior consent records are untouched (append-only; the
+    // erasure pseudonymizes mutable PII and RETAINS the consent record as a pseudonymous ref).
     const after = await h.prisma.consentRecord.count({ where: { organizationId: org.orgId } });
     expect(after).toBe(before);
     const stillThere = await h.prisma.consentRecord.findUnique({ where: { id: acceptRecord.id } });
     expect(stillThere).not.toBeNull();
+
+    // Feature 020 — the request now reaches the REAL executor: the guest identity's PII is
+    // pseudonymized (the seam used to be a no-op; it now actually erases).
+    const erasedGuest = await h.prisma.guestIdentity.findUniqueOrThrow({
+      where: { id: subjectGuestId },
+    });
+    expect(erasedGuest.displayName).toBe('Erased guest');
+    expect(erasedGuest.erasedAt).not.toBeNull();
   });
 
   it('an Auditor cannot record an erasure request (read-only, SC-007)', async () => {

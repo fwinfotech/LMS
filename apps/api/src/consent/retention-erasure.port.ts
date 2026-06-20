@@ -1,12 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-/** A data-principal erasure request routed to the retention/erasure executor (014/010). */
+/** A data-principal erasure request routed to the retention/erasure executor.
+ *  Feature 020 binds the real executor (ErasureModule); `requestId` keys idempotency
+ *  and `actorAccountId` attributes the erasure audit (both additive — the no-op
+ *  default adapter ignores them; the interface itself is unchanged, Article XI). */
 export interface ErasureRouteInput {
   readonly organizationId: string;
+  /** The 012 erasure-request id — the orchestrator's idempotency key. */
+  readonly requestId: string;
   readonly subjectKey: string;
   readonly subjectType: 'ACCOUNT' | 'GUEST';
   readonly subjectAccountId: string | null;
   readonly subjectGuestId: string | null;
+  /** The org actor that requested the erasure (audit attribution). */
+  readonly actorAccountId: string;
   readonly reason: string | null;
   readonly correlationId: string;
 }

@@ -332,18 +332,22 @@ export class ConsentAdminService {
     dto: ErasureRequestDto,
   ): Promise<ErasureResultDto> {
     const subjectKey = this.subjectKeyOf(dto.subjectType, dto.subjectAccountId, dto.subjectGuestId);
-    // Route to the 014/010 seam (the safe default records, executes NOTHING).
+    // A stable request id keys the feature-020 executor's idempotency + the audit/response.
+    const requestId = randomUUID();
+    // Route to the erasure executor. Feature 020 binds the real orchestrator (replacing
+    // the no-op), which pseudonymizes/deletes the subject's PII while RETAINING the
+    // append-only consent + audit rows as pseudonymous references (DPDP s.12 / Article XIV).
     await this.erasure.routeErasure({
       organizationId: this.tenantPrisma.organizationId,
+      requestId,
       subjectKey,
       subjectType: dto.subjectType,
       subjectAccountId: dto.subjectAccountId ?? null,
       subjectGuestId: dto.subjectGuestId ?? null,
+      actorAccountId: actor.accountId,
       reason: dto.reason ?? null,
       correlationId: actor.correlationId,
     });
-    // Generate a stable request id for the audit + response (no row is mutated/deleted).
-    const requestId = randomUUID();
     await this.audit.record(
       ConsentEvents.erasureRequested({
         organizationId: this.tenantPrisma.organizationId,

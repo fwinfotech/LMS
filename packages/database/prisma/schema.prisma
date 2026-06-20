@@ -3303,3 +3303,70 @@ model ProcessedInboundEvent {
   @@unique([source, externalEventId])
   @@index([organizationId])
 }
+
+// =============================================================================
+// Feature 020 — Subject-Data Erasure Engine (DPDP s.12 executor).
+// Append-only ledger (PII-FREE) recording that an out-of-band, per-subject
+// erasure ran and what each domain did. Triggers in migrations-extra make these
+// UPDATE/DELETE-refused at the DB level (the audit_event/consent_record template).
+// =============================================================================
+
+enum ErasureStatus {
+  EXECUTED
+  PARTIAL
+  NOOP
+}
+
+enum ErasureDomain {
+  ACCOUNT
+  GUEST
+  CHAT
+  RECORDING
+  FILE
+  ATTENDANCE
+}
+
+enum ErasureItemAction {
+  PSEUDONYMIZED
+  TOMBSTONED
+  DELETED
+  NONE
+  FAILED
+}
+
+model ErasureExecution {
+  id               String        @id @default(uuid())
+  organizationId   String // tenant scope (Article VII)
+  requestId        String // the 012 erasure-request id (idempotency key)
+  subjectKey       String // pseudonymous ('acct:<id>' | 'guest:<id>') — never a name/email
+  subjectType      String // 'ACCOUNT' | 'GUEST'
+  subjectAccountId String?
+  subjectGuestId   String?
+  reason           String? // free-text reason; never subject PII
+  status           ErasureStatus
+  startedAt        DateTime
+  completedAt      DateTime
+  correlationId    String // Article XIII
+  createdAt        DateTime      @default(now())
+
+  items ErasureItem[]
+
+  @@unique([organizationId, requestId]) // idempotency (Article XII)
+  @@index([organizationId, subjectKey])
+  @@map("erasure_execution")
+}
+
+model ErasureItem {
+  id            String            @id @default(uuid())
+  executionId   String
+  domain        ErasureDomain
+  action        ErasureItemAction
+  affectedCount Int
+  detail        String? // short, PII-free (e.g. error class on FAILED)
+  createdAt     DateTime          @default(now())
+
+  execution ErasureExecution @relation(fields: [executionId], references: [id])
+
+  @@index([executionId])
+  @@map("erasure_item")
+}

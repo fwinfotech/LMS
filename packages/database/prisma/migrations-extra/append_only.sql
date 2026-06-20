@@ -258,3 +258,29 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS invoice_no_mutation_when_finalized ON "Invoice";
 CREATE TRIGGER invoice_no_mutation_when_finalized BEFORE UPDATE OR DELETE ON "Invoice"
   FOR EACH ROW EXECUTE FUNCTION invoice_append_only();
+
+-- =============================================================================
+-- Feature 020 — Subject-Data Erasure ledger. The erasure_execution + erasure_item
+-- tables are an append-only audit of WHAT was erased (PII-free); UPDATE/DELETE are
+-- refused at the DB level (the audit_event/consent_record template; reuses
+-- audit_append_only()). No-op until 020 has created the tables; binds thereafter.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.erasure_execution') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS erasure_execution_no_update ON erasure_execution';
+    EXECUTE 'CREATE TRIGGER erasure_execution_no_update BEFORE UPDATE ON erasure_execution
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS erasure_execution_no_delete ON erasure_execution';
+    EXECUTE 'CREATE TRIGGER erasure_execution_no_delete BEFORE DELETE ON erasure_execution
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.erasure_item') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS erasure_item_no_update ON erasure_item';
+    EXECUTE 'CREATE TRIGGER erasure_item_no_update BEFORE UPDATE ON erasure_item
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS erasure_item_no_delete ON erasure_item';
+    EXECUTE 'CREATE TRIGGER erasure_item_no_delete BEFORE DELETE ON erasure_item
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;
