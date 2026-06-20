@@ -2095,6 +2095,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/billing/gst-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org GST profile (supplier identity + place of supply) or null */
+        get: operations["GstProfileController_get"];
+        /** Set/replace the org GST profile (audited, MFA-gated) */
+        put: operations["GstProfileController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/invoices/{invoiceId}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a credit note against an immutable invoice (audited, MFA-gated) */
+        post: operations["CreditNotesController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List credit notes (newest first, cursor-paged) */
+        get: operations["CreditNotesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/credit-notes/{creditNoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the full credit-note document (line items + GST split) */
+        get: operations["CreditNotesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/billing/invoices/{invoiceId}/einvoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the e-invoice IRN stamped on this invoice */
+        get: operations["EInvoiceController_get"];
+        put?: never;
+        /** Generate the e-invoice IRN (idempotent, audited, MFA-gated) */
+        post: operations["EInvoiceController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/integrations/credentials": {
         parameters: {
             query?: never;
@@ -5772,6 +5859,14 @@ export interface components {
             totalMinor: number;
             gstin?: string | null;
             placeOfSupply?: string | null;
+            isInterState: boolean;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
+            supplierGstin?: string | null;
+            supplierStateCode?: string | null;
+            placeOfSupplyStateCode?: string | null;
+            financialYear?: string | null;
             /** Format: date-time */
             issuedAt: string;
         };
@@ -5784,6 +5879,10 @@ export interface components {
             quantity: number;
             unitPriceMinor: number;
             amountMinor: number;
+            taxRatePercent: number;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
         };
         InvoiceDocumentDto: {
             id: string;
@@ -5802,6 +5901,14 @@ export interface components {
             totalMinor: number;
             gstin?: string | null;
             placeOfSupply?: string | null;
+            isInterState: boolean;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
+            supplierGstin?: string | null;
+            supplierStateCode?: string | null;
+            placeOfSupplyStateCode?: string | null;
+            financialYear?: string | null;
             /** Format: date-time */
             issuedAt: string;
             lineItems: components["schemas"]["InvoiceLineItemDto"][];
@@ -5826,6 +5933,111 @@ export interface components {
             received: boolean;
             applied: boolean;
             eventId: string;
+        };
+        GstProfileViewDto: {
+            supplierLegalName: string;
+            supplierGstin: string;
+            supplierStateCode: string;
+            customerGstin?: string | null;
+            placeOfSupplyStateCode: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        SetGstProfileDto: {
+            /** @example Acme Therapy LLP */
+            supplierLegalName: string;
+            /** @example 27AAACA1234A1Z5 */
+            supplierGstin: string;
+            /**
+             * @description 2-digit GST state code
+             * @example 27
+             */
+            supplierStateCode: string;
+            /** @example 29AAACA1234A1Z5 */
+            customerGstin?: string | null;
+            /**
+             * @description 2-digit place-of-supply state code
+             * @example 29
+             */
+            placeOfSupplyStateCode: string;
+        };
+        CreditNoteLineDto: {
+            /** @example Refund — March base fee */
+            description: string;
+            /** @example 1 */
+            quantity: number;
+            /**
+             * @description minor units (paise)
+             * @example 99900
+             */
+            unitPriceMinor: number;
+        };
+        IssueCreditNoteDto: {
+            /** @example Service cancelled mid-period */
+            reason?: string;
+            lines: components["schemas"]["CreditNoteLineDto"][];
+        };
+        CreditNoteLineItemDto: {
+            description: string;
+            quantity: number;
+            unitPriceMinor: number;
+            amountMinor: number;
+            taxRatePercent: number;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
+        };
+        CreditNoteDocumentDto: {
+            id: string;
+            creditNoteNumber: string;
+            invoiceId: string;
+            reason?: string | null;
+            /** @example INR */
+            currency: string;
+            subtotalMinor: number;
+            taxAmountMinor: number;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
+            totalMinor: number;
+            isInterState: boolean;
+            financialYear?: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            lineItems: components["schemas"]["CreditNoteLineItemDto"][];
+        };
+        CreditNoteSummaryDto: {
+            id: string;
+            creditNoteNumber: string;
+            invoiceId: string;
+            reason?: string | null;
+            /** @example INR */
+            currency: string;
+            subtotalMinor: number;
+            taxAmountMinor: number;
+            cgstMinor: number;
+            sgstMinor: number;
+            igstMinor: number;
+            totalMinor: number;
+            isInterState: boolean;
+            financialYear?: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        CreditNoteListDto: {
+            items: components["schemas"]["CreditNoteSummaryDto"][];
+            nextCursor?: string | null;
+        };
+        InvoiceIrnDto: {
+            invoiceId: string;
+            /** @example a3f1…64-char */
+            irn: string;
+            ackNumber: string;
+            /** Format: date-time */
+            ackDate: string;
+            signedQrPayload: string;
+            /** @example GENERATED */
+            status: string;
         };
         IssueCredentialDto: {
             /** @enum {string} */
@@ -11051,6 +11263,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAckDto"];
+                };
+            };
+        };
+    };
+    GstProfileController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstProfileViewDto"];
+                };
+            };
+        };
+    };
+    GstProfileController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGstProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstProfileViewDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteDocumentDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteListDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                creditNoteId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteDocumentDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceIrnDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceIrnDto"];
                 };
             };
         };

@@ -360,3 +360,41 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION guardian_verification_immutable()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 024 — GST-compliant invoicing append-only ledgers. A CreditNote (and its
+-- line items) and an InvoiceIrn are byte-stable financial records once issued: a
+-- post-issue commercial change produces a NEW credit note, never an edit (Article XIV,
+-- the audit_event/consent_record/invoice/erasure_execution append-only precedent).
+-- UPDATE/DELETE are refused at the DB level via the shared audit_append_only() function.
+-- InvoiceSequence + BillingGstProfile are INTENTIONALLY MUTABLE (the gap-free counter
+-- advances; the profile is re-set) → NO trigger. No-op until the tables exist; binds
+-- thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.credit_note') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS credit_note_no_update ON credit_note';
+    EXECUTE 'CREATE TRIGGER credit_note_no_update BEFORE UPDATE ON credit_note
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS credit_note_no_delete ON credit_note';
+    EXECUTE 'CREATE TRIGGER credit_note_no_delete BEFORE DELETE ON credit_note
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.credit_note_line_item') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS credit_note_line_item_no_update ON credit_note_line_item';
+    EXECUTE 'CREATE TRIGGER credit_note_line_item_no_update BEFORE UPDATE ON credit_note_line_item
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS credit_note_line_item_no_delete ON credit_note_line_item';
+    EXECUTE 'CREATE TRIGGER credit_note_line_item_no_delete BEFORE DELETE ON credit_note_line_item
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.invoice_irn') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS invoice_irn_no_update ON invoice_irn';
+    EXECUTE 'CREATE TRIGGER invoice_irn_no_update BEFORE UPDATE ON invoice_irn
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS invoice_irn_no_delete ON invoice_irn';
+    EXECUTE 'CREATE TRIGGER invoice_irn_no_delete BEFORE DELETE ON invoice_irn
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

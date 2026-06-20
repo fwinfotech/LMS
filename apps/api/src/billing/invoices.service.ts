@@ -53,6 +53,10 @@ export class InvoicesService {
           quantity: li.quantity,
           unitPriceMinor: li.unitPriceMinor,
           amountMinor: li.amountMinor,
+          taxRatePercent: li.taxRatePercent,
+          cgstMinor: li.cgstMinor,
+          sgstMinor: li.sgstMinor,
+          igstMinor: li.igstMinor,
         }),
       ),
     };
@@ -71,6 +75,14 @@ export class InvoicesService {
     totalMinor: number;
     gstin: string | null;
     placeOfSupply: string | null;
+    isInterState: boolean;
+    cgstMinor: number;
+    sgstMinor: number;
+    igstMinor: number;
+    supplierGstin: string | null;
+    supplierStateCode: string | null;
+    placeOfSupplyStateCode: string | null;
+    financialYear: string | null;
     issuedAt: Date;
   }): InvoiceSummaryDto {
     return {
@@ -86,6 +98,14 @@ export class InvoicesService {
       totalMinor: row.totalMinor,
       gstin: row.gstin,
       placeOfSupply: row.placeOfSupply,
+      isInterState: row.isInterState,
+      cgstMinor: row.cgstMinor,
+      sgstMinor: row.sgstMinor,
+      igstMinor: row.igstMinor,
+      supplierGstin: row.supplierGstin,
+      supplierStateCode: row.supplierStateCode,
+      placeOfSupplyStateCode: row.placeOfSupplyStateCode,
+      financialYear: row.financialYear,
       issuedAt: row.issuedAt.toISOString(),
     };
   }

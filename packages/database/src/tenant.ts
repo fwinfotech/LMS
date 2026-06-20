@@ -169,6 +169,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // request-scoped reads against a forgotten orgId.
   'BreachIncident',
   'BreachNotification',
+  // Feature 024 — GST-compliant invoicing (Article VII). The mutable per-org GST profile +
+  // the gap-free sequence counters + the append-only credit notes + the append-only e-invoice
+  // IRNs are all organizationId-scoped so every request-scoped admin read/write through
+  // TenantPrismaService is tenant-bounded and a foreign org/id is NOT_FOUND by construction.
+  // The non-request-scoped InvoiceIssuer / GstInvoicingService write Invoice / InvoiceSequence /
+  // CreditNote / InvoiceIrn via the caller's RAW transaction client, scoping by organizationId
+  // explicitly (they run inside the sweeper/webhook, outside any HTTP request) — the billing
+  // ProcessedWebhookEvent / sweeper precedent. Registering here keeps the catalog complete +
+  // defends the request-scoped reads against a forgotten orgId. `CreditNoteLineItem` has NO
+  // organizationId (keyed by creditNoteId, written with its CreditNote in the issuing
+  // transaction and read via the relation — the InvoiceLineItem precedent) → INTENTIONALLY
+  // EXCLUDED (adding it would inject a non-existent column).
+  'BillingGstProfile',
+  'InvoiceSequence',
+  'CreditNote',
+  'InvoiceIrn',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

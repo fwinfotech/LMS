@@ -112,6 +112,161 @@ export async function postWebhook(
   });
 }
 
+// --- feature 024 (GST invoicing) REST wrappers -------------------------------
+
+export async function getGstProfile(h: Harness, orgId: string, token: string) {
+  return api(h, 'GET', `/orgs/${orgId}/billing/gst-profile`, { token });
+}
+
+export async function putGstProfile(
+  h: Harness,
+  orgId: string,
+  token: string,
+  body: unknown,
+) {
+  return api(h, 'PUT', `/orgs/${orgId}/billing/gst-profile`, { token, body });
+}
+
+export async function postCreditNote(
+  h: Harness,
+  orgId: string,
+  token: string,
+  invoiceId: string,
+  body: unknown,
+) {
+  return api(
+    h,
+    'POST',
+    `/orgs/${orgId}/billing/invoices/${invoiceId}/credit-notes`,
+    { token, body },
+  );
+}
+
+export async function getCreditNotes(h: Harness, orgId: string, token: string) {
+  return api(h, 'GET', `/orgs/${orgId}/billing/credit-notes`, { token });
+}
+
+export async function getCreditNote(
+  h: Harness,
+  orgId: string,
+  token: string,
+  creditNoteId: string,
+) {
+  return api(h, 'GET', `/orgs/${orgId}/billing/credit-notes/${creditNoteId}`, {
+    token,
+  });
+}
+
+export async function postEInvoice(
+  h: Harness,
+  orgId: string,
+  token: string,
+  invoiceId: string,
+) {
+  return api(
+    h,
+    'POST',
+    `/orgs/${orgId}/billing/invoices/${invoiceId}/einvoice`,
+    { token },
+  );
+}
+
+export async function getEInvoice(
+  h: Harness,
+  orgId: string,
+  token: string,
+  invoiceId: string,
+) {
+  return api(
+    h,
+    'GET',
+    `/orgs/${orgId}/billing/invoices/${invoiceId}/einvoice`,
+    { token },
+  );
+}
+
+// --- feature 024 direct-seed + issue helpers ---------------------------------
+
+export interface SeedGstProfileOptions {
+  supplierLegalName?: string;
+  supplierGstin?: string;
+  supplierStateCode?: string;
+  customerGstin?: string | null;
+  placeOfSupplyStateCode?: string;
+}
+
+/** Seed a BillingGstProfile row directly (the issuer reads it to decide the split). */
+export async function seedGstProfile(
+  h: Harness,
+  org: TestOrg,
+  options: SeedGstProfileOptions = {},
+): Promise<void> {
+  const supplierStateCode = options.supplierStateCode ?? '27';
+  await h.prisma.billingGstProfile.upsert({
+    where: { organizationId: org.orgId },
+    create: {
+      organizationId: org.orgId,
+      supplierLegalName: options.supplierLegalName ?? 'Acme Therapy LLP',
+      supplierGstin: options.supplierGstin ?? '27AAACA1234A1Z5',
+      supplierStateCode,
+      customerGstin: options.customerGstin ?? null,
+      placeOfSupplyStateCode: options.placeOfSupplyStateCode ?? supplierStateCode,
+    },
+    update: {
+      supplierLegalName: options.supplierLegalName ?? 'Acme Therapy LLP',
+      supplierGstin: options.supplierGstin ?? '27AAACA1234A1Z5',
+      supplierStateCode,
+      customerGstin: options.customerGstin ?? null,
+      placeOfSupplyStateCode: options.placeOfSupplyStateCode ?? supplierStateCode,
+    },
+  });
+}
+
+/**
+ * Issue an invoice through the REAL InvoiceIssuer inside a transaction (the single write seam).
+ * Returns the created invoice id. Seeds a subscription on `therapy_pro` if one is not supplied.
+ */
+export async function issueInvoiceViaIssuer(
+  h: Harness,
+  org: TestOrg,
+  options: { subscriptionId?: string; seats?: number } = {},
+): Promise<string> {
+  const { InvoiceIssuer } = await import('../src/billing/invoice-issuer.service.js');
+  const issuer = h.app.get(InvoiceIssuer);
+  let subscriptionId = options.subscriptionId;
+  if (subscriptionId === undefined) {
+    // Subscription.organizationId is @unique (1:1 per org) — reuse the org's existing
+    // subscription when re-issuing, else seed one.
+    const existing = await h.prisma.subscription.findUnique({
+      where: { organizationId: org.orgId },
+    });
+    if (existing !== null) {
+      subscriptionId = existing.id;
+    } else {
+      const seeded = await seedSubscription(h, org, {
+        planKey: 'therapy_pro',
+        status: 'ACTIVE',
+        ...(options.seats !== undefined ? { seats: options.seats } : {}),
+      });
+      subscriptionId = seeded.id;
+    }
+  }
+  const subscription = await h.prisma.subscription.findUniqueOrThrow({
+    where: { id: subscriptionId },
+    include: { plan: true },
+  });
+  const periodStart = new Date();
+  const periodEnd = new Date(periodStart.getTime() + 30 * 86_400_000);
+  return h.prisma.$transaction((tx) =>
+    issuer.issueInvoice(tx, {
+      organizationId: org.orgId,
+      subscription,
+      periodStart,
+      periodEnd,
+    }),
+  );
+}
+
 // --- direct-seed helpers -----------------------------------------------------
 
 export interface SeedSubscriptionOptions {

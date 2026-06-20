@@ -232,6 +232,19 @@ export class InvoiceLineItemDto {
 
   @ApiProperty({ type: 'number' })
   amountMinor!: number;
+
+  // Feature 024 — per-line GST split (round-then-sum). Defaults to 0 on pre-024 rows.
+  @ApiProperty({ type: 'number' })
+  taxRatePercent!: number;
+
+  @ApiProperty({ type: 'number' })
+  cgstMinor!: number;
+
+  @ApiProperty({ type: 'number' })
+  sgstMinor!: number;
+
+  @ApiProperty({ type: 'number' })
+  igstMinor!: number;
 }
 
 export class InvoiceSummaryDto {
@@ -270,6 +283,32 @@ export class InvoiceSummaryDto {
 
   @ApiPropertyOptional({ type: 'string', nullable: true })
   placeOfSupply!: string | null;
+
+  // Feature 024 — the GST split + supplier/place-of-supply snapshot + FY series. Additive;
+  // pre-024 invoices surface zeros / nulls (isInterState=false).
+  @ApiProperty({ type: 'boolean' })
+  isInterState!: boolean;
+
+  @ApiProperty({ type: 'number' })
+  cgstMinor!: number;
+
+  @ApiProperty({ type: 'number' })
+  sgstMinor!: number;
+
+  @ApiProperty({ type: 'number' })
+  igstMinor!: number;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  supplierGstin!: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  supplierStateCode!: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  placeOfSupplyStateCode!: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  financialYear!: string | null;
 
   @ApiProperty({ type: 'string', format: 'date-time' })
   issuedAt!: string;

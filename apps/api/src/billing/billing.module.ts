@@ -29,6 +29,16 @@ import {
   MockRazorpayAdapter,
   PAYMENT_PROCESSOR_PORT,
 } from './payment-processor.port.js';
+// Feature 024 — GST-compliant invoicing (extends 015 in place; no new module).
+import { InvoiceTaxCalculator } from './invoice-tax-calculator.js';
+import { GstInvoicingService } from './gst-invoicing.service.js';
+import { GstProfileService } from './gst-profile.service.js';
+import { GstProfileController } from './gst-profile.controller.js';
+import { CreditNotesService } from './credit-notes.service.js';
+import { CreditNotesController } from './credit-notes.controller.js';
+import { EInvoiceService } from './einvoice.service.js';
+import { EInvoiceController } from './einvoice.controller.js';
+import { MockEInvoiceAdapter, EINVOICE_PORT } from './einvoice.port.js';
 import { FilePlanLimitsAdapter } from './limits/file-plan-limits.adapter.js';
 import { MediaCapacityAdapter } from './limits/media-capacity.adapter.js';
 import { PlanLimitsAdapter } from './limits/plan-limits.adapter.js';
@@ -68,6 +78,10 @@ import { BillingNotificationAdapter } from '../notifications/adapters/billing-no
     InvoicesController,
     EntitlementsController,
     WebhooksController,
+    // Feature 024 — GST profile, credit notes, e-invoice/IRN surfaces.
+    GstProfileController,
+    CreditNotesController,
+    EInvoiceController,
   ],
   providers: [
     EntitlementService,
@@ -81,6 +95,17 @@ import { BillingNotificationAdapter } from '../notifications/adapters/billing-no
     BillingTrialSweeper,
     MockRazorpayAdapter,
     { provide: PAYMENT_PROCESSOR_PORT, useExisting: MockRazorpayAdapter },
+    // Feature 024 — the pure tax calculator + the non-request-scoped GST invoicing service
+    // (gap-free numbering + credit notes) + the request-scoped profile/credit-note/e-invoice
+    // services + the deterministic e-invoice adapter bound to EINVOICE_PORT. All extend the
+    // 015 issuer in place; no new module import → no cycle.
+    InvoiceTaxCalculator,
+    GstInvoicingService,
+    GstProfileService,
+    CreditNotesService,
+    EInvoiceService,
+    MockEInvoiceAdapter,
+    { provide: EINVOICE_PORT, useExisting: MockEInvoiceAdapter },
     // Feature 016 (T059): BILLING_NOTIFICATION_PORT is rebound from the default
     // LoggingBillingNotificationAdapter to the real BillingNotificationAdapter (provided by
     // the imported NotificationsModule). The notify interface is UNCHANGED; the intent
