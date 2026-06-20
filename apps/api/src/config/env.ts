@@ -333,6 +333,23 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- Public booking + client payment collection (feature 034) ----------------
+  /**
+   * HMAC secret for the SEPARATE booking-collection webhook signature (a dev default;
+   * redacted in logs). DISJOINT from WEBHOOK_SIGNING_SECRET so the two pipelines never share a
+   * secret — the client→practitioner collection callback is verified with THIS key only.
+   */
+  BOOKING_PAYMENT_WEBHOOK_SECRET: z.string().min(1).default('booking-webhook-secret-dev'),
+  /**
+   * Mount the booking fee / expired-hold @Cron sweeper? false ⇒ tests invoke it directly and
+   * the explicit admin no-show / cancel ships first (Article X). A flagged follow-up.
+   */
+  BOOKING_FEE_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Default late-cancel window (minutes) for a page that does not override it (FR-006). */
+  BOOKING_DEFAULT_LATE_CANCEL_WINDOW_MIN: z.coerce.number().int().min(0).default(60),
   // --- E-invoicing / IRN (feature 024) ----------------------------------------
   /**
    * The e-invoicing/IRN provider. Only the deterministic NETWORK-FREE 'mock' tonight
@@ -547,6 +564,10 @@ export interface ApiEnv {
   readonly gstRatePercent: number;
   readonly billingCurrency: string;
   readonly billingTrialSweepEnabled: boolean;
+  // Feature 034 — public booking + client payment collection.
+  readonly bookingPaymentWebhookSecret: string;
+  readonly bookingFeeSweepEnabled: boolean;
+  readonly bookingDefaultLateCancelWindowMin: number;
   // Feature 024 — e-invoicing / IRN.
   readonly eInvoiceProvider: 'mock';
   readonly eInvoiceEnabled: boolean;
@@ -688,6 +709,9 @@ export function loadApiEnv(): ApiEnv {
     gstRatePercent: env.GST_RATE_PERCENT,
     billingCurrency: env.BILLING_CURRENCY,
     billingTrialSweepEnabled: env.BILLING_TRIAL_SWEEP_ENABLED,
+    bookingPaymentWebhookSecret: env.BOOKING_PAYMENT_WEBHOOK_SECRET,
+    bookingFeeSweepEnabled: env.BOOKING_FEE_SWEEP_ENABLED,
+    bookingDefaultLateCancelWindowMin: env.BOOKING_DEFAULT_LATE_CANCEL_WINDOW_MIN,
     eInvoiceProvider: env.EINVOICE_PROVIDER,
     eInvoiceEnabled: env.EINVOICE_ENABLED,
     notificationLiveSend: env.NOTIFICATION_LIVE_SEND,

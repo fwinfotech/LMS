@@ -5084,6 +5084,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/booking/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a published bookable page + its open slots (org from slug) */
+        get: operations["BookingPublicController_getPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/booking/{slug}/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserve an open slot — exactly-once; returns a processor order when payment is required */
+        post: operations["BookingPublicController_reserve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/booking/{slug}/waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join the FIFO waitlist for a taken slot */
+        post: operations["BookingPublicController_waitlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/booking/webhooks/{processor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inbound client payment-collection webhook (signed, idempotent, SEPARATE pipeline) */
+        post: operations["BookingPublicController_receiveWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List bookable pages (org-wide / Host own-scope) — booking:read */
+        get: operations["BookingAdminController_listPages"];
+        put?: never;
+        /** Create + publish a bookable page (Host own-scope) — booking:manage */
+        post: operations["BookingAdminController_createPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a page (idempotent) — booking:manage */
+        post: operations["BookingAdminController_publishPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpublish a page (idempotent) — booking:manage */
+        post: operations["BookingAdminController_unpublishPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open availability slots (idempotent per start time) — booking:manage */
+        post: operations["BookingAdminController_openSlots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/slots/{slotId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an OPEN slot — booking:manage */
+        post: operations["BookingAdminController_closeSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a page's bookings (newest-first) — booking:read */
+        get: operations["BookingAdminController_listBookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a page's ACTIVE waitlist (FIFO) — booking:read */
+        get: operations["BookingAdminController_listWaitlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/bookings/{bookingId}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a booking no-show + charge the server-authoritative fee — booking:manage */
+        post: operations["BookingAdminController_markNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/booking/pages/{pageId}/bookings/{bookingId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a booking (charges late-cancel fee inside the window) + promote the FIFO waitlist head — booking:manage */
+        post: operations["BookingAdminController_cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -9551,6 +9773,151 @@ export interface components {
              * @enum {string}
              */
             mappedRole: "ADMIN" | "HOST" | "ASSISTANT" | "PARTICIPANT" | "AUDITOR";
+        };
+        PublicSlotDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        PublicBookablePageDto: {
+            slug: string;
+            title: string;
+            description: string | null;
+            durationMinutes: number;
+            /** @description Booking price in minor units */
+            priceMinor: number;
+            currency: string;
+            requirePaymentAtBooking: boolean;
+            /** @description Open slots only */
+            openSlots: components["schemas"]["PublicSlotDto"][];
+        };
+        ReserveBookingRequestDto: {
+            /**
+             * Format: uuid
+             * @description The open slot to reserve
+             */
+            slotId: string;
+            /** @description Claimed display name — the ONLY required client field */
+            clientName: string;
+            /** @description Opaque contact label — never raw PII beyond a label */
+            clientContactRef?: string;
+            /** @description Client-supplied idempotency key — replays return the same booking */
+            idempotencyKey: string;
+        };
+        ProcessorOrderDto: {
+            orderId: string;
+            amountMinor: number;
+            currency: string;
+        };
+        ReserveBookingResponseDto: {
+            /** Format: uuid */
+            bookingId: string;
+            /** @enum {string} */
+            status: "PENDING_PAYMENT" | "CONFIRMED";
+            /** @description The processor order when payment is required; null otherwise */
+            order: components["schemas"]["ProcessorOrderDto"] | null;
+        };
+        WaitlistRequestDto: {
+            /**
+             * Format: uuid
+             * @description The taken slot to wait for
+             */
+            slotId: string;
+            clientName: string;
+            clientContactRef?: string;
+        };
+        WaitlistResponseDto: {
+            /** Format: uuid */
+            waitlistEntryId: string;
+            /** @description FIFO position (1-based) */
+            position: number;
+        };
+        CreateBookablePageRequestDto: {
+            /** @description Public path segment (lowercase, hyphenated) */
+            slug: string;
+            title: string;
+            description?: string;
+            durationMinutes: number;
+            /** @description Booking price in minor units (paise) */
+            priceMinor: number;
+            /** @description Require payment at booking before confirming */
+            requirePaymentAtBooking: boolean;
+            /** @description No-show fee in minor units */
+            noShowFeeMinor: number;
+            /** @description Late-cancel fee in minor units */
+            lateCancelFeeMinor: number;
+            /** @description Late-cancel window (minutes before the slot) */
+            lateCancelWindowMinutes: number;
+        };
+        BookablePageAdminDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+            /** Format: uuid */
+            practitionerAccountId: string;
+            durationMinutes: number;
+            priceMinor: number;
+            requirePaymentAtBooking: boolean;
+        };
+        OpenSlotsRequestDto: {
+            /** @description Slot start times to open */
+            startsAt: string[];
+        };
+        SlotAdminDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "OPEN" | "HELD" | "BOOKED" | "CANCELLED";
+        };
+        OpenSlotsResponseDto: {
+            slots: components["schemas"]["SlotAdminDto"][];
+        };
+        BookingAdminDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            slotId: string;
+            clientName: string;
+            /** @enum {string} */
+            status: "PENDING_PAYMENT" | "CONFIRMED" | "CANCELLED" | "NO_SHOW" | "WAITLISTED";
+            /** Format: uuid */
+            meetingId: string | null;
+            priceMinor: number;
+        };
+        BookingListResponseDto: {
+            items: components["schemas"]["BookingAdminDto"][];
+        };
+        WaitlistEntryAdminDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            slotId: string;
+            position: number;
+            clientName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PROMOTED" | "CANCELLED";
+        };
+        WaitlistListResponseDto: {
+            items: components["schemas"]["WaitlistEntryAdminDto"][];
+        };
+        ChargeFeeResponseDto: {
+            /** Format: uuid */
+            bookingId: string;
+            /** @enum {string} */
+            status: "CANCELLED" | "NO_SHOW";
+            /**
+             * @description The fee charged (server-authoritative)
+             * @enum {string}
+             */
+            feeKind: "NO_SHOW_FEE" | "LATE_CANCEL_FEE" | "NONE";
+            /** @description The fee amount in minor units (0 if none) */
+            feeAmountMinor: number;
         };
         HealthResponseDto: {
             /**
@@ -17782,6 +18149,327 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BookingPublicController_getPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBookablePageDto"];
+                };
+            };
+        };
+    };
+    BookingPublicController_reserve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveBookingRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveBookingResponseDto"];
+                };
+            };
+        };
+    };
+    BookingPublicController_waitlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaitlistRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistResponseDto"];
+                };
+            };
+        };
+    };
+    BookingPublicController_receiveWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                processor: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAckDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_listPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookablePageAdminDto"][];
+                };
+            };
+        };
+    };
+    BookingAdminController_createPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookablePageRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookablePageAdminDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_publishPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookablePageAdminDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_unpublishPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookablePageAdminDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_openSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenSlotsRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSlotsResponseDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_closeSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                slotId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotAdminDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_listBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingListResponseDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_listWaitlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistListResponseDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_markNoShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                bookingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeFeeResponseDto"];
+                };
+            };
+        };
+    };
+    BookingAdminController_cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageId: string;
+                bookingId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeFeeResponseDto"];
+                };
             };
         };
     };

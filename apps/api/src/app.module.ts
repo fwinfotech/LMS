@@ -16,6 +16,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AuthGuard } from './auth/guards/auth.guard.js';
 import { BillingModule } from './billing/billing.module.js';
+import { BookingModule } from './booking/booking.module.js';
 import { BrandingModule } from './branding/branding.module.js';
 import { BreachModule } from './breach/breach.module.js';
 import { BreakoutModule } from './breakout/breakout.module.js';
@@ -260,6 +261,15 @@ import { TranscriptionModule } from './transcription/transcription.module.js';
     // Rbac / Audit / Organizations (DomainRestrictionService) / Database; binds the
     // IdentityProviderPort to the deterministic MockSamlOidcAdapter (no live xml-dsig/JWKS).
     SsoModule,
+    // Feature 034 — public booking + client payment COLLECTION. A 015 BillingModule SIBLING
+    // (one-way booking → { rbac, auth, audit, meetings, billing }) owning the bookable-page +
+    // availability + exactly-once reservation + FIFO waitlist + no-show/late-cancel fee policy
+    // + the SEPARATE client→practitioner payment ledger & webhook pipeline. The @Public
+    // booking surface resolves the org FROM the path slug; the admin plane is @OrgScoped +
+    // booking:read/manage (Host own-scope). Registered after BillingModule (whose
+    // PaymentProcessorPort it re-provides locally) and MeetingsModule (whose JoinLinksService
+    // it reuses to mint meetings in-tx from the singleton paths).
+    BookingModule,
     HealthModule,
   ],
   providers: [

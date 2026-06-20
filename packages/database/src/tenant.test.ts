@@ -415,6 +415,19 @@ describe('createTenantClient', () => {
       'AiTranscriptionSession',
       'AiTranscriptionEvent',
       'AiSummary',
+      // Feature 034 — public booking + client payment COLLECTION. The MUTABLE bookable page +
+      // availability slots + bookings + waitlist + the SEPARATE client→practitioner payment
+      // ledger are organizationId-scoped (request-scoped admin plane — @RequirePermission(
+      // 'booking:read'|'booking:manage'); HOST own-scope). The @Public booking surface + the
+      // singleton webhook service use the raw client scoping by the path slug / mapped payment
+      // (the public-path split). ProcessedBookingWebhookEvent is the SEPARATE collection-webhook
+      // ledger written via the raw client on the public webhook path — EXCLUDED (the billing
+      // ProcessedWebhookEvent precedent).
+      'BookablePage',
+      'AvailabilitySlot',
+      'Booking',
+      'WaitlistEntry',
+      'BookingPayment',
     ].sort());
   });
 

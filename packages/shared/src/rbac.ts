@@ -122,6 +122,15 @@ export const PERMISSIONS = [
   // privileged → MFA-gated). The @Public Trust-Center read needs NO permission.
   'legal:read',
   'legal:manage',
+  // Feature 034 — public booking + client payment collection. Mirrors attendance:read/manage
+  // EXACTLY (the spec mandate): booking:read = view the org's bookable pages + bookings +
+  // waitlist (Owner/Admin/Auditor + Host own-scope; non-mutating). booking:manage = publish/
+  // unpublish a page, open/close slots, mark no-show / late-cancel charging the fee, promote
+  // the waitlist (Owner/Admin + Host own-scope; mutating, NOT privileged — Host holds it
+  // own-scope, the attendance:manage / lobby:admit precedent). Own-scope (page
+  // practitionerAccountId === actor.accountId) is a service-layer gate, not a guard cell.
+  'booking:read',
+  'booking:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -202,6 +211,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 026 — legal agreements: Owner holds both the read and the manage.
     'legal:read',
     'legal:manage',
+    // Feature 034 — booking: Owner holds both the read and the org-wide manage.
+    'booking:read',
+    'booking:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -267,6 +279,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 026 — legal agreements: Admin holds both the read and the manage.
     'legal:read',
     'legal:manage',
+    // Feature 034 — booking: Admin holds both the read and the org-wide manage.
+    'booking:read',
+    'booking:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -297,6 +312,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // practitioner productivity + own-scope slice; it is denied the org-wide usage surface
     // and revenue at the data-access layer, R4/FR-022).
     'analytics:read',
+    // Feature 034 — HOST views + manages booking for OWN pages (own-scope at the service
+    // layer via BookablePage.practitionerAccountId, like attendance:manage; FR-004). Mutating
+    // but NOT privileged — the Host holds it own-scope, the attendance:manage precedent.
+    'booking:read',
+    'booking:manage',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -390,6 +410,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // but author/version/retire/accept nothing (SC-004). The AUDITOR does NOT hold legal:manage
     // (Owner/Admin-only mutating + privileged).
     'legal:read',
+    // Feature 034 — booking:read is a READ (the org's bookable pages + bookings + waitlist) —
+    // the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the matrix test proves the
+    // Auditor can view the booking trail but publish/open/cancel/charge nothing (FR-004). The
+    // AUDITOR does NOT hold booking:manage (Owner/Admin + Host own-scope only — the
+    // attendance:read/manage precedent EXACTLY).
+    'booking:read',
   ]),
 };
 
@@ -460,6 +486,12 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // ABSENT (the Auditor read-only invariant — the Auditor views the agreement trail but
   // author/version/retire/accept nothing, SC-004).
   'legal:manage',
+  // Feature 034 — publishing/unpublishing a page, opening/closing slots, marking no-show /
+  // late-cancel charging the fee, and promoting the waitlist all mutate org booking state.
+  // NOT privileged (no MFA step-up): the Host holds it own-scope, the attendance:manage /
+  // lobby:admit precedent. booking:read is intentionally ABSENT (the Auditor read-only
+  // invariant — the Auditor views the booking trail but mutates nothing, FR-004).
+  'booking:manage',
 ]);
 
 /**

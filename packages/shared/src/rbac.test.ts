@@ -161,6 +161,14 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // NOT the Auditor (read-only).
   'legal:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'legal:manage': ['OWNER', 'ADMIN'],
+  // Feature 034 — public booking + client payment collection. booking:read (bookable pages /
+  // bookings / waitlist) is mapped to the compliance roles AND the Host (own-scope at the
+  // service layer); the AUDITOR holds it read-only. booking:manage (publish / open-close /
+  // no-show / late-cancel / promote) is Owner/Admin + Host (own-scope) — NOT the Auditor
+  // (read-only). Host own-scope is a service-layer gate, not a guard cell. Mirrors
+  // attendance:read/manage EXACTLY.
+  'booking:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
+  'booking:manage': ['OWNER', 'ADMIN', 'HOST'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -541,6 +549,44 @@ describe('Attendance permissions (feature 013, contracts/README.md)', () => {
   it('attendance:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the lobby:admit precedent)', () => {
     expect(MUTATING_PERMISSIONS.has('attendance:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('attendance:manage')).toBe(false);
+  });
+});
+
+describe('Booking permissions (feature 034 — public booking + client payment collection)', () => {
+  it('booking:read + booking:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('booking:read');
+    expect(PERMISSIONS).toContain('booking:manage');
+  });
+
+  it('booking:read is held by {OWNER, ADMIN, HOST, AUDITOR} but NOT Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'booking:read')).toBe(true);
+    }
+    for (const role of ['ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'booking:read')).toBe(false);
+    }
+  });
+
+  it('booking:read is a READ — absent from MUTATING (AUDITOR stays read-only, FR-004)', () => {
+    expect(MUTATING_PERMISSIONS.has('booking:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('booking:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('booking:manage is held by {OWNER, ADMIN, HOST} (Host own-scope) — NOT Auditor', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'booking:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'booking:manage')).toBe(false);
+    }
+  });
+
+  it('booking:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the attendance:manage precedent)', () => {
+    expect(MUTATING_PERMISSIONS.has('booking:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('booking:manage')).toBe(false);
   });
 });
 
