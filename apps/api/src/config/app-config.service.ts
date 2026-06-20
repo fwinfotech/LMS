@@ -54,6 +54,10 @@ export class AppConfigService {
   get heldErasureSlaDays(): number {
     return this.get('HELD_ERASURE_SLA_DAYS');
   }
+  /** 046: inactivity window (days) before an active, not-yet-completed learner counts as "stalled". */
+  get gradebookStalledDays(): number {
+    return this.get('GRADEBOOK_STALLED_DAYS');
+  }
   /** 033: selected email notifier adapter (`logging` default = NoOp/log until a vendor is provisioned). */
   get notificationsEmailProvider(): Env['NOTIFICATIONS_EMAIL_PROVIDER'] {
     return this.get('NOTIFICATIONS_EMAIL_PROVIDER');

@@ -21,6 +21,7 @@ import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { EntitlementModule } from './modules/entitlement/entitlement.module';
 import { FederationModule } from './modules/federation/federation.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
+import { GradebookModule } from './modules/gradebook/gradebook.module';
 import { GradingModule } from './modules/grading/grading.module';
 import { GstModule } from './modules/gst/gst.module';
 import { HealthModule } from './modules/health/health.module';
@@ -81,6 +82,7 @@ import { buildPinoOptions } from './observability/logger.config';
     AuditModule,
     RetentionModule,
     AnalyticsModule,
+    GradebookModule,
     IntegrationsModule,
     BillingModule,
     GstModule,
