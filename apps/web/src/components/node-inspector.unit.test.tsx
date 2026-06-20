@@ -36,6 +36,11 @@ function handler(method: string, path: string): HttpResponseLike {
   if (method === 'GET' && path === '/v1/nodes/cy/impact') return impact('cy', ['c2'], ['c3'], [['c1', 'c2']]);
   if (method === 'GET' && path === '/v1/nodes/missing') return apiErr(404, 'NOT_FOUND', 'Node missing not found');
   if (method === 'GET' && path.endsWith('/effective-permission')) return effPerm('read');
+  // 050 collaboration surfaces embedded in the inspector — answer their reads with empty sets so the
+  // panel renders cleanly (no error banner) in these focused node-CRUD tests.
+  if (method === 'GET' && path.endsWith('/comments')) return data(200, []);
+  if (method === 'GET' && path.endsWith('/reactions')) return data(200, []);
+  if (method === 'GET' && path === '/v1/subscriptions') return data(200, []);
   return apiErr(404, 'NOT_FOUND', 'no route');
 }
 
@@ -139,6 +144,16 @@ describe('NodeInspector', () => {
     inspect('n1');
     fireEvent.change(screen.getByLabelText('Node id'), { target: { value: 'missing' } });
     expect((await screen.findByRole('alert')).textContent).toContain('NOT_FOUND');
+  });
+
+  // 050: the inspector embeds the collaboration surface (follow toggle, reactions, comment thread).
+  it('embeds the collaboration surface (follow / reactions / comments) for a loaded node', async () => {
+    mount();
+    inspect('n1');
+    expect(await screen.findByLabelText('Collaboration')).toBeTruthy();
+    expect(screen.getByLabelText('Follow')).toBeTruthy();
+    expect(await screen.findByTestId('reaction-bar')).toBeTruthy();
+    expect(await screen.findByTestId('comment-thread')).toBeTruthy();
   });
 
   it('renders a large fan-out navigably (hundreds of clickable ids)', async () => {

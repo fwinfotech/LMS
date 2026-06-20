@@ -67,3 +67,33 @@ describe('NodeTypeRegistry.validate', () => {
     expect(reg.validate('Goal', { title: 'g' })).toEqual({ title: 'g', progress: 0 });
   });
 });
+
+describe('node-types: 050 Comment registration', () => {
+  const reg = new NodeTypeRegistry();
+
+  it('validates a Comment with resolved/bodyDocId/parentId and defaults resolved=false', () => {
+    expect(reg.has('Comment')).toBe(true);
+    expect(reg.validate('Comment', { bodyDocId: 'doc-1' })).toEqual({
+      resolved: false,
+      bodyDocId: 'doc-1',
+    });
+  });
+
+  it('accepts an explicit resolved flag and a parentId', () => {
+    expect(reg.validate('Comment', { resolved: true, bodyDocId: 'd', parentId: 'p' })).toEqual({
+      resolved: true,
+      bodyDocId: 'd',
+      parentId: 'p',
+    });
+  });
+
+  it('rejects a non-boolean resolved marker (never a 500 on bad input)', () => {
+    expect(() => reg.validate('Comment', { resolved: 'yes' as unknown as boolean })).toThrow(
+      ValidationFailedError,
+    );
+  });
+
+  it('leaves existing system types unchanged after the Comment registration', () => {
+    expect(reg.validate('Task', { title: 'x' })).toEqual({ title: 'x', status: 'open' });
+  });
+});

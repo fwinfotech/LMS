@@ -340,6 +340,79 @@ CREATE UNIQUE INDEX IF NOT EXISTS edges_shared_with_natural_key
   WHERE type = 'shared_with' AND deleted IS NULL;
 `;
 
+const COLLABORATION = `
+-- 050 collaboration: comments, @mentions, reactions, followers. Additive only — every collaboration
+-- artifact reuses nodes/edges/crdt_ops/audit_log/idempotency_keys (Art. I). The only new schema is a
+-- handful of indexes enforcing natural-key idempotency + a fast reverse traversal, plus a durable
+-- notification outbox. The append-only triggers (0002) are untouched.
+
+-- Reaction natural key (FR-020, Art. VI): at most one LIVE reaction per (workspace, reactor, target,
+-- emoji). A retried add collapses to one edge; an observed-remove tombstones (deleted set) so the same
+-- member can re-react later (OR-set add-wins). The reactor is an ACCOUNT id (accounts are not nodes), so
+-- it lives in edge properties ('actor') and the edge is a self-edge (from_id = to_id = the target) to
+-- satisfy the nodes FK — the same pattern as 0011 shared_with. The natural key is therefore
+-- (workspace, target, actor, emoji), partial on the edge type + live rows.
+CREATE UNIQUE INDEX IF NOT EXISTS edges_reacted_to_natural_key
+  ON edges (workspace_id, to_id, (properties->>'actor'), (properties->>'emoji'))
+  WHERE type = 'reacted_to' AND deleted IS NULL;
+
+-- Subscription natural key (FR-014, Art. VI): at most one LIVE follow per (workspace, follower, node).
+-- The follower is an ACCOUNT id carried in properties ('actor'); the edge is a self-edge on the node.
+-- Re-following is idempotent; unfollow tombstones, so a rapid unfollow/re-follow converges to a single
+-- live edge with no notification storm.
+CREATE UNIQUE INDEX IF NOT EXISTS edges_subscribed_to_natural_key
+  ON edges (workspace_id, to_id, (properties->>'actor'))
+  WHERE type = 'subscribed_to' AND deleted IS NULL;
+
+-- Mentions reverse-traversal index (SC-003): "everything I'm mentioned in" finds live mentions edges
+-- whose recipient is the requester. The mentioned member is an ACCOUNT id (accounts are not nodes), so
+-- it lives in edge properties ('recipient') and the edge is a self-edge on the Comment (from_id = to_id
+-- = the comment) to satisfy the nodes FK — the same pattern as 0011 shared_with. The inbox reverse
+-- query is therefore keyed on (workspace, recipient-from-properties); the index keeps it tight even on
+-- a 100k-comment workspace. Partial on live rows + the type.
+CREATE INDEX IF NOT EXISTS edges_mentions_recipient_idx
+  ON edges (workspace_id, (properties->>'recipient'))
+  WHERE type = 'mentions' AND deleted IS NULL;
+
+-- Durable notification outbox (FR-008, constitution durable-state requirement). Mention/follow activity
+-- enqueues events HERE; the Epic 051 engine drains them. NOT append-only (a drainer marks rows
+-- delivered), so it is deliberately not covered by the append-only trigger; the accountability record
+-- lives in audit_log. A dedup_key makes enqueue idempotent under retry (Art. VI): the same logical event
+-- (e.g. mention of B on comment C) inserts exactly once. Guarded by IF NOT EXISTS so it coexists with a
+-- 051-owned queue if that lands first.
+CREATE TABLE IF NOT EXISTS notification_outbox (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL,
+  recipient_id  text NOT NULL,
+  actor_id      text,
+  target_id     text NOT NULL,
+  reason        text NOT NULL,
+  dedup_key     text NOT NULL,
+  payload       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  delivered_at  timestamptz,
+  created       timestamptz NOT NULL DEFAULT now()
+);
+-- Exactly-once enqueue per logical event (FR-008, SC-002): the dedup_key is unique per workspace, so a
+-- retried mention/follow event collapses to one row.
+CREATE UNIQUE INDEX IF NOT EXISTS notification_outbox_dedup_key
+  ON notification_outbox (workspace_id, dedup_key);
+-- Backs the drainer's "undelivered, oldest first" scan, workspace-scoped.
+CREATE INDEX IF NOT EXISTS notification_outbox_undelivered_idx
+  ON notification_outbox (workspace_id, created) WHERE delivered_at IS NULL;
+
+-- Durable per-principal rate-limit counter (FR-027, SC-009). A windowed counter so a single actor
+-- cannot flood the notification engine through the collaborative write surfaces. Mutable (the window
+-- rolls over), shared across instances (Postgres-backed, swappable for Redis later). Mirrors the
+-- auth_attempts shape (0004).
+CREATE TABLE IF NOT EXISTS collab_rate_limits (
+  subject       text NOT NULL,
+  surface       text NOT NULL,
+  window_start  timestamptz NOT NULL,
+  count         int NOT NULL DEFAULT 0,
+  PRIMARY KEY (subject, surface)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -352,4 +425,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0009_node_created_by_and_grants', sql: NODE_CREATED_BY_AND_GRANTS },
   { name: '0010_attachments', sql: ATTACHMENTS },
   { name: '0011_view_shares', sql: VIEW_SHARES },
+  { name: '0012_collaboration', sql: COLLABORATION },
 ];

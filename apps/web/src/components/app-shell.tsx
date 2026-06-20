@@ -23,6 +23,7 @@ import { DocEditor } from './doc-editor';
 import { ErrorBoundary } from './error-boundary';
 import { InsightsView } from './insights-view';
 import { MembersView } from './members-view';
+import { MentionsInbox } from './mentions-inbox';
 import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
@@ -75,6 +76,7 @@ const NAV: Array<[path: string, msgId: string]> = [
   ['/docs', 'nav.query'],
   ['/history', 'nav.query'],
   ['/activity', 'nav.query'],
+  ['/mentions', 'nav.query'],
   ['/conflicts', 'nav.conflicts'],
   ['/members', 'nav.members'],
   ['/api-keys', 'nav.members'],
@@ -96,6 +98,7 @@ const RAW_LABEL: Record<string, string> = {
   '/docs': 'Docs',
   '/history': 'History',
   '/activity': 'Activity',
+  '/mentions': 'Mentions',
   '/audit': 'Audit',
   '/trust': 'Trust',
   '/api-keys': 'API Keys',
@@ -262,6 +265,7 @@ export function AppShell() {
             <Route path="/docs" element={<DocEditor />} />
             <Route path="/history" element={<TimeTravel />} />
             <Route path="/activity" element={<ActivityFeed />} />
+            <Route path="/mentions" element={<MentionsInbox onOpen={openNode} />} />
             {AUDIT_ROLES.has(role) && <Route path="/audit" element={<AuditViewer />} />}
             {AUDIT_ROLES.has(role) && <Route path="/trust" element={<TrustPage />} />}
             <Route path="/conflicts" element={<ConflictInbox />} />

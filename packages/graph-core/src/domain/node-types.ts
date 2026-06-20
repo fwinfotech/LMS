@@ -64,6 +64,16 @@ export const SYSTEM_NODE_TYPES: readonly NodeTypeDefinition[] = [
     name: { type: 'string', required: true },
     email: { type: 'string' },
   }),
+  // 050 collaboration: a Comment is a first-class graph node (Art. I). Its body rides the existing
+  // @novaflow/crdt doc plumbing referenced by `bodyDocId`; `resolved` is an LWW scalar flag; `parentId`
+  // records the immediate `part_of` target (a node or a parent Comment) for fast thread rendering. The
+  // canonical attachment/authorship is the `part_of` / `created_by` edges — these properties are a
+  // denormalized convenience kept consistent by the route handlers.
+  def('Comment', {
+    resolved: { type: 'boolean', default: false },
+    bodyDocId: { type: 'string' },
+    parentId: { type: 'string' },
+  }),
   def('Team', {
     name: { type: 'string', required: true },
   }),

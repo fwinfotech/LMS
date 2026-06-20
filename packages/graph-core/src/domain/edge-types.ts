@@ -9,6 +9,15 @@ export const SYSTEM_EDGE_TYPES = [
   'assigned_to',
   'child_of',
   'relates_to',
+  // 050 collaboration: a member reacts to a target (comment or any node) with an emoji carried in
+  // edge properties. Modeled as an add-wins observed-remove OR-set (folded over live/tombstoned edges)
+  // so concurrent add/remove converge. Natural key (reactor, emoji, target) is enforced by a unique
+  // partial index (migration 0012). A durable system edge so it validates and is traversable.
+  'reacted_to',
+  // 050 collaboration: a member follows/subscribes to a node. Natural key (follower, node) enforced by
+  // a unique partial index (migration 0012). Notifications cascade to followers of ancestors via
+  // `part_of`. A durable system edge.
+  'subscribed_to',
   // 056: fine-grained authorization grant edge (permissions ARE edges). Subject (from) → target (to),
   // level in properties. A system type so it validates and is protected from arbitrary client mutation.
   'granted_access',

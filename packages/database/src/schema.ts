@@ -15,6 +15,8 @@ export const TABLES = {
   presence: 'presence',
   storageConfig: 'storage_config',
   viewShares: 'view_shares',
+  notificationOutbox: 'notification_outbox',
+  collabRateLimits: 'collab_rate_limits',
 } as const;
 
 /**
@@ -34,6 +36,8 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'presence',
   'storage_config',
   'view_shares',
+  'notification_outbox',
+  'collab_rate_limits',
   'workspace_members',
   'accounts',
   'workspaces',
