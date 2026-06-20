@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { StoreKey } from '../../data-rights-completeness/domain/personal-data-stores';
 import { CONSENT_LEDGER } from '../consent.tokens';
 import type { ConsentLedgerPort, SubjectData, SubjectDataProvider } from '../domain/ports';
 
@@ -7,6 +8,10 @@ import type { ConsentLedgerPort, SubjectData, SubjectDataProvider } from '../dom
 @Injectable()
 export class ConsentDataProvider implements SubjectDataProvider {
   constructor(@Inject(CONSENT_LEDGER) private readonly ledger: ConsentLedgerPort) {}
+
+  storeKey(): StoreKey {
+    return 'consent_ledger';
+  }
 
   async collect(tenantId: string, subjectId: string): Promise<SubjectData> {
     const entries = await this.ledger.listForSubject(tenantId, subjectId);

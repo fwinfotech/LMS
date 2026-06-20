@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Module, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, Injectable, Module, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { getClient } from '@repo/database';
 import { ForbiddenError } from '@repo/shared-kernel';
@@ -9,13 +9,25 @@ import { PolicyService } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { ConsentModule } from '../consent/consent.module';
+import { resolveAuditPage } from '../data-rights-completeness/application/audit-reference-resolution';
+import { ERASED_SUBJECT_REFERENCE_PORT } from '../data-rights-completeness/data-rights-completeness.tokens';
+import type { ErasedSubjectReferencePort } from '../data-rights-completeness/domain/erased-subject-reference';
 
 const db = () => getClient('primary');
 
-/** Audit review (025). Admin-only, redacted (no PII payload) reads + tamper-evidence verification. */
+/**
+ * Audit review (025). Admin-only, redacted (no PII payload) reads + tamper-evidence verification.
+ * 037: an `actorId` belonging to an erased subject is resolved to its stable pseudonym at projection
+ * time (FR-009) — the stored append-only row and its hash are never mutated (Art. II/IX).
+ */
 @Injectable()
 export class AuditService {
-  constructor(private readonly policy: PolicyService) {}
+  constructor(
+    private readonly policy: PolicyService,
+    @Inject(ERASED_SUBJECT_REFERENCE_PORT)
+    private readonly references: ErasedSubjectReferencePort,
+  ) {}
 
   async list(actor: Principal, filter: { action?: string; resource?: string }) {
     this.assertAdmin(actor);
@@ -37,7 +49,9 @@ export class AuditService {
         createdAt: true,
       },
     });
-    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+    const projected = rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+    // Resolve erased-subject references to their pseudonym on read (037, FR-009).
+    return resolveAuditPage(actor.tenantId, projected, this.references);
   }
 
   async verify(actor: Principal) {
@@ -77,7 +91,8 @@ class AuditController {
 }
 
 @Module({
-  imports: [AuthModule],
+  // ConsentModule binds + exports ERASED_SUBJECT_REFERENCE_PORT (037) — consumed for resolve-on-read.
+  imports: [AuthModule, ConsentModule],
   controllers: [AuditController],
   providers: [AuditService],
   exports: [AuditService],

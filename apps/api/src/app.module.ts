@@ -14,6 +14,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { CoursesModule } from './modules/courses/courses.module';
+import { DataRightsCompletenessModule } from './modules/data-rights-completeness/data-rights-completeness.module';
 import { DiscussionsModule } from './modules/discussions/discussions.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { EntitlementModule } from './modules/entitlement/entitlement.module';
@@ -22,6 +23,7 @@ import { GradingModule } from './modules/grading/grading.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { LegalHoldModule } from './modules/legal-hold/legal-hold.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
 import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
@@ -47,6 +49,8 @@ import { buildPinoOptions } from './observability/logger.config';
     TenancyModule,
     AuthModule,
     ConsentModule,
+    LegalHoldModule,
+    DataRightsCompletenessModule,
     UsersModule,
     MinorGuardianModule,
     CoursesModule,

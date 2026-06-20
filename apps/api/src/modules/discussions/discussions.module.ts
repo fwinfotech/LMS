@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   Module,
+  type OnModuleInit,
   Param,
   Post,
   UseGuards,
@@ -24,9 +25,12 @@ import type { EntitlementPort } from '../auth/domain/ports';
 import { atLeast } from '../auth/domain/role';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
 import { EnrollmentsService } from '../enrollments/application/enrollments.service';
 import { EnrollmentsModule } from '../enrollments/enrollments.module';
 import { EntitlementModule } from '../entitlement/entitlement.module';
+import { DiscussionsSubjectDataAdapter } from './infrastructure/discussions-subject-data.adapter';
 
 const db = () => getClient('primary');
 
@@ -198,9 +202,20 @@ class DiscussionsController {
 
 @Module({
   // EntitlementModule supplies the rebound ENTITLEMENT guard (035) consulted live on participation.
-  imports: [AuthModule, EnrollmentsModule, EntitlementModule],
+  // ConsentModule → SubjectDataRegistry (037: register the discussions PII provider/eraser).
+  imports: [AuthModule, EnrollmentsModule, EntitlementModule, ConsentModule],
   controllers: [DiscussionsController],
-  providers: [DiscussionsService],
+  providers: [DiscussionsService, DiscussionsSubjectDataAdapter],
   exports: [DiscussionsService],
 })
-export class DiscussionsModule {}
+export class DiscussionsModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly adapter: DiscussionsSubjectDataAdapter,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.adapter);
+    this.registry.registerEraser(this.adapter);
+  }
+}

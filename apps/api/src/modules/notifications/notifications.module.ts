@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   Module,
+  type OnModuleInit,
   Param,
   Post,
   Query,
@@ -19,6 +20,9 @@ import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
+import { NotificationsPiiAdapter } from './infrastructure/notifications-pii.adapter';
 
 const db = () => getClient('primary');
 
@@ -128,9 +132,22 @@ class NotificationsController {
 }
 
 @Module({
-  imports: [AuthModule],
+  // ConsentModule provides the SubjectDataRegistry the PII adapter registers against (037).
+  imports: [AuthModule, ConsentModule],
   controllers: [NotificationsController],
-  providers: [NotificationsService],
+  providers: [NotificationsService, NotificationsPiiAdapter],
   exports: [NotificationsService],
 })
-export class NotificationsModule {}
+export class NotificationsModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly notificationsPii: NotificationsPiiAdapter,
+  ) {}
+
+  // Contribute notification PII to 009's export/erasure fan-out so erasure redacts a recipient's
+  // free-text title/body and JSON payload (FR-015, 037 store `notifications`).
+  onModuleInit(): void {
+    this.registry.registerProvider(this.notificationsPii);
+    this.registry.registerEraser(this.notificationsPii);
+  }
+}

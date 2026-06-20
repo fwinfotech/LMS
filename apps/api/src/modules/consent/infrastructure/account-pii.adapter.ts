@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { getClient } from '@repo/database';
 
+import type { StoreKey } from '../../data-rights-completeness/domain/personal-data-stores';
 import type { SubjectData, SubjectDataEraser, SubjectDataProvider } from '../domain/ports';
 
 const db = () => getClient('primary');
@@ -12,6 +13,10 @@ const db = () => getClient('primary');
  */
 @Injectable()
 export class AccountPiiAdapter implements SubjectDataProvider, SubjectDataEraser {
+  storeKey(): StoreKey {
+    return 'user_profile';
+  }
+
   async collect(tenantId: string, subjectId: string): Promise<SubjectData> {
     const a = await db().account.findFirst({ where: { id: subjectId, tenantId } });
     return {

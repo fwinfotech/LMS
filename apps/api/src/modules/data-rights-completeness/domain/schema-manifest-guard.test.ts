@@ -1,0 +1,132 @@
+import { Prisma } from '@repo/database';
+import { describe, expect, it } from 'vitest';
+
+import { PERSONAL_DATA_STORES, type StoreKey } from './personal-data-stores';
+
+/**
+ * FIX 4 (037) — SCHEMA-vs-MANIFEST GUARD (fail-closed prevention of forgotten PII stores).
+ *
+ * The completeness gate (`check-completeness.ts`) only cross-checks the manifest against the registry, so
+ * a PII-bearing table that is simply FORGOTTEN from the manifest passes silently — the root cause of the
+ * original findings 1 & 3 (Invitation email, Notification PII). This guard closes that hole: every Prisma
+ * model's table MUST be classified as EITHER
+ *   (a) covered by a `PERSONAL_DATA_STORES` manifest entry (its PII is exported + erased), via MANIFEST_TABLES; OR
+ *   (b) an explicitly declared KNOWN-NON-PII table (no data-subject PII), via NON_PII_TABLES.
+ * A newly added model belongs to neither set by default, so this test FAILS until a human makes the
+ * manifest decision — a forgotten PII table can no longer slip through (fail-closed).
+ *
+ * Updating this guard when the schema changes is the explicit, reviewed decision the test forces.
+ */
+
+/**
+ * Tables whose data-subject PII is covered by a manifest store. The store key documents WHICH
+ * provider+eraser renders this table's PII exportable + unrecoverable on erasure. Several "person-ref"
+ * tables here are append-only compliance/security records (audit_log, consent_record, legal_hold, …) whose
+ * subject is resolved to a pseudonym on read and/or whose PII is crypto-shredded — they are covered by the
+ * `user_profile`/`consent_ledger` stores rather than destructively deleted (Art. II/VI).
+ */
+const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
+  // identity + profile (user_profile store, AccountPiiAdapter/UserProfilePiiAdapter/ExportArtifactEraser)
+  accounts: 'user_profile',
+  user_profile: 'user_profile',
+  sessions: 'user_profile',
+  verification_challenge: 'user_profile', // password-reset/email-verify, FK to a person's account
+  data_export_request: 'user_profile', // cleartext export snapshot — scrubbed by ExportArtifactEraser
+  erasure_request: 'user_profile', // the subject's erasure request lifecycle (subject_id) — under the anchor
+  crypto_shred_key: 'user_profile', // per-subject key — destroyed on erasure (the shred primitive)
+  erased_subject_reference: 'user_profile', // the pseudonym mapping minted at erasure (one-way)
+  // invitation (invitation store, InvitationPiiAdapter) — invitee cleartext email
+  invitation: 'invitation',
+  // notifications (notifications store, NotificationsPiiAdapter) — per-recipient free-text + JSON
+  notification: 'notifications',
+  // consent ledger (consent_ledger store) — append-only, preserved + pseudonymized on read
+  consent_record: 'consent_ledger',
+  // guardian linkage for minors (036) — minor PII; crypto-shredded + resolved on read under user_profile
+  guardian_link: 'user_profile',
+  guardian_verification_challenge: 'user_profile',
+  // legal hold names a subject — a compliance record resolved on read, not destructively erased
+  legal_hold: 'user_profile',
+  // audit trail — append-only; actor/person-resource ids resolved to a pseudonym on read (FR-009)
+  audit_log: 'user_profile',
+  // feature PII stores
+  enrollment: 'enrollments',
+  submission: 'submissions', // answers/grades (also surfaced by the grading provider)
+  lesson_completion: 'progress',
+  course_completion: 'progress',
+  discussion_thread: 'discussions',
+  discussion_post: 'discussions',
+  gamification_award: 'gamification',
+  certificate: 'certificates',
+  media_asset: 'user_profile', // owner_id is a person; uploads are owned PII, scrubbed with the owner
+  billing_invoice: 'billing',
+  billing_subscription: 'billing',
+  billing_payment: 'billing',
+  entitlement: 'billing',
+  seat_grant: 'billing',
+};
+
+/**
+ * Tables with NO data-subject personal data — tenant/config, course-authoring content, infra/outbox, and
+ * the billing catalogue. Adding a table here is the explicit "this holds no subject PII" decision.
+ */
+const NON_PII_TABLES: ReadonlySet<string> = new Set([
+  // tenancy + org config
+  'tenants',
+  'departments',
+  'organization_policy_setting',
+  // consent catalogue (definitions, not a subject's decisions)
+  'consent_purpose',
+  // course authoring / content (no subject PII)
+  'course',
+  'lesson',
+  'content_block',
+  'curriculum_section',
+  'assessment',
+  'question',
+  // infra: outbox / inbox / scheduler / webhooks / api keys
+  'outbox_event',
+  'processed_message',
+  'scheduler_run',
+  'inbound_webhook_event',
+  'webhook_endpoint',
+  'webhook_delivery',
+  'api_key',
+  // billing catalogue (products/plans — not a person)
+  'billing_product',
+  'billing_plan',
+]);
+
+const tableName = (model: { name: string; dbName: string | null }): string =>
+  model.dbName ?? model.name;
+
+describe('037 FIX 4 — schema-vs-manifest guard (fail-closed: no forgotten PII table)', () => {
+  const models = Prisma.dmmf.datamodel.models;
+
+  it('every Prisma model table is classified as manifest-covered OR explicitly non-PII', () => {
+    const unclassified: string[] = [];
+    for (const model of models) {
+      const table = tableName(model);
+      const inManifest = Object.prototype.hasOwnProperty.call(MANIFEST_TABLES, table);
+      if (!inManifest && !NON_PII_TABLES.has(table)) unclassified.push(table);
+    }
+    // A new model lands here until a human decides manifest vs non-PII — a forgotten PII table fails closed.
+    expect(unclassified).toEqual([]);
+  });
+
+  it('no table is in BOTH sets (a table is either PII-covered or declared non-PII, never both)', () => {
+    const overlap = Object.keys(MANIFEST_TABLES).filter((t) => NON_PII_TABLES.has(t));
+    expect(overlap).toEqual([]);
+  });
+
+  it('every store key referenced by MANIFEST_TABLES is a real manifest store (no typo / stale key)', () => {
+    const manifestKeys = new Set<StoreKey>(PERSONAL_DATA_STORES.map((s) => s.key));
+    const referenced = new Set(Object.values(MANIFEST_TABLES));
+    for (const key of referenced) expect(manifestKeys.has(key)).toBe(true);
+  });
+
+  it('the two stores added in this fix (invitation, notifications) each back at least one table', () => {
+    const backed = new Set(Object.values(MANIFEST_TABLES));
+    expect(backed.has('invitation')).toBe(true);
+    expect(backed.has('notifications')).toBe(true);
+  });
+});

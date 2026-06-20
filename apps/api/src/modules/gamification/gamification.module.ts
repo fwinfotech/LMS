@@ -1,4 +1,12 @@
-import { Controller, Get, Inject, Injectable, Module, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Injectable,
+  Module,
+  type OnModuleInit,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { getClient, Prisma } from '@repo/database';
 import type { IdGenerator } from '@repo/shared-kernel';
@@ -8,6 +16,9 @@ import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
+import { GamificationSubjectDataAdapter } from './infrastructure/gamification-subject-data.adapter';
 
 const db = () => getClient('primary');
 
@@ -89,9 +100,20 @@ class GamificationController {
 }
 
 @Module({
-  imports: [AuthModule],
+  // ConsentModule → SubjectDataRegistry (037: register the gamification PII provider/eraser).
+  imports: [AuthModule, ConsentModule],
   controllers: [GamificationController],
-  providers: [GamificationService],
+  providers: [GamificationService, GamificationSubjectDataAdapter],
   exports: [GamificationService], // the worker's outbox subscriber awards via this (follow-up)
 })
-export class GamificationModule {}
+export class GamificationModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly adapter: GamificationSubjectDataAdapter,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.registerProvider(this.adapter);
+    this.registry.registerEraser(this.adapter);
+  }
+}

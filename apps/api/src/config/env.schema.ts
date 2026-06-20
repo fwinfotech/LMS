@@ -22,6 +22,9 @@ export const envSchema = z.object({
   // 039: operator-configurable grace window (hours) past a subscription period end before its entitlement
   // is revoked. Default 0 = immediate close at period end (fail-closed, FR-014).
   ENTITLEMENT_GRACE_WINDOW_HOURS: z.coerce.number().int().min(0).default(0),
+  // 037: days a legal-hold-suspended erasure may remain `held` before it is escalated to the compliance
+  // operator (never auto-lifted). Default 30 (FR-016).
+  HELD_ERASURE_SLA_DAYS: z.coerce.number().int().min(0).default(30),
 });
 
 export type Env = z.infer<typeof envSchema>;

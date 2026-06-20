@@ -50,4 +50,8 @@ export class AppConfigService {
   get entitlementGraceWindowHours(): number {
     return this.get('ENTITLEMENT_GRACE_WINDOW_HOURS');
   }
+  /** 037: days a held erasure may remain suspended before escalation to the compliance operator (30). */
+  get heldErasureSlaDays(): number {
+    return this.get('HELD_ERASURE_SLA_DAYS');
+  }
 }

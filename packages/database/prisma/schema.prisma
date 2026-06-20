@@ -119,11 +119,13 @@ model ConsentPurpose {
 }
 
 /// Data-subject export request (Art. VI, FR-007). Fulfilled off the request path (003). Owned by 009.
+/// 037 extends status with `cancelled` (in-flight export cancelled by an incoming erasure, FR-015) and
+/// `dead` (DLQ: fulfilment failed past its retry budget, FR-007).
 model DataExportRequest {
   id          String    @id @default(uuid(7)) @db.Uuid
   tenantId    String    @map("tenant_id") @db.Uuid
   subjectId   String    @map("subject_id") @db.Uuid
-  status      String    @default("pending") // pending | processing | completed | failed
+  status      String    @default("pending") // pending | processing | completed | failed | cancelled | dead
   result      Json?
   error       String?
   requestedAt DateTime  @default(now()) @map("requested_at")
@@ -135,18 +137,52 @@ model DataExportRequest {
 }
 
 /// Data-subject erasure request (Art. VI, FR-008). Crypto-shred + pseudonymize; audit/consent preserved.
+/// 037 extends status with `held` (suspended under an active LegalHold, FR-010; auto-resumed on lift,
+/// FR-011) and `dead` (DLQ, FR-007); `heldAt` drives the 30-day escalation SLA (FR-016).
 model ErasureRequest {
   id          String    @id @default(uuid(7)) @db.Uuid
   tenantId    String    @map("tenant_id") @db.Uuid
   subjectId   String    @map("subject_id") @db.Uuid
-  status      String    @default("pending") // pending | processing | completed | failed
+  status      String    @default("pending") // pending | processing | completed | failed | held | dead
   error       String?
+  heldAt      DateTime? @map("held_at") // when the request entered `held`; drives the escalation SLA (037)
   requestedAt DateTime  @default(now()) @map("requested_at")
   completedAt DateTime? @map("completed_at")
 
   @@unique([tenantId, subjectId]) // erasure is once-per-subject; closes the read-then-create race
   @@index([status])
   @@map("erasure_request")
+}
+
+/// Legal/litigation hold on a subject (037, FR-010/016). Blocks erasure until explicitly lifted by an
+/// org-scoped compliance/legal authority; never auto-expires. At most one active hold per subject is
+/// enforced by a partial unique index `(tenant_id, subject_id) WHERE lifted_at IS NULL` (migrations-extra).
+model LegalHold {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  subjectId  String    @map("subject_id") @db.Uuid
+  reason     String
+  placedById String    @map("placed_by_id") @db.Uuid
+  placedAt   DateTime  @default(now()) @map("placed_at")
+  liftedById String?   @map("lifted_by_id") @db.Uuid
+  liftedAt   DateTime? @map("lifted_at")
+
+  @@index([tenantId, subjectId])
+  @@map("legal_hold")
+}
+
+/// Stable pseudonym an erased subject's retained audit/consent references resolve to (037, FR-009).
+/// Written once at erasure, never updated; resolve-on-read substitutes the pseudonym at projection time
+/// so the append-only `audit_log` row and its hash are never mutated (Art. II/IX).
+model ErasedSubjectReference {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  subjectId String   @map("subject_id") @db.Uuid
+  pseudonym String
+  erasedAt  DateTime @default(now()) @map("erased_at")
+
+  @@unique([tenantId, subjectId])
+  @@map("erased_subject_reference")
 }
 
 /// Per-subject data-encryption key registry (Art. VI). Destroying the key renders ciphertext

@@ -184,6 +184,21 @@ export class PrismaDataExportRepository implements DataExportRepository {
       data: { result: Prisma.DbNull, error: null },
     });
   }
+
+  async cancelInflightForSubject(tenantId: string, subjectId: string, now: Date): Promise<number> {
+    const r = await db().dataExportRequest.updateMany({
+      where: { tenantId, subjectId, status: { in: ['pending', 'processing'] } },
+      data: { status: 'cancelled', result: Prisma.DbNull, error: null, completedAt: now },
+    });
+    return r.count;
+  }
+
+  async markDead(tenantId: string, id: string, error: string, now: Date): Promise<void> {
+    await db().dataExportRequest.updateMany({
+      where: { id, tenantId },
+      data: { status: 'dead', error, completedAt: now },
+    });
+  }
 }
 
 const mapExport = (
@@ -260,6 +275,55 @@ export class PrismaErasureRepository implements ErasureRepository {
     });
   }
 
+  async markHeld(tenantId: string, id: string, now: Date): Promise<void> {
+    await db().erasureRequest.updateMany({
+      where: { id, tenantId },
+      data: { status: 'held', heldAt: now },
+    });
+  }
+
+  async markDead(tenantId: string, id: string, error: string, now: Date): Promise<void> {
+    await db().erasureRequest.updateMany({
+      where: { id, tenantId },
+      data: { status: 'dead', error, completedAt: now },
+    });
+  }
+
+  async findHeldForSubject(tenantId: string, subjectId: string): Promise<ErasureRow | null> {
+    return this.map(
+      await db().erasureRequest.findFirst({
+        where: { tenantId, subjectId, status: 'held' },
+        orderBy: { requestedAt: 'desc' },
+      }),
+    );
+  }
+
+  async resume(tenantId: string, id: string): Promise<void> {
+    // Re-arm the request and re-emit the fulfilment event in one tx so the worker re-drives it (FR-011).
+    await db().$transaction(async (tx) => {
+      const r = await tx.erasureRequest.findFirst({ where: { id, tenantId } });
+      if (!r || r.status !== 'held') return;
+      await tx.erasureRequest.updateMany({
+        where: { id, tenantId },
+        data: { status: 'pending', heldAt: null, error: null },
+      });
+      await appendToOutbox(
+        tx,
+        event('ErasureRequested', tenantId, { subjectId: r.subjectId, requestId: id }),
+        { aggregateType: 'ErasureRequest', aggregateId: id, tenantId },
+      );
+    });
+  }
+
+  async findHeldOlderThan(cutoff: Date, limit: number): Promise<ErasureRow[]> {
+    const rows = await db().erasureRequest.findMany({
+      where: { status: 'held', heldAt: { lt: cutoff } },
+      orderBy: { heldAt: 'asc' },
+      take: limit,
+    });
+    return rows.map((r) => this.map(r)).filter((r): r is ErasureRow => r !== null);
+  }
+
   private map(
     r: {
       id: string;
@@ -267,6 +331,7 @@ export class PrismaErasureRepository implements ErasureRepository {
       subjectId: string;
       status: string;
       error: string | null;
+      heldAt: Date | null;
       requestedAt: Date;
       completedAt: Date | null;
     } | null,
@@ -278,6 +343,7 @@ export class PrismaErasureRepository implements ErasureRepository {
           subjectId: r.subjectId,
           status: r.status as RequestStatus,
           error: r.error,
+          heldAt: r.heldAt,
           requestedAt: r.requestedAt,
           completedAt: r.completedAt,
         }

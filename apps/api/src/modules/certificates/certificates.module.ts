@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Module,
+  type OnModuleInit,
   Param,
   Post,
   Query,
@@ -17,8 +18,11 @@ import type { Principal } from '../auth/application/policy.service';
 import { AuthModule } from '../auth/auth.module';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
+import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
+import { ConsentModule } from '../consent/consent.module';
 import { ProgressModule } from '../progress/progress.module';
 import { CertificatesService } from './application/certificates.service';
+import { CertificatesSubjectDataAdapter } from './infrastructure/certificates-subject-data.adapter';
 import {
   CERTIFICATE_REPOSITORY,
   PrismaCertificateRepository,
@@ -70,12 +74,24 @@ class CertificatesController {
 
 /** Certificates (020, GATE). Issue-on-completion, public verification, revocation (Art. II/VII/X). */
 @Module({
-  imports: [AuthModule, ProgressModule],
+  imports: [AuthModule, ProgressModule, ConsentModule],
   controllers: [CertificatesController],
   providers: [
     CertificatesService,
     { provide: CERTIFICATE_REPOSITORY, useClass: PrismaCertificateRepository },
+    CertificatesSubjectDataAdapter,
   ],
   exports: [CertificatesService],
 })
-export class CertificatesModule {}
+export class CertificatesModule implements OnModuleInit {
+  constructor(
+    private readonly registry: SubjectDataRegistry,
+    private readonly subjectData: CertificatesSubjectDataAdapter,
+  ) {}
+
+  // 037: register the certificate PII provider/eraser so export + erasure cover certificates.
+  onModuleInit(): void {
+    this.registry.registerProvider(this.subjectData);
+    this.registry.registerEraser(this.subjectData);
+  }
+}
