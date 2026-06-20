@@ -325,6 +325,19 @@ export type {
   DataPrincipalRightsTransition,
 } from './generated/prisma/client.js';
 
+// Feature 022 — personal-data breach notification (DPDP s.8(6)).
+export {
+  BreachIncidentStatus,
+  BreachSeverity,
+  BreachAudience,
+  BreachRecipientKind,
+  BreachNotificationStatus,
+} from './generated/prisma/client.js';
+export type {
+  BreachIncident,
+  BreachNotification,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

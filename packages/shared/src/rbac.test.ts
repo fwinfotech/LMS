@@ -146,6 +146,13 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // SC-012). An AUDITOR-mapped machine credential inherits read-only automatically.
   'integration:read': ['OWNER', 'ADMIN', 'AUDITOR'],
   'integration:manage': ['OWNER', 'ADMIN'],
+  // Feature 022 — personal-data breach notification (DPDP s.8(6)). breach:read (the
+  // breach-incident register + one incident's evidence ledger) is mapped to the compliance
+  // roles (mirrors audit:read); the AUDITOR holds it read-only. breach:manage (file/assess/
+  // notify/close) is Owner/Admin-only mutating + privileged (MFA-gated) — NOT the Auditor
+  // (read-only).
+  'breach:read': ['OWNER', 'ADMIN', 'AUDITOR'],
+  'breach:manage': ['OWNER', 'ADMIN'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -713,5 +720,43 @@ describe('Integration permissions (feature 019, contracts/README.md)', () => {
   it('integration:manage is MUTATING + PRIVILEGED (Owner/Admin org config mutation, MFA-gated)', () => {
     expect(MUTATING_PERMISSIONS.has('integration:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('integration:manage')).toBe(true);
+  });
+});
+
+describe('Breach permissions (feature 022, DPDP s.8(6))', () => {
+  it('breach:read + breach:manage are present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('breach:read');
+    expect(PERMISSIONS).toContain('breach:manage');
+  });
+
+  it('breach:read is held by {OWNER, ADMIN, AUDITOR} but NOT Host/Participant/Assistant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'AUDITOR'] as const) {
+      expect(roleHasPermission(role, 'breach:read')).toBe(true);
+    }
+    for (const role of ['HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'breach:read')).toBe(false);
+    }
+  });
+
+  it('breach:read is a READ — absent from MUTATING/PRIVILEGED (AUDITOR stays read-only)', () => {
+    expect(MUTATING_PERMISSIONS.has('breach:read')).toBe(false);
+    expect(PRIVILEGED_PERMISSIONS.has('breach:read')).toBe(false);
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
+  });
+
+  it('breach:manage is held by {OWNER, ADMIN} only (least privilege) — NOT Auditor/Host', () => {
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(roleHasPermission(role, 'breach:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'HOST', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'breach:manage')).toBe(false);
+    }
+  });
+
+  it('breach:manage is MUTATING + PRIVILEGED (Owner/Admin org compliance mutation, MFA-gated)', () => {
+    expect(MUTATING_PERMISSIONS.has('breach:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('breach:manage')).toBe(true);
   });
 });

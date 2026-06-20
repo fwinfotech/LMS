@@ -211,6 +211,29 @@ const BUILTINS: Record<string, LocaleEntries> = {
       body: 'नमस्ते, {{organizationName}} के लिए सदस्यता रद्द कर दी गई है।',
     },
   },
+  // Feature 022 — personal-data breach notices (DPDP s.8(6)). PII-minimized: the body
+  // carries only the org name + the human reference + a contact direction — NEVER the
+  // breach description body, the affected-data detail, or a principal-identity list.
+  'BREACH_BOARD_NOTICE:DEFAULT': {
+    en: {
+      subject: 'Personal-data breach notification ({{reference}})',
+      body: 'This is a personal-data breach notification under DPDP s.8(6) from {{organizationName}}. Incident reference: {{reference}}. Particulars of the breach are available on request through the secure incident record.',
+    },
+    hi: {
+      subject: 'व्यक्तिगत-डेटा उल्लंघन अधिसूचना ({{reference}})',
+      body: 'यह {{organizationName}} की ओर से DPDP s.8(6) के अंतर्गत एक व्यक्तिगत-डेटा उल्लंघन अधिसूचना है। घटना संदर्भ: {{reference}}। उल्लंघन का विवरण सुरक्षित घटना रिकॉर्ड के माध्यम से अनुरोध पर उपलब्ध है।',
+    },
+  },
+  'BREACH_PRINCIPAL_NOTICE:DEFAULT': {
+    en: {
+      subject: 'Important: a personal-data incident may affect you ({{reference}})',
+      body: 'Hi, {{organizationName}} is notifying you of a personal-data incident that may affect you (reference {{reference}}), as required under DPDP s.8(6). Please contact {{organizationName}} for guidance on protective steps.',
+    },
+    hi: {
+      subject: 'महत्वपूर्ण: एक व्यक्तिगत-डेटा घटना आपको प्रभावित कर सकती है ({{reference}})',
+      body: 'नमस्ते, {{organizationName}} आपको DPDP s.8(6) के अनुसार एक व्यक्तिगत-डेटा घटना (संदर्भ {{reference}}) के बारे में सूचित कर रहा है जो आपको प्रभावित कर सकती है। सुरक्षात्मक कदमों पर मार्गदर्शन के लिए कृपया {{organizationName}} से संपर्क करें।',
+    },
+  },
 };
 
 /**

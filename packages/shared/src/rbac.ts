@@ -107,6 +107,13 @@ export const PERMISSIONS = [
   // permission (the public-API authorization is the existing per-endpoint matrix).
   'integration:read',
   'integration:manage',
+  // Feature 022 — personal-data breach notification (DPDP s.8(6)).
+  // breach:read = view the org's breach-incident register + one incident's evidence
+  // ledger (Owner/Admin/Auditor; mirrors audit:read; never mutating). breach:manage =
+  // file an incident, assess the cohort, dispatch the Board + principal notices, close
+  // an incident (Owner/Admin only; mutating + privileged → MFA-gated).
+  'breach:read',
+  'breach:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -179,6 +186,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 019 — integrations: Owner holds both the read and the manage.
     'integration:read',
     'integration:manage',
+    // Feature 022 — breach notification: Owner holds both the read and the manage.
+    'breach:read',
+    'breach:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -236,6 +246,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 019 — integrations: Admin holds both the read and the manage.
     'integration:read',
     'integration:manage',
+    // Feature 022 — breach notification: Admin holds both the read and the manage.
+    'breach:read',
+    'breach:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -345,6 +358,11 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // machine credential) can view integration config but mutate nothing (SC-012/C5). The
     // AUDITOR does NOT hold integration:manage (Owner/Admin-only mutating + privileged).
     'integration:read',
+    // Feature 022 — breach:read is a READ (the breach-incident register + one incident's
+    // evidence ledger) — the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the
+    // matrix test proves the Auditor can view the breach trail but file/assess/notify/close
+    // nothing. The AUDITOR does NOT hold breach:manage (Owner/Admin-only mutating + privileged).
+    'breach:read',
   ]),
 };
 
@@ -402,6 +420,10 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // mutate org integration state. integration:read is intentionally ABSENT (the Auditor
   // read-only invariant — an AUDITOR-mapped machine credential inherits read-only, SC-012).
   'integration:manage',
+  // Feature 022 — filing an incident, assessing the cohort, dispatching the s.8(6) notices,
+  // and closing an incident all mutate org breach state. breach:read is intentionally ABSENT
+  // (the Auditor read-only invariant — the Auditor views the trail but mutates nothing).
+  'breach:manage',
 ]);
 
 /**
@@ -444,6 +466,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // Admin-only org config mutation (trust-relevant: an unrevocable key or an off-platform
     // egress channel), MFA-gated like the other privileged rows.
     'integration:manage',
+    // Feature 022 — managing a breach incident (file/assess/notify/close a DPDP s.8(6)
+    // breach) is an Owner/Admin-only org compliance mutation, MFA-gated like the other
+    // privileged rows.
+    'breach:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

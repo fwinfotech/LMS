@@ -7,6 +7,7 @@ import {
   AUDIT_SYSTEM_ACTIONS,
   BILLING_ACTIONS,
   BRANDING_ACTIONS,
+  BREACH_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
   CONSENT_ACTIONS,
@@ -90,6 +91,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // emission throws "Unknown audit action" at runtime, so the lifecycle write (and the
   // state change it records) fails — the no-unaudited-path guarantee.
   ...RIGHTS_REQUEST_ACTIONS,
+  // Feature 022 — personal-data breach actions (breach.*) emit through the unchanged
+  // recorder and are hash-chained by 009. WITHOUT this every breach.* emission throws
+  // "Unknown audit action" at runtime, so the lifecycle write (and the s.8(6) transition
+  // it records) fails — the no-unaudited-path guarantee.
+  ...BREACH_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

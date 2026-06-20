@@ -348,6 +348,12 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
   /** The DPDP fulfilment SLA window (days): dueAt = createdAt + N days. Default 30. */
   RIGHTS_REQUEST_SLA_DAYS: z.coerce.number().int().min(1).default(30),
+  /**
+   * Feature 022 — the synthetic, non-routable Data Protection Board notice address used by
+   * the breach dispatcher under no-live-send. A live deployment swaps this for the real
+   * Board channel (an operational change, no interface change).
+   */
+  BREACH_BOARD_NOTICE_ADDRESS: z.string().default('dpb@notices.invalid'),
 });
 
 export interface ApiEnv {
@@ -441,6 +447,8 @@ export interface ApiEnv {
   // Feature 021 — data-principal rights portal.
   readonly rightsRequestOverdueSweepEnabled: boolean;
   readonly rightsRequestSlaDays: number;
+  // Feature 022 — personal-data breach notification.
+  readonly breachBoardNoticeAddress: string;
 }
 
 /** Injection token for the validated environment. */
@@ -559,6 +567,7 @@ export function loadApiEnv(): ApiEnv {
     ),
     rightsRequestOverdueSweepEnabled: env.RIGHTS_REQUEST_OVERDUE_SWEEP_ENABLED,
     rightsRequestSlaDays: env.RIGHTS_REQUEST_SLA_DAYS,
+    breachBoardNoticeAddress: env.BREACH_BOARD_NOTICE_ADDRESS,
   };
   return cached;
 }
