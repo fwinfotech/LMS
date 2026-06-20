@@ -29,10 +29,36 @@ fitness/coaching). DPDP-first. Governed by `.specify/memory/constitution.md`
 
 ## Commands (repo root)
 
-- Gates (all must be green before any merge): `pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build`
+- Gates (all must be green before any merge): `pnpm gate` runs the full chain
+  `typecheck && lint && test && build && gate:security`. (`pnpm -r typecheck && pnpm -r lint && pnpm -r test && pnpm -r build` is the per-step form.)
+- `pnpm gate:security` (`scripts/security-gate.mjs`) — the 041 continuous security
+  regression gate: `pnpm audit` for NEW high/critical advisories (curated allowlist
+  of pre-existing transitive ids in the script; secret-shaped fixtures allowlisted
+  in `scripts/secret-scan-allow.txt`), a secret-scan over the diff + staged +
+  untracked, and a shell of the generalized audit-PII-free spec. Exits non-zero on
+  any new high/critical advisory or a non-allowlisted secret-shaped match.
 - DB: Postgres 17 in Docker at `postgresql://videomeet:videomeet@localhost:5434/videomeet`
   (container `videomeet-pg`). Migrations: `pnpm --filter @repo/database migrate:dev -- --name <name>`.
 - Contract regen after any API change: `pnpm --filter @repo/api-client generate`.
+
+## Continuous quality/trust gates (041 — Art. VII/IX/XIV/XV)
+
+Three always-on verification gates make the constitutional guarantees continuously
+enforced (each proven to FAIL on a real violation, red fixture removed after evidence):
+
+- **Accessibility (Art. IX):** `apps/web/src/test/a11y.ts` exports `expectNoA11yViolations(container)`
+  (axe-core, WCAG 2.2 AA structural tags; color-contrast disabled — jsdom has no layout
+  engine, real-browser contrast is a Playwright follow-up). Participant-surface gates:
+  `*.a11y.test.tsx` for JoinPage / ConsentDialog / WaitingPage. Add a `*.a11y.test.tsx`
+  reusing renderPage + the existing openapi-msw handlers for any new participant surface.
+- **Tenant isolation (Art. VII):** `apps/api/test/tenant-isolation-matrix.spec.ts` — a single
+  declarative `ISOLATION_MATRIX` (one representative org-scoped GET per domain). Cross-org →
+  404 + `code:'NOT_FOUND'`; own-org positive control → 200. **To cover a NEW org-scoped
+  surface, add ONE row to ISOLATION_MATRIX** — no new spec file. This is the cross-cutting
+  backstop on top of the ~22 per-feature `*-tenant-isolation.spec.ts` (which stay).
+- **Audit PII-freeness (Art. XIV):** `apps/api/test/audit-pii-free-generalized.spec.ts` — one
+  representative action per `*_ACTIONS` catalog, recorded with a forbidden-key payload, asserts
+  the stored row is scrubbed. Keep the `REPRESENTATIVE` count aligned with KNOWN_ACTIONS.
 
 ## Hard rules
 
