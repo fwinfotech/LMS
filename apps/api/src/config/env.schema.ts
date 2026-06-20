@@ -67,6 +67,9 @@ export const envSchema = z.object({
     .string()
     .min(16)
     .default('dev-proctoring-callback-secret-change-me'),
+  // 046 instructor gradebook: inactivity window (days) before an active, not-yet-completed learner is
+  // counted as "stalled" on the cohort dashboard. Default 14; the service clamps it to [1,365].
+  GRADEBOOK_STALLED_DAYS: z.coerce.number().int().positive().default(14),
 });
 
 export type Env = z.infer<typeof envSchema>;
