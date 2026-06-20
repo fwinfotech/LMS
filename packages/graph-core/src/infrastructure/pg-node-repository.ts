@@ -1,4 +1,4 @@
-import type { Pool } from '@novaflow/database';
+import type { Pool, Queryable } from '@novaflow/database';
 
 import type { NodeRepository } from '../domain/ports';
 import type { CreateNodeInput, GraphNode, ID, NodeQuery, Properties } from '../domain/types';
@@ -7,8 +7,16 @@ import { NODE_COLUMNS, type NodeRow, rowToNode } from './rows';
 export class PgNodeRepository implements NodeRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(input: CreateNodeInput & { id: ID; properties: Properties }): Promise<GraphNode> {
-    const { rows } = await this.pool.query<NodeRow>(
+  /** Run on the supplied transaction executor when present, else the pool (042 FR-008 atomic seam). */
+  private db(executor?: Queryable): Queryable {
+    return executor ?? this.pool;
+  }
+
+  async create(
+    input: CreateNodeInput & { id: ID; properties: Properties },
+    executor?: Queryable,
+  ): Promise<GraphNode> {
+    const { rows } = await this.db(executor).query<NodeRow>(
       `INSERT INTO nodes (id, workspace_id, type, properties)
        VALUES ($1, $2, $3, $4::jsonb)
        RETURNING ${NODE_COLUMNS}`,
@@ -26,8 +34,13 @@ export class PgNodeRepository implements NodeRepository {
     return rows[0] ? rowToNode(rows[0]) : null;
   }
 
-  async update(workspaceId: ID, id: ID, properties: Properties): Promise<GraphNode | null> {
-    const { rows } = await this.pool.query<NodeRow>(
+  async update(
+    workspaceId: ID,
+    id: ID,
+    properties: Properties,
+    executor?: Queryable,
+  ): Promise<GraphNode | null> {
+    const { rows } = await this.db(executor).query<NodeRow>(
       `UPDATE nodes SET properties = $3::jsonb, updated = now()
        WHERE workspace_id = $1 AND id = $2 AND deleted IS NULL
        RETURNING ${NODE_COLUMNS}`,
@@ -36,8 +49,8 @@ export class PgNodeRepository implements NodeRepository {
     return rows[0] ? rowToNode(rows[0]) : null;
   }
 
-  async softDelete(workspaceId: ID, id: ID): Promise<boolean> {
-    const { rowCount } = await this.pool.query(
+  async softDelete(workspaceId: ID, id: ID, executor?: Queryable): Promise<boolean> {
+    const { rowCount } = await this.db(executor).query(
       `UPDATE nodes SET deleted = now()
        WHERE workspace_id = $1 AND id = $2 AND deleted IS NULL`,
       [workspaceId, id],

@@ -14,6 +14,7 @@
   "dependencies": {
     "@fastify/cors": "^10.0.1",
     "@fastify/rate-limit": "^11.0.0",
+    "@novaflow/activity": "workspace:*",
     "@novaflow/analytics": "workspace:*",
     "@novaflow/audit": "workspace:*",
     "@novaflow/auth": "workspace:*",
