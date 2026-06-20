@@ -141,6 +141,16 @@ export const PERMISSIONS = [
   // legalhold:manage / consent:manage.
   'matter:read',
   'matter:manage',
+  // Feature 037 — EDUCATION courses, cohorts & enrollment. Mirrors attendance:read/manage
+  // EXACTLY (the spec mandate): course:read = view the org's courses + cohorts + rosters +
+  // completions (Owner/Admin/Auditor + Host own-scope; non-mutating). course:manage = create/
+  // publish a course, create a cohort + add cohort sessions, enroll/withdraw a learner, finalize
+  // an attendance-derived completion, issue a completion certificate (Owner/Admin + Host
+  // own-scope; mutating, NOT privileged — Host holds it own-scope, the attendance:manage /
+  // booking:manage / lobby:admit precedent). Own-scope (Cohort.instructorAccountId === actor.
+  // accountId) is a service-layer gate, not a guard cell.
+  'course:read',
+  'course:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -227,6 +237,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 036 — matters: Owner holds both the read and the manage.
     'matter:read',
     'matter:manage',
+    // Feature 037 — courses: Owner holds both the read and the org-wide manage.
+    'course:read',
+    'course:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -298,6 +311,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 036 — matters: Admin holds both the read and the manage.
     'matter:read',
     'matter:manage',
+    // Feature 037 — courses: Admin holds both the read and the org-wide manage.
+    'course:read',
+    'course:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -333,6 +349,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // but NOT privileged — the Host holds it own-scope, the attendance:manage precedent.
     'booking:read',
     'booking:manage',
+    // Feature 037 — HOST (the instructor) views + manages courses/cohorts for OWN cohorts
+    // (own-scope at the service layer via Cohort.instructorAccountId, like attendance:manage;
+    // FR-008). Mutating but NOT privileged — the Host holds it own-scope, the attendance:manage
+    // precedent.
+    'course:read',
+    'course:manage',
   ]),
   ASSISTANT: new Set<Permission>([
     'org:settings:read',
@@ -438,6 +460,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // bulk-hold nothing (US5/FR-009). The AUDITOR does NOT hold matter:manage (Owner/Admin-only
     // mutating + privileged).
     'matter:read',
+    // Feature 037 — course:read is a READ (the org's courses + cohorts + rosters + completions) —
+    // the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the matrix test proves the
+    // Auditor can view the education trail but create/publish/enroll/finalize/issue nothing
+    // (FR-008). The AUDITOR does NOT hold course:manage (Owner/Admin + Host own-scope only — the
+    // attendance:read/manage precedent EXACTLY).
+    'course:read',
   ]),
 };
 
@@ -520,6 +548,13 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // ABSENT (the Auditor read-only invariant — the Auditor views the case trail but mutates
   // nothing, US5/FR-009).
   'matter:manage',
+  // Feature 037 — creating/publishing a course, creating a cohort + adding sessions, enrolling/
+  // withdrawing a learner, finalizing an attendance-derived completion, and issuing a completion
+  // certificate all mutate org education state. NOT privileged (no MFA step-up): the Host (the
+  // instructor) holds it own-scope, the attendance:manage / booking:manage precedent. course:read
+  // is intentionally ABSENT (the Auditor read-only invariant — the Auditor views the education
+  // trail but mutates nothing, FR-008).
+  'course:manage',
 ]);
 
 /**

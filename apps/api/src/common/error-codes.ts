@@ -233,6 +233,11 @@ export const ERROR_CODES = [
   'MATTER_CLOSED', // 409 — an exhibit-introduction / certification against a CLOSED matter (no further evidence)
   'RECORDING_NOT_CERTIFIABLE', // 409 — a §65B certify of a recording not FINALIZED with an intact contentHash (FR-005)
   'RECORDING_ALREADY_CERTIFIED', // 409 — a re-certify of a recording that already has a standing certification (FR-006; the @@unique([recordingId]) primitive)
+  // Feature 037 — EDUCATION courses, cohorts & enrollment.
+  'COURSE_NOT_FOUND', // 404 — a course/cohort/enrollment/completion addressed by id is not visible under tenant + HOST own-scope (default-deny / cross-org; FR-007/FR-008)
+  'COURSE_CONFLICT', // 409 — a duplicate course/cohort slug, or an invalid lifecycle transition (Article XII)
+  'COHORT_FULL', // 409 — an enroll over Cohort.capacity with no waitlist (capacity-bounded; FR-002)
+  'COMPLETION_NOT_PASSED', // 409 — a completion certificate requested for a CohortCompletion not outcome=PASSED (NO-CERTIFICATE-BEFORE-COMPLETION; FR-005)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

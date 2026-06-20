@@ -13,6 +13,7 @@ import {
   CHAT_ACTIONS,
   CLINICAL_ACTIONS,
   CONSENT_ACTIONS,
+  COURSE_ACTIONS,
   CRISIS_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
@@ -178,6 +179,14 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // references / a sha256 contentHash / a gap-free exhibit number — NEVER a case party's name,
   // the matter title beyond its identity, or any privileged content).
   ...MATTER_ACTIONS,
+  // Feature 037 — EDUCATION courses, cohorts & enrollment. The course/cohort/enrollment/
+  // completion lifecycle actions; every state change is audited PII-free in the same tx where
+  // one exists (FR-009). An unrecognized action throws "Unknown audit action" at runtime, so the
+  // create/publish/enroll/withdraw/finalize/issue write (and the state change it records) fails —
+  // the no-unaudited-path guarantee. PII-free by construction (the typed courses-events.ts
+  // builders carry only ids / outcomes / counts / a credit value / a grade — NEVER a learner's
+  // PII beyond a display-name-free id, NEVER a raw certificate verify token).
+  ...COURSE_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

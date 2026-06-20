@@ -335,6 +335,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'MatterLink',
   'Exhibit',
   'RecordingCertification',
+  // Feature 037 — EDUCATION courses, cohorts & enrollment (Article VII). The MUTABLE Course
+  // curriculum shell + the MUTABLE Cohort run + its CohortSession links + the MUTABLE
+  // capacity-bounded Enrollment roster + the APPEND-ONLY attendance-DERIVED CohortCompletion
+  // ledger are all organizationId-scoped so the @OrgScoped admin plane (TenantPrismaService —
+  // @RequirePermission('course:read'|'course:manage'); HOST own-scope via Cohort.instructorAccountId)
+  // is tenant-bounded and a foreign org/id is NOT_FOUND by construction (FR-007/FR-008). There is
+  // NO @Public plane (courses are staff-managed). Cohort sessions are 002 meetings minted via the
+  // SINGLETON JoinLinksService outside request scope (the booking minter precedent); the completion
+  // derivation reads 013 attendance via the RAW global client scoping by organizationId explicitly
+  // (the attendance derivation is session-scoped — the 013 split). Registering all five keeps the
+  // catalog complete + forces tenant scoping on every request-scoped read/write.
+  'Course',
+  'Cohort',
+  'CohortSession',
+  'Enrollment',
+  'CohortCompletion',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

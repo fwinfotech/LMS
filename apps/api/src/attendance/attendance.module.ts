@@ -120,6 +120,11 @@ import { CertificateVerifyController } from './certificate-verify.controller.js'
     AttendanceDerivationService,
     AttendanceVerdictAdapter,
     ATTENDANCE_VERDICT_PORT,
+    // Feature 037 (T010) — ADDITIVE export of CertificateService so the EDUCATION
+    // CoursesModule can REUSE the 013 certificate minting to issue a completion
+    // certificate for a PASSED CohortCompletion (NO new certificate table). The interface
+    // is unchanged; the import is ONE-WAY (courses → attendance), so the graph stays acyclic.
+    CertificateService,
     // Feature 017 (T016) — export the certificate-branding seam (symbol + default
     // adapter) so BrandingModule can import AttendanceModule and rebind the port via
     // useExisting to the OrgCertificateBrandingAdapter (T048). The interface is unchanged.

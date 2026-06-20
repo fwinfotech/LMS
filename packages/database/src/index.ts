@@ -470,6 +470,21 @@ export type {
   RecordingCertification,
 } from './generated/prisma/client.js';
 
+// Feature 037 — EDUCATION courses, cohorts & enrollment.
+export {
+  CourseStatus,
+  CohortStatus,
+  EnrollmentStatus,
+  CompletionOutcome,
+} from './generated/prisma/client.js';
+export type {
+  Course,
+  Cohort,
+  CohortSession,
+  Enrollment,
+  CohortCompletion,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,
