@@ -1,4 +1,5 @@
 import type { NovaFlowClient } from './client';
+import type { ApiError } from './errors';
 import { type IdGenerator, uuidGenerator } from './ids';
 import { clientSender, type FlushResult, OfflineMutationQueue, type QueuedMutation } from './offline-queue';
 import { type KeyValueStore, MemoryKeyValueStore } from './storage';
@@ -29,11 +30,13 @@ export class SyncEngine {
   private readonly genId: IdGenerator;
   private online: boolean;
   private readonly listeners = new Set<() => void>();
+  /** Permanent (non-retryable) failures captured during the most recent flush, keyed by mutation key. */
+  private readonly drops = new Map<string, ApiError>();
 
   constructor(client: NovaFlowClient, options: SyncEngineOptions = {}) {
     this.queue = new OfflineMutationQueue(
       options.store ?? new MemoryKeyValueStore(),
-      clientSender(client),
+      clientSender(client, (key, err) => this.drops.set(key, err)),
       options.now ? { now: options.now } : {},
     );
     this.genId = options.idGenerator ?? uuidGenerator;
@@ -72,12 +75,22 @@ export class SyncEngine {
     return { id, synced: this.online && (await this.queue.size()) === 0 };
   }
 
-  /** Queue an edge create. */
+  /**
+   * Queue an edge create. While online, a permanent server rejection (e.g. VALIDATION_FAILED,
+   * FORBIDDEN, NOT_FOUND) is re-thrown so the UI can surface it (FR-012); offline, it is queued and
+   * replayed on reconnect. The exactly-once guarantee is unchanged — only non-retryable failures throw.
+   */
   async createEdge(input: CreateEdgeInput): Promise<{ key: string; synced: boolean }> {
     const key = this.genId();
+    this.drops.delete(key);
     await this.queue.enqueue(key, { kind: 'createEdge', input });
     this.emit();
     if (this.online) await this.flush();
+    const dropped = this.drops.get(key);
+    if (dropped) {
+      this.drops.delete(key);
+      throw dropped;
+    }
     return { key, synced: this.online && (await this.queue.size()) === 0 };
   }
 

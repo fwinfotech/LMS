@@ -95,6 +95,84 @@ describe.skipIf(!hasTestDb)('sync-server routes (integration)', () => {
     expect(impact.json().data.upstream).toEqual([b]);
   });
 
+  it('GET /v1/edges?type= returns exactly the by-type edges in the envelope', async () => {
+    const ws = await newWs();
+    const mk = async (title: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/nodes',
+          headers: h(ws),
+          payload: { type: 'Task', properties: { title } },
+        })
+      ).json().data.id as string;
+    const a = await mk('A');
+    const b = await mk('B');
+    const c = await mk('C');
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: a, to: b, type: 'depends_on' } });
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: a, to: c, type: 'depends_on' } });
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(ws), payload: { from: b, to: c, type: 'blocks' } });
+
+    const res = await app.inject({ method: 'GET', url: '/v1/edges?type=depends_on', headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.meta).toBeDefined();
+    const edges = body.data as Array<{ from: string; to: string; type: string }>;
+    expect(edges).toHaveLength(2);
+    expect(edges.every((e) => e.type === 'depends_on')).toBe(true);
+    expect(edges.map((e) => `${e.from}->${e.to}`).sort()).toEqual([`${a}->${b}`, `${a}->${c}`].sort());
+  });
+
+  it('GET /v1/edges returns 200 with an empty array for a type with no edges (not 500)', async () => {
+    const ws = await newWs();
+    const res = await app.inject({ method: 'GET', url: '/v1/edges?type=mentions', headers: h(ws) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual([]);
+  });
+
+  it('GET /v1/edges with no type query → 422 VALIDATION_FAILED (never 500)', async () => {
+    const ws = await newWs();
+    const res = await app.inject({ method: 'GET', url: '/v1/edges', headers: h(ws) });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('GET /v1/edges with a blank/whitespace type → 422 VALIDATION_FAILED', async () => {
+    const ws = await newWs();
+    const empty = await app.inject({ method: 'GET', url: '/v1/edges?type=', headers: h(ws) });
+    expect(empty.statusCode).toBe(422);
+    expect(empty.json().error.code).toBe('VALIDATION_FAILED');
+
+    const blank = await app.inject({ method: 'GET', url: '/v1/edges?type=%20%20', headers: h(ws) });
+    expect(blank.statusCode).toBe(422);
+    expect(blank.json().error.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('GET /v1/edges rejects an unauthenticated request with 401', async () => {
+    const res = await app.inject({ method: 'GET', url: '/v1/edges?type=depends_on' });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('GET /v1/edges below the edge:read floor is forbidden — no role floor is below guest, so a guest is allowed', async () => {
+    const ws = await newWs();
+    // `guest` is the floor for edge:read; assert a guest is allowed (200) — the gate exists and is at guest.
+    const guest = await app.inject({
+      method: 'GET',
+      url: '/v1/edges?type=depends_on',
+      headers: { 'x-account-id': 'g', 'x-workspace-id': ws, 'x-role': 'guest' },
+    });
+    expect(guest.statusCode).toBe(200);
+    // A guest CANNOT create edges (the write floor is member) — proves edge:read and edge:create differ.
+    const create = await app.inject({
+      method: 'POST',
+      url: '/v1/edges',
+      headers: { 'x-account-id': 'g', 'x-workspace-id': ws, 'x-role': 'guest' },
+      payload: { from: 'x', to: 'y', type: 'depends_on' },
+    });
+    expect(create.statusCode).toBe(403);
+    expect(create.json().error.code).toBe('FORBIDDEN');
+  });
+
   it('returns 422 (PARSE_ERROR) for a malformed query, never 500', async () => {
     const ws = await newWs();
     const res = await app.inject({

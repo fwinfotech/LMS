@@ -89,6 +89,19 @@ export class GraphService {
     return this.edges.create({ ...input, id, properties: input.properties ?? {} });
   }
 
+  /**
+   * Read all edges of a given type in a workspace (FR-006, Art. X). Thin passthrough to the
+   * repository — no new persistence logic. Workspace-scoped: never returns another workspace's
+   * edges (Art. II). Rejects an empty/blank type so a bad query never reaches the DB.
+   */
+  async edgesByType(workspaceId: ID, type: string): Promise<GraphEdge[]> {
+    const trimmed = type?.trim();
+    if (!trimmed) {
+      throw new ValidationFailedError('Edge type is required', { type });
+    }
+    return this.edges.byType(workspaceId, trimmed);
+  }
+
   async outgoing(workspaceId: ID, from: ID, type?: string): Promise<GraphEdge[]> {
     return this.edges.outgoing(workspaceId, from, type);
   }

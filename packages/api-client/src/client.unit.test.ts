@@ -72,6 +72,21 @@ describe('NovaFlowClient', () => {
     expect(t.sent[0]!.url).toBe('http://api.test/v1/docs/doc-1/ops?since=5');
   });
 
+  it('edgesByType GETs /v1/edges?type= and unwraps the edge array', async () => {
+    const edges = [{ id: 'e1', workspaceId: 'ws-1', from: 'a', to: 'b', type: 'depends_on', properties: {}, created: 't', deleted: null }];
+    const t = new FakeTransport(() => ok(edges));
+    const got = await mk(t).edgesByType('depends_on');
+    expect(got).toEqual(edges);
+    expect(t.sent[0]!.method).toBe('GET');
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/edges?type=depends_on');
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
+
+  it('edgesByType maps an error envelope to a typed ApiError', async () => {
+    const t = new FakeTransport(() => errEnvelope(422, 'VALIDATION_FAILED', 'Edge type is required'));
+    await expect(mk(t).edgesByType('')).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   it('returns undefined for 204 (deleteNode)', async () => {
     const t = new FakeTransport(() => noContent());
     expect(await mk(t).deleteNode('n1')).toBeUndefined();

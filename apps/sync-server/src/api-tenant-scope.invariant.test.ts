@@ -63,4 +63,34 @@ describe.skipIf(!hasTestDb)('API-TENANT-SCOPE: HTTP enforces workspace isolation
     ).toBe(404);
     expect((await app.inject({ method: 'DELETE', url: `/v1/nodes/${id}`, headers: h(v) })).statusCode).toBe(404);
   });
+
+  // NAMED SAFETY INVARIANT (040) at the HTTP boundary: edge reads never cross workspaces.
+  it('GET /v1/edges never returns another workspace edges', async () => {
+    const w = await newWs();
+    const v = await newWs();
+    const mk = async (ws: string, title: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/nodes',
+          headers: h(ws),
+          payload: { type: 'Task', properties: { title } },
+        })
+      ).json().data.id as string;
+
+    const w1 = await mk(w, 'w1');
+    const w2 = await mk(w, 'w2');
+    const v1 = await mk(v, 'v1');
+    const v2 = await mk(v, 'v2');
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(w), payload: { from: w1, to: w2, type: 'depends_on' } });
+    await app.inject({ method: 'POST', url: '/v1/edges', headers: h(v), payload: { from: v1, to: v2, type: 'depends_on' } });
+
+    const fromW = await app.inject({ method: 'GET', url: '/v1/edges?type=depends_on', headers: h(w) });
+    const wEdges = fromW.json().data as Array<{ from: string; to: string; workspaceId: string }>;
+    expect(wEdges).toHaveLength(1);
+    expect(wEdges[0]!.from).toBe(w1);
+    expect(wEdges.every((e) => e.workspaceId === w)).toBe(true);
+    // v's edge is never reachable as w.
+    expect(wEdges.some((e) => e.from === v1)).toBe(false);
+  });
 });
