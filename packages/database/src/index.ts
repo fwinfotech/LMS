@@ -365,6 +365,19 @@ export type {
   LegalAgreementAcceptance,
 } from './generated/prisma/client.js';
 
+// Feature 027 — in-meeting moderation controls.
+export {
+  AbuseReportCategory,
+  AbuseReportState,
+  HandRaiseState,
+} from './generated/prisma/client.js';
+export type {
+  AbuseReport,
+  AbuseReportEvent,
+  HandRaiseRequest,
+  HandRaiseEvent,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

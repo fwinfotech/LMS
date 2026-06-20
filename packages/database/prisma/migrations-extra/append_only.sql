@@ -420,3 +420,41 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 027 — in-meeting moderation controls. abuse_report (immutable abuse
+-- evidence — the reportState lives in the append-only abuse_report_event trail),
+-- abuse_report_event (the review-state history), and hand_raise_event (the
+-- hand-raise lifecycle trail) are APPEND-ONLY: UPDATE/DELETE are refused at the DB
+-- level (the audit_event/consent_record/erasure_execution template; reuses
+-- audit_append_only()). hand_raise_request is INTENTIONALLY MUTABLE (the RAISED →
+-- ACKNOWLEDGED|LOWERED|DISMISSED lifecycle via per-row CAS) so it gets NO trigger.
+-- No-op until 027 has created the tables; binds thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.abuse_report') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS abuse_report_no_update ON abuse_report';
+    EXECUTE 'CREATE TRIGGER abuse_report_no_update BEFORE UPDATE ON abuse_report
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS abuse_report_no_delete ON abuse_report';
+    EXECUTE 'CREATE TRIGGER abuse_report_no_delete BEFORE DELETE ON abuse_report
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.abuse_report_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS abuse_report_event_no_update ON abuse_report_event';
+    EXECUTE 'CREATE TRIGGER abuse_report_event_no_update BEFORE UPDATE ON abuse_report_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS abuse_report_event_no_delete ON abuse_report_event';
+    EXECUTE 'CREATE TRIGGER abuse_report_event_no_delete BEFORE DELETE ON abuse_report_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.hand_raise_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS hand_raise_event_no_update ON hand_raise_event';
+    EXECUTE 'CREATE TRIGGER hand_raise_event_no_update BEFORE UPDATE ON hand_raise_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS hand_raise_event_no_delete ON hand_raise_event';
+    EXECUTE 'CREATE TRIGGER hand_raise_event_no_delete BEFORE DELETE ON hand_raise_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

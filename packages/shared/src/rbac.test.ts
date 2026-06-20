@@ -74,9 +74,10 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   'lobby:lock': ['OWNER', 'ADMIN', 'HOST'],
   'lobby:policy:manage': ['OWNER', 'ADMIN', 'HOST'],
   // Feature 004 — audio/video session (R5). HOST own-scope is a service-layer
-  // gate, not a guard cell. `session:moderate` is RESERVED — granted to NO role.
+  // gate, not a guard cell. Feature 027 — `session:moderate` is the staff abuse-report
+  // review gate: Owner/Admin org-wide + Host own-scope (the attendance:manage shape).
   'session:read': ['OWNER', 'ADMIN', 'HOST'],
-  'session:moderate': [],
+  'session:moderate': ['OWNER', 'ADMIN', 'HOST'],
   // Feature 006 — chat & message history (FR-022). The compliance export is a
   // READ, mapped to the compliance roles (mirrors audit:read); the AUDITOR holds
   // it and stays read-only.
@@ -344,11 +345,22 @@ describe('Session permissions (feature 004, R5)', () => {
     expect(PRIVILEGED_PERMISSIONS.has('session:read')).toBe(false);
   });
 
-  it('session:moderate is RESERVED — granted to no role and not MUTATING', () => {
-    for (const role of ORG_ROLES) {
+  it('session:moderate (feature 027 abuse review) is held by {OWNER, ADMIN, HOST} — Host own-scope', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'session:moderate')).toBe(true);
+    }
+    for (const role of ['ASSISTANT', 'PARTICIPANT', 'AUDITOR'] as const) {
       expect(roleHasPermission(role, 'session:moderate')).toBe(false);
     }
-    expect(MUTATING_PERMISSIONS.has('session:moderate')).toBe(false);
+  });
+
+  it('session:moderate is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the attendance:manage precedent)', () => {
+    expect(MUTATING_PERMISSIONS.has('session:moderate')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('session:moderate')).toBe(false);
+    // The Auditor read-only invariant still holds (the Auditor does NOT hold it).
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
   });
 });
 

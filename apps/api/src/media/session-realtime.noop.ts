@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AbuseReportedPayload,
   BreakoutClosingWarningPayload,
   BreakoutMovedPayload,
   BreakoutReturnedPayload,
@@ -7,6 +8,7 @@ import type {
   ChatDeletedPayload,
   ChatMessagePayload,
   ChatStateDelta,
+  HandRaisePayload,
   ParticipantStateDelta,
   RecordingStateDelta,
   ShareRequestPayload,
@@ -136,5 +138,17 @@ export class NoopSessionRealtimeAdapter implements SessionRealtimePort {
   recordingState(meetingId: string, delta: RecordingStateDelta): void {
     void meetingId;
     void delta;
+  }
+  handRaised(meetingId: string, payload: HandRaisePayload): void {
+    void meetingId;
+    void payload;
+  }
+  handLowered(meetingId: string, payload: HandRaisePayload): void {
+    void meetingId;
+    void payload;
+  }
+  abuseReported(meetingId: string, payload: AbuseReportedPayload): void {
+    void meetingId;
+    void payload;
   }
 }

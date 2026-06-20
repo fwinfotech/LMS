@@ -683,6 +683,42 @@ export const LEGAL_AGREEMENT_ACTIONS = [
 
 export type LegalAgreementAction = (typeof LEGAL_AGREEMENT_ACTIONS)[number];
 
+/**
+ * Feature 027 — in-meeting moderation controls (spec FR-001..FR-007). Mirrors the
+ * SCREEN_SHARE_ACTIONS block: the typed constructors
+ * (api/src/audit/moderation-events.ts) carry FACTS / ids / category / reason /
+ * before-after state ONLY — NEVER the free-text abuse `note` and NEVER message
+ * content (FR-006). The free-text note is the only PII field on AbuseReport and is
+ * omitted STRUCTURALLY by the builders (the FORBIDDEN_KEY scrub does not catch a
+ * 'note' key, so it must never be passed in). Every moderation.* event flows
+ * through the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Owned-action set (12): the force-mute/unmute/eject host actions
+ * (force_muted/unmuted/ejected); the hand-raise queue
+ * (hand_raised/hand_acknowledged/hand_dismissed/hand_lowered); the abuse-report
+ * lifecycle (abuse_reported filed by a participant + the staff review transitions
+ * abuse_review_started/abuse_resolved/abuse_dismissed); and the default-deny
+ * denial (action_denied — a non-host/non-assistant moderate attempt, FR-001). The
+ * API recorder's runtime allowlist must include these (see audit-recorder.service.ts)
+ * or a moderation.* write throws "Unknown audit action".
+ */
+export const MODERATION_ACTIONS = [
+  'moderation.force_muted',
+  'moderation.unmuted',
+  'moderation.ejected',
+  'moderation.hand_raised',
+  'moderation.hand_acknowledged',
+  'moderation.hand_dismissed',
+  'moderation.hand_lowered',
+  'moderation.abuse_reported',
+  'moderation.abuse_review_started',
+  'moderation.abuse_resolved',
+  'moderation.abuse_dismissed',
+  'moderation.action_denied',
+] as const;
+
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -721,6 +757,7 @@ export interface AuditEventInput {
     | RightsRequestAction
     | BreachAction
     | LegalAgreementAction
+    | ModerationAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

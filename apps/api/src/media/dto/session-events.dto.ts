@@ -176,3 +176,29 @@ export interface RecordingStateDelta {
   readonly consentNoticeKey: string | null;
   readonly at: string;
 }
+
+/**
+ * Feature 027 — in-meeting moderation realtime payloads shared by the
+ * {@link SessionRealtimePort} and the socket.io gateway. PII-minimal: ids + state
+ * only, NEVER the abuse note and NEVER message content (FR-006). Force-mute reuses
+ * the existing `participantState` delta (micMuted flip) and eject reuses
+ * `participantLeft` (the participant is gone); these add the hand-raise queue
+ * signals and the staff abuse-report notification.
+ */
+
+/** A hand-raise was raised — emitted to the STAFF room ONLY (default-deny on the wire). */
+export interface HandRaisePayload {
+  readonly meetingId: string;
+  readonly handRaiseId: string;
+  readonly raiserParticipantId: string | null;
+  readonly state: 'RAISED' | 'ACKNOWLEDGED' | 'LOWERED' | 'DISMISSED';
+  readonly raisedAt: string;
+}
+
+/** An abuse report was filed — emitted to the STAFF room ONLY (never the note). */
+export interface AbuseReportedPayload {
+  readonly meetingId: string;
+  readonly reportId: string;
+  readonly category: 'HARASSMENT' | 'HATE_SPEECH' | 'SEXUAL_CONTENT' | 'SELF_HARM' | 'SPAM' | 'OTHER';
+  readonly createdAt: string;
+}

@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019 + 021)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019 + 021 + 027)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -356,6 +356,15 @@ describe('createTenantClient', () => {
       'LegalAgreement',
       'LegalAgreementVersion',
       'LegalAgreementAcceptance',
+      // Feature 027 — in-meeting moderation controls. The append-only abuse-report evidence +
+      // its review history, and the mutable hand-raise queue + its append-only event trail, are
+      // all organizationId-scoped; the @Public participant/host surfaces use the raw client
+      // scoping by the session token's org claim (the 004/005 media split), but all four are
+      // registered for catalog completeness + the request-scoped staff abuse-review plane.
+      'AbuseReport',
+      'AbuseReportEvent',
+      'HandRaiseRequest',
+      'HandRaiseEvent',
     ].sort());
   });
 

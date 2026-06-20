@@ -58,7 +58,7 @@ export const PERMISSIONS = [
   'lobby:policy:manage',
   // Feature 004 — audio/video session experience (R5).
   'session:read', // staff observation of live roster/quality for owned meetings
-  'session:moderate', // RESERVED future host-moderation seam — granted to NO role tonight (C9/R5)
+  'session:moderate', // Feature 027 — staff abuse-report review (Owner/Admin org-wide + Host own-scope); mutating, NOT privileged (Host holds it own-scope, the attendance:manage precedent)
   // Feature 006 — chat & message history (contracts/chat-export.md, FR-022).
   'chat:export', // compliance export of a session's chat — a READ, mapped to Owner/Admin/Auditor
   // Feature 008 — recording & playback (contracts/recording-access.md, FR-014).
@@ -166,6 +166,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:lock',
     'lobby:policy:manage',
     'session:read',
+    // Feature 027 — staff abuse-report review (org-wide for the Owner).
+    'session:moderate',
     'chat:export',
     'recording:read',
     'file:read',
@@ -228,6 +230,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:lock',
     'lobby:policy:manage',
     'session:read',
+    // Feature 027 — staff abuse-report review (org-wide for the Admin).
+    'session:moderate',
     'chat:export',
     'recording:read',
     'file:read',
@@ -282,6 +286,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     'lobby:policy:manage',
     // HOST observes own meetings' live session (own-scope at the service layer, R5).
     'session:read',
+    // Feature 027 — HOST reviews abuse reports for OWN sessions (own-scope at the service
+    // layer via Meeting.hostAccountId, like session:read/attendance:manage; FR-005).
+    'session:moderate',
     // Feature 013 — HOST views + manages attendance for OWN sessions (own-scope at the
     // service layer via Meeting.hostAccountId, like session:read; FR-016/FR-033).
     'attendance:read',
@@ -424,6 +431,10 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // NOT privileged (no MFA step-up): the Host holds it own-scope, the lobby:admit
   // precedent. attendance:read is intentionally ABSENT (the Auditor read-only invariant).
   'attendance:manage',
+  // Feature 027 — the staff abuse-report review mutates the report's review state (start
+  // review / resolve / dismiss). NOT privileged (no MFA step-up): the Host holds it
+  // own-scope, the attendance:manage precedent. The Auditor does NOT hold session:moderate.
+  'session:moderate',
   // Feature 014 — admin console: setting a retention value / placing-lifting a legal
   // hold mutates org compliance posture. retention:read / diagnostics:read /
   // compliance:read are intentionally ABSENT (the Auditor read-only invariant, SC-012).

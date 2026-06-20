@@ -24,7 +24,7 @@ export interface ArrivalWaitingDelta {
 
 export interface ArrivalDecidedDelta {
   readonly arrivalId: string;
-  readonly state: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT';
+  readonly state: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT' | 'EJECTED';
   readonly decision: ArrivalViewDto['decision'];
 }
 

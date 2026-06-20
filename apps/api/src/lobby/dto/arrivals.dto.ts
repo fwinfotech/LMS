@@ -48,8 +48,8 @@ export class ArrivalSelfDto {
   @ApiProperty({ type: String, format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ type: String, enum: ['WAITING', 'ADMITTED', 'DENIED', 'LEFT'] })
-  state!: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT';
+  @ApiProperty({ type: String, enum: ['WAITING', 'ADMITTED', 'DENIED', 'LEFT', 'EJECTED'] })
+  state!: 'WAITING' | 'ADMITTED' | 'DENIED' | 'LEFT' | 'EJECTED';
 
   @ApiProperty({ type: String, enum: ['INVITED', 'UNKNOWN'] })
   inviteStatus!: 'INVITED' | 'UNKNOWN';

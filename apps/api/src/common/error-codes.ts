@@ -172,6 +172,12 @@ export const ERROR_CODES = [
   // Feature 026 — versioned legal agreements + Trust Center.
   'LEGAL_AGREEMENT_NOT_FOUND', // 404 — unknown agreement/id OR another org's (indistinguishable — tenant isolation)
   'LEGAL_AGREEMENT_VERSION_CONFLICT', // 409 — non-monotonic version publish / initial version != 1 / duplicate key / accept with no currently-effective version
+  // Feature 027 — in-meeting moderation controls.
+  'MODERATION_NOT_PERMITTED', // 403 — a non-host/non-assistant attempted a moderation action (default-deny, FR-001)
+  'FORCE_MUTED', // 409 — a participant attempted to self-unmute while host-force-muted (FR-002)
+  'HAND_ALREADY_RAISED', // 409 — a duplicate hand-raise while one is already RAISED (FR-004)
+  'HAND_NOT_RAISED', // 409 — an acknowledge/dismiss/lower on a hand that is not RAISED (FR-004)
+  'NOT_CONNECTED', // 409 — a hand-raise attempted while not connected to the room (FR-004)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
