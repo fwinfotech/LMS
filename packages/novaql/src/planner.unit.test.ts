@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TraversalLimitError } from './cost-guard';
 import { parse } from './parser';
-import { plan, planMultiHop } from './planner';
+import { DEFAULT_PAGE_SIZE, plan, planMultiHop } from './planner';
 
 const ctx = { me: 'u1', now: '2026-06-15T00:00:00.000Z' };
 
@@ -123,5 +123,49 @@ describe('plan', () => {
     const p = planMultiHop(parse('people <-assigned_to<- tasks aggregate: sum estimate'), 'WS', ctx);
     expect(p.params).toContain('estimate');
     expect(p.sql).not.toContain("'estimate'");
+  });
+});
+
+/**
+ * INV-QUERY-BOUNDED (045 FR-011, SC-007 substrate): EVERY planned node query carries a LIMIT — an
+ * explicit one when the query supplies it, otherwise the default page size. No view can plan an
+ * unbounded result set, even from an empty filter. The named safety invariant for the bounded read.
+ */
+describe('INVARIANT INV-QUERY-BOUNDED: every node query is LIMIT-bounded', () => {
+  const collections = ['tasks', 'epics', 'docs', 'goals', 'people', 'teams'];
+
+  it('injects the default LIMIT when no explicit limit is given (each collection)', () => {
+    for (const c of collections) {
+      const p = plan(parse(`${c}()`), 'WS', ctx);
+      expect(p.kind).toBe('nodes');
+      expect(p.sql).toMatch(/LIMIT \$\d+$/);
+      // The injected bound is the default page size, never unbounded.
+      expect(p.params[p.params.length - 1]).toBe(DEFAULT_PAGE_SIZE);
+    }
+  });
+
+  it('injects the default LIMIT for an empty-filter query', () => {
+    const p = plan(parse('tasks(filter: {})'), 'WS', ctx);
+    expect(p.sql).toContain('LIMIT');
+    expect(p.params).toContain(DEFAULT_PAGE_SIZE);
+  });
+
+  it('never overrides an explicit limit', () => {
+    const p = plan(parse('tasks() limit: 7'), 'WS', ctx);
+    expect(p.params).toContain(7);
+    expect(p.params).not.toContain(DEFAULT_PAGE_SIZE);
+    // Exactly one LIMIT clause.
+    expect(p.sql.match(/LIMIT/g)).toHaveLength(1);
+  });
+
+  it('an explicit limit of 0 is honored (bounded, not defaulted)', () => {
+    const p = plan(parse('tasks() limit: 0'), 'WS', ctx);
+    expect(p.params).toContain(0);
+    expect(p.params).not.toContain(DEFAULT_PAGE_SIZE);
+  });
+
+  it('a multi-hop traversal is bounded by the visited-node cap LIMIT', () => {
+    const p = planMultiHop(parse('people <-assigned_to<- tasks'), 'WS', ctx);
+    expect(p.sql).toContain('LIMIT');
   });
 });

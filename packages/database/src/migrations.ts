@@ -309,6 +309,37 @@ CREATE TABLE IF NOT EXISTS storage_config (
 );
 `;
 
+const VIEW_SHARES = `
+-- 045 views: saved views are first-class \`View\` nodes (no new node store). Two additive primitives:
+--
+-- 1) view_shares — a durable token table for READ-ONLY link shares (FR-023). A token is an opaque
+--    secret distinct from a logged-in principal; revocation flips revoked_at so a revoked link denies
+--    access on the next open (FR-027). Workspace-scoped like every row (Art. II). Not append-only.
+CREATE TABLE IF NOT EXISTS view_shares (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  view_id       uuid NOT NULL REFERENCES nodes(id),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  token         text NOT NULL,
+  created_by    text,
+  revoked_at    timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+-- A token resolves to exactly one live share row (FR-024 resolution lookup is by token).
+CREATE UNIQUE INDEX IF NOT EXISTS view_shares_token_key ON view_shares (token);
+CREATE INDEX IF NOT EXISTS view_shares_view_idx ON view_shares (workspace_id, view_id) WHERE revoked_at IS NULL;
+
+-- 2) A natural-key unique index on live \`shared_with\` edges so a member-share carries the natural key
+--    (view_id, recipient): re-sharing the same view with the same recipient is idempotent (Art. VI),
+--    producing exactly one live edge. The recipient is an ACCOUNT id (text, not a node) carried in the
+--    edge properties — accounts are not nodes — while \`to_id\` points back at the View (self-edge) to
+--    satisfy the nodes FK. The unique key is therefore (workspace, view, recipient-from-properties),
+--    partial on the edge type + live rows so other edge types and revoked (soft-deleted) shares are
+--    unaffected.
+CREATE UNIQUE INDEX IF NOT EXISTS edges_shared_with_natural_key
+  ON edges (workspace_id, from_id, (properties->>'recipient'))
+  WHERE type = 'shared_with' AND deleted IS NULL;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -320,4 +351,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0008_audit_actor_text', sql: AUDIT_ACTOR_TEXT },
   { name: '0009_node_created_by_and_grants', sql: NODE_CREATED_BY_AND_GRANTS },
   { name: '0010_attachments', sql: ATTACHMENTS },
+  { name: '0011_view_shares', sql: VIEW_SHARES },
 ];

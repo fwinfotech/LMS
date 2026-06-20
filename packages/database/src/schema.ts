@@ -14,6 +14,7 @@ export const TABLES = {
   conflictCards: 'conflict_cards',
   presence: 'presence',
   storageConfig: 'storage_config',
+  viewShares: 'view_shares',
 } as const;
 
 /**
@@ -32,6 +33,7 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'conflict_cards',
   'presence',
   'storage_config',
+  'view_shares',
   'workspace_members',
   'accounts',
   'workspaces',

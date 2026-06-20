@@ -186,3 +186,69 @@ describe.skipIf(!hasTestDb)('INVARIANT INV-FINALIZE-EXACTLY-ONCE', () => {
     expect(audits.rowCount).toBe(1);
   });
 });
+
+/**
+ * INV-VIEW-IDEMPOTENT (045 FR-018, SC-008): a retried Save with the same Idempotency-Key produces
+ * EXACTLY ONE `View` node. Saving a view is an unsafe write keyed by Idempotency-Key; a replay returns
+ * the cached node and never creates a duplicate.
+ */
+describe.skipIf(!hasTestDb)('INVARIANT INV-VIEW-IDEMPOTENT: a retried view save creates one View node', () => {
+  let pool: Pool;
+  let app: ReturnType<typeof buildApp>;
+
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+    app = buildApp({ pool });
+    await app.ready();
+  });
+  beforeEach(() => resetDatabase(pool));
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  const newWs = async () =>
+    (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('VW') RETURNING id`)).rows[0]!.id;
+
+  it('a replayed save with the same Idempotency-Key yields exactly one View node', async () => {
+    const ws = await newWs();
+    const headers = { 'x-account-id': 'a', 'x-workspace-id': ws, 'idempotency-key': 'save-1' };
+    const payload = {
+      type: 'View',
+      properties: {
+        name: 'My open epics',
+        collection: 'epics',
+        query: 'epics(filter: {status: "open"})',
+        render: { renderer: 'kanban', options: { columns: 'status' } },
+      },
+    };
+
+    const r1 = await app.inject({ method: 'POST', url: '/v1/nodes', headers, payload });
+    const r2 = await app.inject({ method: 'POST', url: '/v1/nodes', headers, payload });
+
+    expect(r1.statusCode).toBe(201);
+    expect(r2.statusCode).toBe(201);
+    expect(r2.headers['idempotent-replay']).toBe('true');
+    expect(r1.json().data.id).toBe(r2.json().data.id);
+
+    const views = await pool.query(`SELECT id FROM nodes WHERE workspace_id=$1 AND type='View'`, [ws]);
+    expect(views.rowCount).toBe(1);
+  });
+
+  it('distinct same-named saves each create a separate View node (name is a label)', async () => {
+    const ws = await newWs();
+    const mk = (key: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/nodes',
+        headers: { 'x-account-id': 'a', 'x-workspace-id': ws, 'idempotency-key': key },
+        payload: { type: 'View', properties: { name: 'Dup', collection: 'tasks', query: 'tasks()', render: { renderer: 'table', options: {} } } },
+      });
+    const a = await mk('k-a');
+    const b = await mk('k-b');
+    expect(a.json().data.id).not.toBe(b.json().data.id);
+    const views = await pool.query(`SELECT id FROM nodes WHERE workspace_id=$1 AND type='View'`, [ws]);
+    expect(views.rowCount).toBe(2);
+  });
+});

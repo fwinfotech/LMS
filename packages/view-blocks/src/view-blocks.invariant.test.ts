@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { buildCalendar } from './calendar';
 import { buildKanban } from './kanban';
+import { SelectionModel } from './selection';
+import { buildTable } from './table';
 import { SAMPLE } from './test-support';
 import { buildTimeline } from './timeline';
 
@@ -43,5 +45,97 @@ describe('INVARIANT PARTITION', () => {
       expect(bar.offset).toBeGreaterThanOrEqual(0);
       expect(bar.offset + bar.length).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+/**
+ * INV-FILTER-LAYOUT (045 FR-007, SC-002): the same input node set yields a byte-identical result-id SET
+ * across all four layouts. Filtering happens server-side; the layouts only re-bucket the SAME rows, so
+ * the union of ids each layout displays must equal the input id set — switching layouts can never add,
+ * drop, or duplicate a node. This proves the filter is layout-independent.
+ */
+describe('INVARIANT INV-FILTER-LAYOUT: a result set is layout-independent', () => {
+  const idSet = (ids: string[]): string => [...new Set(ids)].sort().join(',');
+  const inputIds = idSet(SAMPLE.map((s) => s.id));
+
+  const kanbanIds = (): string[] =>
+    buildKanban(SAMPLE, { groupBy: 'status', columns: ['open', 'in_progress', 'blocked', 'done'] })
+      .columns.flatMap((c) => c.cards.map((n) => n.id));
+
+  const tableIds = (): string[] =>
+    buildTable(SAMPLE, [{ key: 'title', header: 'Title' }]).rows.map((r) => r.id);
+
+  const timelineIds = (): string[] => {
+    const v = buildTimeline(SAMPLE, { startField: 'start', endField: 'due', range: { start: '2026-06-01', end: '2026-06-30' } });
+    return [...v.bars.map((b) => b.id), ...v.unscheduled.map((u) => u.id)];
+  };
+
+  const calendarIds = (): string[] => {
+    const v = buildCalendar(SAMPLE, { dateField: 'due', year: 2026, month: 6 });
+    return [...v.days.flatMap((d) => d.nodes.map((n) => n.id)), ...v.outside.map((n) => n.id), ...v.undated.map((n) => n.id)];
+  };
+
+  it('all four layouts display the identical result-id set', () => {
+    expect(idSet(kanbanIds())).toBe(inputIds);
+    expect(idSet(tableIds())).toBe(inputIds);
+    expect(idSet(timelineIds())).toBe(inputIds);
+    expect(idSet(calendarIds())).toBe(inputIds);
+    // And pairwise byte-identical to each other.
+    expect(idSet(kanbanIds())).toBe(idSet(tableIds()));
+    expect(idSet(tableIds())).toBe(idSet(timelineIds()));
+    expect(idSet(timelineIds())).toBe(idSet(calendarIds()));
+  });
+
+  it('a filtered subset stays byte-identical across layouts', () => {
+    const subset = SAMPLE.filter((s) => s.properties['status'] === 'open');
+    const ids = idSet(subset.map((s) => s.id));
+    const kIds = idSet(
+      buildKanban(subset, { groupBy: 'status', columns: ['open', 'in_progress', 'blocked', 'done'] })
+        .columns.flatMap((c) => c.cards.map((n) => n.id)),
+    );
+    const tIds = idSet(buildTable(subset, [{ key: 'title', header: 'Title' }]).rows.map((r) => r.id));
+    expect(kIds).toBe(ids);
+    expect(tIds).toBe(ids);
+    expect(kIds).toBe(tIds);
+  });
+});
+
+/**
+ * INV-SELECTION-PRUNE (045 FR-021/FR-022, SC-006): the SelectionModel never references a node absent
+ * from the current result set, and every selection op returns a NEW immutable value. The named safety
+ * invariant for cross-block selection.
+ */
+describe('INVARIANT INV-SELECTION-PRUNE: selection ⊆ result set, immutably', () => {
+  it('prune restricts the selection to ids still in the result set', () => {
+    const sel = new SelectionModel(['a', 'b', 'c']);
+    const pruned = sel.prune(['a', 'c']); // 'b' was deleted/filtered out
+    expect(pruned.ids().sort()).toEqual(['a', 'c']);
+    expect(pruned.has('b')).toBe(false);
+  });
+
+  it('after a collection switch (disjoint result set) the selection is empty', () => {
+    const sel = new SelectionModel(['t1', 't2']);
+    const pruned = sel.prune(['e1', 'e2']); // switched Task → Epic ids
+    expect(pruned.size).toBe(0);
+  });
+
+  it('every op returns a new model — no in-place mutation', () => {
+    const a = new SelectionModel(['x']);
+    const b = a.toggle('y');
+    const c = b.without('x');
+    const d = c.cleared();
+    expect(a.ids()).toEqual(['x']);
+    expect(b.ids().sort()).toEqual(['x', 'y']);
+    expect(c.ids()).toEqual(['y']);
+    expect(d.size).toBe(0);
+    expect(b).not.toBe(a);
+    expect(c).not.toBe(b);
+  });
+
+  it('the pruned selection is always a subset of the result set (property over a sweep)', () => {
+    const result = ['n1', 'n2', 'n3', 'n4'];
+    const sel = new SelectionModel(['n1', 'n2', 'n3', 'n4', 'gone1', 'gone2']);
+    const pruned = sel.prune(result);
+    for (const id of pruned.ids()) expect(result).toContain(id);
   });
 });

@@ -8,6 +8,13 @@ export interface PlannedQuery {
   kind: 'nodes' | 'aggregate';
 }
 
+/**
+ * Default page size applied when a NovaQL query omits an explicit `limit` (045 FR-011). Bounds every
+ * node query so an empty filter can never pull an unbounded result set (INV-QUERY-BOUNDED). An explicit
+ * `limit` always wins — this default only fills the gap.
+ */
+export const DEFAULT_PAGE_SIZE = 100;
+
 const NODE_COLUMNS = 'id, workspace_id, type, properties, created_by, created, updated, deleted';
 const COLUMN_FIELDS = new Set(['id', 'type', 'created', 'updated']);
 const COMPARISON_SQL: Record<'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte', string> = {
@@ -129,7 +136,11 @@ export function plan(query: Query, workspaceId: string, ctx: QueryContext): Plan
   } else {
     sql += ' ORDER BY created ASC, id ASC';
   }
-  if (query.limit !== undefined) sql += ` LIMIT ${params.add(query.limit)}`;
+  // FR-011 / INV-QUERY-BOUNDED: bound every node query. An explicit limit wins; otherwise the default
+  // page size is applied so an empty filter cannot pull an unbounded set. Aggregates are inherently
+  // bounded (one row per group) and keep their existing shape above.
+  const effectiveLimit = query.limit ?? DEFAULT_PAGE_SIZE;
+  sql += ` LIMIT ${params.add(effectiveLimit)}`;
   return { sql, params: params.values, kind: 'nodes' };
 }
 

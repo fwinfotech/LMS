@@ -1,8 +1,9 @@
-import { buildTimeline } from '@novaflow/view-blocks';
+import { buildTimeline, type Collection, type FilterState } from '@novaflow/view-blocks';
 import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
 import { currentMonth, monthRange } from '../lib/dates';
+import { useSelection } from '../store/selection';
 import { theme } from '../theme';
 import { EmptyState } from '../ui';
 import { ErrorBanner, Loading } from './status';
@@ -10,9 +11,11 @@ import { ErrorBanner, Loading } from './status';
 const title = (props: Record<string, unknown>): string =>
   typeof props['title'] === 'string' ? props['title'] : '(untitled)';
 
-/** Horizontal timeline of Task nodes across the current month, by start/due. */
-export function TimelineView() {
-  const { data, isLoading, error } = useNodes('tasks');
+/** Horizontal timeline of nodes across the current month, by start/due. */
+export function TimelineView({ collection = 'tasks', filters, rawQuery }: { collection?: Collection; filters?: FilterState; rawQuery?: string } = {}) {
+  const { data, isLoading, error } = useNodes(collection, filters, rawQuery);
+  const selection = useSelection((s) => s.selection);
+  const toggleSelect = useSelection((s) => s.toggle);
   const intl = useIntl();
   if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
@@ -36,7 +39,19 @@ export function TimelineView() {
         {year}-{String(month).padStart(2, '0')}
       </h3>
       {view.bars.map((bar) => (
-        <div key={bar.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <div
+          key={bar.id}
+          aria-selected={selection.has(bar.id)}
+          onClick={() => toggleSelect(bar.id)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 6,
+            cursor: 'pointer',
+            outline: selection.has(bar.id) ? `2px solid ${theme.accent}` : undefined,
+          }}
+        >
           <span style={{ width: 160, fontSize: 12, color: theme.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {title(bar.node.properties)}
           </span>

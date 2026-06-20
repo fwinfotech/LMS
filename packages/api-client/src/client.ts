@@ -34,10 +34,15 @@ import type {
   PresignResult,
   Properties,
   QueryResult,
+  QueryWithFilters,
+  RenderClause,
   ResolveChoice,
+  ResolvedSharedView,
+  SavedView,
   ScheduleResult,
   SearchResult,
   Session,
+  ShareGrant,
   SprintBurndown,
   SprintForecast,
   SprintSummary,
@@ -48,6 +53,69 @@ import type {
   WhatIfResult,
   WorkloadRow,
 } from './types';
+
+// --- 045 view helpers (framework-agnostic; mirror view-blocks filter-model/saved-view grammar) ---
+
+const ME_CALL = 'me()';
+const NOW_CALL = 'now()';
+
+function quoteNovaQL(v: string): string {
+  return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function novaqlLiteral(v: string): string {
+  if (v === ME_CALL || v === NOW_CALL) return v;
+  if (v !== '' && /^-?\d+(\.\d+)?$/.test(v)) return v;
+  return quoteNovaQL(v);
+}
+
+/** Compile a QueryWithFilters into a NovaQL string (matches view-blocks buildNovaQL). */
+function buildNovaQLString(input: QueryWithFilters): string {
+  const pairs: string[] = [];
+  for (const p of input.predicates ?? []) {
+    if (p.op === 'in') {
+      const arr = Array.isArray(p.value) ? p.value : [p.value];
+      pairs.push(`${p.field}: [${arr.map(novaqlLiteral).join(', ')}]`);
+    } else {
+      const v = Array.isArray(p.value) ? (p.value[0] ?? '') : p.value;
+      pairs.push(p.op === 'eq' ? `${p.field}: ${novaqlLiteral(v)}` : `${p.field}: {${p.op}: ${novaqlLiteral(v)}}`);
+    }
+  }
+  if (input.text && input.text.trim().length > 0) {
+    pairs.push(`title: {contains: ${quoteNovaQL(input.text.trim())}}`);
+  }
+  let q = input.collection;
+  q += pairs.length > 0 ? `(filter: {${pairs.join(', ')}})` : '()';
+  if (input.sort) q += ` sort: ${input.sort.field} ${input.sort.direction}`;
+  if (input.limit !== undefined) q += ` limit: ${input.limit}`;
+  return q;
+}
+
+/** Project a `View` GraphNode into a SavedView (tolerant defaults; unknown renderer → table). */
+function nodeToSavedView(node: GraphNode): SavedView {
+  const props = node.properties ?? {};
+  const renderRaw = props['render'];
+  const render: RenderClause =
+    renderRaw && typeof renderRaw === 'object'
+      ? {
+          renderer:
+            typeof (renderRaw as { renderer?: unknown }).renderer === 'string'
+              ? ((renderRaw as { renderer: string }).renderer)
+              : 'table',
+          options:
+            typeof (renderRaw as { options?: unknown }).options === 'object' && (renderRaw as { options?: unknown }).options
+              ? ((renderRaw as { options: Record<string, string> }).options)
+              : {},
+        }
+      : { renderer: 'table', options: {} };
+  return {
+    id: node.id,
+    name: typeof props['name'] === 'string' ? (props['name'] as string) : '(untitled view)',
+    collection: typeof props['collection'] === 'string' ? (props['collection'] as string) : 'tasks',
+    query: typeof props['query'] === 'string' ? (props['query'] as string) : 'tasks()',
+    render,
+  };
+}
 
 export interface ClientConfig {
   /** Base URL of the sync-server, e.g. "http://localhost:3100". No trailing slash required. */
@@ -231,6 +299,92 @@ export class NovaFlowClient {
 
   query(novaql: string): Promise<QueryResult> {
     return this.request('POST', '/v1/query', { body: { query: novaql } });
+  }
+
+  // --- 045 views: filter builder + saved-view CRUD + shares -------------------------------
+
+  /**
+   * Build a NovaQL string from a collection + filter input and run it via POST /v1/query (FR-002). The
+   * server resolves me()/now() and enforces read scope; this only composes grammar. Reuses the same
+   * unwrap/error-mapping pipeline as every other read.
+   */
+  queryWithFilters(input: QueryWithFilters): Promise<QueryResult> {
+    return this.query(buildNovaQLString(input));
+  }
+
+  /**
+   * Save the current view as a `View` node (FR-013/FR-018). Carries an Idempotency-Key so a retried
+   * save produces exactly one View node (INV-VIEW-IDEMPOTENT). The render clause is stored verbatim.
+   */
+  async createView(
+    input: { name: string; collection: string; query: string; render: RenderClause },
+    opts?: { idempotencyKey?: string },
+  ): Promise<SavedView> {
+    const node = await this.createNode(
+      { type: 'View', properties: { ...input } },
+      opts,
+    );
+    return nodeToSavedView(node);
+  }
+
+  /** List the caller's saved views in the active workspace (FR-014). */
+  async listViews(): Promise<SavedView[]> {
+    const result = await this.query('view() sort: name asc');
+    if (result.kind !== 'nodes') return [];
+    return result.nodes.map(nodeToSavedView);
+  }
+
+  /** Reopen one saved view by id, restoring collection/query/render (FR-014). */
+  async getView(id: string): Promise<SavedView> {
+    return nodeToSavedView(await this.getNode(id));
+  }
+
+  /** Edit a saved view in place — updates the existing View node, never a duplicate (FR-015). */
+  async updateView(
+    id: string,
+    input: Partial<{ name: string; collection: string; query: string; render: RenderClause }>,
+  ): Promise<SavedView> {
+    return nodeToSavedView(await this.updateNode(id, { ...input }));
+  }
+
+  /** Delete a saved view the caller owns (FR-015). */
+  deleteView(id: string): Promise<void> {
+    return this.deleteNode(id);
+  }
+
+  /** Share a saved view with a workspace member (FR-023). Idempotent on (view, recipient). */
+  shareView(id: string, recipient: string, opts?: { idempotencyKey?: string }): Promise<ShareGrant> {
+    return this.request('POST', `/v1/views/${encodeURIComponent(id)}/shares`, {
+      body: { recipient },
+      ...(opts ?? {}),
+    });
+  }
+
+  /** Mint a read-only share link for a saved view (FR-023). */
+  createShareLink(id: string, opts?: { idempotencyKey?: string }): Promise<ShareGrant> {
+    return this.request('POST', `/v1/views/${encodeURIComponent(id)}/shares`, {
+      body: { link: true },
+      ...(opts ?? {}),
+    });
+  }
+
+  /** Revoke a member share or a link share on a saved view (FR-027). */
+  revokeShare(viewId: string, shareId: string): Promise<void> {
+    return this.request(
+      'DELETE',
+      `/v1/views/${encodeURIComponent(viewId)}/shares/${encodeURIComponent(shareId)}`,
+    );
+  }
+
+  /**
+   * Resolve a shared view (FR-024): runs the stored query and returns only the nodes the SHARER can
+   * read, recomputed server-side on every open. By id (member share) or by token (read-only link).
+   */
+  resolveSharedView(ref: { id: string } | { token: string }): Promise<ResolvedSharedView> {
+    if ('token' in ref) {
+      return this.request('GET', '/v1/views/resolve', { query: { token: ref.token } });
+    }
+    return this.request('GET', `/v1/views/${encodeURIComponent(ref.id)}/resolve`);
   }
 
   // --- 046 multi-hop roll-ups (read-only) -------------------------------------------------

@@ -265,4 +265,53 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.status).toBe('pending');
   });
+
+  it('0011_view_shares: the view_shares token table + the shared_with natural-key index exist', async () => {
+    const table = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name='view_shares'`,
+      )
+    ).rows[0];
+    expect(table?.table_name).toBe('view_shares');
+
+    const cols = (
+      await pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='view_shares'`,
+      )
+    ).rows.map((r) => r.column_name).sort();
+    expect(cols).toEqual(
+      ['created_at', 'created_by', 'id', 'revoked_at', 'token', 'view_id', 'workspace_id'].sort(),
+    );
+
+    const edgeIdx = (
+      await pool.query<{ indexname: string; indexdef: string }>(
+        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='edges'`,
+      )
+    ).rows;
+    const natural = edgeIdx.find((i) => i.indexname === 'edges_shared_with_natural_key');
+    expect(natural).toBeDefined();
+    expect(natural!.indexdef).toMatch(/UNIQUE/);
+    expect(natural!.indexdef).toMatch(/'shared_with'/);
+  });
+
+  it('0011_view_shares: the shared_with natural key is unique on (workspace, view, recipient) for live edges', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('VS') RETURNING id`)).rows[0]!.id;
+    const view = (await pool.query<{ id: string }>(`INSERT INTO nodes(workspace_id, type) VALUES($1,'View') RETURNING id`, [ws])).rows[0]!.id;
+    // A member share is a self-edge (to_id = the View) carrying the recipient ACCOUNT id in properties.
+    const share = (r: string) =>
+      pool.query(`INSERT INTO edges(workspace_id, from_id, to_id, type, properties) VALUES($1,$2,$2,'shared_with',$3::jsonb)`, [ws, view, JSON.stringify({ recipient: r })]);
+    await share('acctB');
+    // A second live shared_with edge with the same (view, recipient) violates the natural key.
+    await expect(share('acctB')).rejects.toThrow();
+    // A different recipient on the same view is allowed.
+    await expect(share('acctC')).resolves.toBeTruthy();
+
+    // A unique token maps to one row; a duplicate token is rejected.
+    await pool.query(`INSERT INTO view_shares(view_id, workspace_id, token) VALUES($1,$2,'tok-1')`, [view, ws]);
+    await expect(
+      pool.query(`INSERT INTO view_shares(view_id, workspace_id, token) VALUES($1,$2,'tok-1')`, [view, ws]),
+    ).rejects.toThrow();
+  });
 });

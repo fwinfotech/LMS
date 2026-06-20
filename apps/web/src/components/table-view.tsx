@@ -1,8 +1,9 @@
-import { buildTable, type ColumnDef, type SortSpec } from '@novaflow/view-blocks';
+import { buildTable, type Collection, type ColumnDef, type FilterState, type SortSpec } from '@novaflow/view-blocks';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
 
 import { useNodes } from '../hooks/use-nodes';
+import { useSelection } from '../store/selection';
 import { theme } from '../theme';
 import { EmptyState } from '../ui';
 import { ErrorBanner, Loading } from './status';
@@ -17,10 +18,12 @@ const COLUMNS: ColumnDef[] = [
 const th: React.CSSProperties = { textAlign: 'left', padding: '8px 10px', color: theme.muted, fontSize: 12, cursor: 'pointer' };
 const td: React.CSSProperties = { padding: '8px 10px', borderTop: `1px solid ${theme.border}`, fontSize: 13 };
 
-/** Sortable table of Task nodes. */
-export function TableView() {
-  const { data, isLoading, error } = useNodes('tasks');
+/** Sortable table of nodes for the active collection. */
+export function TableView({ collection = 'tasks', filters, rawQuery }: { collection?: Collection; filters?: FilterState; rawQuery?: string } = {}) {
+  const { data, isLoading, error } = useNodes(collection, filters, rawQuery);
   const [sort, setSort] = useState<SortSpec | undefined>(undefined);
+  const selection = useSelection((s) => s.selection);
+  const toggleSelect = useSelection((s) => s.toggle);
   const intl = useIntl();
   if (isLoading) return <Loading label={intl.formatMessage({ id: 'state.loading' })} />;
   if (error) return <ErrorBanner error={error} />;
@@ -54,7 +57,12 @@ export function TableView() {
         </thead>
         <tbody>
           {view.rows.map((row) => (
-            <tr key={row.id}>
+            <tr
+              key={row.id}
+              aria-selected={selection.has(row.id)}
+              onClick={() => toggleSelect(row.id)}
+              style={{ cursor: 'pointer', background: selection.has(row.id) ? theme.accent : undefined }}
+            >
               {view.columns.map((c) => (
                 <td key={c.key} style={td}>
                   {row.cells[c.key]}

@@ -25,5 +25,6 @@ export {
 } from './executor';
 export { tokenize } from './lexer';
 export { parse } from './parser';
-export { plan, planMultiHop, type PlannedQuery } from './planner';
+export { DEFAULT_PAGE_SIZE, plan, planMultiHop, type PlannedQuery } from './planner';
+export { parseRenderClause,type RenderClauseSerialized, serializeRenderClause } from './render-clause';
 export type { Token, TokenType } from './token';

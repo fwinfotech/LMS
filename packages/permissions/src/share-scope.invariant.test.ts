@@ -32,4 +32,24 @@ describe('SHARE-SCOPE: a share cannot leak nodes the sharer cannot see', () => {
     expect(policy.canReadNode(guest, { id: 'c', workspaceId: 'w' }, scope)).toBe(false);
     expect(scope.filterVisible([{ id: 'a' }, { id: 'c' }, { id: 'z' }])).toEqual([{ id: 'a' }]);
   });
+
+  // 045 T043: the share scope is recomputed against the sharer's CURRENT visibility on each open. A
+  // node that leaves the sharer's read set (e.g. moved to another workspace / revoked) drops on the
+  // next recompute — the share never lingers on stale visibility.
+  it('forShare drops a node the sharer can no longer read on the next recompute (FR-027)', () => {
+    const before = ShareScope.forShare(sharer, policy, nodes);
+    expect(before.has('b')).toBe(true);
+
+    // Simulate a revocation: node 'b' is now in a workspace the sharer cannot read.
+    const afterRevoke: NodeRef[] = [
+      { id: 'a', workspaceId: 'w' },
+      { id: 'b', workspaceId: 'OTHER' }, // sharer can no longer read 'b'
+      { id: 'c', workspaceId: 'OTHER' },
+    ];
+    const after = ShareScope.forShare(sharer, policy, afterRevoke);
+    expect(after.has('b')).toBe(false);
+    expect(after.has('a')).toBe(true);
+    // The recomputed visible set is a strict subset of the matched set — never widens.
+    expect(after.size).toBeLessThan(afterRevoke.length);
+  });
 });
