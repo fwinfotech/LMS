@@ -21,4 +21,5 @@ export {
   mergeUpdates,
   text,
   type Update,
+  xml,
 } from './yjs-adapter';

@@ -32,8 +32,14 @@ export interface AppendOpInput {
  */
 export interface OpLogStore {
   append(input: AppendOpInput): Promise<StoredOp>;
-  listOps(docId: string, sinceSeq?: number): Promise<StoredOp[]>;
-  latestSnapshot(docId: string): Promise<Snapshot | null>;
+  /**
+   * Ops for a doc after `sinceSeq`. When `workspaceId` is provided the read is scoped to that
+   * workspace so a caller can never see another workspace's ops for a guessed `docId`
+   * (Constitution II, INV-WORKSPACE-ISOLATION). Omitting it preserves the original unscoped behavior
+   * used by internal callers that have already resolved the workspace.
+   */
+  listOps(docId: string, sinceSeq?: number, workspaceId?: string): Promise<StoredOp[]>;
+  latestSnapshot(docId: string, workspaceId?: string): Promise<Snapshot | null>;
   saveSnapshot(workspaceId: string, snapshot: Snapshot): Promise<void>;
 }
 
