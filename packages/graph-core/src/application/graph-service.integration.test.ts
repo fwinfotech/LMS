@@ -1,5 +1,6 @@
 import type { Pool } from '@novaflow/database';
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from '@novaflow/database/testing';
+import { ValidationFailedError } from '@novaflow/shared-kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { PgEdgeRepository } from '../infrastructure/pg-edge-repository';
@@ -9,11 +10,13 @@ import { GraphService } from './graph-service';
 describe.skipIf(!hasTestDb)('GraphService (integration)', () => {
   let pool: Pool;
   let svc: GraphService;
+  let edges: PgEdgeRepository;
 
   beforeAll(async () => {
     pool = createTestPool();
     await applyMigrations(pool);
-    svc = new GraphService({ nodes: new PgNodeRepository(pool), edges: new PgEdgeRepository(pool) });
+    edges = new PgEdgeRepository(pool);
+    svc = new GraphService({ nodes: new PgNodeRepository(pool), edges });
   });
   beforeEach(() => resetDatabase(pool));
   afterAll(() => pool.end());
@@ -68,5 +71,55 @@ describe.skipIf(!hasTestDb)('GraphService (integration)', () => {
     await expect(
       svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'frobnicate' }),
     ).rejects.toThrow(/Unknown edge type/);
+  });
+
+  it('edgesByType returns only edges of the requested type (FR-006)', async () => {
+    const ws = await newWorkspace();
+    const a = await mkTask(ws, 'a');
+    const b = await mkTask(ws, 'b');
+    const c = await mkTask(ws, 'c');
+    const dep = await svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'depends_on' });
+    await svc.linkNodes({ workspaceId: ws, from: b, to: c, type: 'blocks' });
+
+    const got = await svc.edgesByType(ws, 'depends_on');
+    expect(got.map((e) => e.id)).toEqual([dep.id]);
+    expect(got[0]!.type).toBe('depends_on');
+    expect(got[0]!.from).toBe(a);
+    expect(got[0]!.to).toBe(b);
+  });
+
+  it('edgesByType excludes soft-deleted edges (FR-004)', async () => {
+    const ws = await newWorkspace();
+    const a = await mkTask(ws, 'a');
+    const b = await mkTask(ws, 'b');
+    const c = await mkTask(ws, 'c');
+    const kept = await svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'depends_on' });
+    const removed = await svc.linkNodes({ workspaceId: ws, from: a, to: c, type: 'depends_on' });
+    expect(await edges.softDelete(ws, removed.id)).toBe(true);
+
+    const got = await svc.edgesByType(ws, 'depends_on');
+    expect(got.map((e) => e.id)).toEqual([kept.id]);
+  });
+
+  it('edgesByType returns an empty array for an unmatched type', async () => {
+    const ws = await newWorkspace();
+    const a = await mkTask(ws, 'a');
+    const b = await mkTask(ws, 'b');
+    await svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'depends_on' });
+    expect(await svc.edgesByType(ws, 'mentions')).toEqual([]);
+  });
+
+  it('edgesByType throws ValidationFailedError for a blank type (FR-002)', async () => {
+    const ws = await newWorkspace();
+    await expect(svc.edgesByType(ws, '')).rejects.toThrow(ValidationFailedError);
+    await expect(svc.edgesByType(ws, '   ')).rejects.toThrow(ValidationFailedError);
+  });
+
+  it('edgesByType trims surrounding whitespace before querying', async () => {
+    const ws = await newWorkspace();
+    const a = await mkTask(ws, 'a');
+    const b = await mkTask(ws, 'b');
+    const edge = await svc.linkNodes({ workspaceId: ws, from: a, to: b, type: 'depends_on' });
+    expect((await svc.edgesByType(ws, '  depends_on  ')).map((e) => e.id)).toEqual([edge.id]);
   });
 });

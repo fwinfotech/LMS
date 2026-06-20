@@ -42,4 +42,13 @@ describe('AUTHZ: role hierarchy + ownership are enforced', () => {
     expect(policy.canReadNode(P('super_admin', 'u1', 'w'), foreign)).toBe(false);
     expect(policy.canModifyNode(P('super_admin', 'u1', 'w'), foreign)).toBe(false);
   });
+
+  // 040: edge reads sit at the lowest read tier; edge writes stay member-gated (no regression).
+  it('edge:read is allowed from guest up; edge:create stays member-gated', () => {
+    for (const role of ['guest', 'member', 'org_admin', 'org_owner', 'super_admin'] as const) {
+      expect(() => policy.assertCan(P(role), 'edge:read')).not.toThrow();
+    }
+    expect(() => policy.assertCan(P('guest'), 'edge:create')).toThrow(ForbiddenError);
+    expect(() => policy.assertCan(P('member'), 'edge:create')).not.toThrow();
+  });
 });

@@ -134,6 +134,26 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
   );
 
+  app.get(
+    '/v1/edges',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['type'],
+          additionalProperties: false,
+          properties: { type: { type: 'string', minLength: 1 } },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      policy.assertCan(policyPrincipal(p), 'edge:read');
+      const { type } = req.query as { type: string };
+      return envelope(await graph.edgesByType(p.workspaceId, type));
+    },
+  );
+
   // --- NovaQL query ---
   app.post(
     '/v1/query',

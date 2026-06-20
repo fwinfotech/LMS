@@ -134,6 +134,11 @@ export class NovaFlowClient {
     return this.request('POST', '/v1/edges', { body: input, ...(opts ?? {}) });
   }
 
+  /** Read every edge of `type` in the caller's workspace (GET /v1/edges?type=). */
+  edgesByType(type: string): Promise<GraphEdge[]> {
+    return this.request('GET', '/v1/edges', { query: { type } });
+  }
+
   // --- NovaQL ------------------------------------------------------------------------------
 
   query(novaql: string): Promise<QueryResult> {

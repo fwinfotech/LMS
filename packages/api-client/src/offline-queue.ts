@@ -136,8 +136,15 @@ export function outcomeForError(err: ApiError): SendOutcome {
   }
 }
 
-/** A MutationSender that replays queued mutations through the typed client, keyed for exactly-once. */
-export function clientSender(client: NovaFlowClient): MutationSender {
+/**
+ * A MutationSender that replays queued mutations through the typed client, keyed for exactly-once.
+ * `onDrop` is invoked when a mutation fails permanently (so a UI can surface the rejection — FR-012);
+ * it never changes the exactly-once guarantee, which only ever drops non-retryable failures.
+ */
+export function clientSender(
+  client: NovaFlowClient,
+  onDrop?: (key: string, err: ApiError) => void,
+): MutationSender {
   return {
     async send(m: QueuedMutation): Promise<SendOutcome> {
       try {
@@ -153,7 +160,11 @@ export function clientSender(client: NovaFlowClient): MutationSender {
             return 'ok';
         }
       } catch (err) {
-        if (isApiError(err)) return outcomeForError(err);
+        if (isApiError(err)) {
+          const outcome = outcomeForError(err);
+          if (outcome === 'drop') onDrop?.(m.key, err);
+          return outcome;
+        }
         return 'retry';
       }
     },

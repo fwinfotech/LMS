@@ -17,6 +17,7 @@ export type Action =
   | 'node:create'
   | 'node:update'
   | 'node:delete'
+  | 'edge:read'
   | 'edge:create'
   | 'share:create'
   | 'member:manage'
@@ -29,6 +30,7 @@ export const MIN_ROLE: Record<Action, Role> = {
   'node:create': 'member',
   'node:update': 'member',
   'node:delete': 'member',
+  'edge:read': 'guest',
   'edge:create': 'member',
   'share:create': 'member',
   'member:manage': 'org_admin',

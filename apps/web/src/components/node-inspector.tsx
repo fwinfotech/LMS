@@ -1,9 +1,10 @@
-import type { CreateNodeInput } from '@novaflow/api-client';
+import type { CreateNodeInput, ImpactResult } from '@novaflow/api-client';
 import { useState } from 'react';
 
 import { useCreateNode, useDeleteNode, useImpact, useNode, useUpdateNode } from '../hooks/use-node';
 import { button, input, theme } from '../theme';
-import { ErrorBanner, Loading } from './status';
+import { LinkEdge } from './link-edge';
+import { Empty, ErrorBanner, Loading } from './status';
 
 const TYPES = ['Task', 'Epic', 'Doc', 'Goal', 'Person', 'Team'];
 const mono = { fontFamily: 'ui-monospace, monospace', fontSize: 12 } as const;
@@ -50,13 +51,21 @@ export function NodeInspector() {
           value={id}
           onChange={(e) => setId(e.target.value)}
         />
-        {id !== '' && <NodePanel id={id} onDeleted={() => setId('')} />}
+        {id !== '' && <NodePanel id={id} onRetarget={setId} onDeleted={() => setId('')} />}
       </section>
     </div>
   );
 }
 
-function NodePanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+function NodePanel({
+  id,
+  onRetarget,
+  onDeleted,
+}: {
+  id: string;
+  onRetarget: (id: string) => void;
+  onDeleted: () => void;
+}) {
   const node = useNode(id);
   const impact = useImpact(id);
   const update = useUpdateNode();
@@ -65,8 +74,10 @@ function NodePanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   if (node.isLoading) return <Loading />;
+  // A re-targeted node that no longer resolves (deleted / missing) shows a not-found state, never a
+  // blank screen (FR-017). Re-targeting elsewhere clears it.
   if (node.error) return <ErrorBanner error={node.error} />;
-  if (!node.data) return null;
+  if (!node.data) return <Empty label="Node not found" />;
 
   const current = JSON.stringify(node.data.properties, null, 2);
   const value = draft ?? current;
@@ -109,10 +120,96 @@ function NodePanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         </button>
       </div>
       {update.error != null && <ErrorBanner error={update.error} />}
-      {impact.data && (
-        <div style={{ ...mono, color: theme.muted, marginTop: 10 }}>
-          impact — upstream {impact.data.upstream.length}, downstream {impact.data.downstream.length}
-          {impact.data.cycles.length > 0 ? `, cycles ${impact.data.cycles.length}` : ''}
+
+      <LinkEdge from={id} onLinked={() => void impact.refetch()} />
+
+      {impact.data && <ImpactPanel impact={impact.data} onNavigate={onRetarget} />}
+    </div>
+  );
+}
+
+/**
+ * Navigable impact (US3): upstream + downstream node ids render as individually clickable items that
+ * re-target the inspector hop by hop (FR-013, FR-014). Cycle members are flagged (FR-015); an explicit
+ * empty state shows when there are no dependencies (FR-016). Re-targeting is single-hop, so cyclic
+ * graphs never loop the UI — the user drives each hop.
+ */
+function ImpactPanel({ impact, onNavigate }: { impact: ImpactResult; onNavigate: (id: string) => void }) {
+  const cycleMembers = new Set(impact.cycles.flat());
+  const empty = impact.upstream.length === 0 && impact.downstream.length === 0;
+
+  if (empty) {
+    return (
+      <div style={{ marginTop: 10 }}>
+        <Empty label="No dependencies — this node has no upstream or downstream links" />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginTop: 12, ...mono, color: theme.muted }}>
+      <ImpactList
+        title={`Upstream (${impact.upstream.length})`}
+        ids={impact.upstream}
+        cycleMembers={cycleMembers}
+        onNavigate={onNavigate}
+      />
+      <ImpactList
+        title={`Downstream (${impact.downstream.length})`}
+        ids={impact.downstream}
+        cycleMembers={cycleMembers}
+        onNavigate={onNavigate}
+      />
+      {impact.cycles.length > 0 && (
+        <div style={{ color: theme.danger, marginTop: 6 }}>
+          ⚠ {impact.cycles.length} dependency cycle{impact.cycles.length > 1 ? 's' : ''} detected
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ImpactList({
+  title,
+  ids,
+  cycleMembers,
+  onNavigate,
+}: {
+  title: string;
+  ids: string[];
+  cycleMembers: Set<string>;
+  onNavigate: (id: string) => void;
+}) {
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ marginBottom: 4 }}>{title}</div>
+      {ids.length === 0 ? (
+        <div style={{ color: theme.muted, opacity: 0.6 }}>none</div>
+      ) : (
+        // Container scrolls so a large fan-out (hundreds of ids) stays navigable (SC-004).
+        <div style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {ids.map((nid) => {
+            const inCycle = cycleMembers.has(nid);
+            return (
+              <button
+                key={nid}
+                type="button"
+                aria-label={`Go to ${nid}`}
+                onClick={() => onNavigate(nid)}
+                style={{
+                  ...input,
+                  ...mono,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: inCycle ? theme.danger : theme.accent,
+                  borderColor: inCycle ? theme.danger : theme.border,
+                }}
+              >
+                {nid}
+                {inCycle ? ' ⟲ (cycle)' : ''}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
