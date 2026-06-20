@@ -87,3 +87,51 @@ export interface CreateEdgeInput {
   type: string;
   properties?: Properties;
 }
+
+// --- 041 identity & access DTOs (shared by web + mobile) ---
+
+/** A resolved session response from POST /v1/auth/login | /v1/auth/refresh. */
+export interface Session {
+  token: string;
+  accountId: string;
+  email?: string;
+  expires: string;
+}
+
+/** The current identity in the active workspace (GET /v1/auth/me). */
+export interface Me {
+  accountId: string;
+  workspaceId: string;
+  role: string;
+  email: string | null;
+  displayName: string | null;
+  kind: string;
+}
+
+/** A workspace member (GET /v1/workspaces/:id/members). */
+export interface Member {
+  accountId: string;
+  workspaceId: string;
+  role: string;
+}
+
+/** API-key metadata (never the secret, except `secret` on create). */
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  role: string;
+  scopes: string[];
+  revoked: boolean;
+  lastUsed: string | null;
+  /** Present ONLY in the create response — the plaintext shown once (SC-005). */
+  secret?: string;
+}
+
+/** An invitation create response (the token is delivered out of band in production). */
+export interface Invitation {
+  inviteId: string;
+  email: string;
+  role: string;
+  token: string;
+}

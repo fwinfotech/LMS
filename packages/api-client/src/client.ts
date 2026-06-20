@@ -3,6 +3,7 @@ import { apiErrorFromEnvelope, isApiError, networkError } from './errors';
 import { type IdGenerator, uuidGenerator } from './ids';
 import { FetchTransport, type Transport } from './transport';
 import type {
+  ApiKey,
   CreateEdgeInput,
   CreateNodeInput,
   DocState,
@@ -10,8 +11,12 @@ import type {
   GraphNode,
   HistoryEntry,
   ImpactResult,
+  Invitation,
+  Me,
+  Member,
   Properties,
   QueryResult,
+  Session,
   StoredOp,
 } from './types';
 
@@ -179,6 +184,72 @@ export class NovaFlowClient {
     return this.request('POST', `/v1/docs/${encodeURIComponent(docId)}/restore`, {
       body: { version, clientId },
     });
+  }
+
+  // --- 041 auth ----------------------------------------------------------------------------
+
+  register(email: string, secret: string, displayName?: string): Promise<{ accountId: string; email: string }> {
+    return this.request('POST', '/v1/auth/register', {
+      body: displayName ? { email, secret, displayName } : { email, secret },
+    });
+  }
+
+  login(email: string, secret: string): Promise<Session> {
+    return this.request('POST', '/v1/auth/login', { body: { email, secret } });
+  }
+
+  logout(): Promise<{ ok: boolean }> {
+    return this.request('POST', '/v1/auth/logout', { body: {} });
+  }
+
+  refreshSession(): Promise<Session> {
+    return this.request('POST', '/v1/auth/refresh', { body: {} });
+  }
+
+  me(): Promise<Me> {
+    return this.request('GET', '/v1/auth/me');
+  }
+
+  // --- 041 members + invitations -----------------------------------------------------------
+
+  listMembers(workspaceId: string): Promise<Member[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
+  }
+
+  changeMemberRole(workspaceId: string, accountId: string, role: string): Promise<Member> {
+    return this.request('PATCH', `/v1/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(accountId)}`, {
+      body: { role },
+    });
+  }
+
+  removeMember(workspaceId: string, accountId: string): Promise<void> {
+    return this.request('DELETE', `/v1/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(accountId)}`);
+  }
+
+  inviteMember(workspaceId: string, email: string, role: string): Promise<Invitation> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/invites`, {
+      body: { email, role },
+    });
+  }
+
+  acceptInvite(token: string, email: string): Promise<{ workspaceId: string; accountId: string; role: string }> {
+    return this.request('POST', `/v1/invites/${encodeURIComponent(token)}/accept`, { body: { email } });
+  }
+
+  // --- 041 API keys ------------------------------------------------------------------------
+
+  createApiKey(workspaceId: string, name: string, role: string, scopes: string[]): Promise<ApiKey> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/api-keys`, {
+      body: { name, role, scopes },
+    });
+  }
+
+  listApiKeys(workspaceId: string): Promise<ApiKey[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/api-keys`);
+  }
+
+  revokeApiKey(workspaceId: string, keyId: string): Promise<void> {
+    return this.request('DELETE', `/v1/workspaces/${encodeURIComponent(workspaceId)}/api-keys/${encodeURIComponent(keyId)}`);
   }
 }
 

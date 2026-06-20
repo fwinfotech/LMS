@@ -1,14 +1,17 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 
 import { useOnlineDetection } from '../hooks/use-sync';
-import { useSession } from '../lib/runtime-context';
+import { useRuntime, useSession } from '../lib/runtime-context';
+import { performLogout } from '../store/session';
 import { theme } from '../theme';
+import { ApiKeysView } from './api-keys-view';
 import { BoardView } from './board-view';
 import { CalendarView } from './calendar-view';
 import { ConflictInbox } from './conflict-card';
 import { DocEditor } from './doc-editor';
 import { ErrorBoundary } from './error-boundary';
 import { InsightsView } from './insights-view';
+import { MembersView } from './members-view';
 import { MyDayPage } from './my-day-page';
 import { NodeInspector } from './node-inspector';
 import { QueryConsole } from './query-console';
@@ -30,11 +33,14 @@ const NAV: Array<[string, string]> = [
   ['/docs', 'Docs'],
   ['/history', 'History'],
   ['/conflicts', 'Conflicts'],
+  ['/members', 'Members'],
+  ['/api-keys', 'API Keys'],
 ];
 
 export function AppShell() {
+  const runtime = useRuntime();
   const role = useSession((s) => s.auth?.role ?? '');
-  const signOut = useSession((s) => s.signOut);
+  const signOut = () => void performLogout(runtime.client, runtime.sessionStore);
   useOnlineDetection();
 
   return (
@@ -91,6 +97,8 @@ export function AppShell() {
           <Route path="/docs" element={<DocEditor />} />
           <Route path="/history" element={<TimeTravel />} />
           <Route path="/conflicts" element={<ConflictInbox />} />
+          <Route path="/members" element={<MembersView />} />
+          <Route path="/api-keys" element={<ApiKeysView />} />
           <Route path="*" element={<Navigate to="/board" replace />} />
         </Routes>
       </ErrorBoundary>

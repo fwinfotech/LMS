@@ -1,13 +1,26 @@
+import { AuditService } from '@novaflow/audit';
+import { PgAttemptCounter, PgSessionStore } from '@novaflow/auth';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
 import type { Pool } from '@novaflow/database';
-import { GraphService, PgEdgeRepository, PgNodeRepository } from '@novaflow/graph-core';
-import { makeContext, NovaqlExecutor } from '@novaflow/novaql';
+import {
+  GraphService,
+  NodeTypeRegistry,
+  PgEdgeRepository,
+  PgNodeRepository,
+  SYSTEM_NODE_TYPES,
+} from '@novaflow/graph-core';
+import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
 import { PolicyService } from '@novaflow/permissions';
-import { envelope, systemClock } from '@novaflow/shared-kernel';
+import { PgMembershipRepository } from '@novaflow/permissions/pg';
+import { envelope, NotFoundError, systemClock } from '@novaflow/shared-kernel';
 import { TemporalService } from '@novaflow/temporal';
 import type { FastifyInstance } from 'fastify';
 
-import { policyPrincipal, requirePrincipal } from './guards';
+import { assertScope, authorize, requirePrincipal } from './guards';
+import { registerApiKeyRoutes } from './routes-api-keys';
+import { registerAuthRoutes } from './routes-auth';
+import { registerMemberRoutes } from './routes-members';
+import { isSecurityNodeType } from './security-nodes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
 const b64decode = (s: string): Update => new Uint8Array(Buffer.from(s, 'base64'));
@@ -16,15 +29,31 @@ const freeform = { type: 'object', additionalProperties: true } as const;
 
 /** Mounts the graph / NovaQL / CRDT routes onto the app (PRD §6.1–6.2, §7). */
 export function registerRoutes(app: FastifyInstance, pool: Pool): void {
+  // 041: register ApiKey + Invitation node types so the graph accepts them (Art. I — modeled as nodes).
+  const nodeTypes = new NodeTypeRegistry(SYSTEM_NODE_TYPES);
+  nodeTypes.register({ name: 'ApiKey', properties: { name: { type: 'string', required: true } } });
+  nodeTypes.register({ name: 'Invitation', properties: { email: { type: 'string', required: true } } });
+
   const graph = new GraphService({
     nodes: new PgNodeRepository(pool),
     edges: new PgEdgeRepository(pool),
+    nodeTypes,
   });
   const executor = new NovaqlExecutor(pool);
   const store = new PgOpLogStore(pool);
   const crdt = new CrdtService({ store, snapshotEvery: 50 });
   const temporal = new TemporalService(store);
   const policy = new PolicyService();
+
+  // 041: auth/members/api-keys infrastructure.
+  const sessions = new PgSessionStore(pool);
+  const memberships = new PgMembershipRepository(pool);
+  const audit = new AuditService(pool);
+  const attempts = new PgAttemptCounter(pool);
+
+  registerAuthRoutes(app, { pool, sessions, audit, attempts });
+  registerApiKeyRoutes(app, { graph, policy, audit });
+  registerMemberRoutes(app, { pool, graph, memberships, policy, audit });
 
   // --- nodes ---
   app.post(
@@ -41,7 +70,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req, reply) => {
       const p = requirePrincipal(req);
-      policy.assertCan(policyPrincipal(p), 'node:create');
+      authorize(p, 'node:create');
       const body = req.body as { type: string; id?: string; properties?: Record<string, unknown> };
       const node = await graph.createNode({
         workspaceId: p.workspaceId,
@@ -54,9 +83,19 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
   );
 
+  // Security nodes (ApiKey/Invitation) are NOT addressable via the generic node routes — they are
+  // managed only through their role-capped dedicated routes. Reaching one here is reported as a
+  // plain 404 so the generic surface cannot read, tamper, or even confirm their existence (CRITICAL-2).
+  const assertNotSecurityNode = async (workspaceId: string, id: string): Promise<void> => {
+    const node = await graph.getNode(workspaceId, id); // throws NotFound if absent/cross-workspace
+    if (isSecurityNodeType(node.type)) throw new NotFoundError(`Node ${id} not found`, { id });
+  };
+
   app.get('/v1/nodes/:id', async (req) => {
     const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
     const { id } = req.params as { id: string };
+    await assertNotSecurityNode(p.workspaceId, id);
     return envelope(await graph.getNode(p.workspaceId, id));
   });
 
@@ -74,8 +113,9 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
-      policy.assertCan(policyPrincipal(p), 'node:update');
+      authorize(p, 'node:update');
       const { id } = req.params as { id: string };
+      await assertNotSecurityNode(p.workspaceId, id);
       const body = req.body as { properties: Record<string, unknown> };
       return envelope(await graph.updateNode(p.workspaceId, id, body.properties));
     },
@@ -83,15 +123,18 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
 
   app.delete('/v1/nodes/:id', async (req, reply) => {
     const p = requirePrincipal(req);
-    policy.assertCan(policyPrincipal(p), 'node:delete');
+    authorize(p, 'node:delete');
     const { id } = req.params as { id: string };
+    await assertNotSecurityNode(p.workspaceId, id);
     await graph.deleteNode(p.workspaceId, id);
     return reply.code(204).send();
   });
 
   app.get('/v1/nodes/:id/impact', async (req) => {
     const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
     const { id } = req.params as { id: string };
+    await assertNotSecurityNode(p.workspaceId, id);
     return envelope(await graph.impact(p.workspaceId, id));
   });
 
@@ -115,7 +158,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req, reply) => {
       const p = requirePrincipal(req);
-      policy.assertCan(policyPrincipal(p), 'edge:create');
+      authorize(p, 'edge:create');
       const body = req.body as {
         from: string;
         to: string;
@@ -148,7 +191,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
-      policy.assertCan(policyPrincipal(p), 'edge:read');
+      authorize(p, 'edge:read');
       const { type } = req.query as { type: string };
       return envelope(await graph.edgesByType(p.workspaceId, type));
     },
@@ -169,7 +212,13 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
       const body = req.body as { query: string };
+      // Security nodes are never queryable through the generic NovaQL surface (CRITICAL-2): a member
+      // could otherwise enumerate ApiKey/Invitation nodes (ids, role, scopes) to target a tamper.
+      if (isSecurityNodeType(parseNovaql(body.query).type)) {
+        throw new NotFoundError('Node type not found');
+      }
       const ctx = makeContext(p.accountId, systemClock);
       return envelope(await executor.run(p.workspaceId, body.query, ctx));
     },
@@ -246,7 +295,7 @@ export function registerRoutes(app: FastifyInstance, pool: Pool): void {
     },
     async (req) => {
       const p = requirePrincipal(req);
-      policy.assertCan(policyPrincipal(p), 'node:update');
+      authorize(p, 'node:update');
       const { docId } = req.params as { docId: string };
       const body = req.body as { version: number; clientId: string };
       const restored = await temporal.restoreText(p.workspaceId, docId, body.version, body.clientId);

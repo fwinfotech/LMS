@@ -50,11 +50,16 @@ export function createRuntime(config: RuntimeConfig = {}): Runtime {
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   const sessionStore = createSessionStore({ onContextChange: () => queryClient.clear() });
+  // The auth provider's refresh() calls back into the client (POST /v1/auth/refresh); we resolve the
+  // client lazily through a holder to break the construction cycle (client needs the provider; the
+  // provider's refresh needs the client).
+  const holder: { client?: NovaFlowClient } = {};
   const client = new NovaFlowClient({
     baseUrl: config.baseUrl ?? defaultBaseUrl(),
-    auth: storeAuthProvider(sessionStore),
+    auth: storeAuthProvider(sessionStore, () => holder.client!),
     ...(config.transport ? { transport: config.transport } : {}),
   });
+  holder.client = client;
   const store = config.store ?? defaultStore();
   const engine = new SyncEngine(client, { store, online: config.online ?? defaultOnline() });
   const journal = new Journal(store);

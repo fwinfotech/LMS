@@ -1,4 +1,7 @@
+export { type Member, type MembershipRepository } from './membership-repo';
 export {
+  canAssignRole,
+  highestAssignableRole,
   type NodeRef,
   PolicyService,
   type Principal,

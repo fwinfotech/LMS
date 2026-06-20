@@ -31,6 +31,31 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     ]);
   });
 
+  it('0004_auth: accounts gained credential columns and the sessions table exists', async () => {
+    const cols = (
+      await pool.query<{ column_name: string }>(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='accounts' AND column_name = ANY($1)`,
+        [['credential_digest', 'credential_updated']],
+      )
+    ).rows.map((r) => r.column_name).sort();
+    expect(cols).toEqual(['credential_digest', 'credential_updated']);
+
+    const tables = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name = ANY($1)`,
+        [['sessions', 'auth_attempts']],
+      )
+    ).rows.map((r) => r.table_name).sort();
+    expect(tables).toEqual(['auth_attempts', 'sessions']);
+
+    const sessIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='sessions'`)
+    ).rows.map((r) => r.indexname);
+    expect(sessIdx).toContain('sessions_token_digest_idx');
+  });
+
   it('has bidirectional adjacency indexes + GIN + partial-live index', async () => {
     const idx = async (table: string) =>
       (
