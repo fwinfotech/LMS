@@ -688,6 +688,7 @@ export const en = {
       EMAIL: 'Email',
       SMS: 'SMS',
       PUSH: 'Push',
+      WHATSAPP: 'WhatsApp',
     },
     status: {
       RENDERED: 'Prepared',

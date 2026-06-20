@@ -273,6 +273,12 @@ export type {
   NotificationLog,
 } from './generated/prisma/client.js';
 
+// Feature 025 — multichannel notifications (SMS + WhatsApp).
+export type {
+  RecipientContact,
+  OrgChannelPolicy,
+} from './generated/prisma/client.js';
+
 // Feature 017 — branding & white-labeling.
 export {
   BrandStarterTheme,

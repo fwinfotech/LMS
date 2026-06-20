@@ -30,6 +30,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { EmailModule } from './email/email.module.js';
 import { ErasureModule } from './erasure/erasure.module.js';
 import { FilesModule } from './files/files.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 import { GuestsModule } from './guests/guests.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
@@ -133,6 +134,10 @@ import { TemplatesModule } from './templates/templates.module.js';
     DatabaseModule,
     AuditModule,
     EmailModule,
+    // Feature 025 — multichannel notifications. The @Global leaf MessagingModule binds
+    // MESSAGING_PORT (no-live-send dev outbox / provider stub) for the SMS/WhatsApp delivery
+    // legs. Registered for clarity (it is @Global); NotificationsModule imports it too.
+    MessagingModule,
     RbacModule,
     AuthModule,
     MfaModule,

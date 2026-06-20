@@ -514,6 +514,14 @@ export const NOTIFICATION_ACTIONS = [
   'notification.bounced',
   'notification.template_updated',
   'notification.lead_time_updated',
+  // Feature 025 — multichannel notifications (SMS + WhatsApp). The two trust-relevant
+  // contact opt-in/out state changes (DPDP — consent captured + withdrawable, FR-006). The
+  // typed constructors (notification-events.ts) carry channel(s) + a PII-minimized contactRef
+  // ONLY — NEVER the phone number (the file/recording-events precedent). KNOWN_ACTIONS spreads
+  // NOTIFICATION_ACTIONS so these auto-register in the recorder (no recorder edit). NOTE: a
+  // channel-policy config write is recorded as a follow-up (F-policy-audit) — not audited tonight.
+  'notification.contact_opted_in',
+  'notification.contact_opted_out',
 ] as const;
 
 export type NotificationAction = (typeof NOTIFICATION_ACTIONS)[number];

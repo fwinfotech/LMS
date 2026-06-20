@@ -115,6 +115,15 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // public webhook reconciles by providerMessageId → row → its org (never cross-tenant).
   'NotificationTemplate',
   'NotificationLog',
+  // Feature 025 — multichannel notifications (SMS + WhatsApp, Article VII). The per-recipient
+  // mobile contact + opt-in and the per-org channel policy are organizationId-scoped so the
+  // admin opt-in/policy plane (REQUEST-scoped via TenantPrismaService) is tenant-bounded and a
+  // foreign org/id is NOT_FOUND by construction. The DELIVERY-path resolver + channel-policy
+  // services are SINGLETONS (sweeper-driven) and use the RAW global client scoping by
+  // organizationId explicitly (the 016 delivery-adapter split). Registering both keeps the
+  // catalog complete + defends the request-scoped reads against a forgotten orgId.
+  'RecipientContact',
+  'OrgChannelPolicy',
   // Feature 017 — branding & white-labeling (Article VII). Both models are
   // organizationId-scoped so every authenticated admin read/write goes through
   // TenantPrismaService and another org is NOT_FOUND by construction. The PUBLIC

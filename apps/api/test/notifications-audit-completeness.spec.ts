@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, createOrgWithOwner, type Harness, type TestOrg } from './helpers.js';
 import { putLeadTimes, putTemplate, seedMeeting } from './notifications-helpers.js';
+import {
+  clearOutbox,
+  optOutContact,
+  putChannelPolicy,
+  putContact,
+} from './messaging-helpers.js';
 import { EmailNotificationAdapter } from '../src/notifications/adapters/email-notification.adapter.js';
 
 /**
@@ -68,6 +74,64 @@ describe('notifications audit completeness (T063/T080)', () => {
         where: { organizationId: org.orgId, action: 'notification.sent' },
       }),
     ).toBe(0);
+  });
+
+  it('feature 025: contact opt-in/out emit the two new actions; channel-stamped sends carry the channel', async () => {
+    clearOutbox(h);
+    await putContact(h, org.orgId, org.owner.accessToken, {
+      accountId: org.owner.accountId,
+      phoneE164: '+919876590001',
+      optInSms: true,
+      optInWhatsapp: false,
+    });
+    await putChannelPolicy(h, org.orgId, org.owner.accessToken, {
+      MEETING_RESCHEDULED: ['EMAIL', 'SMS'],
+    });
+
+    expect(
+      await h.prisma.auditEvent.count({
+        where: { organizationId: org.orgId, action: 'notification.contact_opted_in' },
+      }),
+    ).toBe(1);
+
+    await optOutContact(h, org.orgId, org.owner.accessToken, {
+      accountId: org.owner.accountId,
+    });
+    expect(
+      await h.prisma.auditEvent.count({
+        where: { organizationId: org.orgId, action: 'notification.contact_opted_out' },
+      }),
+    ).toBe(1);
+
+    // A notable multichannel send stamps the channel in the notification.sent payload. Re-opt-in
+    // first so the SMS leg delivers (it was just opted out).
+    await putContact(h, org.orgId, org.owner.accessToken, {
+      accountId: org.owner.accountId,
+      phoneE164: '+919876590001',
+      optInSms: true,
+      optInWhatsapp: false,
+    });
+    const delivery = h.app.get(
+      (await import('../src/notifications/notification-delivery.service.js'))
+        .NotificationDeliveryService,
+    );
+    await delivery.deliver({
+      organizationId: org.orgId,
+      kind: 'MEETING_RESCHEDULED',
+      sourceRef: 'occurrence:occ-resched:1',
+      recipients: [
+        { email: `${org.owner.accountId}@recipients.test`, accountId: org.owner.accountId },
+      ],
+      placeholders: { meetingTitle: 'x' },
+      correlationId: 'cid-resched',
+      auditNotable: true,
+    });
+    const sent = await h.prisma.auditEvent.findMany({
+      where: { organizationId: org.orgId, action: 'notification.sent' },
+    });
+    const channels = sent.map((e) => (e.newValue as { channel?: string } | null)?.channel);
+    expect(channels).toContain('EMAIL');
+    expect(channels).toContain('SMS');
   });
 
   it('T080: NOTIFICATION_LOG is a registered retention class with a safe default', async () => {

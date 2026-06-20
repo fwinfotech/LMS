@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   Prisma,
+  type NotificationChannel,
   type NotificationKind,
   type PrismaClient,
 } from '@repo/database';
@@ -11,9 +12,15 @@ import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { EMAIL_PORT, type EmailPort } from '../email/email.port.js';
 import { PRISMA } from '../database/database.module.js';
 import { isOptionalKind, type NotificationLocale } from './builtin-templates.js';
+import { ChannelPolicyService } from './channel-policy.service.js';
+import { MessagingNotificationAdapter } from './messaging-notification.adapter.js';
 import { buildDedupeKey } from './notification-dedupe.js';
 import { NotificationEvents } from './notification-events.js';
 import { NotificationRenderService } from './notification-render.service.js';
+import {
+  RecipientContactResolver,
+  type ResolvedContact,
+} from './recipient-contact.resolver.js';
 import {
   COMMUNICATION_PREFERENCE_PORT,
   type CommunicationPreferencePort,
@@ -84,14 +91,19 @@ export type DeliveryOutcome =
   | { readonly status: 'SUPPRESSED'; readonly notificationLogId: string; readonly reason: string };
 
 /**
- * T024 — the exactly-once delivery heart (R4). For each recipient:
- *   resolve locale → comm-preference gate (suppress OPTIONAL / honor REQUIRED) →
- *   render → GUARDED insert keyed by `dedupeKey` (on Prisma P2002 → de-duplicated
- *   no-op, the existing row IS the idempotency record) → "send" via EMAIL_PORT
- *   (NO-LIVE-SEND) → notable-audit.
+ * T024 — the exactly-once delivery heart (R4). For each recipient AND each channel the
+ * org policy selects (feature 025 — EMAIL baseline + SMS/WHATSAPP when configured):
+ *   resolve the channel address (EMAIL → the intent address; SMS/WHATSAPP → an OPTED-IN
+ *   contact, else SUPPRESSED 'no_opted_in_contact' — NO-SILENT-DROP) → resolve locale →
+ *   comm-preference gate (suppress OPTIONAL / honor REQUIRED) → render → GUARDED insert
+ *   keyed by the CHANNEL-DISTINCT `dedupeKey` (on Prisma P2002 → de-duplicated no-op, the
+ *   existing row IS the idempotency record) → "send" via EMAIL_PORT or MESSAGING_PORT
+ *   (NO-LIVE-SEND) → notable-audit. The EMAIL row and the SMS row of one notification carry
+ *   distinct keys, so they are independent (exactly-once PER CHANNEL).
  *
  * Recipient PII is minimized: `recipientRef` is a sha256-truncation of the lowercased
- * address (never stored in clear); operational logs carry only
+ * email (EMAIL) or sha256(e164) (SMS/WHATSAPP) — never stored in clear; the raw phone is
+ * route-only. Operational logs carry only
  * `{ notificationLogId, kind, channel, status, correlationId }`.
  *
  * V2 (deferred, research R13): a BullMQ + Redis durable delayed-send queue for
@@ -108,26 +120,68 @@ export class NotificationDeliveryService {
     private readonly localePort: RecipientLocalePort,
     @Inject(COMMUNICATION_PREFERENCE_PORT)
     private readonly commPref: CommunicationPreferencePort,
+    // Feature 025 — channel fan-out (the policy selector + the opted-in contact resolver +
+    // the messaging adapter). All three are SINGLETONS (this service is sweeper-driven).
+    private readonly channelPolicy: ChannelPolicyService,
+    private readonly contactResolver: RecipientContactResolver,
+    private readonly messaging: MessagingNotificationAdapter,
     private readonly audit: AuditRecorder,
     private readonly logger: Logger,
   ) {}
 
-  /** Deliver to every recipient; returns one outcome per recipient (in order). */
+  /**
+   * Deliver to every recipient ACROSS the channels the org policy selects. Returns one
+   * outcome per (recipient, channel) leg, in order — EMAIL stays the always-present baseline,
+   * SMS/WHATSAPP fan in when the policy lists them. Each leg is independent: a deduped EMAIL
+   * never blocks a fresh SMS, and a suppressed SMS never blocks the EMAIL.
+   */
   async deliver(input: DeliverInput): Promise<DeliveryOutcome[]> {
+    const channels = await this.channelPolicy.selectChannels({
+      organizationId: input.organizationId,
+      kind: input.kind,
+    });
     const outcomes: DeliveryOutcome[] = [];
     for (const recipient of input.recipients) {
-      outcomes.push(await this.deliverOne(input, recipient));
+      for (const channel of channels) {
+        outcomes.push(await this.deliverOneChannel(input, recipient, channel));
+      }
     }
     return outcomes;
   }
 
-  private async deliverOne(
+  private async deliverOneChannel(
     input: DeliverInput,
     recipient: DeliveryRecipient,
+    channel: NotificationChannel,
   ): Promise<DeliveryOutcome> {
-    const recipientRef = recipientRefOf(recipient.email);
+    // Resolve the channel destination + the PII-minimized recipientRef. EMAIL uses the
+    // intent's address; SMS/WHATSAPP resolve an OPTED-IN contact (or null → recorded skip).
+    let messagingContact: ResolvedContact | null = null;
+    let recipientRef: string;
+    let channelSuppressReason: string | null = null;
+    if (channel === 'EMAIL') {
+      recipientRef = recipientRefOf(recipient.email);
+    } else {
+      messagingContact = await this.contactResolver.resolve({
+        organizationId: input.organizationId,
+        channel,
+        accountId: recipient.accountId,
+        guestIdentityId: recipient.guestId,
+      });
+      if (messagingContact === null) {
+        // NO-SILENT-DROP: no opted-in contact for this channel → record SUPPRESSED.
+        channelSuppressReason = 'no_opted_in_contact';
+        // A stable, channel-scoped recipientRef so the SUPPRESSED row's dedupeKey is unique
+        // and idempotent (a re-fire dedupes against this row, not a phantom).
+        recipientRef = recipientRefOf(`${channel}:${recipientKeyOf(recipient)}`);
+      } else {
+        recipientRef = messagingContact.contactRef;
+      }
+    }
+
     const dedupeKey = buildDedupeKey({
       organizationId: input.organizationId,
+      channel,
       kind: input.kind,
       sourceRef: input.sourceRef,
       recipientRef,
@@ -150,34 +204,41 @@ export class NotificationDeliveryService {
       placeholders: input.placeholders,
     });
 
-    // Suppression decisions (recorded, never silently dropped). A stale source
-    // suppresses everything; a comm-preference suppresses OPTIONAL kinds only.
-    let suppressReason: string | null = null;
-    if (input.stale === true) {
-      suppressReason = 'stale_source';
-    } else if (isOptionalKind(input.kind)) {
-      const decision = await this.commPref.evaluate({
-        organizationId: input.organizationId,
-        kind: input.kind,
-        recipientAccountId: recipient.accountId,
-        recipientGuestId: recipient.guestId,
-      });
-      if (!decision.allowed) {
-        suppressReason = decision.reason ?? 'comm_preference';
+    // Suppression decisions (recorded, never silently dropped). A stale source suppresses
+    // everything; a comm-preference suppresses OPTIONAL kinds only; a messaging channel
+    // without an opted-in contact suppresses that leg only (the others still deliver).
+    let suppressReason: string | null = channelSuppressReason;
+    if (suppressReason === null) {
+      if (input.stale === true) {
+        suppressReason = 'stale_source';
+      } else if (isOptionalKind(input.kind)) {
+        const decision = await this.commPref.evaluate({
+          organizationId: input.organizationId,
+          kind: input.kind,
+          recipientAccountId: recipient.accountId,
+          recipientGuestId: recipient.guestId,
+        });
+        if (!decision.allowed) {
+          suppressReason = decision.reason ?? 'comm_preference';
+        }
       }
     }
 
     const status = suppressReason === null ? 'RENDERED' : 'SUPPRESSED';
 
-    // GUARDED insert — the unique dedupeKey makes this exactly-once. A P2002 means a
-    // prior attempt already recorded this logical notification → de-duplicated no-op.
+    // EMAIL carries a rendered subject; SMS/WHATSAPP are body-only (no subject column value).
+    const renderedSubject = channel === 'EMAIL' ? rendered.subject : null;
+
+    // GUARDED insert — the channel-distinct unique dedupeKey makes this exactly-once PER
+    // CHANNEL. A P2002 means a prior attempt already recorded this (channel,notification) →
+    // de-duplicated no-op; the EMAIL row and the SMS row never collide.
     let row: { id: string };
     try {
       row = await this.prisma.notificationLog.create({
         data: {
           organizationId: input.organizationId,
           kind: input.kind,
-          channel: 'EMAIL',
+          channel,
           state: rendered.state,
           locale: rendered.locale,
           dedupeKey,
@@ -187,7 +248,7 @@ export class NotificationDeliveryService {
           recipientAccountId: recipient.accountId ?? null,
           recipientGuestId: recipient.guestId ?? null,
           status,
-          renderedSubject: rendered.subject,
+          renderedSubject,
           renderedBody: rendered.body,
           reason: suppressReason,
           correlationId: input.correlationId,
@@ -207,7 +268,7 @@ export class NotificationDeliveryService {
           {
             notificationLogId: existing?.id ?? null,
             kind: input.kind,
-            channel: 'EMAIL',
+            channel,
             status: 'DEDUPED',
             correlationId: input.correlationId,
           },
@@ -228,18 +289,26 @@ export class NotificationDeliveryService {
           correlationId: input.correlationId,
         }),
       );
-      this.logOps(row.id, input.kind, 'SUPPRESSED', input.correlationId);
+      this.logOps(row.id, input.kind, channel, 'SUPPRESSED', input.correlationId);
       return { status: 'SUPPRESSED', notificationLogId: row.id, reason: suppressReason };
     }
 
-    // NO-LIVE-SEND: the dev mailbox captures metadata; nothing is transmitted.
-    // Feature 017 (T046) — render the org's brand fields into the email-shell body
-    // (logo/colors/footer) when branding is configured; the plain shell otherwise.
-    await this.email.sendRendered(recipient.email, {
-      subject: rendered.subject,
-      body: applyBrandShell(rendered.body, rendered.branding),
-      locale: rendered.locale,
-    });
+    // NO-LIVE-SEND: the dev mailbox / dev outbox captures metadata; nothing is transmitted.
+    if (channel === 'EMAIL') {
+      // Feature 017 (T046) — render the org's brand fields into the email-shell body
+      // (logo/colors/footer) when branding is configured; the plain shell otherwise.
+      await this.email.sendRendered(recipient.email, {
+        subject: rendered.subject,
+        body: applyBrandShell(rendered.body, rendered.branding),
+        locale: rendered.locale,
+      });
+    } else if (messagingContact !== null && this.messaging.handles(channel)) {
+      // SMS/WHATSAPP — body-only via the messaging port (the raw E.164 is route-only).
+      await this.messaging.send(channel, messagingContact.phoneE164, {
+        body: rendered.body,
+        locale: rendered.locale,
+      });
+    }
 
     if (input.auditNotable === true) {
       await this.audit.record(
@@ -247,12 +316,12 @@ export class NotificationDeliveryService {
           organizationId: input.organizationId,
           notificationLogId: row.id,
           kind: input.kind,
-          channel: 'EMAIL',
+          channel,
           correlationId: input.correlationId,
         }),
       );
     }
-    this.logOps(row.id, input.kind, 'RENDERED', input.correlationId);
+    this.logOps(row.id, input.kind, channel, 'RENDERED', input.correlationId);
     return { status: 'RENDERED', notificationLogId: row.id };
   }
 
@@ -265,14 +334,26 @@ export class NotificationDeliveryService {
   private logOps(
     notificationLogId: string,
     kind: NotificationKind,
+    channel: NotificationChannel,
     status: string,
     cid: string,
   ): void {
     this.logger.log(
-      { notificationLogId, kind, channel: 'EMAIL', status, correlationId: cid },
+      { notificationLogId, kind, channel, status, correlationId: cid },
       'notification delivery recorded',
     );
   }
+}
+
+/** A stable per-recipient identity component for the no-contact SUPPRESSED row's key. */
+function recipientKeyOf(recipient: DeliveryRecipient): string {
+  if (recipient.accountId !== null && recipient.accountId !== undefined) {
+    return `account:${recipient.accountId}`;
+  }
+  if (recipient.guestId !== null && recipient.guestId !== undefined) {
+    return `guest:${recipient.guestId}`;
+  }
+  return recipient.email.trim().toLowerCase();
 }
 
 /** A stable, non-reversible recipient reference: sha256(lowercased email), truncated. */

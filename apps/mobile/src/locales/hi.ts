@@ -691,6 +691,7 @@ export const hi: typeof en = {
       EMAIL: 'ईमेल',
       SMS: 'SMS',
       PUSH: 'पुश',
+      WHATSAPP: 'व्हाट्सऐप',
     },
     status: {
       RENDERED: 'तैयार',

@@ -4,7 +4,15 @@ import { AuthModule } from '../auth/auth.module.js';
 import { OrgBrandingNotificationAdapter } from '../branding/adapters/org-branding-notification.adapter.js';
 import { BrandingSeamModule } from '../branding/branding-seam.module.js';
 import { EmailModule } from '../email/email.module.js';
+import { MessagingModule } from '../messaging/messaging.module.js';
 import { RbacModule } from '../rbac/rbac.module.js';
+import { ChannelPolicyAdminService } from './channel-policy-admin.service.js';
+import { ChannelPolicyController } from './channel-policy.controller.js';
+import { ChannelPolicyService } from './channel-policy.service.js';
+import { ContactOptInController } from './contact-opt-in.controller.js';
+import { ContactOptInService } from './contact-opt-in.service.js';
+import { MessagingNotificationAdapter } from './messaging-notification.adapter.js';
+import { RecipientContactResolver } from './recipient-contact.resolver.js';
 import { BillingNotificationAdapter } from './adapters/billing-notification.adapter.js';
 import { CertificateNotificationAdapter } from './adapters/certificate-notification.adapter.js';
 import { EmailNotificationAdapter } from './adapters/email-notification.adapter.js';
@@ -54,16 +62,30 @@ import {
   // NOTIFICATION_BRANDING_PORT to the org-backed adapter at THIS (the consumer's)
   // declaration site so NotificationRenderService's injector resolves the org branding.
   // BrandingSeamModule is a leaf (PRISMA + API_ENV only) — no cycle.
-  imports: [RbacModule, AuthModule, AuditModule, EmailModule, BrandingSeamModule],
+  // Feature 025 — import the @Global leaf MessagingModule (MESSAGING_PORT) so the delivery
+  // SMS/WHATSAPP legs route through the no-live-send dev outbox / provider stub. Imported for
+  // clarity (it is @Global); the import edge is one-directional (notifications → messaging),
+  // so the graph stays acyclic.
+  imports: [RbacModule, AuthModule, AuditModule, EmailModule, MessagingModule, BrandingSeamModule],
   controllers: [
     NotificationTemplateController,
     NotificationLeadTimeController,
     NotificationLogController,
     NotificationWebhookController,
+    // Feature 025 — the admin opt-in + channel-policy surfaces (notification:read/manage).
+    ContactOptInController,
+    ChannelPolicyController,
   ],
   providers: [
     // Core delivery + supporting services.
     NotificationDeliveryService,
+    // Feature 025 — channel fan-out singletons (root PRISMA) + the messaging adapter + the
+    // request-scoped admin opt-in / channel-policy services.
+    ChannelPolicyService,
+    RecipientContactResolver,
+    MessagingNotificationAdapter,
+    ContactOptInService,
+    ChannelPolicyAdminService,
     NotificationRenderService,
     NotificationRecipientsService,
     NotificationTemplateService,
