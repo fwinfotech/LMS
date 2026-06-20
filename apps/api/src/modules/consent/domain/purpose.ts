@@ -76,4 +76,22 @@ export const DEFAULT_PURPOSES: readonly PurposeDef[] = [
     validityDays: null,
     gated: true,
   },
+  {
+    key: 'proctoring_capture',
+    name: 'Proctoring capture',
+    description:
+      'Permit webcam/identity capture and behavioural monitoring while you take a monitored assessment (045). An organisation may mandate that an assessment is monitored, but this capture never happens without your individual consent.',
+    defaultBasis: 'consent',
+    validityDays: 365,
+    gated: true,
+  },
+  {
+    key: 'originality_external',
+    name: 'External originality checking',
+    description:
+      'Send your typed and uploaded answers to an originality service to check how original your work is (045).',
+    defaultBasis: 'consent',
+    validityDays: 365,
+    gated: true,
+  },
 ];

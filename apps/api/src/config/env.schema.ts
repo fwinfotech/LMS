@@ -58,6 +58,15 @@ export const envSchema = z.object({
   // 041 coupons & seats: the free-trial window length in days. Access is live-evaluated against the
   // trial's expiresAt; the scheduler sweep materializes `lapsed` and emits TrialLapsed (no auto-charge).
   TRIAL_DEFAULT_DAYS: z.coerce.number().int().positive().default(14),
+  // 045 academic-integrity: swappable proctoring/originality vendor selectors (default `fake`; real
+  // vendor adapters reuse 028's outbound-HTTP + scoped-credential pattern, deferred). The proctoring
+  // callback shared secret authenticates an untrusted vendor callback (Art. V — secret via env).
+  INTEGRITY_PROCTORING_PROVIDER: z.enum(['fake']).default('fake'),
+  INTEGRITY_ORIGINALITY_PROVIDER: z.enum(['fake']).default('fake'),
+  INTEGRITY_PROCTORING_CALLBACK_SECRET: z
+    .string()
+    .min(16)
+    .default('dev-proctoring-callback-secret-change-me'),
 });
 
 export type Env = z.infer<typeof envSchema>;

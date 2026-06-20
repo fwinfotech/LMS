@@ -1740,3 +1740,100 @@ model FederationFlow {
   @@index([tenantId, providerId])
   @@map("federation_flow")
 }
+
+// ─── 045 academic-integrity (proctoring + originality) ───────────────────────
+
+/// The per-assessment configuration of trust controls (045 FR-001). 1:1 with a 017 assessment, one org.
+model IntegrityPolicy {
+  id                        String    @id @default(uuid(7)) @db.Uuid
+  tenantId                  String    @map("tenant_id") @db.Uuid
+  assessmentId              String    @map("assessment_id") @db.Uuid
+  monitoringRequired        Boolean   @default(false) @map("monitoring_required")
+  originalityEnabled        Boolean   @default(false) @map("originality_enabled")
+  corpus                    String    @default("external_only") // external_only | external_plus_peer
+  flagSimilarityPct         Int       @default(80) @map("flag_similarity_pct")
+  holdFlagged               Boolean   @default(true) @map("hold_flagged")
+  providerUnavailableStance String    @default("fail_closed") @map("provider_unavailable_stance")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+  deletedAt                 DateTime? @map("deleted_at")
+
+  @@unique([tenantId, assessmentId])
+  @@map("integrity_policy")
+}
+
+/// The trace of how one monitored attempt was taken (045 FR-005/007). 1:1 with a handed-in attempt, one org.
+model AttemptMonitoringRecord {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  assessmentId       String    @map("assessment_id") @db.Uuid
+  submissionId       String?   @map("submission_id") @db.Uuid
+  learnerId          String    @map("learner_id") @db.Uuid
+  providerSessionRef String?   @map("provider_session_ref")
+  consentRecorded    Boolean   @default(false) @map("consent_recorded")
+  rawSignals         Json      @default("[]") @map("raw_signals")
+  status             String    @default("started") // started | completed | incomplete
+  startedAt          DateTime  @default(now()) @map("started_at")
+  completedAt        DateTime? @map("completed_at")
+
+  @@unique([tenantId, submissionId])
+  @@index([tenantId, assessmentId, learnerId])
+  @@map("attempt_monitoring_record")
+}
+
+/// The single combined integrity view attached to one 018 submission (045 FR-004/011). One per submission.
+model IntegrityReport {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  submissionId     String    @map("submission_id") @db.Uuid
+  assessmentId     String    @map("assessment_id") @db.Uuid
+  riskLevel        String    @default("clear") @map("risk_level") // clear | low | medium | high
+  holdState        String    @default("none") @map("hold_state") // none | held | acknowledged
+  originalityState String    @default("pending") @map("originality_state")
+  acknowledgedBy   String?   @map("acknowledged_by") @db.Uuid
+  acknowledgedAt   DateTime? @map("acknowledged_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  results OriginalityResult[]
+  flags   AnomalyFlag[]
+
+  @@unique([tenantId, submissionId])
+  @@index([tenantId, assessmentId])
+  @@map("integrity_report")
+}
+
+/// The outcome of checking one answer (typed or file) for similarity (045 FR-002/006). One per checked answer.
+model OriginalityResult {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  reportId       String    @map("report_id") @db.Uuid
+  submissionId   String    @map("submission_id") @db.Uuid
+  answerRef      String    @map("answer_ref")
+  similarityPct  Int?      @map("similarity_pct")
+  matchedSources Json      @default("[]") @map("matched_sources")
+  state          String    @default("pending") // pending | complete | incomplete
+  checkedAt      DateTime? @map("checked_at")
+
+  report IntegrityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, submissionId, answerRef])
+  @@index([tenantId, reportId])
+  @@map("originality_result")
+}
+
+/// A single human-readable irregularity derived from monitoring signals (045 FR-005). Attached to a report.
+model AnomalyFlag {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  reportId     String   @map("report_id") @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  kind         String   // left_assessment | no_face | multiple_faces | identity_unconfirmed | abnormal_pattern
+  detail       String?
+  observedAt   DateTime @default(now()) @map("observed_at")
+
+  report IntegrityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, reportId])
+  @@map("anomaly_flag")
+}

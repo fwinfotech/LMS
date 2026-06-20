@@ -21,6 +21,7 @@ import { CurrentUser } from '../auth/presentation/current-user.decorator';
 import { JwtAuthGuard } from '../auth/presentation/jwt-auth.guard';
 import { SubjectDataRegistry } from '../consent/application/subject-data.registry';
 import { ConsentModule } from '../consent/consent.module';
+import { IntegrityModule } from '../integrity/integrity.module';
 import { RubricsModule } from '../rubrics/rubrics.module';
 import { RUBRIC_ASSESSMENT_REPOSITORY } from '../rubrics/rubrics.tokens';
 import { SubmissionsModule } from '../submissions/submissions.module';
@@ -87,7 +88,15 @@ class GradingController {
 
 /** Grading workflows (019, GATE). Auto + manual grading; resource-scoped to the owning instructor. */
 @Module({
-  imports: [AuthModule, AssessmentsModule, SubmissionsModule, ConsentModule, RubricsModule],
+  imports: [
+    AuthModule,
+    AssessmentsModule,
+    SubmissionsModule,
+    ConsentModule,
+    RubricsModule,
+    // 045: brings the INTEGRITY_GATE binding (IntegrityGateAdapter) so autoGrade is fail-closed gated.
+    IntegrityModule,
+  ],
   controllers: [GradingController],
   providers: [
     GradingService,

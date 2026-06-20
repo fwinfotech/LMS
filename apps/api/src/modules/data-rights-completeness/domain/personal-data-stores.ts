@@ -23,7 +23,8 @@ export type StoreKey =
   | 'user_profile'
   | 'invitation'
   | 'notifications'
-  | 'reviews';
+  | 'reviews'
+  | 'integrity';
 
 export interface PersonalDataStore {
   readonly key: StoreKey;
@@ -115,6 +116,12 @@ export const PERSONAL_DATA_STORES: ReadonlyArray<PersonalDataStore> = [
     owningModule: 'reviews',
     description:
       "A subject's course reviews (learnerId + free-text comment), review reports (reporterId + reason), and review responses (responderId + body) (048). Exported for the subject; free text redacted on erasure, rows retained so rating counts stay consistent.",
+  },
+  {
+    key: 'integrity',
+    owningModule: 'integrity',
+    description:
+      "A learner's academic-integrity artifacts (045): proctoring/attempt-monitoring records (provider session refs + raw webcam/presence signals) and originality reports about the learner (per-answer similarity + matched-source detail + anomaly flags). Exported for the subject; on erasure the raw biometric/monitoring signals and matched-source detail are scrubbed and proctoring session refs cleared, while the report/monitoring rows are retained so grading and audit stay consistent.",
   },
 ];
 

@@ -1,10 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuditRecordPort, Clock, IdGenerator } from '@repo/shared-kernel';
 import { NotFoundError } from '@repo/shared-kernel';
 
 import { AUDIT_RECORD, CLOCK, ID_GENERATOR } from '../../../common/tokens';
 import { AssessmentsService } from '../../assessments/application/assessments.service';
 import type { Principal } from '../../auth/application/policy.service';
+import type { IntegrityGatePort } from '../../integrity/domain/ports';
+import { INTEGRITY_GATE } from '../../integrity/integrity.tokens';
 import { RubricsService } from '../../rubrics/application/rubrics.service';
 import type { RubricAssessmentRepository } from '../../rubrics/domain/ports';
 import { assertCompleteSelections, scoreRubric } from '../../rubrics/domain/score-rubric';
@@ -38,6 +40,9 @@ export class GradingService {
     @Inject(ID_GENERATOR) private readonly idGen: IdGenerator,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AUDIT_RECORD) private readonly audit: AuditRecordPort,
+    // 045: the fail-closed integrity gate (dependency inverted, Art. XII/XIV). Optional so grading boots
+    // even where the integrity module is not wired (e.g. unit tests); production binds it.
+    @Optional() @Inject(INTEGRITY_GATE) private readonly integrityGate?: IntegrityGatePort,
   ) {}
 
   private ids(): string {
@@ -53,6 +58,10 @@ export class GradingService {
     if (!submission) throw new NotFoundError('Submission not found');
     // owner authz + the scoring flags (negativeMarking) live on the assessment snapshot
     const assessment = await this.assessments.getSnapshotForAuthor(actor, submission.assessmentId);
+    // 045 FR-009/014: fail-closed integrity gate. A held report (or, under fail-closed, an incomplete
+    // check) refuses the AUTOMATIC grade until a grader acknowledges. manualGrade below is NOT gated —
+    // the grader's manual review IS the human review that clears the hold.
+    if (this.integrityGate) await this.integrityGate.assertGradable(actor.tenantId, submissionId);
     const raw = gradeAnswers(assessment.questions, submission.answers, {
       negativeMarking: assessment.negativeMarking,
     });
