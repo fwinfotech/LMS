@@ -1,0 +1,53 @@
+# Reproducible local/self-host stack: Postgres + the NovaFlow sync-server (FR-022/FR-023).
+#
+#   docker compose up --build
+#
+# The server runs migrations on boot with DB-not-ready retry (apps/sync-server/src/server.ts) and
+# only becomes healthy once it answers GET /v1/health. Values mirror .env.example defaults.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: novaflow
+      POSTGRES_PASSWORD: novaflow
+      POSTGRES_DB: novaflow
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novaflow -d novaflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - novaflow-pgdata:/var/lib/postgresql/data
+
+  sync-server:
+    build:
+      context: .
+      dockerfile: apps/sync-server/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://novaflow:novaflow@postgres:5432/novaflow
+      PORT: "3000"
+      LOG_LEVEL: info
+      RATE_LIMIT_MAX: "300"
+      RATE_LIMIT_WINDOW: "1 minute"
+      METRICS_ENABLED: "true"
+      SHUTDOWN_TIMEOUT_MS: "10000"
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:3000/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  novaflow-pgdata:

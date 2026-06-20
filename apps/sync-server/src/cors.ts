@@ -1,6 +1,8 @@
 import cors from '@fastify/cors';
 import type { FastifyInstance } from 'fastify';
 
+import { loadConfig } from './config';
+
 /**
  * CORS so the browser-served web/desktop clients can reach the API cross-origin. Every client call
  * carries custom headers (the dev-auth principal + Idempotency-Key), which trigger a preflight — so
@@ -23,10 +25,8 @@ export interface CorsConfig {
 
 export function resolveOrigin(config: CorsConfig = {}): boolean | string[] {
   if (config.origin !== undefined) return config.origin;
-  const fromEnv = process.env.CORS_ORIGINS?.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return fromEnv && fromEnv.length > 0 ? fromEnv : true;
+  // All env access is centralized in the validated config boundary (T003, FR-028).
+  return loadConfig().corsOrigins;
 }
 
 export function registerCors(app: FastifyInstance, config: CorsConfig = {}): void {

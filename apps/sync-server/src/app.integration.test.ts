@@ -27,7 +27,9 @@ describe('sync-server app', () => {
     });
     const res = await app.inject({ method: 'GET', url: '/boom' });
     expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'gone', details: { id: 'x' } }, meta: {} });
+    // meta now carries the correlation requestId (043, FR-004); the error body is unchanged.
+    expect(res.json().error).toEqual({ code: 'NOT_FOUND', message: 'gone', details: { id: 'x' } });
+    expect(res.json().meta).toMatchObject({ requestId: expect.any(String) });
     await app.close();
   });
 });
