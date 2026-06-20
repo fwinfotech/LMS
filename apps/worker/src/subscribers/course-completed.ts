@@ -3,6 +3,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { getClient } from '@repo/database';
 import { type EventEnvelope, runOnce } from '@repo/jobs';
 
+import { recomputeProgramsForCourseCompletion } from './course-completed-program';
+
 type DbClient = ReturnType<typeof getClient>;
 
 /** Postgres unique-violation (Prisma P2002) without binding to the Prisma error class. */
@@ -136,6 +138,9 @@ export const handleCourseCompleted =
         await issueCertificate(db, tenantId, learnerId, courseId);
         await awardGamification(db, tenantId, learnerId, courseId);
         await notifyLearner(db, tenantId, learnerId, courseId);
+        // 051 — recompute every program containing this course: unlock+grant dependent members and issue
+        // the spanning program credential once the required set is complete (latched, idempotent).
+        await recomputeProgramsForCourseCompletion(db, tenantId, learnerId, courseId);
       },
       db,
     );

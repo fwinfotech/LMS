@@ -72,6 +72,12 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   conversation_participant: 'discussions',
   gamification_award: 'gamification',
   certificate: 'certificates',
+  // 051 learning-paths: program_enrollment names the learner (a learner's program/track enrollments) —
+  // exported + erased by the extended EnrollmentsSubjectDataAdapter under the `enrollments` store.
+  program_enrollment: 'enrollments',
+  // 051 program_credential names the learner (their spanning program-completion credential) — exported +
+  // erased by the extended CertificatesSubjectDataAdapter under the `certificates` store.
+  program_credential: 'certificates',
   media_asset: 'user_profile', // owner_id is a person; uploads are owned PII, scrubbed with the owner
   billing_invoice: 'billing',
   billing_subscription: 'billing',
@@ -215,6 +221,16 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // at-most-once inbound-signal dedup ledger ((source, external_id) + event type, no subject attributes).
   'org_conferencing_setting',
   'live_provider_signal',
+  // 051 learning-paths & programs — AUTHORING content (like course/lesson), no data-subject PII. `program`
+  // is the track definition (title/description/lifecycle/owner); `program_member` is an ordered course
+  // membership (+ required flag); `program_prerequisite` is a cross-course gating edge; `program_competency`
+  // / `program_competency_course` are the competency map. The subject-referencing program_enrollment /
+  // program_credential tables are classified under `enrollments` / `certificates` above.
+  'program',
+  'program_member',
+  'program_prerequisite',
+  'program_competency',
+  'program_competency_course',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>
