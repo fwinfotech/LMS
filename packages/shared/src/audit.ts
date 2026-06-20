@@ -1077,6 +1077,37 @@ export const COURSE_ACTIONS = [
 
 export type CourseAction = (typeof COURSE_ACTIONS)[number];
 
+/**
+ * Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). Mirrors the
+ * MODERATION_ACTIONS block: the typed constructors (api/src/audit/engagement-events.ts)
+ * carry FACTS / ids / kind / counts / before-after state ONLY — NEVER the poll prompt,
+ * an option label, the question body, or the answer text (FR-008 — the PII rule, the
+ * moderation abuse-note precedent). Every engagement.* event flows through the UNCHANGED
+ * AuditRecorder (the live 009 hash-chained store).
+ *
+ * Owned-action set (8): the host POLL lifecycle (poll.opened — a host opened a poll/quiz;
+ * poll.closed — a host closed it, carries the per-option tally + total); the Q&A host
+ * lifecycle (qa.question_asked — a participant asked; qa.answered — the host answered;
+ * qa.dismissed — the host dismissed); the reaction roll-up (reaction.window_aggregated —
+ * a window of ephemeral reactions persisted as a count, NEVER a per-participant row); and
+ * the default-deny refusal (engagement.action_denied — a non-host open/close/answer/dismiss
+ * attempt, FR-001). Participant vote/upvote are NOT audited per-row (they are append-only
+ * ledger rows; the poll.closed tally is the audited aggregate). The API recorder's runtime
+ * allowlist must include these (KNOWN_ACTIONS spreads ENGAGEMENT_ACTIONS) or an engagement.*
+ * write throws "Unknown audit action".
+ */
+export const ENGAGEMENT_ACTIONS = [
+  'poll.opened',
+  'poll.closed',
+  'qa.question_asked',
+  'qa.answered',
+  'qa.dismissed',
+  'reaction.window_aggregated',
+  'engagement.action_denied',
+] as const;
+
+export type EngagementAction = (typeof ENGAGEMENT_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -1126,6 +1157,7 @@ export interface AuditEventInput {
     | ClinicalAction
     | MatterAction
     | CourseAction
+    | EngagementAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

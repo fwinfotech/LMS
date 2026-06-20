@@ -24,7 +24,11 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PollResultsPayload,
+  PollStatePayload,
   PrivilegeStateDelta,
+  QaQuestionPayload,
+  ReactionBurstPayload,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -305,6 +309,29 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
   /** The privilege/seal indicator changed → the WHOLE room (never silent, PII-free). */
   privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
     this.emit(sessionRoom(meetingId), 'session:privilege_state', delta);
+  }
+
+  // --- Feature 038 — in-session engagement push events ------------------------
+
+  /**
+   * A poll's lifecycle changed (opened/closed) → the WHOLE room. The service builds
+   * the payload WITHOUT the quiz isCorrect flag (stripped until CLOSED, FR-004) — the
+   * gateway just forwards it; the revealed answers ride the separate pollResults emit.
+   */
+  pollState(meetingId: string, payload: PollStatePayload): void {
+    this.emit(sessionRoom(meetingId), 'session:poll_state', payload);
+  }
+  /** A poll's results (tally + revealed correct answers) → the WHOLE room on CLOSE. */
+  pollResults(meetingId: string, payload: PollResultsPayload): void {
+    this.emit(sessionRoom(meetingId), 'session:poll_results', payload);
+  }
+  /** A Q&A question delta (asked/upvoted/answered/dismissed) → the WHOLE room. */
+  qaQuestion(meetingId: string, payload: QaQuestionPayload): void {
+    this.emit(sessionRoom(meetingId), 'session:qa_question', payload);
+  }
+  /** A reaction burst (the aggregate window count only) → the WHOLE room (FR-006). */
+  reactionBurst(meetingId: string, payload: ReactionBurstPayload): void {
+    this.emit(sessionRoom(meetingId), 'session:reaction_burst', payload);
   }
 
   // --- internals ------------------------------------------------------------

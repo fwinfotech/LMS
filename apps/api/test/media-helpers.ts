@@ -10,7 +10,11 @@ import type {
   ChatStateDelta,
   HandRaisePayload,
   ParticipantStateDelta,
+  PollResultsPayload,
+  PollStatePayload,
   PrivilegeStateDelta,
+  QaQuestionPayload,
+  ReactionBurstPayload,
   RecordingStateDelta,
   ShareRequestPayload,
   ShareStartedPayload,
@@ -108,6 +112,11 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   readonly abuseReports: { meetingId: string; payload: AbuseReportedPayload }[] = [];
   // Feature 030 — privilege/seal indicator captures (every privilegeState broadcast).
   readonly privilegeStates: { meetingId: string; delta: PrivilegeStateDelta }[] = [];
+  // Feature 038 — engagement captures (whole-room poll/Q&A/reaction deltas + poll results).
+  readonly pollStates: { meetingId: string; payload: PollStatePayload }[] = [];
+  readonly pollResultsCaptured: { meetingId: string; payload: PollResultsPayload }[] = [];
+  readonly qaQuestionDeltas: { meetingId: string; payload: QaQuestionPayload }[] = [];
+  readonly reactionBursts: { meetingId: string; payload: ReactionBurstPayload }[] = [];
 
   participantJoined(meetingId: string, entry: RosterEntryDto): void {
     this.joined.push({ meetingId, entry });
@@ -203,6 +212,18 @@ export class RecordingSessionRealtimeAdapter implements SessionRealtimePort {
   }
   privilegeState(meetingId: string, delta: PrivilegeStateDelta): void {
     this.privilegeStates.push({ meetingId, delta });
+  }
+  pollState(meetingId: string, payload: PollStatePayload): void {
+    this.pollStates.push({ meetingId, payload });
+  }
+  pollResults(meetingId: string, payload: PollResultsPayload): void {
+    this.pollResultsCaptured.push({ meetingId, payload });
+  }
+  qaQuestion(meetingId: string, payload: QaQuestionPayload): void {
+    this.qaQuestionDeltas.push({ meetingId, payload });
+  }
+  reactionBurst(meetingId: string, payload: ReactionBurstPayload): void {
+    this.reactionBursts.push({ meetingId, payload });
   }
 }
 

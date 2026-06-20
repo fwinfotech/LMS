@@ -15,6 +15,7 @@ import {
   CONSENT_ACTIONS,
   COURSE_ACTIONS,
   CRISIS_ACTIONS,
+  ENGAGEMENT_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
   IDENTITY_VERIFICATION_ACTIONS,
@@ -187,6 +188,16 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // builders carry only ids / outcomes / counts / a credit value / a grade — NEVER a learner's
   // PII beyond a display-name-free id, NEVER a raw certificate verify token).
   ...COURSE_ACTIONS,
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). The poll lifecycle
+  // (poll.opened/poll.closed), the Q&A host lifecycle (qa.question_asked/qa.answered/qa.dismissed),
+  // the reaction roll-up (reaction.window_aggregated), and the default-deny refusal
+  // (engagement.action_denied) emit through the unchanged recorder and are hash-chained by 009.
+  // WITHOUT this every engagement.* emission throws "Unknown audit action" at runtime, so the
+  // open/close/answer/dismiss/aggregate write (and the state change it records) fails — the
+  // no-unaudited-path guarantee. PII-free by construction (the typed engagement-events.ts builders
+  // carry only ids / kind / counts / a tally — NEVER the prompt, an option label, the question
+  // body, or the answer text).
+  ...ENGAGEMENT_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

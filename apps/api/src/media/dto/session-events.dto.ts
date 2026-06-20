@@ -217,3 +217,69 @@ export interface PrivilegeStateDelta {
   readonly sealed: boolean;
   readonly at: string;
 }
+
+/**
+ * Feature 038 — in-session engagement realtime delta payloads shared by the
+ * {@link SessionRealtimePort} and the socket.io gateway. PII-minimal by intent —
+ * but UNLIKE the moderation/abuse payloads these DO carry the host-authored display
+ * text (the poll prompt + option labels + the question/answer text) because that
+ * text IS the live UI the room must render; what they NEVER carry is the quiz
+ * `isCorrect` flag while a poll is OPEN (stripped until CLOSED, FR-004) and there is
+ * NO per-participant reaction frame (only the window aggregate, FR-006).
+ */
+
+/** A poll's lifecycle delta → the whole room. While OPEN, options carry NO isCorrect and NO tally. */
+export interface PollStatePayload {
+  readonly meetingId: string;
+  readonly pollId: string;
+  readonly kind: 'POLL' | 'QUIZ';
+  readonly state: 'DRAFT' | 'OPEN' | 'CLOSED';
+  readonly prompt: string;
+  readonly options: readonly {
+    readonly optionId: string;
+    readonly label: string;
+    readonly ordinal: number;
+  }[];
+  readonly at: string;
+}
+
+/** A poll's results → the whole room on CLOSE (the tally + the revealed correct answers, FR-004). */
+export interface PollResultsPayload {
+  readonly meetingId: string;
+  readonly pollId: string;
+  readonly kind: 'POLL' | 'QUIZ';
+  readonly totalVotes: number;
+  readonly options: readonly {
+    readonly optionId: string;
+    readonly label: string;
+    readonly ordinal: number;
+    readonly voteCount: number;
+    readonly isCorrect: boolean;
+  }[];
+  readonly at: string;
+}
+
+/** A Q&A question delta (asked / upvoted / answered / dismissed) → the whole room. */
+export interface QaQuestionPayload {
+  readonly meetingId: string;
+  readonly questionId: string;
+  readonly state: 'OPEN' | 'ANSWERED' | 'DISMISSED';
+  readonly body: string;
+  readonly upvoteCount: number;
+  readonly answerText: string | null;
+  readonly at: string;
+}
+
+/** A reaction burst → the whole room (the AGGREGATE window count only — no identity, FR-006). */
+export interface ReactionBurstPayload {
+  readonly meetingId: string;
+  readonly reaction:
+    | 'THUMBS_UP'
+    | 'HEART'
+    | 'CLAP'
+    | 'LAUGH'
+    | 'SURPRISED'
+    | 'CONFUSED';
+  readonly windowCount: number;
+  readonly windowStartedAt: string;
+}

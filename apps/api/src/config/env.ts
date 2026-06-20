@@ -516,6 +516,19 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // --- In-session engagement (feature 038, polls/quizzes, Q&A, reactions) ------
+  /**
+   * The reaction-aggregate window length (seconds): a reaction increments the count of the
+   * current floored window only (FR-006). Per-window aggregates are persisted; there is NO
+   * per-participant row. Default 5 seconds (a snappy burst window); min 1.
+   */
+  REACTION_WINDOW_SEC: z.coerce.number().int().min(1).default(5),
+  /**
+   * Per-identity reaction rate limit: the max reactions one identity may send inside one
+   * window before a 429 REACTION_RATE_LIMITED (FR-006). Best-effort per-instance (in-memory
+   * token bucket) at MVP; a cluster-safe limiter is a scale follow-up. Default 5; min 1.
+   */
+  REACTION_MAX_PER_WINDOW: z.coerce.number().int().min(1).default(5),
 });
 
 export interface ApiEnv {
@@ -638,6 +651,9 @@ export interface ApiEnv {
   readonly ssoAssertionMaxSkewSec: number;
   // Feature 037 — EDUCATION courses, cohorts & enrollment.
   readonly courseCompletionSweepEnabled: boolean;
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions).
+  readonly reactionWindowSec: number;
+  readonly reactionMaxPerWindow: number;
 }
 
 /** Injection token for the validated environment. */
@@ -777,6 +793,8 @@ export function loadApiEnv(): ApiEnv {
     scimProvisioningEnabled: env.SCIM_PROVISIONING_ENABLED,
     ssoAssertionMaxSkewSec: env.SSO_ASSERTION_MAX_SKEW_SEC,
     courseCompletionSweepEnabled: env.COURSE_COMPLETION_SWEEP_ENABLED,
+    reactionWindowSec: env.REACTION_WINDOW_SEC,
+    reactionMaxPerWindow: env.REACTION_MAX_PER_WINDOW,
   };
   return cached;
 }

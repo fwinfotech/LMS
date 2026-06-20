@@ -364,6 +364,14 @@ model Organization {
   cohortSessions               CohortSession[]
   enrollments                  Enrollment[]
   cohortCompletions            CohortCompletion[]
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). All
+  // organizationId-scoped (cascade-deleted with the org).
+  polls                        Poll[]
+  pollOptions                  PollOption[]
+  pollVotes                    PollVote[]
+  qaQuestions                  QaQuestion[]
+  qaUpvotes                    QaUpvote[]
+  reactionWindows              ReactionWindow[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -5982,4 +5990,232 @@ model CohortCompletion {
   @@unique([cohortId, resolvedIdentityKey]) // one completion per (cohort, learner) — idempotent (FR-006)
   @@index([organizationId, cohortId, outcome]) // a cohort's completions by outcome (US4)
   @@map("cohort_completion") // MUST match the append-only trigger's unquoted identifier
+}
+
+// =============================================================================
+// Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). Lands on
+// the existing @Public /session control-plane surface (the 005/027 precedent).
+// MUTABLE lifecycle rows (Poll, PollOption, QaQuestion, ReactionWindow) — per-row
+// CAS, no append-only trigger; APPEND-ONLY ledgers (PollVote, QaUpvote) —
+// @@unique one-per-identity + audit_append_only() triggers (the hand_raise_event +
+// abuse_report_event precedent). All tenant-scoped + meeting/mediaSession-scoped.
+// =============================================================================
+
+/// A poll's kind (FR-001/FR-004). A QUIZ marks correct options revealed only on
+/// CLOSE; a POLL has no correct answer.
+enum PollKind {
+  POLL // an opinion poll — no correct answer
+  QUIZ // a quiz — PollOption.isCorrect is revealed only on CLOSED (FR-004)
+}
+
+/// A poll's lifecycle (FR-003). DRAFT → OPEN → CLOSED. A vote is accepted only
+/// while OPEN; per-row CAS guards each transition.
+enum PollState {
+  DRAFT // created but not yet open for voting
+  OPEN // accepting votes (FR-003)
+  CLOSED // closed — results + (for a quiz) correct answers revealed (FR-004)
+}
+
+/// A Q&A question's lifecycle (FR-005). OPEN → ANSWERED | DISMISSED via per-row CAS.
+enum QaQuestionState {
+  OPEN // asked; awaiting a host answer
+  ANSWERED // the host answered it
+  DISMISSED // the host dismissed it
+}
+
+/// The fixed reaction vocabulary (FR-006). Reactions are ephemeral + rate-limited;
+/// only per-window aggregates are persisted.
+enum ReactionKind {
+  THUMBS_UP
+  HEART
+  CLAP
+  LAUGH
+  SURPRISED
+  CONFUSED
+}
+
+/// Poll — one host-authored poll/quiz on a live session (US1, FR-001/FR-003).
+/// MUTABLE lifecycle (the screen-share-request precedent): created DRAFT/OPEN,
+/// transitioned to CLOSED via per-row CAS updateMany. Tenant-scoped, meetingId/
+/// mediaSessionId denormalized. The prompt is PII-bearing free text and is NEVER
+/// copied into an audit payload or a realtime delta beyond what the host authored
+/// (the prompt rides the REST/realtime body, never the audit row, FR-008).
+model Poll {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  meetingId      String // denormalized for the room query
+  mediaSessionId String
+
+  kind   PollKind  @default(POLL)
+  state  PollState @default(OPEN)
+  prompt String // the question text (free text — never audited, FR-008)
+
+  // The host who authored it — an account actor (a guest can never open a poll).
+  openedByAccountId String?
+  openedAt          DateTime? // set when the poll first enters OPEN
+
+  closedByAccountId String?
+  closedAt          DateTime? // set on CLOSED (terminal)
+
+  correlationId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  options      PollOption[]
+  votes        PollVote[]
+
+  @@index([organizationId, meetingId, state, createdAt]) // room render — current polls
+  @@index([mediaSessionId, state, createdAt])
+  @@map("poll")
+}
+
+/// PollOption — one selectable option of a Poll (FR-001/FR-004). MUTABLE only via
+/// its parent's lifecycle (options are not edited after creation in MVP).
+/// `isCorrect` (a quiz answer) is NEVER disclosed to participants while the poll is
+/// OPEN — the read/realtime projections strip it until CLOSED (FR-004).
+model PollOption {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (denormalized for forced tenant scoping)
+  pollId         String
+
+  label    String // the option text (free text — never audited, FR-008)
+  ordinal  Int // stable display order (0-based)
+  isCorrect Boolean @default(false) // a quiz's correct option — revealed only on CLOSED (FR-004)
+
+  createdAt DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  poll         Poll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes        PollVote[]
+
+  @@unique([pollId, ordinal]) // stable, gap-checked ordering per poll
+  @@index([organizationId, pollId, ordinal])
+  @@map("poll_option")
+}
+
+/// PollVote — one identity's vote on a poll (US1, FR-002). APPEND-ONLY ledger: a
+/// row is never updated or deleted (DB trigger). ONE vote per resolved identity per
+/// poll is enforced by @@unique(pollId, voterResolvedIdentityKey) — a duplicate →
+/// P2002 → 409 ALREADY_VOTED. PII-free beyond the resolved identity key (no labels,
+/// no prompt). Maps to the lowercase physical table so the 009 append-only trigger
+/// (unquoted identifier) binds.
+model PollVote {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  pollId         String
+  pollOptionId   String
+
+  // The voter — resolved identity (feature 001). One vote per identity per poll.
+  voterResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  voterAccountId           String?
+  voterGuestIdentityId     String?
+  voterParticipantId       String? // the voter's ParticipantMediaState row (if known)
+
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  poll         Poll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option       PollOption   @relation(fields: [pollOptionId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, voterResolvedIdentityKey]) // ONE vote per identity per poll (FR-002)
+  @@index([organizationId, pollId])
+  @@index([organizationId, pollOptionId]) // per-option tally
+  @@map("poll_vote") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// QaQuestion — one participant's Q&A question (US2, FR-005). MUTABLE lifecycle
+/// (per-row CAS): created OPEN, transitioned to ANSWERED | DISMISSED by the host.
+/// `body` is free-text PII (never audited, FR-008); `answerText` is the host's
+/// answer (also never audited). Upvotes live in the append-only QaUpvote ledger.
+model QaQuestion {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  meetingId      String // denormalized for the room query
+  mediaSessionId String
+
+  // The asker — resolved identity (feature 001).
+  askerResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  askerAccountId           String?
+  askerGuestIdentityId     String?
+  askerParticipantId       String? // the asker's ParticipantMediaState row (if known)
+
+  body  String // the question text (free text — never audited, FR-008)
+  state QaQuestionState @default(OPEN)
+
+  // The host's answer (set on ANSWERED). Free text — never audited.
+  answerText        String?
+  answeredByAccountId String?
+  answeredAt        DateTime?
+  dismissedByAccountId String?
+  dismissedAt       DateTime?
+
+  // Denormalized upvote count (kept in sync via QaUpvote inserts in the same tx).
+  upvoteCount Int @default(0)
+
+  correlationId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  upvotes      QaUpvote[]
+
+  @@index([organizationId, meetingId, state, upvoteCount(sort: Desc)]) // room render — top questions
+  @@index([mediaSessionId, state, createdAt])
+  @@map("qa_question")
+}
+
+/// QaUpvote — one identity's upvote on a Q&A question (US2, FR-005). APPEND-ONLY
+/// ledger: a row is never updated or deleted (DB trigger). ONE upvote per identity
+/// per question is enforced by @@unique(qaQuestionId, voterResolvedIdentityKey) — a
+/// duplicate → P2002 → idempotent 409 ALREADY_UPVOTED. PII-free beyond the resolved
+/// identity key. Maps to the lowercase physical table so the 009 append-only trigger
+/// (unquoted identifier) binds.
+model QaUpvote {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  qaQuestionId   String
+
+  voterResolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  voterAccountId           String?
+  voterGuestIdentityId     String?
+
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  question     QaQuestion   @relation(fields: [qaQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([qaQuestionId, voterResolvedIdentityKey]) // ONE upvote per identity per question (FR-005)
+  @@index([organizationId, qaQuestionId])
+  @@map("qa_upvote") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// ReactionWindow — a per-(session, reaction, window) AGGREGATE of ephemeral
+/// reactions (US3, FR-006). NO per-participant row exists: a reaction increments
+/// the count of the current time window only. Reactions are rate-limited per
+/// identity (in-memory token bucket, best-effort per-instance — a scale follow-up
+/// cluster-safe limiter is noted). One window per (mediaSessionId, reaction,
+/// windowStartedAt) is enforced by @@unique; the count is mutated via an atomic
+/// increment (an idempotent upsert), so this is INTENTIONALLY MUTABLE (no
+/// append-only trigger). PII-free by construction (counts only — no identity rows).
+model ReactionWindow {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (FR-007)
+  meetingId      String // denormalized for the room query
+  mediaSessionId String
+
+  reaction        ReactionKind
+  windowStartedAt DateTime // the bucket start (floored to REACTION_WINDOW_SEC)
+  count           Int      @default(0) // the aggregate reaction count for this window
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaSessionId, reaction, windowStartedAt]) // one aggregate row per window+reaction (FR-006)
+  @@index([organizationId, meetingId, windowStartedAt])
+  @@map("reaction_window")
 }

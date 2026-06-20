@@ -351,6 +351,22 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'CohortSession',
   'Enrollment',
   'CohortCompletion',
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). The MUTABLE
+  // Poll lifecycle + its PollOption set + the MUTABLE QaQuestion + the MUTABLE
+  // ReactionWindow aggregate, and the APPEND-ONLY PollVote + QaUpvote ledgers, are all
+  // organizationId-scoped so the request-scoped staff read plane (TenantPrismaService —
+  // @RequirePermission('engagement:manage')) is tenant-bounded and a foreign org/id is
+  // NOT_FOUND by construction (FR-007). The @Public participant/host surfaces (open/close
+  // a poll, vote, ask/upvote/answer a question, react) run OUTSIDE any HTTP member request
+  // and use the RAW global client scoping by the session token's org claim explicitly (the
+  // 004/005/027 media split — a guest/host token has no membership). Registering all six
+  // keeps the catalog complete + forces tenant scoping on every request-scoped read.
+  'Poll',
+  'PollOption',
+  'PollVote',
+  'QaQuestion',
+  'QaUpvote',
+  'ReactionWindow',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

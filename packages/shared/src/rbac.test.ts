@@ -185,6 +185,13 @@ const EXPECTED_MATRIX: Record<Permission, readonly OrgRole[]> = {
   // attendance:read/manage EXACTLY.
   'course:read': ['OWNER', 'ADMIN', 'HOST', 'AUDITOR'],
   'course:manage': ['OWNER', 'ADMIN', 'HOST'],
+  // Feature 038 — in-session engagement. engagement:manage is the host-side session-engagement
+  // gate: Owner/Admin org-wide + Host own-scope (the session:moderate / attendance:manage shape).
+  // The LIVE host open/close/answer/dismiss + the participant vote/ask/upvote/react run on the
+  // @Public session-token path (NO permission); this gate covers the staff post-session read. NOT
+  // the Auditor (read-only) and NOT the Assistant/Participant. Host own-scope is a service-layer
+  // gate, not a guard cell.
+  'engagement:manage': ['OWNER', 'ADMIN', 'HOST'],
 };
 
 describe('ROLE_PERMISSIONS — FR-017 matrix encoding', () => {
@@ -641,6 +648,30 @@ describe('Course permissions (feature 037 — EDUCATION courses, cohorts & enrol
   it('course:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the attendance:manage precedent)', () => {
     expect(MUTATING_PERMISSIONS.has('course:manage')).toBe(true);
     expect(PRIVILEGED_PERMISSIONS.has('course:manage')).toBe(false);
+  });
+});
+
+describe('Engagement permissions (feature 038 — in-session polls/quizzes, Q&A, reactions)', () => {
+  it('engagement:manage is present in PERMISSIONS', () => {
+    expect(PERMISSIONS).toContain('engagement:manage');
+  });
+
+  it('engagement:manage is held by {OWNER, ADMIN, HOST} (Host own-scope) — NOT Auditor/Assistant/Participant', () => {
+    for (const role of ['OWNER', 'ADMIN', 'HOST'] as const) {
+      expect(roleHasPermission(role, 'engagement:manage')).toBe(true);
+    }
+    for (const role of ['AUDITOR', 'ASSISTANT', 'PARTICIPANT'] as const) {
+      expect(roleHasPermission(role, 'engagement:manage')).toBe(false);
+    }
+  });
+
+  it('engagement:manage is MUTATING but NOT PRIVILEGED (Host holds it own-scope, the session:moderate / attendance:manage precedent)', () => {
+    expect(MUTATING_PERMISSIONS.has('engagement:manage')).toBe(true);
+    expect(PRIVILEGED_PERMISSIONS.has('engagement:manage')).toBe(false);
+    // The Auditor read-only invariant still holds (the Auditor does NOT hold it).
+    for (const permission of ROLE_PERMISSIONS.AUDITOR) {
+      expect(MUTATING_PERMISSIONS.has(permission)).toBe(false);
+    }
   });
 });
 

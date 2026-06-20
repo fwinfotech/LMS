@@ -238,6 +238,13 @@ export const ERROR_CODES = [
   'COURSE_CONFLICT', // 409 — a duplicate course/cohort slug, or an invalid lifecycle transition (Article XII)
   'COHORT_FULL', // 409 — an enroll over Cohort.capacity with no waitlist (capacity-bounded; FR-002)
   'COMPLETION_NOT_PASSED', // 409 — a completion certificate requested for a CohortCompletion not outcome=PASSED (NO-CERTIFICATE-BEFORE-COMPLETION; FR-005)
+  // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions).
+  'ENGAGEMENT_NOT_PERMITTED', // 403 — a non-host/non-assistant attempted a host engagement action (default-deny, FR-001)
+  'POLL_NOT_OPEN', // 409 — a vote/close on a DRAFT/CLOSED poll (poll-lifecycle, FR-003)
+  'ALREADY_VOTED', // 409 — a second vote by the same identity on a poll (one-vote-per-identity, FR-002)
+  'QUESTION_NOT_OPEN', // 409 — an answer/dismiss on an already-answered/dismissed Q&A question (FR-005)
+  'ALREADY_UPVOTED', // 409 — a duplicate upvote by the same identity on a question (one-upvote-per-identity, FR-005)
+  'REACTION_RATE_LIMITED', // 429 — a reaction over the per-identity per-window rate limit (FR-006)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

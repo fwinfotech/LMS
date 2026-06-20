@@ -820,3 +820,37 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION cohort_completion_immutable_fact()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 038 — in-session engagement. poll_vote (one immutable vote per identity
+-- per poll — the one-vote ledger) and qa_upvote (one immutable upvote per identity
+-- per question — the upvote ledger) are APPEND-ONLY: UPDATE/DELETE are refused at the
+-- DB level (the audit_event / hand_raise_event / abuse_report_event template; reuses
+-- audit_append_only()). poll, poll_option, qa_question, and reaction_window are
+-- INTENTIONALLY MUTABLE (the poll/Q&A lifecycle via per-row CAS; the reaction_window
+-- count via an atomic increment) so they get NO trigger — the @@unique one-per-identity
+-- constraints + the app-level CAS are the guards. The SOURCE OF TRUTH; pasted into the
+-- generated 20260620191322_038_engagement/migration.sql tail so `prisma migrate deploy`
+-- reproduces it everywhere (Article XVI, the 009/010/013/027 precedent). APPEND-ONLY:
+-- never edit a shipped statement. No-op until 038 has created the tables; binds
+-- thereafter (to_regclass guard).
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.poll_vote') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS poll_vote_no_update ON poll_vote';
+    EXECUTE 'CREATE TRIGGER poll_vote_no_update BEFORE UPDATE ON poll_vote
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS poll_vote_no_delete ON poll_vote';
+    EXECUTE 'CREATE TRIGGER poll_vote_no_delete BEFORE DELETE ON poll_vote
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.qa_upvote') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS qa_upvote_no_update ON qa_upvote';
+    EXECUTE 'CREATE TRIGGER qa_upvote_no_update BEFORE UPDATE ON qa_upvote
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS qa_upvote_no_delete ON qa_upvote';
+    EXECUTE 'CREATE TRIGGER qa_upvote_no_delete BEFORE DELETE ON qa_upvote
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;
