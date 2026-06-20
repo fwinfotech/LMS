@@ -2,6 +2,11 @@ import { disconnectAll, getClient } from '@repo/database';
 import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs';
 
 import { handleCourseCompleted } from './subscribers/course-completed';
+import {
+  handleBillingInvoicePaid,
+  handleBillingPaymentRefunded,
+  handleGstDocumentRender,
+} from './subscribers/gst';
 
 /**
  * Deployable worker process units (§23). One image, mode-selected via WORKER_MODE:
@@ -24,6 +29,11 @@ const startOutboxRelay = (): (() => Promise<void>) => {
   const bus = new InMemoryEventBus();
   // Single-owner subscribers (Art. XIV). A second registration for the same event type throws by design.
   bus.register('CourseCompleted', handleCourseCompleted()); // 034 → cert (020) + gamification (024) + notify (021/033)
+  // 038 GST: finalize on settle, credit-note on refund, render the document, each a single owner.
+  bus.register('BillingInvoicePaid', handleBillingInvoicePaid());
+  bus.register('BillingPaymentRefunded', handleBillingPaymentRefunded());
+  bus.register('TaxInvoiceFinalized', handleGstDocumentRender());
+  bus.register('CreditNoteIssued', handleGstDocumentRender());
 
   const dispatcher = new OutboxDispatcher(
     new OutboxRepository(getClient('primary')),

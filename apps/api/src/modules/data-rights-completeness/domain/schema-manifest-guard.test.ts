@@ -63,6 +63,13 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   billing_payment: 'billing',
   entitlement: 'billing',
   seat_grant: 'billing',
+  // 038 GST: statutory tax records keyed to the subscriber (buyer GSTIN is a commercial registration
+  // identifier). Retained for legal/tax reasons, referencing an already-pseudonymized account, under the
+  // `billing` store (same treatment as billing_invoice/billing_payment).
+  gst_tax_invoice: 'billing',
+  gst_tax_invoice_line: 'billing',
+  gst_credit_note: 'billing',
+  gst_buyer_details: 'billing',
 };
 
 /**
@@ -94,6 +101,10 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // billing catalogue (products/plans — not a person)
   'billing_product',
   'billing_plan',
+  // 038 GST config / numbering — org-scoped configuration + counters, no subject PII
+  'seller_tax_profile',
+  'product_tax_rule',
+  'invoice_number_series',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

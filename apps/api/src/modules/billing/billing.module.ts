@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { getClient, Prisma } from '@repo/database';
+import { appendToOutbox } from '@repo/jobs';
 import {
   type AuditRecordPort,
   type Clock,
@@ -282,9 +283,31 @@ export class BillingService {
 
     // First settlement only — flip invoice to paid and activate any subscription.
     if (invoice.status !== 'paid') {
-      await db().billingInvoice.update({
-        where: { id: invoice.id },
-        data: { status: 'paid', paidAt: now },
+      // 029 → 038: flip to paid AND announce settlement on the outbox in ONE transaction (Art. XIV) so the
+      // GST finalizer (single subscriber) can derive a compliant tax invoice off the request path. Additive
+      // only — does not change how money settles.
+      await db().$transaction(async (tx) => {
+        await tx.billingInvoice.update({
+          where: { id: invoice.id },
+          data: { status: 'paid', paidAt: now },
+        });
+        await appendToOutbox(
+          tx,
+          {
+            name: 'BillingInvoicePaid',
+            occurredAt: now,
+            tenantId: input.tenantId,
+            payload: {
+              billingInvoiceId: invoice.id,
+              tenantId: input.tenantId,
+              subscriberId: invoice.subscriberId,
+              amountCents: invoice.amountCents,
+              currency: invoice.currency,
+              courseId: invoice.courseId,
+            },
+          },
+          { aggregateType: 'BillingInvoice', aggregateId: invoice.id, tenantId: input.tenantId },
+        );
       });
       if (invoice.kind === 'subscription' && invoice.planId) {
         const plan = await db().billingPlan.findUnique({ where: { id: invoice.planId } });
@@ -323,6 +346,58 @@ export class BillingService {
       occurredAt: now,
     });
     return { paymentId, duplicate: false, invoiceStatus: 'paid' };
+  }
+
+  /**
+   * Minimal refund (029 → 038). Marks a paid invoice refunded and announces `BillingPaymentRefunded` on
+   * the outbox so the GST credit-note finalizer (single subscriber) raises a credit note reversing the
+   * tax. Idempotent on the already-refunded state. The full refund/dunning lifecycle lands in 042; this
+   * is the event seam the GST slice needs (FR-013).
+   */
+  async refund(input: {
+    tenantId: string;
+    invoiceId: string;
+    amountCents?: number;
+  }): Promise<{ invoiceStatus: string; duplicate: boolean }> {
+    const invoice = await db().billingInvoice.findFirst({
+      where: { id: input.invoiceId, tenantId: input.tenantId },
+    });
+    if (!invoice) throw new NotFoundError('Invoice not found');
+    if (invoice.status === 'refunded') return { invoiceStatus: 'refunded', duplicate: true };
+    if (invoice.status !== 'paid') {
+      throw new ConflictError('Only a paid invoice can be refunded');
+    }
+
+    const now = this.clock.now();
+    await db().$transaction(async (tx) => {
+      await tx.billingInvoice.update({
+        where: { id: invoice.id },
+        data: { status: 'refunded' },
+      });
+      await appendToOutbox(
+        tx,
+        {
+          name: 'BillingPaymentRefunded',
+          occurredAt: now,
+          tenantId: input.tenantId,
+          payload: {
+            billingInvoiceId: invoice.id,
+            tenantId: input.tenantId,
+            amountCents: input.amountCents ?? invoice.amountCents,
+          },
+        },
+        { aggregateType: 'BillingInvoice', aggregateId: invoice.id, tenantId: input.tenantId },
+      );
+    });
+    await this.audit.record({
+      action: 'billing.payment.refunded',
+      tenantId: input.tenantId,
+      resource: 'invoice',
+      resourceId: invoice.id,
+      metadata: { amountCents: input.amountCents ?? invoice.amountCents },
+      occurredAt: now,
+    });
+    return { invoiceStatus: 'refunded', duplicate: false };
   }
 
   private assertAdmin(actor: Principal): void {
