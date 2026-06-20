@@ -77,7 +77,14 @@ const invitationsRepo = new PrismaInvitationRepository();
 const membersRepo = new PrismaMemberQueryRepository();
 const profilePii = new UserProfilePiiAdapter();
 
-const profiles = new ProfileService(profilesRepo, membersRepo, consent, new CryptoShredService());
+const profiles = new ProfileService(
+  profilesRepo,
+  membersRepo,
+  consent,
+  new CryptoShredService(),
+  clock,
+  audit,
+);
 const invitations = new InvitationsService(
   invitationsRepo,
   profilesRepo,

@@ -12,6 +12,8 @@ export interface ProfileSnapshot {
   displayName: string;
   avatarUrl: string | null;
   phone: string | null;
+  /** Consent-gated PII (purpose: date_of_birth, 036). Calendar date — no timezone component. */
+  dateOfBirth: Date | null;
   locale: string;
   timezone: string;
   notifications: NotificationPrefs;
@@ -54,3 +56,39 @@ export const assertAvatarUrl = (url: string): string => {
 
 export const assertLocale = (raw: string): string => Locale.create(raw).value;
 export const assertTimezone = (raw: string): string => TimezoneId.create(raw).value;
+
+const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_AGE_YEARS = 120;
+
+/**
+ * Date of birth is consent-gated PII (purpose: date_of_birth, 036). Parsed as a calendar date at UTC
+ * midnight (Art. XV — no timezone drift on a birthdate). Rejects malformed, future, and implausibly old
+ * dates at the boundary; the consent gate itself is enforced in the use case.
+ */
+export const assertDateOfBirth = (raw: string, now: Date): Date => {
+  if (!DOB_RE.test(raw.trim())) {
+    throw new ValidationFailedError('Date of birth must be an ISO calendar date (YYYY-MM-DD)', [
+      { field: 'dateOfBirth', message: 'expected YYYY-MM-DD' },
+    ]);
+  }
+  const dob = new Date(`${raw.trim()}T00:00:00.000Z`);
+  if (Number.isNaN(dob.getTime())) {
+    throw new ValidationFailedError('Invalid date of birth', [
+      { field: 'dateOfBirth', message: 'not a real date' },
+    ]);
+  }
+  if (dob.getTime() > now.getTime()) {
+    throw new ValidationFailedError('Date of birth cannot be in the future', [
+      { field: 'dateOfBirth', message: 'future date' },
+    ]);
+  }
+  const earliest = new Date(
+    Date.UTC(now.getUTCFullYear() - MAX_AGE_YEARS, now.getUTCMonth(), now.getUTCDate()),
+  );
+  if (dob.getTime() < earliest.getTime()) {
+    throw new ValidationFailedError('Date of birth is implausibly old', [
+      { field: 'dateOfBirth', message: `older than ${MAX_AGE_YEARS} years` },
+    ]);
+  }
+  return dob;
+};

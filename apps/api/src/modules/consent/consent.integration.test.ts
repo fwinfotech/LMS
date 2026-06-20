@@ -78,6 +78,7 @@ describe.skipIf(!hasTestDb)('consent + data rights (integration)', () => {
       'account_essentials',
       'analytics',
       'contact_details',
+      'date_of_birth',
       'marketing',
       'third_party_sharing',
     ]);

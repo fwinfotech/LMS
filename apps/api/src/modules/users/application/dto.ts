@@ -2,6 +2,8 @@ export interface ProfileView {
   displayName: string;
   avatarUrl: string | null;
   phone: string | null;
+  /** ISO calendar date (YYYY-MM-DD) or null. Consent-gated PII (purpose: date_of_birth, 036). */
+  dateOfBirth: string | null;
   locale: string;
   timezone: string;
   notifications: { email: boolean; push: boolean; inApp: boolean };

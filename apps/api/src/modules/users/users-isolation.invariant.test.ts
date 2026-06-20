@@ -64,6 +64,8 @@ const profiles = new ProfileService(
   membersRepo,
   consent,
   new CryptoShredService(),
+  clock,
+  audit,
 );
 
 describe.skipIf(!hasTestDb)('users safety invariants (Art. IV/VI)', () => {

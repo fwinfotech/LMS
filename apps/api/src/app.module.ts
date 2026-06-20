@@ -24,6 +24,7 @@ import { I18nModule } from './modules/i18n/i18n.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { MediaModule } from './modules/media/media.module';
+import { MinorGuardianModule } from './modules/minor-guardian/minor-guardian.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { RetentionModule } from './modules/retention/retention.module';
@@ -47,6 +48,7 @@ import { buildPinoOptions } from './observability/logger.config';
     AuthModule,
     ConsentModule,
     UsersModule,
+    MinorGuardianModule,
     CoursesModule,
     LessonsModule,
     MediaModule,

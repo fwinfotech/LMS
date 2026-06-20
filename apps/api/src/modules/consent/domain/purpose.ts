@@ -67,4 +67,13 @@ export const DEFAULT_PURPOSES: readonly PurposeDef[] = [
     validityDays: null,
     gated: true,
   },
+  {
+    key: 'date_of_birth',
+    name: 'Date of birth',
+    description:
+      'Store your date of birth, used to apply the right protections for your age (036).',
+    defaultBasis: 'consent',
+    validityDays: null,
+    gated: true,
+  },
 ];

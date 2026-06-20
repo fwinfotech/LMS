@@ -19,6 +19,12 @@ import { DEFAULT_PURPOSES } from '../domain/purpose';
 
 const db = () => getClient('primary');
 
+/** True when a ledger row's evidence marks it as recorded by a guardian on the subject's behalf (036). */
+const actedByGuardian = (evidence: unknown): boolean =>
+  typeof evidence === 'object' &&
+  evidence !== null &&
+  (evidence as Record<string, unknown>).actedBy === 'guardian';
+
 const event = (name: string, tenantId: string, payload: Record<string, unknown>): DomainEvent => ({
   name,
   occurredAt: new Date(),
@@ -66,6 +72,7 @@ export class PrismaConsentLedger implements ConsentLedgerPort {
           basis: r.basis,
           wordingVersion: r.wordingVersion,
           createdAt: r.createdAt,
+          actedByGuardian: actedByGuardian(r.evidence),
         }
       : null;
   }
@@ -84,6 +91,7 @@ export class PrismaConsentLedger implements ConsentLedgerPort {
       basis: r.basis,
       wordingVersion: r.wordingVersion,
       createdAt: r.createdAt,
+      actedByGuardian: actedByGuardian(r.evidence),
     }));
   }
 }

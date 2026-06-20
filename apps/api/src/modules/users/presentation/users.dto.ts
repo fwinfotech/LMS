@@ -33,6 +33,16 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(30)
   phone?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'ISO calendar date (YYYY-MM-DD). Consent-gated (date_of_birth); empty string clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  dateOfBirth?: string;
 }
 
 export class UpdatePreferencesDto {
