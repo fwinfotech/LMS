@@ -3,6 +3,7 @@ import { nativeStyles, nativeTheme } from '@repo/ui-native';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { DownloadControl } from '../components/DownloadControl';
 import type { RootStackParamList } from '../navigation';
 import { completionKey } from '../offline/sync';
 import { useOfflineProgress } from '../offline/use-offline-progress';
@@ -110,6 +111,8 @@ export const CourseScreen = ({ route, navigation }: Props) => {
                 {queued ? '✓  Completed (queued)' : 'Mark complete'}
               </Text>
             </Pressable>
+            {/* Offline download (050): download the lesson's media for offline playback (INV-1/6). */}
+            <DownloadControl courseId={courseId} lessonId={lesson.id} />
           </View>
         );
       })}

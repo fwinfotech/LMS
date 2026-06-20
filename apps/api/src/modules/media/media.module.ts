@@ -30,7 +30,8 @@ import { MediaController } from './presentation/media.controller';
     { provide: MALWARE_SCAN, useClass: CleanMalwareScan },
   ],
   // MediaAvailabilityAdapter implements 012's MediaAvailabilityPort — lessons consume it for the
-  // no-publish-with-unavailable-asset rule.
-  exports: [MediaService, MediaAvailabilityAdapter],
+  // no-publish-with-unavailable-asset rule. OBJECT_STORAGE is exported so 050's offline-index reader can
+  // reuse 013's signing infrastructure for enrolled-learner downloads.
+  exports: [MediaService, MediaAvailabilityAdapter, OBJECT_STORAGE],
 })
 export class MediaModule {}
