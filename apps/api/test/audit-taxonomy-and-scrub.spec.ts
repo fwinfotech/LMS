@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@repo/database';
-import { computeAuditHash } from '@repo/shared';
+import { CLINICAL_ACTIONS, computeAuditHash } from '@repo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditRecorder } from '../src/audit/audit-recorder.service.js';
 import { PRISMA } from '../src/database/database.module.js';
@@ -38,6 +38,23 @@ describe('Audit taxonomy + scrub (T029)', () => {
         correlationId: randomUUID(),
       }),
     ).rejects.toThrow(/unknown audit action/i);
+  });
+
+  it('Feature 035: every clinical.* action is KNOWN (registered in the recorder allowlist)', async () => {
+    // WITHOUT KNOWN_ACTIONS spreading CLINICAL_ACTIONS every clinical.* emission throws
+    // "Unknown audit action" — proving the taxonomy registration here, loudly.
+    for (const action of CLINICAL_ACTIONS) {
+      await expect(
+        recorder.record({
+          organizationId: org.orgId,
+          actorType: 'SYSTEM',
+          action,
+          targetType: 'ClinicalRecord',
+          targetId: randomUUID(),
+          correlationId: randomUUID(),
+        }),
+      ).resolves.toBeUndefined();
+    }
   });
 
   it('FR-015: a known action from a registered catalog is accepted', async () => {

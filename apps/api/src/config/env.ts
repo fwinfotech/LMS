@@ -245,6 +245,25 @@ const envSchema = z.object({
         return {} as Record<string, number>;
       }
     }),
+  // --- Tele-therapy clinical documentation (feature 035, FR-009/Article X) -----
+  /**
+   * Mount the clinical-record retention @Cron sweeper? false ⇒ tests invoke
+   * sweepDueClinicalRecords() directly (Article X — server-authoritative, not timing-
+   * dependent). Default false; the AppModule disables ALL crons under NODE_ENV=test anyway.
+   * The sweeper deletes due version blobs (the encrypted bodies) while preserving the records
+   * + the append-only event ledger + the contentHash (FR-009/INV-5); a legal-held record is
+   * suppressed (the hold delays, never cancels).
+   */
+  CLINICAL_RETENTION_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /**
+   * Safe-default retention window (days) for a clinical record's version blobs when no
+   * per-vertical/014 policy supplies one. Clinical records are long-retained (statutory
+   * tele-health requirements); a high default. The 008/033 retention precedent.
+   */
+  CLINICAL_RETENTION_DEFAULT_DAYS: z.coerce.number().int().min(0).default(3650),
   // --- Audit logs & compliance evidence (feature 009, FR-032) -----------------
   /**
    * The audit log's OWN retention default. The audit trail is the
@@ -534,6 +553,9 @@ export interface ApiEnv {
   readonly transcriptionRetentionSweepEnabled: boolean;
   readonly transcriptionRetentionDefaultDays: number;
   readonly transcriptionRetentionDefaultByVertical: Readonly<Record<string, number>>;
+  // Feature 035 — tele-therapy clinical documentation.
+  readonly clinicalRetentionSweepEnabled: boolean;
+  readonly clinicalRetentionDefaultDays: number;
   readonly auditRetentionDefault: 'retain';
   readonly fileStorageDir: string;
   readonly fileEncKey: Uint8Array;
@@ -681,6 +703,8 @@ export function loadApiEnv(): ApiEnv {
     transcriptionRetentionDefaultDays: env.TRANSCRIPTION_RETENTION_DEFAULT_DAYS,
     transcriptionRetentionDefaultByVertical:
       env.TRANSCRIPTION_RETENTION_DEFAULT_BY_VERTICAL,
+    clinicalRetentionSweepEnabled: env.CLINICAL_RETENTION_SWEEP_ENABLED,
+    clinicalRetentionDefaultDays: env.CLINICAL_RETENTION_DEFAULT_DAYS,
     auditRetentionDefault: env.AUDIT_RETENTION_DEFAULT,
     fileStorageDir: env.FILE_STORAGE_DIR,
     fileEncKey: new Uint8Array(Buffer.from(env.FILE_ENC_KEY, 'base64')),

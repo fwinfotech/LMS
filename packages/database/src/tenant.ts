@@ -306,6 +306,20 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'Booking',
   'WaitlistEntry',
   'BookingPayment',
+  // Feature 035 — tele-therapy clinical documentation (Article VII). The MUTABLE clinical
+  // record + the APPEND-ONLY versioned note ledger + the APPEND-ONLY access-event ledger are
+  // all organizationId-scoped so the @OrgScoped admin plane (TenantPrismaService —
+  // @RequirePermission('consent:read'|'consent:manage'); body read default-deny at the service
+  // layer) is tenant-bounded and a foreign org/id is NOT_FOUND by construction (INV-3). There is
+  // NO @Public participant plane (clinical records are practitioner-authored). The retention
+  // sweeper runs OUTSIDE any HTTP request and uses the RAW global client scoping by organizationId
+  // explicitly (the 008/033 sweeper precedent — it claims due rows across orgs and stamps each
+  // with its own org). The free-text bodies live encrypted-at-rest in the object store, NEVER in
+  // Postgres. Registering all three keeps the catalog complete + forces tenant scoping on every
+  // request-scoped read/write.
+  'ClinicalRecord',
+  'ClinicalNoteVersion',
+  'ClinicalAccessEvent',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

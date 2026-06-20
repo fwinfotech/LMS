@@ -692,3 +692,42 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
   END IF;
 END $$;
+
+-- =============================================================================
+-- Feature 035 — tele-therapy clinical documentation. The clinical_note_version
+-- ledger (the versioned clinical-body custody: storageKey + contentHash + the PII-free
+-- structuredScore + validated icd10Codes) and the clinical_access_event ledger (the
+-- access/custody/retention evidence) are BOTH APPEND-ONLY (INV-1/INV-4): they refuse ANY
+-- UPDATE/DELETE (reuse audit_append_only's RAISE — the consent_record / crisis_event /
+-- ai_transcription_event precedent). An amendment is a NEW clinical_note_version
+-- (versionSequence + 1); the original row + its encrypted blob + contentHash are RETAINED.
+-- The retention sweep deletes the OBJECT-STORE BLOB + flips the MUTABLE
+-- clinical_record.status; the version row (incl. contentHash) + the access ledger SURVIVE
+-- (FR-009/INV-5). NOTE: clinical_record is MUTABLE (status / currentVersionId pointer /
+-- retention/legal-hold) and is deliberately NOT triggered. PII-free by construction (the
+-- typed clinical-events.ts builders carry only ids / subjectKey / recordType / contentHash /
+-- structuredScore / reason — NEVER the clinical free-text body, the raw answers, or a patient
+-- name). No-op until 035 has created the tables; binds thereafter (to_regclass guard). These
+-- statements are pasted into the generated migration
+-- 20260620172242_035_clinical_documentation/migration.sql tail (Article XVI). APPEND-ONLY:
+-- never edit a shipped statement.
+-- =============================================================================
+DO $$
+BEGIN
+  IF to_regclass('public.clinical_note_version') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS clinical_note_version_no_update ON clinical_note_version';
+    EXECUTE 'CREATE TRIGGER clinical_note_version_no_update BEFORE UPDATE ON clinical_note_version
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS clinical_note_version_no_delete ON clinical_note_version';
+    EXECUTE 'CREATE TRIGGER clinical_note_version_no_delete BEFORE DELETE ON clinical_note_version
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+  IF to_regclass('public.clinical_access_event') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS clinical_access_event_no_update ON clinical_access_event';
+    EXECUTE 'CREATE TRIGGER clinical_access_event_no_update BEFORE UPDATE ON clinical_access_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+    EXECUTE 'DROP TRIGGER IF EXISTS clinical_access_event_no_delete ON clinical_access_event';
+    EXECUTE 'CREATE TRIGGER clinical_access_event_no_delete BEFORE DELETE ON clinical_access_event
+             FOR EACH ROW EXECUTE FUNCTION audit_append_only()';
+  END IF;
+END $$;

@@ -11,6 +11,7 @@ import {
   BREACH_ACTIONS,
   BREAKOUT_ACTIONS,
   CHAT_ACTIONS,
+  CLINICAL_ACTIONS,
   CONSENT_ACTIONS,
   CRISIS_ACTIONS,
   FILE_ACTIONS,
@@ -160,6 +161,14 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // booking-events.ts builders carry only ids / outcome / counts — NEVER card data, NEVER
   // client PII beyond a display-name label).
   ...BOOKING_ACTIONS,
+  // Feature 035 — tele-therapy clinical-documentation actions (clinical.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every clinical.* emission
+  // throws "Unknown audit action" at runtime, so the create/amend/score/code/access/retention
+  // write (and the state change it records) fails — the no-unaudited-path guarantee (INV-4).
+  // PII-free by construction (the typed clinical-events.ts builders carry only ids / subjectKey /
+  // recordType / contentHash / structuredScore / reason — NEVER the clinical free-text body, the
+  // raw screening answers, or a patient name).
+  ...CLINICAL_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

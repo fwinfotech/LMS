@@ -4311,6 +4311,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/clinical-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The clinical-record index (metadata only, NO body) — consent:read */
+        get: operations["ClinicalAdminController_index"];
+        put?: never;
+        /** Author a clinical record + its v1 (screening scored server-side) — consent:manage */
+        post: operations["ClinicalAdminController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/clinical-records/{recordId}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Amend a clinical record (APPEND a new version; the original is retained) — consent:manage */
+        post: operations["ClinicalAdminController_amend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/clinical-records/{recordId}/diagnoses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach validated ICD-10 codes to a record (a code outside the catalog → 422) — consent:manage */
+        post: operations["ClinicalAdminController_attachDiagnosis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/clinical-records/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A record's metadata + its version chain (NO body) — consent:read */
+        get: operations["ClinicalAdminController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/clinical-records/{recordId}/body": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a record body (DEFAULT-DENY: author OR Owner/Admin; AUDITED) — consent:read (service-gated) */
+        get: operations["ClinicalAdminController_readBody"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/legal-agreements": {
         parameters: {
             query?: never;
@@ -9035,6 +9121,136 @@ export interface components {
             content: string;
             /** @description sha256 of the plaintext (the integrity proof) */
             contentHash: string;
+        };
+        CreateClinicalRecordDto: {
+            /** @description the data-subject ('acct:<id>' | 'guest:<id>') */
+            subjectKey: string;
+            /** @enum {string} */
+            recordType: "SCREENING" | "SOAP_NOTE" | "TREATMENT_PLAN";
+            /**
+             * Format: uuid
+             * @description the session this record concerns (optional)
+             */
+            meetingId?: string;
+            /** @description the free-text clinical body (S/O/A/P narrative or treatment-plan text; encrypted-at-rest, never audited) */
+            body?: string;
+            /** @description the instrument id for a SCREENING record (PHQ-9 | GAD-7) */
+            instrumentId?: string;
+            /** @description the SCREENING answers { [itemId]: 0..3 } (scored server-side; encrypted-at-rest) */
+            answers?: {
+                [key: string]: number;
+            };
+            /** @description validated ICD-10 codes from the frozen catalog (optional) */
+            icd10Codes?: string[];
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        StructuredScoreDto: {
+            /** @description the scored instrument id (PHQ-9 | GAD-7) */
+            instrumentId: string;
+            /** @description the summed total score */
+            totalScore: number;
+            /** @description the PII-free severity band */
+            severityBand: string;
+            /** @description the per-item scores (values only) */
+            itemScores: {
+                [key: string]: number;
+            };
+        };
+        ClinicalWriteResultDto: {
+            /** Format: uuid */
+            recordId: string;
+            /** Format: uuid */
+            versionId: string;
+            versionSequence: number;
+            /** @enum {string} */
+            recordType: "SCREENING" | "SOAP_NOTE" | "TREATMENT_PLAN";
+            /** @description sha256 of the plaintext body */
+            contentHash: string;
+            structuredScore: components["schemas"]["StructuredScoreDto"] | null;
+            icd10Codes: string[] | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AmendClinicalRecordDto: {
+            /** @description the amended free-text clinical body (encrypted-at-rest, never audited) */
+            body: string;
+            /** @description a PII-free amendment reason code/label (never clinical free-text) */
+            amendmentReason: string;
+            /** @description the instrument id when re-scoring a SCREENING amendment (PHQ-9 | GAD-7) */
+            instrumentId?: string;
+            /** @description the re-scored SCREENING answers { [itemId]: 0..3 } (scored server-side) */
+            answers?: {
+                [key: string]: number;
+            };
+            /** @description validated ICD-10 codes from the frozen catalog (optional) */
+            icd10Codes?: string[];
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        AttachDiagnosisDto: {
+            /** @description validated ICD-10 codes from the frozen catalog (a code outside it → 422) */
+            icd10Codes: string[];
+            /** @description server stamps if absent (Article XIII) */
+            correlationId?: string;
+        };
+        ClinicalRecordSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            subjectKey: string;
+            /** @enum {string} */
+            recordType: "SCREENING" | "SOAP_NOTE" | "TREATMENT_PLAN";
+            /** Format: uuid */
+            authorAccountId: string;
+            /** Format: uuid */
+            meetingId: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "RETENTION_DELETED";
+            /** @description the current (latest) version sequence */
+            currentVersionSequence: number;
+            legalHold: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ClinicalRecordIndexDto: {
+            records: components["schemas"]["ClinicalRecordSummaryDto"][];
+        };
+        ClinicalVersionSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            versionSequence: number;
+            /** Format: uuid */
+            supersedesVersionId: string | null;
+            amendmentReason: string | null;
+            /** @description sha256 of the plaintext body (survives blob deletion) */
+            contentHash: string;
+            structuredScore: components["schemas"]["StructuredScoreDto"] | null;
+            icd10Codes: string[] | null;
+            /** Format: uuid */
+            authorAccountId: string;
+            /** @description true when the encrypted body blob is still present */
+            bodyAvailable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClinicalRecordDetailDto: {
+            record: components["schemas"]["ClinicalRecordSummaryDto"];
+            versions: components["schemas"]["ClinicalVersionSummaryDto"][];
+        };
+        ClinicalBodyDto: {
+            /** Format: uuid */
+            recordId: string;
+            /** Format: uuid */
+            versionId: string;
+            versionSequence: number;
+            /** @description the DECRYPTED free-text clinical body */
+            body: string;
+            /** @description sha256 of the plaintext body (integrity proof) */
+            contentHash: string;
+            structuredScore: components["schemas"]["StructuredScoreDto"] | null;
+            icd10Codes: string[] | null;
         };
         LegalAgreementVersionInputDto: {
             /** @description Monotonic; must be 1 on create, strictly greater on publish */
@@ -16888,6 +17104,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscriptionContentDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_index: {
+        parameters: {
+            query?: {
+                subjectKey?: string;
+                meetingId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalRecordIndexDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClinicalRecordDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalWriteResultDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_amend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmendClinicalRecordDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalWriteResultDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_attachDiagnosis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachDiagnosisDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalWriteResultDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalRecordDetailDto"];
+                };
+            };
+        };
+    };
+    ClinicalAdminController_readBody: {
+        parameters: {
+            query?: {
+                versionId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicalBodyDto"];
                 };
             };
         };

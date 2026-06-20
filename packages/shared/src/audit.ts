@@ -965,6 +965,45 @@ export const BOOKING_ACTIONS = [
 
 export type BookingAction = (typeof BOOKING_ACTIONS)[number];
 
+/**
+ * Feature 035 — tele-therapy clinical documentation (practitioner-authored SCREENING /
+ * SOAP_NOTE / TREATMENT_PLAN records: server-scored instruments, append-only versioned
+ * amendments, ICD-10 coding, default-deny audited body access, server-authoritative
+ * retention). Mirrors the TRANSCRIPTION_ACTIONS / CRISIS_ACTIONS blocks: the typed
+ * constructors (api/src/audit/clinical-events.ts) carry FACTS / ids / subjectKey /
+ * recordType / a PII-free reason code / a sha256 contentHash / a PII-free structured score
+ * ONLY — NEVER the clinical free-text body, the raw screening answers, or a patient name
+ * (FR-006/SC — the recording/consent/crisis/transcription PII-free precedent). Every
+ * clinical.* event flows through the UNCHANGED AuditRecorder (the live 009 hash-chained
+ * store).
+ *
+ * APPEND-ONLY / DEFAULT-DENY / AUDIT-ON-ACCESS semantics (the headline behavior):
+ * clinical.record_created records a new record + its v1 (INV-1); clinical.record_amended
+ * records an APPEND of a new version superseding the prior (the original is retained,
+ * INV-1); clinical.screening_scored records a server-side instrument score (the PII-free
+ * structuredScore, FR-001); clinical.diagnosis_coded records validated ICD-10 codes
+ * attached to the current version (FR-007); clinical.record_accessed records every body
+ * READ (the decrypted free-text — access ALWAYS has evidentiary value, default-deny +
+ * audited, INV-2/INV-4); clinical.access_denied records a refused body read (a non-author
+ * without consent:manage, or a cross-org record, INV-2/INV-3). clinical.retention_deleted /
+ * legal_hold_suppressed are the server-authoritative retention custody (actorType=SYSTEM —
+ * the version blob is deleted while the record + events + contentHash survive, INV-5/FR-009).
+ * The API recorder's runtime allowlist must include these (KNOWN_ACTIONS spreads
+ * CLINICAL_ACTIONS) or a clinical.* write throws "Unknown audit action".
+ */
+export const CLINICAL_ACTIONS = [
+  'clinical.record_created',
+  'clinical.record_amended',
+  'clinical.record_accessed',
+  'clinical.access_denied',
+  'clinical.screening_scored',
+  'clinical.diagnosis_coded',
+  'clinical.retention_deleted',
+  'clinical.legal_hold_suppressed',
+] as const;
+
+export type ClinicalAction = (typeof CLINICAL_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -1011,6 +1050,7 @@ export interface AuditEventInput {
     | SsoScimAction
     | TranscriptionAction
     | BookingAction
+    | ClinicalAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;
