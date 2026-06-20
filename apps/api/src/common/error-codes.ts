@@ -178,6 +178,16 @@ export const ERROR_CODES = [
   'HAND_ALREADY_RAISED', // 409 — a duplicate hand-raise while one is already RAISED (FR-004)
   'HAND_NOT_RAISED', // 409 — an acknowledge/dismiss/lower on a hand that is not RAISED (FR-004)
   'NOT_CONNECTED', // 409 — a hand-raise attempted while not connected to the room (FR-004)
+  // Feature 028 — meeting access hardening.
+  'PASSCODE_INVALID', // 403 — a join presented a wrong/missing per-meeting passcode (FR-002, default-deny)
+  'PASSCODE_TOO_SHORT', // 422 — a set/rotate supplied a passcode shorter than MEETING_PASSCODE_MIN_LEN (US1)
+  'LINK_BINDING_VIOLATION', // 403 — a 2nd distinct identity attempted to redeem a bound link (FR-003, anti-impostor)
+  'REPROOF_REQUIRED', // 403 — a reconnecting guest must re-present a valid proof and did not (FR-004, no bypass)
+  'HOST_ROLE_DENIED', // 403 — a non-primary-host attempted to promote a co-host / transfer host (FR-005, default-deny)
+  'HOST_GRANT_CONFLICT', // 409 — re-transferring an already-superseded host grant (FR-005, invalid transition)
+  'MEETING_INVITEE_NOT_FOUND', // 404 — unknown invitee id OR another org's (indistinguishable — tenant isolation)
+  'MEETING_PASSCODE_NOT_FOUND', // 404 — no active passcode to rotate/revoke for this meeting
+  'INVITEE_LABEL_TAKEN', // 409 — an invitee with this label already exists for the meeting (@@unique)
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

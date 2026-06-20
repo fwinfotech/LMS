@@ -218,6 +218,19 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'AbuseReportEvent',
   'HandRaiseRequest',
   'HandRaiseEvent',
+  // Feature 028 — meeting access hardening (Article VII). The mutable per-meeting passcode +
+  // the mutable per-invitee binding, and the APPEND-ONLY host-grant ledger + the APPEND-ONLY
+  // re-proof ledger, are all organizationId-scoped so the request-scoped admin access plane
+  // (TenantPrismaService — @RequirePermission('meeting:update'/'meeting:read')) is tenant-bounded
+  // and a foreign org/id is NOT_FOUND by construction. The @Public host-grant promote/transfer
+  // surface ("/session/:meetingId/host") and the verify()/tryReadmission() gates run OUTSIDE any
+  // HTTP member request and use the RAW global client scoping by the session/link token's org
+  // claim explicitly (the 004/005/027 media split — a guest has no membership). Registering all
+  // four keeps the catalog complete + defends the request-scoped reads against a forgotten orgId.
+  'MeetingPasscode',
+  'MeetingInvitee',
+  'MeetingHostGrant',
+  'ProcessedReproof',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

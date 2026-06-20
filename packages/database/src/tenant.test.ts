@@ -220,7 +220,7 @@ describe('createTenantClient', () => {
     await prisma.$disconnect();
   });
 
-  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019 + 021 + 027)', () => {
+  it('covers exactly the tenant-owned models (001 + 002 + 003 + 004 + 005 + 006 + 007 + 008 + 010 + 011 + 012 + 013 + 014 + 015 + 016 + 017 + 018 + 019 + 021 + 027 + 028)', () => {
     expect([...TENANT_OWNED_MODELS].sort()).toEqual([
       'AuditEvent',
       'GuestIdentity',
@@ -365,6 +365,15 @@ describe('createTenantClient', () => {
       'AbuseReportEvent',
       'HandRaiseRequest',
       'HandRaiseEvent',
+      // Feature 028 — meeting access hardening. The mutable per-meeting passcode + the mutable
+      // per-invitee binding, and the append-only host-grant + re-proof ledgers, are all
+      // organizationId-scoped; the @Public host-grant/verify/reconnect paths use the raw client
+      // scoping by the token org claim (the 004/005/027 media split), but all four are registered
+      // for catalog completeness + the request-scoped admin access plane.
+      'MeetingPasscode',
+      'MeetingInvitee',
+      'MeetingHostGrant',
+      'ProcessedReproof',
     ].sort());
   });
 

@@ -10,6 +10,18 @@ export interface PrismaTx {
   joinLink: PrismaClient['joinLink'];
 }
 
+/**
+ * Feature 028 — the outcome of enforcing a link's single-identity binding against a
+ * redeeming identity (US2). UNBOUND = a legacy link with no gate; CONSUMED = this
+ * identity just claimed the binding (first redeemer); ALREADY = this identity already
+ * holds it (idempotent); VIOLATION = a DIFFERENT identity already claimed it (refuse).
+ */
+export type BindingOutcome =
+  | { kind: 'UNBOUND' }
+  | { kind: 'CONSUMED' }
+  | { kind: 'ALREADY' }
+  | { kind: 'VIOLATION' };
+
 export interface IssuedJoinLink {
   link: JoinLink;
   /** Raw shareable URL — returned ONCE, to the issuer; never stored/logged. */
@@ -126,6 +138,7 @@ export class JoinLinksService {
     token: string,
     expectedRole: 'HOST' | 'PARTICIPANT',
     enforceWindow: 'state' | 'none',
+    options: { passcode?: string | undefined } = {},
   ): Promise<VerifiedJoinLink & { joinState: JoinState }> {
     const payload = await this.tokens.verifyMeetingJoinToken(
       token,
@@ -170,6 +183,20 @@ export class JoinLinksService {
       );
     }
 
+    // Feature 028 — the PASSCODE gate (FR-002, DB-authoritative + null-guarded). When the
+    // link row carries a passcodeHash the supplied passcode MUST sha256-match it; a legacy
+    // passcode-less link (passcodeHash null) keeps working unchanged (FR-009). The token
+    // `pcr` claim is a HINT only — this reads the authoritative column. The binding gate is
+    // identity-keyed and runs at redemption (enforceBinding), since the redeemer's identity
+    // is only known after the guest/host is resolved.
+    if (!this.passcodeMatches(link.passcodeHash, options.passcode)) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'PASSCODE_INVALID',
+        'The meeting passcode is incorrect',
+      );
+    }
+
     const meeting = await this.prisma.meeting.findUnique({
       where: { id: link.meetingId },
     });
@@ -194,6 +221,56 @@ export class JoinLinksService {
     }
 
     return { link, meeting, occurrence, joinState };
+  }
+
+  /**
+   * Feature 028 — the DB-authoritative passcode gate (FR-002). A link with a
+   * passcodeHash requires the supplied passcode to sha256-match; a null hash = no gate
+   * (backward-compatible — a legacy link keeps working). An undefined/empty supplied
+   * value on a gated link is a refusal.
+   */
+  passcodeMatches(passcodeHash: string | null, supplied: string | undefined): boolean {
+    if (passcodeHash === null) return true;
+    if (supplied === undefined || supplied.length === 0) return false;
+    return hashToken(supplied) === passcodeHash;
+  }
+
+  /**
+   * Feature 028 — the single-identity binding gate (FR-003), enforced at REDEMPTION
+   * because the redeemer's resolvedIdentityKey is only known after the guest/host is
+   * resolved. `link.boundInviteeId` null → UNBOUND (no gate; legacy link unaffected).
+   * Otherwise a compare-and-set claims the binding for the FIRST redeemer
+   * (bindingConsumedByIdentityKey null → set to THIS identity); the SAME identity is
+   * idempotent (ALREADY); a DIFFERENT identity is a VIOLATION (the caller refuses 403
+   * LINK_BINDING_VIOLATION). The CAS is a conditional updateMany so two concurrent
+   * first-redeemers cannot both win.
+   */
+  async enforceBinding(
+    linkId: string,
+    resolvedIdentityKey: string,
+  ): Promise<BindingOutcome> {
+    const link = await this.prisma.joinLink.findUnique({ where: { id: linkId } });
+    if (link === null || link.boundInviteeId === null) return { kind: 'UNBOUND' };
+
+    if (link.bindingConsumedByIdentityKey === resolvedIdentityKey) {
+      return { kind: 'ALREADY' };
+    }
+    if (link.bindingConsumedByIdentityKey !== null) {
+      return { kind: 'VIOLATION' };
+    }
+    const result = await this.prisma.joinLink.updateMany({
+      where: { id: linkId, bindingConsumedByIdentityKey: null },
+      data: {
+        bindingConsumedByIdentityKey: resolvedIdentityKey,
+        bindingConsumedAt: new Date(),
+      },
+    });
+    if (result.count === 1) return { kind: 'CONSUMED' };
+    const fresh = await this.prisma.joinLink.findUnique({ where: { id: linkId } });
+    if (fresh?.bindingConsumedByIdentityKey === resolvedIdentityKey) {
+      return { kind: 'ALREADY' };
+    }
+    return { kind: 'VIOLATION' };
   }
 
   /** Revoke a link (idempotent at the caller; throws if already revoked). */

@@ -151,6 +151,12 @@ function realtimeProviders(): Provider[] {
     AbuseReportService,
     { provide: MODERATION_MEDIA_PORT, useClass: MockModerationMediaAdapter },
     { provide: MEDIA_SERVER_PORT, useClass: LocalLiveKitAdapter },
+    // Feature 028 (T11) — the HOST-ROLE read-model seam (US4). HOST_ROLE_PORT is provided by
+    // the @Global HostRoleRegistryModule (the singleton broker both planes inject without
+    // importing each other — the IntegrationEventBus self-registration precedent). The
+    // meetings-owned HostGrantService registers itself as the real delegate at onModuleInit;
+    // until then the registry returns false (the media plane resolves roles standalone). No
+    // local binding here — MediaModule MUST NOT import MeetingsModule.
     // Feature 015 (T037): MEDIA_CAPACITY_PORT is provided by the imported BillingModule
     // (bound to MediaCapacityAdapter) — no local binding. UnlimitedMediaCapacityAdapter
     // stays as the documented no-plan fallback the billing adapter delegates to.

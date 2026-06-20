@@ -18,6 +18,7 @@ import {
   LOBBY_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
+  MEETING_ACCESS_ACTIONS,
   MODERATION_ACTIONS,
   NOTIFICATION_ACTIONS,
   RECORDING_ACTIONS,
@@ -108,6 +109,11 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // "Unknown audit action" at runtime, so the in-tx audit write (and the moderation state
   // change it records) fails — the no-unaudited-path guarantee (FR-006).
   ...MODERATION_ACTIONS,
+  // Feature 028 — meeting access hardening actions (meeting_access.*) emit through the
+  // unchanged recorder and are hash-chained by 009. WITHOUT this every meeting_access.*
+  // emission throws "Unknown audit action" at runtime, so the in-tx audit write (and the
+  // access state change it records) fails — the no-unaudited-path guarantee (FR-007).
+  ...MEETING_ACCESS_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

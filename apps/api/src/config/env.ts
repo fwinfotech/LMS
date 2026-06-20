@@ -89,6 +89,20 @@ const envSchema = z.object({
       return offsets;
     }),
   MEETINGS_JOIN_BASE_URL: z.string().min(1).default('http://localhost:5173'),
+  // --- Meeting access hardening (feature 028, FR-001/FR-004) -------------------
+  /** Minimum length of a per-meeting passcode (US1). App-validated at set/rotate time. */
+  MEETING_PASSCODE_MIN_LEN: z.coerce.number().int().min(1).default(6),
+  /**
+   * Master switch for the guest reconnect RE-PROOF gate (US3). When false the
+   * tryReadmission re-proof gate is bypassed entirely (the legacy fast-path); when true a
+   * reproof-required link demands a valid proof before re-admitting. Default true — but a
+   * link only requires re-proof when its `reproofRequired` column is set, so this is a
+   * global kill-switch, not a per-link enabler.
+   */
+  MEETING_REPROOF_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   // --- Lobby, waiting room & admission (feature 003, research R1/R12) --------
   /** Seconds of idle (lastSeenAt) before a WAITING arrival is swept to LEFT. */
   LOBBY_WAITING_IDLE_SEC: z.coerce.number().int().min(1).default(120),
@@ -393,6 +407,8 @@ export interface ApiEnv {
   readonly joinGraceMin: number;
   readonly reminderOffsetsMin: readonly number[];
   readonly meetingsJoinBaseUrl: string;
+  readonly meetingPasscodeMinLen: number;
+  readonly meetingReproofEnabled: boolean;
   readonly lobbyWaitingIdleSec: number;
   readonly lobbyRealtimeEnabled: boolean;
   readonly livekitUrl: string;
@@ -522,6 +538,8 @@ export function loadApiEnv(): ApiEnv {
     joinGraceMin: env.JOIN_GRACE_MIN,
     reminderOffsetsMin: env.REMINDER_OFFSETS_MIN,
     meetingsJoinBaseUrl: env.MEETINGS_JOIN_BASE_URL,
+    meetingPasscodeMinLen: env.MEETING_PASSCODE_MIN_LEN,
+    meetingReproofEnabled: env.MEETING_REPROOF_ENABLED,
     lobbyWaitingIdleSec: env.LOBBY_WAITING_IDLE_SEC,
     lobbyRealtimeEnabled: env.LOBBY_REALTIME_ENABLED,
     livekitUrl: env.LIVEKIT_URL,

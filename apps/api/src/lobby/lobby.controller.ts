@@ -58,6 +58,7 @@ export class LobbyController {
       dto.sessionToken,
       dto.reasonForVisit,
       correlationOf(req),
+      dto.reproof,
     );
     return { arrival };
   }

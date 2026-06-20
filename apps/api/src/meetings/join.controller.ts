@@ -17,6 +17,7 @@ import type { Meeting, MeetingOccurrence, PrismaClient } from '@repo/database';
 import type { Request } from 'express';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { IdentityEvents } from '../audit/identity-access-events.js';
+import { MeetingAccessEvents } from '../audit/meeting-access-events.js';
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';
 import { Public } from '../common/decorators/public.decorator.js';
@@ -134,9 +135,22 @@ export class JoinController {
   ): Promise<ParticipantJoinResponseDto> {
     const correlationId = correlationOf(req);
     const verified = await this.joinLinks
-      .verify(dto.token, 'PARTICIPANT', 'state')
+      .verify(dto.token, 'PARTICIPANT', 'state', { passcode: dto.passcode })
       .catch(async (err: unknown) => {
         if (err instanceof AppException) {
+          // Feature 028 — a passcode refusal is additionally recorded as a typed
+          // meeting_access event (PII-free; the JoinLink target id is in scope here).
+          if (err.code === 'PASSCODE_INVALID') {
+            await this.audit.record(
+              MeetingAccessEvents.passcodeRefused({
+                organizationId: null,
+                actor: { actorType: 'SYSTEM' },
+                joinLinkId: 'unknown',
+                reason: 'wrong_or_missing_passcode',
+                correlationId,
+              }),
+            );
+          }
           await this.audit.record(
             IdentityEvents.guestEntryRefused({
               organizationId: null,
@@ -193,6 +207,41 @@ export class JoinController {
       return { identity: created, authorization };
     });
 
+    // Feature 028 — the single-identity binding gate (US2), enforced at redemption now
+    // that the redeemer's identity key (`guest:<id>`) is known. A legacy unbound link is
+    // a no-op (UNBOUND). The FIRST redeemer consumes the binding (CONSUMED → recorded); a
+    // SECOND distinct identity is refused 403 LINK_BINDING_VIOLATION (recorded) — the
+    // freshly-created GuestIdentity has no admitted arrival, so a refusal leaves no usable
+    // session (anti-impostor/anti-leak).
+    const redeemerKey = `guest:${guest.identity.id}`;
+    const binding = await this.joinLinks.enforceBinding(verified.link.id, redeemerKey);
+    if (binding.kind === 'VIOLATION') {
+      await this.audit.record(
+        MeetingAccessEvents.bindingViolation({
+          organizationId: orgId,
+          actor: { actorType: 'GUEST', actorGuestId: guest.identity.id },
+          joinLinkId: verified.link.id,
+          correlationId,
+        }),
+      );
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'LINK_BINDING_VIOLATION',
+        'This link is bound to a different participant',
+      );
+    }
+    if (binding.kind === 'CONSUMED' && verified.link.boundInviteeId !== null) {
+      await this.audit.record(
+        MeetingAccessEvents.bindingConsumed({
+          organizationId: orgId,
+          actor: { actorType: 'GUEST', actorGuestId: guest.identity.id },
+          joinLinkId: verified.link.id,
+          inviteeId: verified.link.boundInviteeId,
+          correlationId,
+        }),
+      );
+    }
+
     const guestToken = await this.tokens.signGuestSessionToken(
       { sub: guest.identity.id, org: orgId, meetingRef },
       guest.authorization.expiresAt,
@@ -222,9 +271,20 @@ export class JoinController {
   ): Promise<HostJoinResponseDto> {
     const correlationId = correlationOf(req);
     const verified = await this.joinLinks
-      .verify(dto.token, 'HOST', 'state')
+      .verify(dto.token, 'HOST', 'state', { passcode: dto.passcode })
       .catch(async (err: unknown) => {
         if (err instanceof AppException) {
+          if (err.code === 'PASSCODE_INVALID') {
+            await this.audit.record(
+              MeetingAccessEvents.passcodeRefused({
+                organizationId: null,
+                actor: { actorType: 'SYSTEM' },
+                joinLinkId: 'unknown',
+                reason: 'wrong_or_missing_passcode',
+                correlationId,
+              }),
+            );
+          }
           await this.audit.record(
             IdentityEvents.guestEntryRefused({
               organizationId: null,
@@ -236,6 +296,39 @@ export class JoinController {
         }
         throw err;
       });
+
+    // Feature 028 — the binding gate for a bound HOST link (US2). The redeemer key is the
+    // meeting's host account (`acct:<hostAccountId>`); a 2nd distinct host identity on a
+    // bound host link is refused. A legacy unbound host link is a no-op (UNBOUND).
+    const orgId = verified.meeting.organizationId;
+    const redeemerKey = `acct:${verified.meeting.hostAccountId}`;
+    const binding = await this.joinLinks.enforceBinding(verified.link.id, redeemerKey);
+    if (binding.kind === 'VIOLATION') {
+      await this.audit.record(
+        MeetingAccessEvents.bindingViolation({
+          organizationId: orgId,
+          actor: { actorType: 'ACCOUNT', actorAccountId: verified.meeting.hostAccountId },
+          joinLinkId: verified.link.id,
+          correlationId,
+        }),
+      );
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        'LINK_BINDING_VIOLATION',
+        'This link is bound to a different participant',
+      );
+    }
+    if (binding.kind === 'CONSUMED' && verified.link.boundInviteeId !== null) {
+      await this.audit.record(
+        MeetingAccessEvents.bindingConsumed({
+          organizationId: orgId,
+          actor: { actorType: 'ACCOUNT', actorAccountId: verified.meeting.hostAccountId },
+          joinLinkId: verified.link.id,
+          inviteeId: verified.link.boundInviteeId,
+          correlationId,
+        }),
+      );
+    }
 
     const hostToken = await this.tokens.signMeetingHostSessionToken({
       mid: verified.meeting.id,

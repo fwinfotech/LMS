@@ -11,9 +11,15 @@ import type {
 import { Prisma } from '@repo/database';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { LobbyEvents, type LobbyActor } from '../audit/lobby-events.js';
+import { MeetingAccessEvents } from '../audit/meeting-access-events.js';
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';
+import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
+import {
+  JOIN_PROOF_PORT,
+  type JoinProofPort,
+} from '../meetings/access/join-proof.port.js';
 import {
   AdmissionPolicyService,
   type ArrivalFacts,
@@ -74,6 +80,8 @@ export class LobbyService {
     private readonly notifications: LobbyNotificationPort,
     @Inject(ROOM_CAPACITY_PORT) private readonly capacity: RoomCapacityPort,
     @Inject(LOBBY_REALTIME_PORT) private readonly realtime: LobbyRealtimePort,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+    @Inject(JOIN_PROOF_PORT) private readonly joinProof: JoinProofPort,
   ) {}
 
   /** Begin (or resume) waiting for the meeting carried by the session token. */
@@ -81,6 +89,7 @@ export class LobbyService {
     sessionToken: string,
     reasonForVisit: string | undefined,
     correlationId: string,
+    reproof?: string | undefined,
   ): Promise<ArrivalSelfDto> {
     const principal = await this.resolvePrincipal(sessionToken);
     principal.reasonForVisit = reasonForVisit ?? null;
@@ -93,6 +102,7 @@ export class LobbyService {
       meeting,
       room,
       correlationId,
+      reproof,
     );
     if (fastPath !== null) return fastPath;
 
@@ -499,6 +509,7 @@ export class LobbyService {
     meeting: Meeting,
     room: LobbyRoom,
     correlationId: string,
+    reproof?: string | undefined,
   ): Promise<ArrivalSelfDto | null> {
     // The most recent terminal row for this identity that was ADMITTED then
     // dropped (no later DENIED) qualifies for the fast-path.
@@ -524,7 +535,9 @@ export class LobbyService {
       last.deniedAt === null;
     if (!droppedAdmitted) return null;
 
-    // Locked → refuse (US5-AS2); window closed handled by loadMeeting already.
+    // Locked → refuse (US5-AS2); window closed handled by loadMeeting already. The
+    // lock check is FIRST: a locked room refuses a reconnect REGARDLESS of a valid
+    // re-proof (FR-004/SC-002 — no proof bypasses the lock or the queue).
     if (room.locked) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -532,6 +545,14 @@ export class LobbyService {
         'The room is locked — new arrivals are not admitted',
       );
     }
+
+    // Feature 028 — the guest reconnect RE-PROOF gate (US3/FR-004), AFTER the unchanged
+    // lock check. When the originating link required re-proof, a reconnecting identity
+    // MUST present a valid proof before the fast-path re-admits; re-proof is exactly-once
+    // (idempotent via the append-only ProcessedReproof @@unique). A null-guarded no-op when
+    // no reproof-required link governs this identity (backward-compatible — legacy reconnects
+    // still fast-path).
+    await this.enforceReproof(principal, correlationId, reproof);
 
     const now = new Date();
     // Re-activate the SAME row in place (the partial unique index allows only
@@ -567,6 +588,155 @@ export class LobbyService {
     });
     this.realtime.arrivalSelfState(arrival.id, self);
     return self;
+  }
+
+  /**
+   * Feature 028 — the reconnect RE-PROOF gate (US3/FR-004). Finds the originating
+   * reproof-required link that THIS identity redeemed (a JoinLink for this meeting with
+   * `reproofRequired = true` whose binding was consumed by this identity, OR — for an
+   * unbound passcode-gated reproof link — any reproof-required link for the meeting). If
+   * none governs the identity (or the global kill-switch is off), it is a no-op (legacy
+   * reconnects unaffected). Otherwise the supplied proof MUST verify (JoinProofPort); a
+   * missing/invalid proof → 403 REPROOF_REQUIRED (recorded). Success is exactly-once: the
+   * append-only ProcessedReproof @@unique([joinLinkId, resolvedIdentityKey]) makes a repeat
+   * reconnect idempotent (a second valid proof finds the existing row and does not duplicate).
+   */
+  private async enforceReproof(
+    principal: ResolvedPrincipal,
+    correlationId: string,
+    reproof: string | undefined,
+  ): Promise<void> {
+    if (!this.env.meetingReproofEnabled) return;
+
+    const link = await this.findReproofLink(principal);
+    if (link === null) return; // no reproof-required link governs this identity
+
+    // Idempotent: a prior successful re-proof by this identity on this link is honored
+    // without re-presenting a proof (exactly-once, FR-004).
+    const prior = await this.prisma.processedReproof.findUnique({
+      where: {
+        joinLinkId_resolvedIdentityKey: {
+          joinLinkId: link.id,
+          resolvedIdentityKey: principal.resolvedIdentityKey,
+        },
+      },
+    });
+    if (prior !== null) {
+      await this.audit.record(
+        MeetingAccessEvents.reproofSucceeded({
+          organizationId: principal.organizationId,
+          actor: this.accessActor(principal),
+          joinLinkId: link.id,
+          arrivalId: 'reconnect',
+          idempotent: true,
+          correlationId,
+        }),
+      );
+      return;
+    }
+
+    if (reproof === undefined || reproof.length === 0) {
+      await this.recordReproofRefused(principal, link.id, 'missing_proof', correlationId);
+      throw reproofRequired();
+    }
+
+    const result = await this.joinProof.verify({
+      proof: reproof,
+      expectedPasscodeHash: link.passcodeHash,
+      resolvedIdentityKey: principal.resolvedIdentityKey,
+    });
+    if (!result.ok) {
+      await this.recordReproofRefused(principal, link.id, 'invalid_proof', correlationId);
+      throw reproofRequired();
+    }
+
+    // Record the exactly-once re-proof (append-only). A concurrent duplicate → P2002,
+    // caught as the idempotent no-op (the SAME identity re-proving twice).
+    try {
+      await this.prisma.processedReproof.create({
+        data: {
+          organizationId: principal.organizationId,
+          joinLinkId: link.id,
+          resolvedIdentityKey: principal.resolvedIdentityKey,
+          proofHash: result.proofHash,
+          correlationId,
+        },
+      });
+    } catch (err) {
+      if (
+        !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+        err.code !== 'P2002'
+      ) {
+        throw err;
+      }
+    }
+    await this.audit.record(
+      MeetingAccessEvents.reproofSucceeded({
+        organizationId: principal.organizationId,
+        actor: this.accessActor(principal),
+        joinLinkId: link.id,
+        arrivalId: 'reconnect',
+        idempotent: false,
+        correlationId,
+      }),
+    );
+  }
+
+  /** The reproof-required link governing this identity for this meeting (or null). */
+  private async findReproofLink(
+    principal: ResolvedPrincipal,
+  ): Promise<{ id: string; passcodeHash: string | null } | null> {
+    // Prefer a bound link this identity already consumed (the binding ties identity→link).
+    const bound = await this.prisma.joinLink.findFirst({
+      where: {
+        organizationId: principal.organizationId,
+        meetingId: principal.meetingId,
+        reproofRequired: true,
+        bindingConsumedByIdentityKey: principal.resolvedIdentityKey,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, passcodeHash: true },
+    });
+    if (bound !== null) return bound;
+    // Otherwise an unbound reproof-required link for the meeting (passcode-only reproof).
+    return this.prisma.joinLink.findFirst({
+      where: {
+        organizationId: principal.organizationId,
+        meetingId: principal.meetingId,
+        reproofRequired: true,
+        boundInviteeId: null,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, passcodeHash: true },
+    });
+  }
+
+  private async recordReproofRefused(
+    principal: ResolvedPrincipal,
+    joinLinkId: string,
+    reason: string,
+    correlationId: string,
+  ): Promise<void> {
+    await this.audit.record(
+      MeetingAccessEvents.reproofRefused({
+        organizationId: principal.organizationId,
+        actor: this.accessActor(principal),
+        joinLinkId,
+        reason,
+        correlationId,
+      }),
+    );
+  }
+
+  /** Map the lobby principal to a meeting-access actor (account | guest | system). */
+  private accessActor(principal: ResolvedPrincipal) {
+    if (principal.accountId !== null) {
+      return { actorType: 'ACCOUNT' as const, actorAccountId: principal.accountId };
+    }
+    if (principal.guestIdentityId !== null) {
+      return { actorType: 'GUEST' as const, actorGuestId: principal.guestIdentityId };
+    }
+    return { actorType: 'SYSTEM' as const };
   }
 
   private async assertCapacity(meetingId: string, lobbyRoomId: string): Promise<void> {
@@ -679,6 +849,14 @@ function invalidToken(): AppException {
     HttpStatus.FORBIDDEN,
     'INVALID_TOKEN',
     'The session token is not valid',
+  );
+}
+
+function reproofRequired(): AppException {
+  return new AppException(
+    HttpStatus.FORBIDDEN,
+    'REPROOF_REQUIRED',
+    'Re-present your meeting passcode to reconnect',
   );
 }
 

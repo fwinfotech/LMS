@@ -719,6 +719,45 @@ export const MODERATION_ACTIONS = [
 
 export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
 
+/**
+ * Feature 028 — meeting access hardening (spec FR-001..FR-009). Mirrors the
+ * MODERATION_ACTIONS block: the typed constructors
+ * (api/src/audit/meeting-access-events.ts) carry FACTS / ids / before-after state
+ * ONLY — NEVER a passcode, a raw join token, or a re-proof secret (FR-007/SC — the
+ * payload rule, the file/recording-events precedent). Every meeting_access.* event
+ * flows through the UNCHANGED AuditRecorder (the live 009 hash-chained store).
+ *
+ * Owned-action set (14): the per-meeting PASSCODE lifecycle + its default-deny
+ * refusal (passcode_set / passcode_rotated / passcode_revoked / passcode_refused);
+ * the per-invitee LINK BINDING (binding_created — a bound link issued;
+ * binding_consumed — the first-redeemer compare-and-set; binding_violation — a 2nd
+ * distinct identity refused); the guest reconnect RE-PROOF
+ * (reproof_required / reproof_succeeded / reproof_refused); and the CO-HOST /
+ * host-transfer authority (host_grant_promoted = CO_HOST; host_grant_transferred =
+ * PRIMARY_TRANSFER supersedes the prior host; host_grant_denied = a non-host
+ * default-deny attempt; host_grant_conflict = re-transferring an already-superseded
+ * grant → 409). The API recorder's runtime allowlist must include these (see
+ * audit-recorder.service.ts) or a meeting_access.* write throws "Unknown audit action".
+ */
+export const MEETING_ACCESS_ACTIONS = [
+  'meeting_access.passcode_set',
+  'meeting_access.passcode_rotated',
+  'meeting_access.passcode_revoked',
+  'meeting_access.passcode_refused',
+  'meeting_access.binding_created',
+  'meeting_access.binding_consumed',
+  'meeting_access.binding_violation',
+  'meeting_access.reproof_required',
+  'meeting_access.reproof_succeeded',
+  'meeting_access.reproof_refused',
+  'meeting_access.host_grant_promoted',
+  'meeting_access.host_grant_transferred',
+  'meeting_access.host_grant_denied',
+  'meeting_access.host_grant_conflict',
+] as const;
+
+export type MeetingAccessAction = (typeof MEETING_ACCESS_ACTIONS)[number];
+
 export type AuditActorKind = 'ACCOUNT' | 'GUEST' | 'SYSTEM';
 
 /**
@@ -758,6 +797,7 @@ export interface AuditEventInput {
     | BreachAction
     | LegalAgreementAction
     | ModerationAction
+    | MeetingAccessAction
     | AuditSystemAction;
   targetType?: string | null;
   targetId?: string | null;

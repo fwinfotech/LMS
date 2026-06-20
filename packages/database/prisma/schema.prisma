@@ -290,6 +290,13 @@ model Organization {
   abuseReportEvents        AbuseReportEvent[]
   handRaiseRequests        HandRaiseRequest[]
   handRaiseEvents          HandRaiseEvent[]
+  // Feature 028 back-relations (additive) — meeting access hardening. The mutable per-meeting
+  // passcode + the mutable per-invitee binding, and the APPEND-ONLY host-grant ledger + the
+  // APPEND-ONLY re-proof ledger, all organizationId-scoped (cascade-deleted with the org).
+  meetingPasscodes         MeetingPasscode[]
+  meetingInvitees          MeetingInvitee[]
+  meetingHostGrants        MeetingHostGrant[]
+  processedReproofs        ProcessedReproof[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -596,12 +603,25 @@ model JoinLink {
   createdByAccountId String
   createdAt          DateTime     @default(now())
 
+  // Feature 028 — meeting access hardening (ALL additive + nullable; backward-compatible).
+  // The DB columns are AUTHORITATIVE for the passcode + binding gates (token bnd/pcr claims
+  // are HINTS only). A legacy link has every column null, so verify()'s new gates null-guard
+  // to a no-op (FR-009 — existing passcode-less/unbound links keep working).
+  passcodeHash                 String? // sha256 of the per-meeting passcode at issue time; null = no passcode gate on this link (US1)
+  boundInviteeId               String? // when set, this link is bound to one MeetingInvitee (US2 — anti-leak/anti-impostor)
+  bindingConsumedByIdentityKey String? // the FIRST redeeming resolvedIdentityKey (compare-and-set); a 2nd distinct identity → 403 LINK_BINDING_VIOLATION
+  bindingConsumedAt            DateTime? // when the binding was first consumed
+  reproofRequired              Boolean   @default(false) // a reconnecting guest must re-present the binding/passcode proof before the readmission fast-path (US3)
+
   organization Organization       @relation(fields: [organizationId], references: [id])
   meeting      Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   occurrence   MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  boundInvitee MeetingInvitee?    @relation("InviteeBoundJoinLink", fields: [boundInviteeId], references: [id], onDelete: SetNull)
+  processedReproofs ProcessedReproof[]
 
   @@index([organizationId, meetingId])
   @@index([occurrenceId])
+  @@index([boundInviteeId])
 }
 
 /// ReminderScheduleEntry — server-authoritative reminder truth (FR-035..FR-038, R9/C9)
@@ -4266,4 +4286,127 @@ model HandRaiseEvent {
 
   @@index([organizationId, handRaiseRequestId, createdAt])
   @@map("hand_raise_event") // MUST match the 009 trigger's unquoted identifier
+}
+
+// =============================================================================
+// Feature 028 — meeting access hardening (additive, spec FR-001..FR-009). Four
+// pillars on the 002/003/004 seams: per-meeting PASSCODE (US1), per-invitee LINK
+// BINDING (US2), guest reconnect RE-PROOF (US3), and CO-HOST / host-transfer (US4).
+// Two MUTABLE models (MeetingPasscode, MeetingInvitee) and two APPEND-ONLY ledgers
+// (MeetingHostGrant, ProcessedReproof — DB triggers in migrations-extra/append_only.sql).
+// =============================================================================
+
+/// MeetingPasscode — at most one ACTIVE passcode per meeting (FR-001, US1). The raw
+/// passcode is shown ONCE at set/rotate time; only the sha256 hash is stored. Rotation
+/// SUPERSEDES (rotatedAt set + a new hash); revoke removes the gate (revokedAt set).
+/// `meetingId @unique` enforces the "at most one" invariant — a rotate is an UPDATE of
+/// the single row, not a new row. MUTABLE (no append-only trigger; the lifecycle is the
+/// status columns). Tenant-scoped.
+model MeetingPasscode {
+  id             String    @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  meetingId      String    @unique // ONE active passcode per meeting (FR-001)
+  passcodeHash   String // sha256 of the raw passcode (raw shown once, never stored)
+  setByAccountId String // the host/owner/admin who set or last rotated it
+  rotatedAt      DateTime? // set on the most recent rotation (supersedes the prior hash)
+  revokedAt      DateTime? // set on revoke — the gate is removed from new links
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId])
+  @@map("meeting_passcode")
+}
+
+/// MeetingInvitee — a named invitee a join link may be BOUND to (FR-003, US2). MUTABLE
+/// (label edits, revoke). `boundJoinLinkId @unique` ties the invitee to AT MOST ONE bound
+/// link; `@@unique([meetingId, label])` keeps one invitee per label per meeting. The bound
+/// JoinLink's `boundInviteeId` is the authoritative direction for verify(); this back-ref
+/// is convenience for the admin surface. Tenant-scoped.
+model MeetingInvitee {
+  id                 String    @id @default(uuid())
+  organizationId     String // tenant boundary (FR-008)
+  meetingId          String
+  occurrenceId       String? // per-occurrence binding (optional)
+  label              String // a non-PII handle for the invitee (e.g. "Client A")
+  boundJoinLinkId    String?   @unique // the bound link (1:1); null until the link is issued
+  createdByAccountId String
+  revokedAt          DateTime? // set on revoke — the binding is closed for new redemptions
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  boundLink    JoinLink[]   @relation("InviteeBoundJoinLink")
+
+  @@unique([meetingId, label]) // one invitee per label per meeting
+  @@index([organizationId, meetingId])
+  @@map("meeting_invitee")
+}
+
+/// The host-grant kind (FR-005, US4). CO_HOST adds a parallel host; PRIMARY_TRANSFER
+/// moves the single primary-host role to a new grantee (the prior PRIMARY_TRANSFER/initial
+/// host loses it — represented by a superseding append, not a mutation).
+enum MeetingHostGrantType {
+  CO_HOST
+  PRIMARY_TRANSFER
+}
+
+/// MeetingHostGrant — the APPEND-ONLY ledger of in-call host authority (FR-005/FR-006, US4).
+/// The single `Meeting.hostAccountId` column cannot represent multiple/transferred hosts, so
+/// co-host promotion and host transfer are recorded here. A grant is ACTIVE while `supersededAt`
+/// IS NULL; supersession is a NEW row's side effect (the prior row's supersededAt is the ONLY
+/// permitted UPDATE — guarded by the DB trigger; all other UPDATE/DELETE are refused). The grantee
+/// is EXACTLY ONE of granteeAccountId (a member) XOR granteeGuestIdentityKey (a guest identity key).
+/// A live grant resolves the grantee to MediaParticipantRole.HOST at the single media role mapping
+/// (via the HOST_ROLE_PORT). PII-free. Tenant-scoped. Maps to the lowercase physical table so the
+/// append-only trigger (unquoted identifier) binds.
+model MeetingHostGrant {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (FR-008)
+  meetingId      String
+  occurrenceId   String? // per-occurrence scope (optional)
+
+  // The grantee — EXACTLY ONE of the two (a member account XOR a guest identity key).
+  granteeAccountId        String? // 'acct:<id>' resolved identity is acct:<granteeAccountId>
+  granteeGuestIdentityKey String? // the resolvedIdentityKey of a guest grantee (e.g. 'guest:<id>')
+  granteeResolvedIdentityKey String // the canonical resolvedIdentityKey of the grantee (the role-resolution lookup key)
+
+  grantType         MeetingHostGrantType // CO_HOST | PRIMARY_TRANSFER
+  grantedByAccountId String // the current primary host / owner / admin who granted it
+  supersededAt      DateTime? // set EXACTLY ONCE when a later grant supersedes this one (the only permitted UPDATE)
+  supersededByGrantId String? // the grant that superseded this one (audit linkage)
+
+  correlationId String // Article XIII; flows from x-correlation-id
+  createdAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, meetingId, supersededAt]) // active-grant lookup for role resolution
+  @@index([organizationId, meetingId, granteeResolvedIdentityKey])
+  @@map("meeting_host_grant") // MUST match the append-only trigger's unquoted identifier
+}
+
+/// ProcessedReproof — the APPEND-ONLY idempotency ledger for guest reconnect re-proof
+/// (FR-004, US3). When a reconnecting guest re-presents a valid binding/passcode proof on a
+/// reproof-required link, exactly ONE row is created per (joinLinkId, resolvedIdentityKey); a
+/// later reconnect by the SAME identity finds the row (idempotent — re-proof is exactly-once).
+/// `@@unique([joinLinkId, resolvedIdentityKey])` enforces exactly-once (a duplicate insert →
+/// P2002, caught as the idempotent no-op). PII-free. Tenant-scoped. Maps to the lowercase physical
+/// table so the append-only trigger (unquoted identifier) binds.
+model ProcessedReproof {
+  id                  String   @id @default(uuid())
+  organizationId      String // tenant boundary (FR-008)
+  joinLinkId          String
+  resolvedIdentityKey String // 'acct:<id>' | 'guest:<id>'
+  proofHash           String // sha256 of the presented proof (NEVER the raw proof)
+  correlationId       String
+  createdAt           DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  joinLink     JoinLink     @relation(fields: [joinLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([joinLinkId, resolvedIdentityKey]) // exactly-once re-proof (idempotent, FR-004)
+  @@index([organizationId, joinLinkId])
+  @@map("processed_reproof") // MUST match the append-only trigger's unquoted identifier
 }
