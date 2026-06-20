@@ -6,6 +6,8 @@ import { SelectionModel } from './selection';
 import { buildTable } from './table';
 import { SAMPLE } from './test-support';
 import { buildTimeline } from './timeline';
+import type { ViewNode } from './types';
+import { evaluateWip } from './wip';
 
 /**
  * PARTITION (frontend constitution Art. 6): every bucketing view block assigns each node to EXACTLY
@@ -137,5 +139,41 @@ describe('INVARIANT INV-SELECTION-PRUNE: selection ⊆ result set, immutably', (
     const sel = new SelectionModel(['n1', 'n2', 'n3', 'n4', 'gone1', 'gone2']);
     const pruned = sel.prune(result);
     for (const id of pruned.ids()) expect(result).toContain(id);
+  });
+});
+
+/**
+ * INV-TENANT-ISO (054, read side, SC-006): a WIP count includes ONLY tasks the caller owns and can see
+ * in the CURRENT workspace — no cross-user or cross-workspace leakage. The derivation is pure over its
+ * input, so the property is: (a) tasks owned by another user never contribute to my count, and (b) given
+ * a workspace-scoped input, no other workspace's task can ever change my warning (the function cannot
+ * reach beyond the array it is handed). Proven by construction + an adversarial mixed-tenant input.
+ */
+describe('INVARIANT INV-TENANT-ISO: WIP counts never leak across user or workspace', () => {
+  const t = (id: string, status: string, assignee: string): ViewNode => ({ id, type: 'Task', properties: { status, assignee } });
+
+  it('a co-worker over the limit never trips MY warning (per-user isolation)', () => {
+    const tasks = [
+      t('m1', 'in_progress', 'me'),
+      t('m2', 'in_progress', 'me'),
+      // The other user is wildly over any limit — must NOT affect my evaluation.
+      ...Array.from({ length: 50 }, (_, i) => t(`o${i}`, 'in_progress', 'other')),
+    ];
+    expect(evaluateWip(tasks, 'me', { limits: { in_progress: 3 } })).toEqual([]);
+    // ...and the other user's own evaluation sees only their tasks.
+    expect(evaluateWip(tasks, 'other', { limits: { in_progress: 3 } })).toEqual([
+      { status: 'in_progress', count: 50, limit: 3 },
+    ]);
+  });
+
+  it('only the workspace-scoped input set is ever counted (no out-of-band reach)', () => {
+    // Caller passes ONLY workspace-A tasks. Even if a workspace-B task were appended by a bug, the
+    // function counts strictly what it is handed — so a correctly-scoped caller can never leak B into A.
+    const workspaceATasks = [t('a1', 'in_progress', 'me'), t('a2', 'in_progress', 'me')];
+    const result = evaluateWip(workspaceATasks, 'me', { limits: { in_progress: 1 } });
+    expect(result).toEqual([{ status: 'in_progress', count: 2, limit: 1 }]);
+    // The count equals exactly the scoped owned subset — nothing more is reachable.
+    const ownedInScope = workspaceATasks.filter((x) => x.properties['assignee'] === 'me').length;
+    expect(result[0]!.count).toBe(ownedInScope);
   });
 });

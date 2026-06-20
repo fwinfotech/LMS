@@ -294,4 +294,72 @@ describe('NovaFlowClient', () => {
     expect(t.sent[0]!.url).toContain('cursor=9');
     expect(t.sent[0]!.url).toContain('limit=50');
   });
+
+  // --- 054 time-tracking (T019) ---
+  const teNode = (over: Record<string, unknown> = {}): GraphNode => ({
+    ...NODE,
+    id: 'te1',
+    type: 'TimeEntry',
+    properties: { startedAt: '2026-06-20T09:00:00Z', endedAt: '2026-06-20T09:25:00Z', durationSeconds: 1500, source: 'focus', ...over },
+    createdBy: 'acc-1',
+  });
+
+  it('createTimeEntry() creates a TimeEntry node then links it via tracked_for, unwrapping to a flat shape', async () => {
+    const t = new FakeTransport((req) =>
+      req.url.endsWith('/v1/nodes')
+        ? created(teNode())
+        : created({ id: 'edge1', workspaceId: 'ws-1', from: 'te1', to: 'task-9', type: 'tracked_for', properties: {}, created: 't', deleted: null }),
+    );
+    const entry = await mk(t).createTimeEntry({ taskId: 'task-9', startedAt: '2026-06-20T09:00:00Z', endedAt: '2026-06-20T09:25:00Z', durationSeconds: 1500, source: 'focus' });
+    expect(entry).toEqual({ id: 'te1', taskId: 'task-9', startedAt: '2026-06-20T09:00:00Z', endedAt: '2026-06-20T09:25:00Z', durationSeconds: 1500, source: 'focus', createdBy: 'acc-1' });
+    // Two writes: node POST then edge POST.
+    expect(t.sent.map((r) => r.url.replace('http://api.test', ''))).toEqual(['/v1/nodes', '/v1/edges']);
+    expect(JSON.parse(t.sent[0]!.body!)).toEqual({ type: 'TimeEntry', properties: { startedAt: '2026-06-20T09:00:00Z', endedAt: '2026-06-20T09:25:00Z', durationSeconds: 1500, source: 'focus' } });
+    expect(JSON.parse(t.sent[1]!.body!)).toEqual({ type: 'tracked_for', from: 'te1', to: 'task-9' });
+  });
+
+  it('createTimeEntry() sends a derived stable Idempotency-Key to BOTH node and edge writes (exactly-once on replay)', async () => {
+    const t = new FakeTransport((req) =>
+      req.url.endsWith('/v1/nodes')
+        ? created(teNode())
+        : created({ id: 'edge1', workspaceId: 'ws-1', from: 'te1', to: 'task-9', type: 'tracked_for', properties: {}, created: 't', deleted: null }),
+    );
+    await mk(t).createTimeEntry({ taskId: 'task-9', startedAt: '2026-06-20T09:00:00Z', endedAt: '2026-06-20T09:25:00Z', durationSeconds: 1500 }, { idempotencyKey: 'stable' });
+    expect(t.sent[0]!.headers['idempotency-key']).toBe('stable:node');
+    expect(t.sent[1]!.headers['idempotency-key']).toBe('stable:edge');
+  });
+
+  it('createTimeEntry() maps a server validation error (end_before_start) to a typed ApiError, never a throw of 500', async () => {
+    const t = new FakeTransport(() => errEnvelope(422, 'VALIDATION_FAILED', 'end before start', { reason: 'time_entry.end_before_start' }));
+    await expect(
+      mk(t).createTimeEntry({ taskId: 'task-9', startedAt: '2026-06-20T10:00:00Z', endedAt: '2026-06-20T09:00:00Z', durationSeconds: 0 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('listTimeEntries() resolves tracked_for edges to entry nodes, filtered to the task, newest first', async () => {
+    const edges = [
+      { id: 'e1', workspaceId: 'ws-1', from: 'teA', to: 'task-9', type: 'tracked_for', properties: {}, created: 't', deleted: null },
+      { id: 'e2', workspaceId: 'ws-1', from: 'teB', to: 'task-9', type: 'tracked_for', properties: {}, created: 't', deleted: null },
+      { id: 'e3', workspaceId: 'ws-1', from: 'teC', to: 'other', type: 'tracked_for', properties: {}, created: 't', deleted: null },
+    ];
+    const t = new FakeTransport((req) => {
+      if (req.url.includes('/v1/edges')) return ok(edges);
+      if (req.url.endsWith('/v1/nodes/teA')) return ok({ ...teNode({ startedAt: '2026-06-20T08:00:00Z' }), id: 'teA' });
+      return ok({ ...teNode({ startedAt: '2026-06-20T11:00:00Z' }), id: 'teB' });
+    });
+    const entries = await mk(t).listTimeEntries('task-9');
+    expect(entries.map((e) => e.id)).toEqual(['teB', 'teA']); // newest first; teC excluded
+  });
+
+  it('throughput() GETs /v1/analytics/throughput with period/window/user and no Idempotency-Key', async () => {
+    const series = { period: 'day', timezoneOffsetMinutes: 0, buckets: [], samples: [] };
+    const t = new FakeTransport(() => ok(series));
+    const got = await mk(t).throughput({ period: 'day', window: 7, user: 'u1' });
+    expect(got).toEqual(series);
+    expect(t.sent[0]!.method).toBe('GET');
+    expect(t.sent[0]!.url).toContain('period=day');
+    expect(t.sent[0]!.url).toContain('window=7');
+    expect(t.sent[0]!.url).toContain('user=u1');
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
 });

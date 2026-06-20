@@ -15,6 +15,7 @@ import { PgConflictStore } from '@novaflow/conflicts-pg';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@novaflow/crdt';
 import type { Pool } from '@novaflow/database';
 import { withTransaction } from '@novaflow/database';
+import { projectThroughput, type ThroughputPeriod } from '@novaflow/forecasting';
 import {
   EdgeTypeRegistry,
   GraphService,
@@ -37,6 +38,7 @@ import { PgSearchAdapter, SearchService } from '@novaflow/search';
 import { envelope, ForbiddenError, NotFoundError, systemClock, UnauthorizedError, ValidationFailedError } from '@novaflow/shared-kernel';
 import { loadStorageConfig, MemoryStorageAdapter, S3StorageAdapter, type StoragePort } from '@novaflow/storage';
 import { TemporalService } from '@novaflow/temporal';
+import { validateTimeEntry } from '@novaflow/view-blocks';
 import type { FastifyInstance } from 'fastify';
 
 import { registerActivityRoutes } from './activity-routes';
@@ -396,6 +398,19 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
       const p = requirePrincipal(req);
       authorize(p, 'node:create');
       const body = req.body as { type: string; id?: string; properties?: Record<string, unknown> };
+      // 054 FR-009/SC-010: TimeEntry is an unsafe write with cross-field validity rules (end≥start,
+      // dur≥0, ≤24h cap) the per-field registry schema cannot express. Validate at the boundary with the
+      // SHARED pure guard so a malformed entry returns a machine-readable VALIDATION_FAILED + a precise
+      // `reason` (never a 500) and NO node is created. The server is the sole authority on this.
+      if (body.type === 'TimeEntry') {
+        const props = body.properties ?? {};
+        validateTimeEntry({
+          startedAt: typeof props['startedAt'] === 'string' ? props['startedAt'] : '',
+          endedAt: typeof props['endedAt'] === 'string' ? props['endedAt'] : '',
+          durationSeconds: typeof props['durationSeconds'] === 'number' ? props['durationSeconds'] : -1,
+          ...(props['source'] === 'focus' || props['source'] === 'manual' ? { source: props['source'] } : {}),
+        });
+      }
       // 042 FR-008: the node insert and its audit append run in ONE transaction — a failed append
       // rolls back the create, and no committed create exists without exactly one chained entry.
       const node = await withTransaction(pool, async (client) => {
@@ -1149,6 +1164,126 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
         'analytics.summary',
       );
       return envelope(summary);
+    },
+  );
+
+  // --- 054 productivity: WIP-limit config (workspace surface) ---
+  // GET  /v1/wip-limits → the workspace's status→limit map (+ optional per-user override map). A read
+  //                       gated at node:read so any member's My Day can fetch it. Absent ⇒ empty config.
+  // PUT  /v1/wip-limits → replace the workspace's status→limit map. Configuration (settings, not graph
+  //                       content) persisted to workspaces.properties.wipLimits, gated at workspace:manage
+  //                       (org_owner). Workspace-scoped: the row is selected by the principal's workspaceId
+  //                       only, never the body (Art. II). Idempotent (a config replace).
+  const readWipConfig = async (
+    workspaceId: string,
+  ): Promise<{ wipLimits: Record<string, number>; wipLimitsByUser?: Record<string, Record<string, number>> }> => {
+    const { rows } = await pool.query<{ properties: Record<string, unknown> }>(
+      `SELECT properties FROM workspaces WHERE id=$1 AND deleted IS NULL`,
+      [workspaceId],
+    );
+    const props = rows[0]?.properties ?? {};
+    const limits = props['wipLimits'];
+    const byUser = props['wipLimitsByUser'];
+    return {
+      wipLimits: limits && typeof limits === 'object' ? (limits as Record<string, number>) : {},
+      ...(byUser && typeof byUser === 'object'
+        ? { wipLimitsByUser: byUser as Record<string, Record<string, number>> }
+        : {}),
+    };
+  };
+
+  app.get('/v1/wip-limits', async (req) => {
+    const p = requirePrincipal(req);
+    assertScope(p, 'node:read');
+    authorize(p, 'node:read');
+    return envelope(await readWipConfig(p.workspaceId));
+  });
+
+  app.put(
+    '/v1/wip-limits',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['wipLimits'],
+          additionalProperties: false,
+          properties: {
+            // status → non-negative integer limit. JSON-schema validation here means a malformed body
+            // is a typed VALIDATION_FAILED (422), never a 500.
+            wipLimits: {
+              type: 'object',
+              additionalProperties: { type: 'integer', minimum: 0 },
+            },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      authorize(p, 'workspace:manage');
+      const body = req.body as { wipLimits: Record<string, number> };
+      // jsonb_set the wipLimits key on the workspace row (workspace-scoped; never trusts a body id).
+      await withTransaction(pool, async (client) => {
+        await client.query(
+          `UPDATE workspaces SET properties = jsonb_set(coalesce(properties,'{}'::jsonb), '{wipLimits}', $2::jsonb, true), updated = now() WHERE id=$1`,
+          [p.workspaceId, JSON.stringify(body.wipLimits)],
+        );
+        await auditPort.append(client, {
+          workspaceId: p.workspaceId,
+          actorId: p.accountId,
+          action: 'wip_limits.updated',
+          target: p.workspaceId,
+          payload: { wipLimits: body.wipLimits },
+          ip: req.ip,
+        });
+      });
+      return envelope(await readWipConfig(p.workspaceId));
+    },
+  );
+
+  // --- 054 productivity: real throughput series (epic 048 consumer) ---
+  // GET /v1/analytics/throughput?period=day|week&window=N&user=<id?> → empirical completed-tasks-per-
+  //   period series whose `samples` plug directly into forecasting's throughputSamples (FR-020..FR-023).
+  //   Workspace-scoped (always) + optionally user-scoped (assignee OR created_by). Reopen-safe: a task
+  //   completed→reopened→recompleted within a period is counted once. Empty window ⇒ well-formed zero
+  //   series (never an error). A safe read (deterministic, no side effects) → no Idempotency-Key.
+  app.get(
+    '/v1/analytics/throughput',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            period: { type: 'string', enum: ['day', 'week'] },
+            window: { type: 'integer', minimum: 1, maximum: 365 },
+            user: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      assertScope(p, 'node:read');
+      authorize(p, 'analytics:read');
+      const q = req.query as { period?: ThroughputPeriod; window?: number; user?: string };
+      const period = q.period ?? 'day';
+      const window = q.window ?? 14;
+      // Workspace-scoped read: completion events are the workspace's done Tasks (FR-022). A v1 completion
+      // event uses the task's last-updated instant as the time it reached done; the projection de-dups by
+      // task id per period so a reopened-then-recompleted task is counted once (INV-NO-DOUBLE-COMPLETE).
+      const tasks = await graph.query(p.workspaceId, { type: 'Task' });
+      const events = tasks
+        .filter((t) => t.properties['status'] === 'done')
+        .filter((t) =>
+          q.user === undefined
+            ? true
+            : t.properties['assignee'] === q.user || t.createdBy === q.user,
+        )
+        .map((t) => ({ taskId: t.id, completedAt: Date.parse(t.updated) }))
+        .filter((e) => !Number.isNaN(e.completedAt));
+      const series = projectThroughput(events, { period, window, nowMs: systemClock.now().getTime() });
+      return envelope(series);
     },
   );
 

@@ -28,6 +28,7 @@ import type {
   CreateDashboardInput,
   CreateEdgeInput,
   CreateNodeInput,
+  CreateTimeEntryInput,
   Dashboard,
   DocState,
   DownloadUrl,
@@ -68,6 +69,10 @@ import type {
   SprintSummary,
   StoredOp,
   Subscription,
+  ThroughputPeriod,
+  ThroughputProjection,
+  TimeEntry,
+  TimeEntrySource,
   UpdateDashboardInput,
   UploadFileMeta,
   UsageReport,
@@ -77,6 +82,7 @@ import type {
   WhatIfInput,
   WhatIfResult,
   Widget,
+  WipLimitConfig,
   WorkloadRow,
 } from './types';
 
@@ -140,6 +146,24 @@ function nodeToSavedView(node: GraphNode): SavedView {
     collection: typeof props['collection'] === 'string' ? (props['collection'] as string) : 'tasks',
     query: typeof props['query'] === 'string' ? (props['query'] as string) : 'tasks()',
     render,
+  };
+}
+
+/** Project a `TimeEntry` node + its tracked task id into the flat wire shape (054). */
+function nodeToTimeEntry(node: GraphNode, taskId: string): TimeEntry {
+  const p = node.properties ?? {};
+  const str = (k: string): string => (typeof p[k] === 'string' ? (p[k] as string) : '');
+  const num = (k: string): number => (typeof p[k] === 'number' ? (p[k] as number) : 0);
+  const source: TimeEntrySource = p['source'] === 'focus' ? 'focus' : 'manual';
+  return {
+    id: node.id,
+    taskId,
+    startedAt: str('startedAt'),
+    endedAt: str('endedAt'),
+    durationSeconds: num('durationSeconds'),
+    source,
+    ...(typeof p['note'] === 'string' ? { note: p['note'] as string } : {}),
+    createdBy: node.createdBy,
   };
 }
 
@@ -319,6 +343,73 @@ export class NovaFlowClient {
   /** Read every edge of `type` in the caller's workspace (GET /v1/edges?type=). */
   edgesByType(type: string): Promise<GraphEdge[]> {
     return this.request('GET', '/v1/edges', { query: { type } });
+  }
+
+  // --- 054 time-tracking -------------------------------------------------------------------
+
+  /**
+   * Create a durable TimeEntry against a task (FR-001/FR-005): inserts a `TimeEntry` node then links it
+   * to the task with a `tracked_for` edge. Carries an `Idempotency-Key` like every unsafe write so a
+   * retried/offline-replayed create yields exactly one node (FR-008, INV-REPLAY-ONCE). When the caller
+   * supplies a key, BOTH the node and edge writes reuse a derived stable key so the whole pair is
+   * exactly-once on replay. The server validates end≥start / dur≥0 / ≤24h and returns a machine-readable
+   * code on bad input (never a 500) — surfaced here as a typed ApiError.
+   */
+  async createTimeEntry(input: CreateTimeEntryInput, opts?: { idempotencyKey?: string }): Promise<TimeEntry> {
+    const { taskId, source, note, ...times } = input;
+    const baseKey = opts?.idempotencyKey;
+    const node = await this.createNode(
+      {
+        type: 'TimeEntry',
+        properties: { ...times, source: source ?? 'manual', ...(note !== undefined ? { note } : {}) },
+      },
+      baseKey ? { idempotencyKey: `${baseKey}:node` } : {},
+    );
+    await this.createEdge(
+      { type: 'tracked_for', from: node.id, to: taskId },
+      baseKey ? { idempotencyKey: `${baseKey}:edge` } : {},
+    );
+    return nodeToTimeEntry(node, taskId);
+  }
+
+  /**
+   * List the TimeEntry records tracked for a task (FR-006), newest first. Reads the `tracked_for` edges
+   * in the workspace, keeps those pointing at the task, and resolves each entry node. Workspace scoping
+   * is enforced server-side; this only assembles the per-task view.
+   */
+  async listTimeEntries(taskId: string): Promise<TimeEntry[]> {
+    const edges = await this.edgesByType('tracked_for');
+    const entryIds = edges.filter((e) => e.to === taskId).map((e) => e.from);
+    const nodes = await Promise.all(entryIds.map((id) => this.getNode(id)));
+    return nodes
+      .map((n) => nodeToTimeEntry(n, taskId))
+      .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+  }
+
+  /**
+   * Fetch the empirical throughput series for the workspace (optionally for one user) over a trailing
+   * window (FR-020..FR-023). A safe read (deterministic, no side effects) → no Idempotency-Key. The
+   * returned `samples` plug directly into forecasting's `throughputSamples` (epic 048). An empty window
+   * yields a well-formed zero series, never an error.
+   */
+  throughput(opts: { period?: ThroughputPeriod; window?: number; user?: string } = {}): Promise<ThroughputProjection> {
+    const query: Record<string, string> = {};
+    if (opts.period) query['period'] = opts.period;
+    if (opts.window !== undefined) query['window'] = String(opts.window);
+    if (opts.user) query['user'] = opts.user;
+    return this.request('GET', '/v1/analytics/throughput', { query });
+  }
+
+  // --- 054 WIP-limit config ---------------------------------------------------------------
+
+  /** Read the workspace's WIP-limit configuration (FR-013). Safe read; no Idempotency-Key. */
+  getWipLimits(): Promise<WipLimitConfig> {
+    return this.request('GET', '/v1/wip-limits');
+  }
+
+  /** Replace the workspace's WIP-limit map (admin/owner only, server-enforced). PUT is idempotent. */
+  setWipLimits(wipLimits: Record<string, number>): Promise<WipLimitConfig> {
+    return this.request('PUT', '/v1/wip-limits', { body: { wipLimits } });
   }
 
   // --- NovaQL ------------------------------------------------------------------------------

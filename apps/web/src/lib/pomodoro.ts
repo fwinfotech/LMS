@@ -74,3 +74,16 @@ export function formatClock(seconds: number): string {
   const s = seconds % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
+
+/**
+ * 054: elapsed FOCUSED seconds in the current Pomodoro state — the basis for materialize-on-stop. Only
+ * focus phases count toward a TimeEntry (break time is not tracked work). For a running/paused focus
+ * phase it is the seconds elapsed into the current focus block (focusSeconds − remaining); on a break
+ * phase the current block contributes nothing. Pure (no clock), so the focus-session layer can convert a
+ * stopped session into a durable duration deterministically. No behavior change to the reducer itself.
+ */
+export function elapsedFocusSeconds(state: PomodoroState): number {
+  if (state.phase !== 'focus') return 0;
+  const elapsed = state.config.focusSeconds - state.remaining;
+  return elapsed > 0 ? elapsed : 0;
+}
