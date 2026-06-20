@@ -13,6 +13,7 @@ import {
   CONSENT_ACTIONS,
   FILE_ACTIONS,
   IDENTITY_ACCESS_ACTIONS,
+  IDENTITY_VERIFICATION_ACTIONS,
   INTEGRATION_ACTIONS,
   LEGAL_AGREEMENT_ACTIONS,
   LOBBY_ACTIONS,
@@ -114,6 +115,12 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // emission throws "Unknown audit action" at runtime, so the in-tx audit write (and the
   // access state change it records) fails — the no-unaudited-path guarantee (FR-007).
   ...MEETING_ACCESS_ACTIONS,
+  // Feature 029 — verified party/witness identity actions (identity_verification.*) emit
+  // through the unchanged recorder and are hash-chained by 009. WITHOUT this every
+  // identity_verification.* emission throws "Unknown audit action" at runtime, so the audit
+  // write (and the verification/join-gate state change it records) fails — the no-unaudited-
+  // path guarantee (FR-005).
+  ...IDENTITY_VERIFICATION_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

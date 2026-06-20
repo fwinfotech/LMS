@@ -14,6 +14,10 @@ import {
   ATTENDANCE_VERDICT_PORT,
   type AttendanceVerdictPort,
 } from './attendance-verdict.port.js';
+import {
+  IDENTITY_VERDICT_PORT,
+  type IdentityVerdictPort,
+} from './identity-verdict.port.js';
 import { toMeetingRequiredStepDto } from './templates.mappers.js';
 import type {
   MeetingRequiredStepDto,
@@ -64,6 +68,8 @@ export class RequiredStepsService {
     private readonly consentGate: TemplateConsentGatePort,
     @Inject(ATTENDANCE_VERDICT_PORT)
     private readonly attendanceVerdict: AttendanceVerdictPort,
+    @Inject(IDENTITY_VERDICT_PORT)
+    private readonly identityVerdict: IdentityVerdictPort,
   ) {}
 
   /**
@@ -249,8 +255,18 @@ export class RequiredStepsService {
       });
       return { outcome: decision.outcome, source: decision.source };
     }
-    // IDENTITY_CHECK / INTAKE — the safe default records and gates (those seams supply
-    // the real verdict when bound).
+    if (stepType === 'IDENTITY_CHECK') {
+      // Feature 029 owns the IDENTITY_CHECK verdict (the IDENTITY_VERDICT_PORT seam): the
+      // safe-default adapter returns ALLOWED/'RECORDED' (unchanged) until 029 binds the real
+      // IdentityVerdictAdapter (ALLOWED only once a subject is VERIFIED — the SAME hasVerified
+      // check the media join NO-ADMIT gate reads, so the two seams AGREE).
+      const decision = await this.identityVerdict.evaluateForRequiredStep({
+        meetingId,
+        stepType,
+      });
+      return { outcome: decision.outcome, source: decision.source };
+    }
+    // INTAKE — the safe default records and gates (no backing verdict port).
     return { outcome: 'ALLOWED', source: 'RECORDED' };
   }
 

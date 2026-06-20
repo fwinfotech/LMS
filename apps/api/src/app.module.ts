@@ -51,6 +51,7 @@ import { RbacModule } from './rbac/rbac.module.js';
 import { RecordingModule } from './recording/recording.module.js';
 import { RightsModule } from './rights/rights.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
+import { VerifiedIdentityModule } from './verified-identity/verified-identity.module.js';
 
 @Module({
   imports: [
@@ -167,6 +168,11 @@ import { TemplatesModule } from './templates/templates.module.js';
     // Feature 012 — consent, notices & acknowledgments. Owns consent; supplies the real
     // verdicts behind the four gate seams (008/010/011 + the additive 004 join seam).
     ConsentModule,
+    // Feature 029 — verified party/witness identity. A TemplatesModule/MediaModule SIBLING
+    // (imports only Auth/Rbac/Audit) that owns the IdentityVerification ledger + the two real
+    // gate adapters; Templates/Media import IT and rebind their IDENTITY_VERDICT_PORT /
+    // JOIN_IDENTITY_GATE_PORT via useExisting. Registered explicitly for module-graph clarity.
+    VerifiedIdentityModule,
     // Feature 026 — versioned legal agreements + Trust Center. A ConsentModule SIBLING
     // (no import — cycle-free) owning org-level versioned legal agreements (TOS/Privacy/DPA),
     // the append-only version-pinned org acceptance trail (the procurement gate), and the

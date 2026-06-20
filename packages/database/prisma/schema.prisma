@@ -297,6 +297,10 @@ model Organization {
   meetingInvitees          MeetingInvitee[]
   meetingHostGrants        MeetingHostGrant[]
   processedReproofs        ProcessedReproof[]
+  // Feature 029 back-relations (additive) — verified party/witness identity. The
+  // append-only, state-guarded identity-verification ledger, organizationId-scoped
+  // (cascade-deleted with the org).
+  identityVerifications    IdentityVerification[]
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -532,6 +536,7 @@ model Meeting {
   lobbyRoom          LobbyRoom? // feature 003 (1:1, additive)
   files              File[] // feature 010 — documents linked to this meeting (additive back-relation)
   requiredStepStates MeetingRequiredStep[] // feature 011 — per-meeting required-step satisfaction (additive back-relation)
+  identityVerifications IdentityVerification[] // feature 029 — per-meeting identity-verification records (additive)
 
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
@@ -2373,6 +2378,71 @@ model GuardianConsentVerification {
   // The gate's hot path: a VERIFIED verification for (org, subject, version).
   @@index([organizationId, subjectKey, policyVersionId, status])
   @@map("guardian_consent_verification")
+}
+
+// ============================================================================
+// Feature 029 — verified party/witness identity
+// ============================================================================
+// Additive only. A meeting created from a template that carries an IDENTITY_CHECK
+// required step (tele-law party/witness; high-stakes therapy) MUST NOT admit a
+// subject until that subject's identity is VERIFIED. The IdentityVerification ledger
+// is the single source of truth for both enforcement seams (the media join NO-ADMIT
+// gate + the host required-step verdict). It is APPEND-ONLY + STATE-GUARDED at the DB
+// level (no revert from VERIFIED, no clearing of verifiedAt, no DELETE — the
+// guardian_consent_verification / recording_immutable_integrity precedent,
+// migrations-extra). A meeting WITHOUT an IDENTITY_CHECK step is NOT gated (the safe
+// default holds; existing behavior unchanged).
+
+/// Feature 029 — the verification status of a subject's identity (FR-002). PENDING = started,
+/// not yet verified (default-deny — keeps the subject blocked); VERIFIED = the subject's
+/// identity is established (unblocks admission + the required step); REJECTED = proofing failed
+/// (stays blocked). PENDING may still advance to VERIFIED|REJECTED; VERIFIED is terminal.
+enum IdentityVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+/// IdentityVerification (feature 029) — the append-only, state-guarded identity-proofing record
+/// for ONE subject (party/witness) on ONE meeting. The subject is the data principal whose
+/// identity is established ('acct:<id>' | 'guest:<id>'). The status transitions PENDING →
+/// VERIFIED | REJECTED server-side via the IdentityProofingPort (a deterministic mock now; a
+/// live IDV vendor later, no interface change); once VERIFIED it is append-only + state-guarded
+/// at the DB level (no revert, no delete, verifiedAt never cleared — migrations-extra, FR-002).
+/// A VERIFIED row for (org, meeting, subject) is the ONLY thing that unblocks the subject's
+/// admission. A duplicate verify for (org, meeting, subject) is idempotent on the @@unique.
+/// PII-FREE: NEVER store document images/numbers/names — only the PII-free `method` label.
+model IdentityVerification {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (Article VII)
+
+  meetingId String // the meeting this identity verification is for (FR-001)
+
+  /// The stable resolved subject key ('acct:<id>' | 'guest:<id>') — the party/witness.
+  subjectKey       String
+  subjectType      AuditActorType // ACCOUNT | GUEST (the data principal)
+  subjectAccountId String? // set when subjectType = ACCOUNT
+  subjectGuestId   String? // set when subjectType = GUEST
+
+  status         IdentityVerificationStatus @default(PENDING) // PENDING | VERIFIED | REJECTED (FR-002)
+  method         String? // PII-free proofing method/step label (e.g. 'MOCK_AUTO') — NEVER document data
+  verifiedAt     DateTime? // set on the PENDING → VERIFIED transition; never cleared (FR-002)
+  rejectedReason String? // PII-free rejection reason label (e.g. 'MOCK_REJECT') — NEVER document data
+
+  correlationId String // Article XIII; flows from x-correlation-id
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  meeting      Meeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  // One verification per (org, meeting, subject) — a duplicate verify is an idempotent upsert
+  // target (P2002 → return the same row), the NO-ADMIT idempotency invariant (FR-006).
+  @@unique([organizationId, meetingId, subjectKey])
+  // The gate's hot path: hasVerified(org, meeting, subject) → a VERIFIED row lookup.
+  @@index([organizationId, meetingId, subjectKey, status])
+  @@map("identity_verification")
 }
 
 // ============================================================================

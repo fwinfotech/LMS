@@ -387,6 +387,10 @@ export type {
   ProcessedReproof,
 } from './generated/prisma/client.js';
 
+// Feature 029 — verified party/witness identity.
+export { IdentityVerificationStatus } from './generated/prisma/client.js';
+export type { IdentityVerification } from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

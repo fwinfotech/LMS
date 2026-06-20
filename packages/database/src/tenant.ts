@@ -231,6 +231,16 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'MeetingInvitee',
   'MeetingHostGrant',
   'ProcessedReproof',
+  // Feature 029 — verified party/witness identity (Article VII). The APPEND-ONLY +
+  // state-guarded identity-verification ledger is organizationId-scoped so the
+  // request-scoped admin read plane (TenantPrismaService — @RequirePermission('consent:read'))
+  // is tenant-bounded and a foreign org/id is NOT_FOUND by construction. The @Public verify
+  // surface + both gate adapters (the media join NO-ADMIT gate + the host required-step
+  // verdict) run OUTSIDE any HTTP member request and use the RAW global client scoping by the
+  // session token's / meeting's org claim explicitly (the 004/005/012/027/028 media split — a
+  // guest has no membership). Registering it keeps the catalog complete + defends the
+  // request-scoped admin read against a forgotten orgId.
+  'IdentityVerification',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

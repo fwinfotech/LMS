@@ -188,6 +188,8 @@ export const ERROR_CODES = [
   'MEETING_INVITEE_NOT_FOUND', // 404 — unknown invitee id OR another org's (indistinguishable — tenant isolation)
   'MEETING_PASSCODE_NOT_FOUND', // 404 — no active passcode to rotate/revoke for this meeting
   'INVITEE_LABEL_TAKEN', // 409 — an invitee with this label already exists for the meeting (@@unique)
+  // Feature 029 — verified party/witness identity.
+  'IDENTITY_REQUIRED', // 403 — the media NO-ADMIT gate denies a credential; the meeting carries an IDENTITY_CHECK step and the subject has no standing VERIFIED record (default-deny); records identity_verification.join_denied
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

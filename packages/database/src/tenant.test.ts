@@ -374,6 +374,12 @@ describe('createTenantClient', () => {
       'MeetingInvitee',
       'MeetingHostGrant',
       'ProcessedReproof',
+      // Feature 029 — verified party/witness identity. The append-only + state-guarded
+      // identity-verification ledger is organizationId-scoped; the @Public verify surface +
+      // both gate adapters use the raw client scoping by the token/meeting org claim (the
+      // 004/005/012/027/028 media split), but the model is registered for catalog completeness
+      // + the request-scoped admin read plane (@RequirePermission('consent:read')).
+      'IdentityVerification',
     ].sort());
   });
 
