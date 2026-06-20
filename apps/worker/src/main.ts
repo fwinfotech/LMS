@@ -2,6 +2,7 @@ import { disconnectAll, getClient } from '@repo/database';
 import { InMemoryEventBus, OutboxDispatcher, OutboxRepository } from '@repo/jobs';
 
 import { runLapseSweep, runRenewalSweep } from './billing-lifecycle/billing-lifecycle-tick';
+import { drainSearchIndex, reindexAllCourses } from './modes/search-indexer.mode';
 import { handleNotificationEvent } from './modules/notifications/notification-outbox-subscriber';
 import { fireDueReminders, planReminders } from './modules/notifications/reminder-tick';
 import { runSendTick } from './modules/notifications/send-tick';
@@ -12,6 +13,7 @@ import {
   handleGstDocumentRender,
 } from './subscribers/gst';
 import { handleSubmissionReceived } from './subscribers/integrity';
+import { handleSearchIndexEvent } from './subscribers/search-index';
 
 /**
  * Deployable worker process units (§23). One image, mode-selected via WORKER_MODE:
@@ -33,6 +35,7 @@ const RELAY_INTERVAL_MS = Number(process.env.OUTBOX_RELAY_INTERVAL_MS ?? 1000);
 const SEND_TICK_INTERVAL_MS = Number(process.env.NOTIFICATIONS_SEND_INTERVAL_MS ?? 2000);
 const REMINDER_TICK_INTERVAL_MS = Number(process.env.REMINDER_TICK_INTERVAL_MS ?? 30000);
 const BILLING_TICK_INTERVAL_MS = Number(process.env.BILLING_LIFECYCLE_INTERVAL_MS ?? 3600000);
+const SEARCH_INDEXER_INTERVAL_MS = Number(process.env.SEARCH_INDEXER_INTERVAL_MS ?? 2000);
 
 const log = (msg: string): void => {
   process.stdout.write(`[worker:${MODE}] ${msg}\n`);
@@ -51,6 +54,12 @@ const startOutboxRelay = (): (() => Promise<void>) => {
   bus.register('CreditNoteIssued', handleGstDocumentRender());
   // 045 academic-integrity: the single owner of SubmissionReceived for originality checking (Art. XIV).
   bus.register('SubmissionReceived', handleSubmissionReceived());
+  // 047 search-engine-ranking: the SINGLE owner of course/rating change → search index update (Art. XIV).
+  // Each maps to one SearchIndexUpdate ledger row; the `search-indexer` mode drains it into the index.
+  const indexEvent = handleSearchIndexEvent();
+  bus.register('CoursePublished', indexEvent); // 011 → upsert document
+  bus.register('CourseUnpublished', indexEvent); // 011 → remove document
+  bus.register('CourseReviewed', indexEvent); // 048 → refresh the rating snapshot in the document
   // 033 notifications: the SINGLE owner that turns the six in-scope events into notifications (Art. XIV).
   const notify = handleNotificationEvent();
   bus.register('LearnerEnrolled', notify); // 015 enrollment
@@ -157,6 +166,23 @@ const startBillingLifecycle = (): (() => Promise<void>) =>
     await runLapseSweep(getClient('primary'))(now);
   });
 
+/**
+ * 047 `search-indexer` mode — drains pending `SearchIndexUpdate`s into the `search_document` index every
+ * SEARCH_INDEXER_INTERVAL_MS (Art. VII; the search read path never blocks on this). On boot, when
+ * SEARCH_REINDEX=all, it first backfills the whole published catalogue. This is the only writer of the
+ * index; the relay (worker mode) only records ledger rows.
+ */
+const startSearchIndexer = (): (() => Promise<void>) => {
+  if ((process.env.SEARCH_REINDEX ?? '') === 'all') {
+    void reindexAllCourses(getClient('primary'))
+      .then((n) => log(`reindexed ${n} published courses`))
+      .catch((e) => log(`reindex error: ${e instanceof Error ? e.message : String(e)}`));
+  }
+  return startIntervalLoop(SEARCH_INDEXER_INTERVAL_MS, async () => {
+    await drainSearchIndex(getClient('primary'));
+  });
+};
+
 async function main(): Promise<void> {
   log('starting');
   let stop: () => Promise<void> = async () => undefined;
@@ -173,6 +199,9 @@ async function main(): Promise<void> {
   } else if (MODE === 'billing-lifecycle') {
     stop = startBillingLifecycle();
     log(`billing-lifecycle sweeps running every ${BILLING_TICK_INTERVAL_MS}ms`);
+  } else if (MODE === 'search-indexer') {
+    stop = startSearchIndexer();
+    log(`search indexer draining every ${SEARCH_INDEXER_INTERVAL_MS}ms`);
   } else {
     log('mode reserved — wired by the owning feature');
   }

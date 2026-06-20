@@ -9,7 +9,12 @@ import { CourseContentRegistry } from '../courses/application/course-content.reg
 import { CoursesService } from '../courses/application/courses.service';
 import { PrismaCourseRepository } from '../courses/infrastructure/prisma-courses.repository';
 import { CatalogService } from './application/catalog.service';
-import { PostgresSearchAdapter } from './infrastructure/postgres-search.adapter';
+import { IndexApplyService } from './application/index-apply.service';
+import { loadSearchEngineConfig } from './catalog.config';
+import { PostgresFtsSearchAdapter } from './infrastructure/postgres-fts-search.adapter';
+import { PostgresIndexerAdapter } from './infrastructure/postgres-indexer.adapter';
+import { PrismaCourseSourceAdapter } from './infrastructure/prisma-course-source.adapter';
+import { PrismaIndexUpdateRepository } from './infrastructure/prisma-index-update.repository';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -22,7 +27,16 @@ const courses = new CoursesService(
   { record: async () => {} } as AuditRecordPort,
   new CourseContentRegistry(),
 );
-const catalog = new CatalogService(new PostgresSearchAdapter());
+const config = loadSearchEngineConfig({});
+const catalog = new CatalogService(new PostgresFtsSearchAdapter(config), config);
+const indexer = new IndexApplyService(
+  new PrismaIndexUpdateRepository(),
+  new PostgresIndexerAdapter(),
+  new PrismaCourseSourceAdapter(),
+  { getRatingSignal: async () => ({ ratingAvg: null, ratingCount: 0 }) },
+  config,
+  { now: () => new Date() },
+);
 const instructor = (tenantId: string): Principal => ({
   accountId: randomUUID(),
   tenantId,
@@ -38,16 +52,18 @@ describe.skipIf(!hasTestDb)('catalog safety invariants (Art. IV)', () => {
     await db.$disconnect();
   });
 
-  it('drafts are never listed and courses never cross organizations', async () => {
+  it('drafts are never indexed/listed and courses never cross organizations', async () => {
     const tenantA = randomUUID();
     const me = instructor(tenantA);
     await courses.create(me, { title: 'Hidden Draft', description: 'd' }); // never published
 
+    await indexer.reindexAll(); // a draft is never indexed → never searchable
     expect((await catalog.searchCourses(me, { page: 1, limit: 50 })).total).toBe(0); // no drafts
 
     const published = await courses.create(me, { title: 'Open', description: 'd' });
     await courses.setSections(me, published.id, [{ title: 'S' }]);
     await courses.publish(me, published.id);
+    await indexer.reindexAll();
 
     expect((await catalog.searchCourses(me, { page: 1, limit: 50 })).total).toBe(1);
     expect(
