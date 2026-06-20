@@ -12,6 +12,25 @@ export { type ClientConfig, isApiError, NovaFlowClient } from './client';
 export { ApiError, apiErrorFromEnvelope, networkError } from './errors';
 export { type IdGenerator, uuidGenerator } from './ids';
 export {
+  getPreferences as getNotificationPreferencesSlice,
+  getUnreadCount as getUnreadCountSlice,
+  type ListNotificationsOptions,
+  listNotifications as listNotificationsSlice,
+  makeNotificationsRequest,
+  markAllRead as markAllReadSlice,
+  markRead as markReadSlice,
+  type NotificationAction,
+  type NotificationChannel,
+  type NotificationImportance,
+  type NotificationItem,
+  type NotificationPreferences,
+  notificationsQuery,
+  type NotificationsRequest,
+  type NotificationStatus,
+  setNodeNotificationMuted as setNodeNotificationMutedSlice,
+  updatePreferences as updatePreferencesSlice,
+} from './notifications';
+export {
   clientSender,
   type FlushResult,
   type MutationSender,

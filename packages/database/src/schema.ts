@@ -53,6 +53,10 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'external_object_mappings',
   'package_blobs',
   'package_install_grants',
+  // 051 notifications. Operational tables (no FK to nodes/workspaces by constraint, so order-free),
+  // reset between cases like every other durable store.
+  'notification_preferences',
+  'notification_deliveries',
   'workspace_members',
   'accounts',
   'workspaces',

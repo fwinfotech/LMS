@@ -11,6 +11,7 @@ import {
   useNode,
   useUpdateNode,
 } from '../hooks/use-node';
+import { useNodeNotificationMute, useNotificationPreferences } from '../hooks/use-notifications';
 import { button, input, theme } from '../theme';
 import { AttachmentList } from './attachment-list';
 import { AttachmentUploader } from './attachment-uploader';
@@ -189,6 +190,7 @@ function NodePanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
           <h4 style={{ fontSize: 13, margin: 0 }}>Collaboration</h4>
           <FollowToggle id={id} />
+          <NotificationMuteToggle id={id} />
         </div>
         <ReactionBar nodeId={id} />
         <div style={{ marginTop: 10 }}>
@@ -215,6 +217,31 @@ function FollowToggle({ id }: { id: string }) {
       onClick={() => toggle.mutate({ nodeId: id, follow: !following })}
     >
       {following ? 'Following' : 'Follow'}
+    </button>
+  );
+}
+
+/**
+ * 051 US5 (T049): mute/enable NOTIFICATIONS for a node the user already follows. The follow control
+ * itself is owned by Epic 050 (above) — this is only the per-node notification preference toggle, shown
+ * once the user follows the node. State derives from the user's notification preferences.
+ */
+function NotificationMuteToggle({ id }: { id: string }) {
+  const following = useIsFollowing(id);
+  const prefs = useNotificationPreferences();
+  const mute = useNodeNotificationMute(id);
+  if (!following) return null;
+  const muted = Array.isArray(prefs.data?.categoryChannels?.[`node:${id}`]) && prefs.data!.categoryChannels[`node:${id}`]!.length === 0;
+  return (
+    <button
+      type="button"
+      aria-label={muted ? 'Unmute notifications' : 'Mute notifications'}
+      aria-pressed={muted}
+      style={{ ...input, cursor: 'pointer' }}
+      disabled={mute.isPending}
+      onClick={() => mute.mutate(!muted)}
+    >
+      {muted ? 'Muted' : 'Mute'}
     </button>
   );
 }

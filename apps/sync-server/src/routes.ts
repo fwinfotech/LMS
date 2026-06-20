@@ -25,6 +25,7 @@ import {
   RECOGNIZED_EDGE_TYPES,
   SYSTEM_NODE_TYPES,
 } from '@novaflow/graph-core';
+import { TransportRegistry, UnsupportedChannelTransport } from '@novaflow/notifications';
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@novaflow/novaql';
 import { atLeast, PolicyService, ShareScope } from '@novaflow/permissions';
 import { PgMembershipRepository } from '@novaflow/permissions/pg';
@@ -49,6 +50,11 @@ import { loadConfig } from './config';
 import { registerConflictRoutes } from './conflict-routes';
 import { assertScope, authorize, policyPrincipal, requirePrincipal } from './guards';
 import { buildMonetizationDeps } from './monetization-deps';
+import { EmailTransport } from './notifications/email-transport';
+import { InAppTransport } from './notifications/in-app-transport';
+import { PgNotificationRepository } from './notifications/repository';
+import { NotificationService } from './notifications/service';
+import { NotificationWorker } from './notifications/worker';
 import { TokenBucketRateLimiter } from './presence-rate-limit';
 import { registerPresenceRoutes } from './presence-routes';
 import { registerAnalyticsRoutes } from './routes-analytics';
@@ -60,6 +66,7 @@ import { registerDashboardRoutes } from './routes-dashboards';
 import { registerExportRoutes } from './routes-export';
 import { registerMemberRoutes } from './routes-members';
 import { registerMonetizationRoutes } from './routes-monetization';
+import { registerNotificationRoutes } from './routes-notifications';
 import { isSecurityNodeType } from './security-nodes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
@@ -113,6 +120,25 @@ export interface RegisterRoutesOptions {
   enableReaper?: boolean;
   /** 060: the validated server config (STRIPE_*, WEBHOOK_*, EGRESS_*, sandbox opts). Defaults to loadConfig(). */
   config?: import('./config').ServerConfig;
+  /**
+   * 051: inject a notifications email adapter (tests pass the capturing FakeEmailAdapter; prod wires a
+   * real SMTP/provider adapter behind the EmailAdapter port). When absent, the email channel is
+   * registered as unsupported/queued (never erroring).
+   */
+  notificationEmailAdapter?: import('./notifications/email-transport').EmailAdapter;
+  /**
+   * 051: expose the constructed notification service + worker to the caller (tests drive the worker
+   * deterministically; they do NOT want a background interval). Called once the routes are wired.
+   */
+  onNotifications?: (deps: {
+    service: NotificationService;
+    worker: NotificationWorker;
+    repo: PgNotificationRepository;
+  }) => void;
+  /** 051: start the delivery worker's background interval (off in tests; on in the running server). */
+  enableNotificationWorker?: boolean;
+  /** 051: inject the clock used by the notification service + worker (tests advance it deterministically). */
+  notificationClock?: import('@novaflow/shared-kernel').Clock;
 }
 
 /** Mounts the graph / NovaQL / CRDT routes onto the app (PRD §6.1–6.2, §7). */
@@ -242,6 +268,72 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
     windowMs: presenceWindowMs,
     clock: systemClock,
   });
+
+  // 051 notifications — delivery, inbox & routing. The composition root wires the durable repository,
+  // the orchestrating service (producer → decide() → persist), the channel transports behind the port
+  // (in_app + email; push registered as unsupported/queued), and the delivery worker. Routes resolve
+  // the recipient from the principal only (Art. III) and use the { data, meta } envelope (Art. IX).
+  const notifRepo = new PgNotificationRepository(pool, graph);
+  // Read-permission resolver (FR-003): a non-guest member of the workspace can read any node in it
+  // (mirrors PolicyService.canReadNode). Resolves the readable subset of candidate recipients via one
+  // membership query — never leaks a node to a guest/non-member.
+  const resolveReadable = async (
+    workspaceId: string,
+    _sourceId: string,
+    recipientIds: readonly string[],
+  ): Promise<Set<string>> => {
+    if (recipientIds.length === 0) return new Set();
+    const { rows } = await pool.query<{ account_id: string; role: string }>(
+      `SELECT account_id::text AS account_id, role FROM workspace_members
+       WHERE workspace_id=$1 AND account_id::text = ANY($2::text[])`,
+      [workspaceId, [...recipientIds]],
+    );
+    return new Set(rows.filter((r) => r.role && r.role !== 'guest').map((r) => r.account_id));
+  };
+  const notifClock = options.notificationClock ?? systemClock;
+  const notifService = new NotificationService({
+    pool,
+    repo: notifRepo,
+    resolveReadable,
+    clock: notifClock,
+    log: (fields, msg) => app.log.info(fields, msg),
+    // 051 T051: reconcile read-state changes with the append-only audit ledger (never rewriting it).
+    audit: async (entry) => {
+      await audit.append({ workspaceId: entry.workspaceId, action: entry.action, target: entry.target });
+    },
+  });
+  registerNotificationRoutes(app, { service: notifService, graph });
+
+  // Channel transports behind the port. in_app marks the node visible; email renders + sends through
+  // the injected adapter (a swappable port). push (and any channel with no adapter) is unsupported.
+  const resolveEmail = async (workspaceId: string, accountId: string): Promise<string | null> => {
+    const { rows } = await pool.query<{ email: string }>(
+      `SELECT a.email FROM accounts a JOIN workspace_members m ON m.account_id = a.id
+       WHERE m.workspace_id=$1 AND a.id::text=$2 LIMIT 1`,
+      [workspaceId, accountId],
+    );
+    return rows[0]?.email ?? null;
+  };
+  const transports = new TransportRegistry([
+    new InAppTransport(notifRepo, pool),
+    new UnsupportedChannelTransport('push'),
+  ]);
+  if (options.notificationEmailAdapter) {
+    transports.register(new EmailTransport({ adapter: options.notificationEmailAdapter, resolveEmail }));
+  } else {
+    transports.register(new UnsupportedChannelTransport('email'));
+  }
+  const notifWorker = new NotificationWorker({
+    repo: notifRepo,
+    registry: transports,
+    clock: notifClock,
+    log: (fields, msg) => app.log.info(fields, msg),
+  });
+  if (options.enableNotificationWorker) {
+    notifWorker.start();
+    app.addHook('onClose', async () => notifWorker.stop());
+  }
+  options.onNotifications?.({ service: notifService, worker: notifWorker, repo: notifRepo });
 
   // 060 monetization & ecosystem: billing, entitlements/usage, webhooks, connectors, marketplace. The
   // composition root builds the billing/entitlement/connector/marketplace services behind their ports;

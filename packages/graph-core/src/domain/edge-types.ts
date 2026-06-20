@@ -26,6 +26,12 @@ export const SYSTEM_EDGE_TYPES = [
   // so an attachment never enters dependency/impact/cycle traversal (an attached file is not a
   // scheduling dependency). One attached_to per attachment (INV-ONE-EDGE-PER-ATTACHMENT).
   'attached_to',
+  // 051 notifications: a notification node → its subject (source) node. Links each notification to the
+  // entity it is about so the inbox can deep-link and graph traversal sees the relationship (FR-005,
+  // Key Entities). Direction is notification (from) → source (to); cardinality is one source per
+  // notification (a notification is about exactly one subject). The `subscribed_to` edge that sources
+  // follower notifications is owned by Epic 050 and is NOT re-registered here.
+  'notified_about',
 ] as const;
 
 /**
