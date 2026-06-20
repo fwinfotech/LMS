@@ -15,7 +15,7 @@ export const NOTIFICATION_STATUSES = [
 ] as const;
 export type NotificationStatusValue = (typeof NOTIFICATION_STATUSES)[number];
 
-export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH'] as const;
+export const NOTIFICATION_CHANNELS = ['EMAIL', 'SMS', 'PUSH', 'WHATSAPP'] as const;
 export type NotificationChannelValue = (typeof NOTIFICATION_CHANNELS)[number];
 
 /** One delivery-log list item (NO renderedBody in the list — get-one carries it). */

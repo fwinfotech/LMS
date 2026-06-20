@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@repo/database';
+import type { NotificationChannel, NotificationKind } from '@repo/database';
 
 /**
  * T013 — the PURE deterministic dedupe-key builder (R4/R5). The key IS the
@@ -6,13 +6,21 @@ import type { NotificationKind } from '@repo/database';
  * tick / restart / duplicate event / retried webhook never double-sends. No I/O —
  * unit-testable.
  *
- * Shape: `{organizationId}:{kind}:{sourceRef}:{recipientRef}[:{offsetMinutes}]`
+ * Shape: `{organizationId}:{channel}:{kind}:{sourceRef}:{recipientRef}[:{offsetMinutes}]`
  * (offset only for reminders). The `sourceRef` carries the logical source identity
  * (occurrence/recording/certificate/billing-event); for someone-waiting it carries
  * a coalescing-window bucket so all arrivals in one window share one key (R5).
+ *
+ * Feature 025 (LOAD-BEARING) — `channel` is part of the key so a notification that
+ * fans to EMAIL + SMS + WHATSAPP yields a DISTINCT row per channel (the second leg no
+ * longer collides with the first and gets wrongly DEDUPED). The exactly-once guarantee
+ * is now per (channel, logical-notification): a duplicate SMS still dedupes against its
+ * own SMS row, but never against the EMAIL row.
  */
 export interface DedupeKeyInput {
   readonly organizationId: string;
+  /** The delivery channel — EMAIL / SMS / WHATSAPP / … (feature 025: distinguishes legs). */
+  readonly channel: NotificationChannel;
   readonly kind: NotificationKind;
   /** The logical source identity (e.g. "occurrence:<id>", "recording:<id>", a bucket). */
   readonly sourceRef: string;
@@ -22,9 +30,9 @@ export interface DedupeKeyInput {
   readonly offsetMinutes?: number | undefined;
 }
 
-/** Build the deterministic dedupe key for one logical notification per recipient. */
+/** Build the deterministic dedupe key for one logical notification per recipient per channel. */
 export function buildDedupeKey(input: DedupeKeyInput): string {
-  const base = `${input.organizationId}:${input.kind}:${input.sourceRef}:${input.recipientRef}`;
+  const base = `${input.organizationId}:${input.channel}:${input.kind}:${input.sourceRef}:${input.recipientRef}`;
   return input.offsetMinutes === undefined
     ? base
     : `${base}:${input.offsetMinutes}`;

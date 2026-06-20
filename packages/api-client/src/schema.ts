@@ -1255,6 +1255,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/notifications/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org recipient mobile contacts (masked) */
+        get: operations["ContactOptInController_list"];
+        /** Capture/update a recipient mobile contact + per-channel opt-in (audited, MFA-gated) */
+        put: operations["ContactOptInController_upsert"];
+        post?: never;
+        /** Withdraw a recipient opt-in on all channels (audited, MFA-gated) */
+        delete: operations["ContactOptInController_optOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notifications/channel-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the org channel policy (kind → channels; absent kind ⇒ EMAIL-only) */
+        get: operations["ChannelPolicyController_get"];
+        /** Set the org channel policy (MFA-gated) */
+        put: operations["ChannelPolicyController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -5226,7 +5263,7 @@ export interface components {
             /** @enum {string} */
             kind: "MEETING_REMINDER" | "MEETING_CANCELLED" | "MEETING_RESCHEDULED" | "SOMEONE_WAITING" | "RECORDING_STARTED" | "NO_SHOW_FOLLOW_UP" | "FEEDBACK_REQUEST" | "CERTIFICATE_READY" | "BILLING_TRIAL_CONVERTED" | "BILLING_TRIAL_LAPSED" | "BILLING_PAYMENT_FAILED" | "BILLING_PAYMENT_RECEIPT" | "BILLING_SUBSCRIPTION_CANCELLED";
             /** @enum {string} */
-            channel: "EMAIL" | "SMS" | "PUSH";
+            channel: "EMAIL" | "SMS" | "PUSH" | "WHATSAPP";
             state: string;
             locale: string;
             /** @enum {string} */
@@ -5250,7 +5287,7 @@ export interface components {
             /** @enum {string} */
             kind: "MEETING_REMINDER" | "MEETING_CANCELLED" | "MEETING_RESCHEDULED" | "SOMEONE_WAITING" | "RECORDING_STARTED" | "NO_SHOW_FOLLOW_UP" | "FEEDBACK_REQUEST" | "CERTIFICATE_READY" | "BILLING_TRIAL_CONVERTED" | "BILLING_TRIAL_LAPSED" | "BILLING_PAYMENT_FAILED" | "BILLING_PAYMENT_RECEIPT" | "BILLING_SUBSCRIPTION_CANCELLED";
             /** @enum {string} */
-            channel: "EMAIL" | "SMS" | "PUSH";
+            channel: "EMAIL" | "SMS" | "PUSH" | "WHATSAPP";
             state: string;
             locale: string;
             /** @enum {string} */
@@ -5272,6 +5309,83 @@ export interface components {
         NotificationWebhookAckDto: {
             /** @enum {string} */
             status: "applied" | "noop" | "ignored";
+        };
+        RecipientContactDto: {
+            /** Format: uuid */
+            id: string;
+            accountId: string | null;
+            guestIdentityId: string | null;
+            /** @description The stable subject identity key (account:<id>|guest:<id>). */
+            resolvedIdentityKey: string;
+            /** @description Masked SMS number (never the raw phone). */
+            phoneMasked: string | null;
+            /** @description Masked WhatsApp number. */
+            whatsappMasked: string | null;
+            optInSms: boolean;
+            optInWhatsapp: boolean;
+            /** Format: date-time */
+            erasedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RecipientContactListDto: {
+            items: components["schemas"]["RecipientContactDto"][];
+        };
+        UpsertRecipientContactDto: {
+            /**
+             * Format: uuid
+             * @description The account subject (exactly one of accountId / guestIdentityId).
+             */
+            accountId?: string | null;
+            /**
+             * Format: uuid
+             * @description The guest subject (exactly one of accountId / guestIdentityId).
+             */
+            guestIdentityId?: string | null;
+            /** @description The SMS destination in E.164 (e.g. +919876543210). Route-only; masked in responses. */
+            phoneE164?: string | null;
+            /** @description The WhatsApp destination in E.164. Route-only; masked in responses. */
+            whatsappE164?: string | null;
+            /**
+             * @description Consent to receive SMS.
+             * @default false
+             */
+            optInSms: boolean;
+            /**
+             * @description Consent to receive WhatsApp.
+             * @default false
+             */
+            optInWhatsapp: boolean;
+        };
+        ChannelPolicyDto: {
+            /**
+             * @description The stored kind → channels map. An absent kind resolves to EMAIL-only.
+             * @example {
+             *       "MEETING_REMINDER": [
+             *         "EMAIL",
+             *         "SMS"
+             *       ]
+             *     }
+             */
+            channelsByKind: {
+                [key: string]: ("EMAIL" | "SMS" | "PUSH" | "WHATSAPP")[];
+            };
+            /** @description The safe default channels for any kind not listed in the map. */
+            defaultChannels: ("EMAIL" | "SMS" | "PUSH" | "WHATSAPP")[];
+        };
+        UpdateChannelPolicyDto: {
+            /**
+             * @description Map of NotificationKind → ordered channels (e.g. {"MEETING_REMINDER":["EMAIL","SMS"]}). Absent kind ⇒ EMAIL-only.
+             * @example {
+             *       "MEETING_REMINDER": [
+             *         "EMAIL",
+             *         "SMS"
+             *       ]
+             *     }
+             */
+            channelsByKind: {
+                [key: string]: ("EMAIL" | "SMS" | "PUSH" | "WHATSAPP")[];
+            };
         };
         MemberListResponseDto: {
             items: components["schemas"]["MembershipViewDto"][];
@@ -9959,6 +10073,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationWebhookAckDto"];
+                };
+            };
+        };
+    };
+    ContactOptInController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientContactListDto"];
+                };
+            };
+        };
+    };
+    ContactOptInController_upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertRecipientContactDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientContactDto"];
+                };
+            };
+        };
+    };
+    ContactOptInController_optOut: {
+        parameters: {
+            query?: {
+                accountId?: string;
+                guestIdentityId?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipientContactDto"];
+                };
+            };
+        };
+    };
+    ChannelPolicyController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelPolicyDto"];
+                };
+            };
+        };
+    };
+    ChannelPolicyController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChannelPolicyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelPolicyDto"];
                 };
             };
         };

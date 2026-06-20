@@ -144,6 +144,56 @@ export const NotificationEvents = {
       { oldValue: p.oldValue, newValue: p.newValue },
     ),
 
+  /**
+   * Feature 025 — an Admin captured/updated a recipient's mobile contact + opted a channel IN.
+   * PII-FREE: the payload carries the channel(s) + the PII-minimized contactRef ONLY — NEVER
+   * the phone number (the file/recording-events precedent). targetType RecipientContact.
+   */
+  contactOptedIn: (p: {
+    organizationId: string;
+    actorAccountId: string;
+    contactId: string;
+    channels: readonly string[];
+    contactRef: string;
+    correlationId: string;
+  }): AuditEventInput =>
+    notificationEvent(
+      'notification.contact_opted_in',
+      {
+        organizationId: p.organizationId,
+        actor: { actorType: 'ACCOUNT', actorAccountId: p.actorAccountId },
+        targetType: 'RecipientContact',
+        targetId: p.contactId,
+        correlationId: p.correlationId,
+      },
+      { newValue: { channels: [...p.channels], contactRef: p.contactRef } },
+    ),
+
+  /**
+   * Feature 025 — an Admin withdrew a recipient's opt-in on one or more channels. PII-FREE:
+   * channel(s) + contactRef ONLY — NEVER the phone number. Subsequent sends on a withdrawn
+   * channel are recorded SUPPRESSED 'no_opted_in_contact' (never silently dropped, FR-006).
+   */
+  contactOptedOut: (p: {
+    organizationId: string;
+    actorAccountId: string;
+    contactId: string;
+    channels: readonly string[];
+    contactRef: string;
+    correlationId: string;
+  }): AuditEventInput =>
+    notificationEvent(
+      'notification.contact_opted_out',
+      {
+        organizationId: p.organizationId,
+        actor: { actorType: 'ACCOUNT', actorAccountId: p.actorAccountId },
+        targetType: 'RecipientContact',
+        targetId: p.contactId,
+        correlationId: p.correlationId,
+      },
+      { newValue: { channels: [...p.channels], contactRef: p.contactRef } },
+    ),
+
   /** An Admin changed the org reminder lead-time set. */
   leadTimeUpdated: (p: {
     organizationId: string;

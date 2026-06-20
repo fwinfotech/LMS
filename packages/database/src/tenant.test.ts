@@ -305,6 +305,11 @@ describe('createTenantClient', () => {
       // the public webhook reconciles by providerMessageId → row → its org.
       'NotificationTemplate',
       'NotificationLog',
+      // Feature 025 — multichannel notifications. The per-recipient mobile contact + opt-in and
+      // the per-org channel policy are organizationId-scoped (the admin opt-in/policy plane is
+      // request-scoped; the singleton delivery resolver/policy services scope by orgId explicitly).
+      'RecipientContact',
+      'OrgChannelPolicy',
       // Feature 017 — branding & white-labeling. Both models are organizationId-scoped;
       // the public serve/resolve paths use the raw client and resolve the org from the
       // opaque asset id / join token (never from a client-supplied org id).

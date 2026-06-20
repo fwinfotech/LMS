@@ -242,7 +242,7 @@ export function notificationKindLabel(
   }
 }
 
-export type NotificationChannel = 'EMAIL' | 'SMS' | 'PUSH';
+export type NotificationChannel = 'EMAIL' | 'SMS' | 'PUSH' | 'WHATSAPP';
 
 export function notificationChannelLabel(
   t: TFunction,
@@ -255,6 +255,8 @@ export function notificationChannelLabel(
       return t('notifications.channel.SMS');
     case 'PUSH':
       return t('notifications.channel.PUSH');
+    case 'WHATSAPP':
+      return t('notifications.channel.WHATSAPP');
   }
 }
 

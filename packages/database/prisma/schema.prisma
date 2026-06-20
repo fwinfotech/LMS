@@ -271,6 +271,11 @@ model Organization {
   invoiceSequences         InvoiceSequence[] // gap-free per-(series,FY) counters
   creditNotes              CreditNote[] // credit notes against immutable invoices
   invoiceIrns              InvoiceIrn[] // e-invoice IRNs (one per invoice)
+  // Feature 025 back-relations (additive) — multichannel notifications (SMS + WhatsApp). The
+  // per-recipient mobile contact + opt-in (mutable) and the per-org channel policy (mutable),
+  // both organizationId-scoped (cascade-deleted with the org).
+  recipientContacts        RecipientContact[]
+  orgChannelPolicy         OrgChannelPolicy? // 1:1 per-org notification-kind → channels policy
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -3096,8 +3101,9 @@ model ProcessedWebhookEvent {
 /// SMS/PUSH are declared so the column + index need no later migration (V2).
 enum NotificationChannel {
   EMAIL
-  SMS // V2 — designed-for (India DLT compliance is a V2 requirement)
+  SMS // Feature 025 — first-class (no-live-send dev/stub; India DLT compliance is a follow-up before any LIVE send)
   PUSH // V2 — designed-for
+  WHATSAPP // Feature 025 — first-class (no-live-send dev/stub; WhatsApp Business template registration is a follow-up)
 }
 
 /// The enumerated notification kinds this feature delivers. Reminder STATES
@@ -3216,6 +3222,75 @@ model NotificationLog {
   @@index([organizationId, kind, createdAt]) // admin log list (newest first, filter by kind)
   @@index([organizationId, status]) // filter by status (bounced/suppressed views)
   @@index([providerMessageId]) // webhook match by provider id (O(1))
+}
+
+// =============================================================================
+// Feature 025 — Multichannel notifications (SMS + WhatsApp). Additive only; both
+// models are MUTABLE config/contact tables (no append-only trigger needed). The
+// raw phone is stored ONLY to route a send and is NEVER logged/audited in clear.
+// Source of truth: specs/025-multichannel-notifications/{spec,plan}.md
+// =============================================================================
+
+/// RecipientContact (feature 025, MUTABLE) — a per-subject (account OR guest) mobile
+/// contact with per-channel opt-in. Org-scoped; idempotent on
+/// (organizationId, resolvedIdentityKey) so an admin re-capture upserts one row. The
+/// raw E.164 numbers (phoneE164/whatsappE164) are route-only PII: they are written to
+/// deliver the send and never copied into a log/audit payload in clear (FR-004). Opt-in
+/// defaults OFF (DPDP Article I); opt-out is honored by clearing the per-channel flag.
+/// `erasedAt` + nulled numbers are the feature-020 erasure hook (a contact carries a phone).
+model RecipientContact {
+  id             String  @id @default(uuid())
+  organizationId String // tenant boundary (Article VII)
+
+  /// The subject reference — exactly one of accountId / guestIdentityId is set.
+  accountId       String?
+  guestIdentityId String?
+
+  /// The stable resolved identity key: `account:<id>` | `guest:<id>` (the @@unique partner).
+  resolvedIdentityKey String
+
+  /// Route-only PII — the raw E.164 numbers. NEVER logged/audited in clear; nulled on erasure.
+  phoneE164    String?
+  whatsappE164 String?
+
+  /// Per-channel opt-in, default OFF (DPDP — consented + withdrawable).
+  optInSms      Boolean @default(false)
+  optInWhatsapp Boolean @default(false)
+
+  /// The org admin who captured/updated the contact (attribution).
+  capturedByAccountId String
+
+  /// Feature 020 erasure hook — set + numbers nulled when the subject is erased.
+  erasedAt DateTime?
+
+  correlationId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, resolvedIdentityKey]) // one contact per subject per org (idempotent upsert)
+  @@index([organizationId]) // admin list
+}
+
+/// OrgChannelPolicy (feature 025, MUTABLE) — the per-org, server-authoritative map of
+/// a NotificationKind → the ordered channels to fan a notification across. An absent
+/// kind in `channelsByKind` ⇒ the EMAIL-only safe default (so a missing policy never
+/// silently drops a notification and never enables SMS/WhatsApp without explicit config).
+/// 1:1 per org (organizationId @unique). Mutable (idempotent upsert).
+model OrgChannelPolicy {
+  id             String @id @default(uuid())
+  organizationId String @unique // tenant boundary + 1:1 (Article VII)
+
+  /// JSON map `{ "<NotificationKind>": ["EMAIL","SMS","WHATSAPP"] }`. Absent kind ⇒ EMAIL-only.
+  channelsByKind Json @default("{}")
+
+  createdByAccountId String
+  correlationId      String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 // =============================================================================

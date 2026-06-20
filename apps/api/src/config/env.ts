@@ -39,6 +39,13 @@ const envSchema = z.object({
   /** AES-256-GCM key for TOTP secrets at rest — exactly 32 bytes (research R4). */
   MFA_ENC_KEY: base64Bytes(32, true),
   EMAIL_TRANSPORT: z.enum(['dev', 'smtp']).default('dev'),
+  /**
+   * Feature 025 — the SMS/WhatsApp messaging transport. `dev` (default) binds the in-memory
+   * no-live-send DevOutboxAdapter; `twilio`/`gupshup` bind the env-wired ProviderStubAdapter
+   * (warn + NO send) — a LIVE provider wiring is a follow-up (no interface change). Parity with
+   * EMAIL_TRANSPORT / the standing no-live-send decision.
+   */
+  MESSAGING_TRANSPORT: z.enum(['dev', 'twilio', 'gupshup']).default('dev'),
   ACCESS_TOKEN_TTL_MIN: z.coerce.number().int().min(1).default(15),
   REFRESH_IDLE_DAYS: z.coerce.number().int().min(1).default(7),
   REFRESH_ABSOLUTE_DAYS: z.coerce.number().int().min(1).default(30),
@@ -374,6 +381,8 @@ export interface ApiEnv {
   readonly jwtSecret: Uint8Array;
   readonly mfaEncKey: Uint8Array;
   readonly emailTransport: 'dev' | 'smtp';
+  // Feature 025 — multichannel notifications (SMS + WhatsApp).
+  readonly messagingTransport: 'dev' | 'twilio' | 'gupshup';
   readonly accessTokenTtlMin: number;
   readonly refreshIdleDays: number;
   readonly refreshAbsoluteDays: number;
@@ -502,6 +511,7 @@ export function loadApiEnv(): ApiEnv {
     jwtSecret: new Uint8Array(Buffer.from(env.JWT_SECRET, 'base64')),
     mfaEncKey: new Uint8Array(Buffer.from(env.MFA_ENC_KEY, 'base64')),
     emailTransport: env.EMAIL_TRANSPORT,
+    messagingTransport: env.MESSAGING_TRANSPORT,
     accessTokenTtlMin: env.ACCESS_TOKEN_TTL_MIN,
     refreshIdleDays: env.REFRESH_IDLE_DAYS,
     refreshAbsoluteDays: env.REFRESH_ABSOLUTE_DAYS,
