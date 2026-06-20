@@ -1,13 +1,15 @@
 import { useIntl } from 'react-intl';
 
+import { useConflicts, useResolveConflict } from '../hooks/use-conflicts';
 import { card, theme } from '../theme';
 import { EmptyState } from '../ui';
+import { ErrorBanner, Loading } from './status';
 
 /**
  * Presentational Conflict Card, mirroring `@novaflow/conflicts` ConflictCard (kept as a local type so
- * the browser bundle doesn't pull the pg-backed conflicts package). The live inbox needs a backend
- * conflict-inbox endpoint, which isn't wired yet (see the morning report) — so {@link ConflictInbox}
- * shows an honest empty/deferred state, while this card renders + resolves in isolation and is tested.
+ * the browser bundle doesn't pull the pg-backed conflicts package). {@link ConflictInbox} now feeds it
+ * REAL, durable data from `GET /v1/conflicts` via the `use-conflicts` hook; the card renders + resolves
+ * and the inbox renders an honest empty state or an ErrorBanner (never blank-screens, Art. IX).
  */
 export interface ConflictCandidate {
   value: unknown;
@@ -67,16 +69,55 @@ export function ConflictCard({
   );
 }
 
-/** Inbox route. Contextual empty state until the backend conflict-inbox endpoint exists. */
+/**
+ * Live inbox route. Lists the workspace's OPEN conflict cards from `GET /v1/conflicts` and resolves
+ * them through `POST /v1/conflicts/:id/resolve`. Loading shows a spinner; an empty inbox shows an
+ * honest empty state (the former honest-stub becomes an honest empty); a list error shows an
+ * ErrorBanner — the screen never goes blank (Art. IX / FR-010).
+ */
 export function ConflictInbox() {
   const intl = useIntl();
+  const { data: cards, isLoading, isError, error } = useConflicts('open');
+  const resolve = useResolveConflict();
+
+  if (isLoading) return <Loading />;
+  if (isError) return <ErrorBanner error={error} />;
+
+  const list = cards ?? [];
+  if (list.length === 0) {
+    return (
+      <div style={{ padding: 16 }}>
+        <EmptyState
+          kind="no-data"
+          title={intl.formatMessage({ id: 'empty.conflicts.title' })}
+          body={intl.formatMessage({ id: 'empty.conflicts.body' })}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div style={{ padding: 16 }}>
-      <EmptyState
-        kind="no-data"
-        title={intl.formatMessage({ id: 'empty.conflicts.title' })}
-        body={intl.formatMessage({ id: 'empty.conflicts.body' })}
-      />
+    <div style={{ padding: 16, display: 'grid', gap: 12 }}>
+      {resolve.isError && <ErrorBanner error={resolve.error} />}
+      {list.map((c) => (
+        <ConflictCard
+          key={c.id}
+          data={{
+            id: c.id,
+            nodeId: c.nodeId,
+            field: c.field,
+            owner: c.owner,
+            status: c.status,
+            candidates: c.candidates.map((cand) => ({
+              value: cand.value,
+              author: cand.author,
+              device: cand.device,
+              at: cand.at,
+            })),
+          }}
+          onResolve={(choice) => resolve.mutate({ id: c.id, choice })}
+        />
+      ))}
     </div>
   );
 }

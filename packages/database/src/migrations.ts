@@ -200,10 +200,55 @@ CREATE INDEX IF NOT EXISTS nodes_title_lower_idx
   ON nodes (lower(properties->>'title')) WHERE deleted IS NULL;
 `;
 
+const PRESENCE_CONFLICT = `
+-- Realtime-lite (052). Two operational tables for the durable conflict inbox and lightweight
+-- presence. BOTH are deliberately mutable (resolve flips a card's status, a heartbeat upserts a
+-- presence row, the sweep deletes expired rows) so neither is covered by the append-only trigger:
+-- the accountability/history record lives in the append-only audit_log (a conflict.resolved entry),
+-- not here (Art. V).
+
+-- Durable conflict cards (FR-001). Survives a server restart; backs GET /v1/conflicts + resolve.
+-- candidates/resolution are jsonb (reusing the @novaflow/conflicts ConflictCard shape verbatim).
+CREATE TABLE IF NOT EXISTS conflict_cards (
+  id           uuid PRIMARY KEY,
+  workspace_id uuid NOT NULL,
+  node_id      uuid NOT NULL,
+  field        text NOT NULL,
+  candidates   jsonb NOT NULL,
+  owner        text NOT NULL,
+  status       text NOT NULL,
+  created      timestamptz NOT NULL DEFAULT now(),
+  resolution   jsonb
+);
+-- "at most one OPEN card per (workspace, node, field)" (FR-006/INV-CONFLICT-DEDUP), enforced by the
+-- DB even under concurrent detect. Resolved cards are exempt so the same node+field can re-open later.
+CREATE UNIQUE INDEX IF NOT EXISTS conflict_cards_open_key
+  ON conflict_cards (workspace_id, node_id, field) WHERE status = 'open';
+-- Backs the status-filtered, workspace-scoped inbox listing without scanning other workspaces (FR-003).
+CREATE INDEX IF NOT EXISTS conflict_cards_ws_status_idx
+  ON conflict_cards (workspace_id, status, created);
+
+-- Ephemeral presence (FR-011..FR-019). A dedicated table — NOT the edges table — so a 'viewing'
+-- presence can never enter a dependency/impact/time-travel traversal by construction
+-- (INV-PRESENCE-NOT-IN-GRAPH). The composite PK makes a repeated heartbeat an UPSERT that refreshes
+-- last_seen in place (FR-015), so one member viewing one node yields exactly one row.
+CREATE TABLE IF NOT EXISTS presence (
+  workspace_id uuid NOT NULL,
+  node_id      uuid NOT NULL,
+  account_id   uuid NOT NULL,
+  last_seen    timestamptz NOT NULL,
+  PRIMARY KEY (workspace_id, node_id, account_id)
+);
+-- Backs the per-node viewer query + the expiry-bounded sweep (FR-015/FR-019).
+CREATE INDEX IF NOT EXISTS presence_node_last_seen_idx
+  ON presence (node_id, last_seen);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
   { name: '0003_idempotency', sql: IDEMPOTENCY },
   { name: '0004_auth', sql: AUTH },
   { name: '0005_node_title_search', sql: NODE_TITLE_SEARCH },
+  { name: '0006_presence_conflict', sql: PRESENCE_CONFLICT },
 ];

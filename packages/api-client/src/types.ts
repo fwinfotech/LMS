@@ -235,3 +235,47 @@ export interface Invitation {
   role: string;
   token: string;
 }
+
+// --- 052 conflict inbox + presence DTOs (shared by web + mobile) ---
+
+/** How a conflict card is resolved. Mirrors `@novaflow/conflicts` Resolution['choice']. */
+export type ResolveChoice = 'mine' | 'theirs' | 'merge';
+
+/** Inbox status filter (GET /v1/conflicts?status=). */
+export type ConflictStatus = 'open' | 'resolved' | 'all';
+
+/** A competing scalar value on a conflict card, with authorship. */
+export interface ConflictCandidate {
+  value: unknown;
+  author: string;
+  device: string;
+  at: string;
+  clientId: string;
+}
+
+/** The recorded resolution of a conflict card. */
+export interface ConflictResolution {
+  value: unknown;
+  resolvedBy: string;
+  choice: ResolveChoice;
+  at: string;
+}
+
+/** A durable conflict card (GET /v1/conflicts). Mirrors `@novaflow/conflicts` ConflictCard. */
+export interface ConflictCard {
+  id: string;
+  workspaceId: string;
+  nodeId: string;
+  field: string;
+  candidates: ConflictCandidate[];
+  owner: string;
+  status: 'open' | 'resolved';
+  createdAt: string;
+  resolution?: ConflictResolution;
+}
+
+/** A current viewer of a node (GET /v1/nodes/:id/presence). */
+export interface PresenceViewer {
+  accountId: string;
+  lastSeen: string;
+}

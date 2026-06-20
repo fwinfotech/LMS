@@ -1,5 +1,11 @@
 export { GraphService, type GraphServiceDeps } from './application/graph-service';
-export { DEPENDENCY_EDGE_TYPES, EdgeTypeRegistry, SYSTEM_EDGE_TYPES } from './domain/edge-types';
+export {
+  DEPENDENCY_EDGE_TYPES,
+  EdgeTypeRegistry,
+  EPHEMERAL_EDGE_TYPES,
+  RECOGNIZED_EDGE_TYPES,
+  SYSTEM_EDGE_TYPES,
+} from './domain/edge-types';
 export {
   computeImpact,
   type ImpactOptions,

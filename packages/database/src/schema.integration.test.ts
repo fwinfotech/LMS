@@ -99,6 +99,51 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     expect(afterUpdate.rowCount).toBe(0);
   });
 
+  it('0006_presence_conflict: creates conflict_cards + presence with their indexes', async () => {
+    const tables = (
+      await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema='public' AND table_name = ANY($1)`,
+        [['conflict_cards', 'presence']],
+      )
+    ).rows.map((r) => r.table_name).sort();
+    expect(tables).toEqual(['conflict_cards', 'presence']);
+
+    const ccIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='conflict_cards'`)
+    ).rows.map((r) => r.indexname);
+    expect(ccIdx).toContain('conflict_cards_open_key'); // partial unique (FR-006)
+    expect(ccIdx).toContain('conflict_cards_ws_status_idx'); // filtered list (FR-003)
+
+    const presIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='presence'`)
+    ).rows.map((r) => r.indexname);
+    expect(presIdx).toContain('presence_node_last_seen_idx'); // viewer query + sweep (FR-015/FR-019)
+  });
+
+  it('0006: the partial-unique index rejects a second OPEN card on the same (workspace, node, field)', async () => {
+    const ws = (
+      await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('CC') RETURNING id`)
+    ).rows[0]!.id;
+    const node = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO nodes(workspace_id, type) VALUES ($1,'Task') RETURNING id`,
+        [ws],
+      )
+    ).rows[0]!.id;
+    const insert = (status: string) =>
+      pool.query(
+        `INSERT INTO conflict_cards(id, workspace_id, node_id, field, candidates, owner, status)
+         VALUES (gen_random_uuid(), $1, $2, 'status', '[]'::jsonb, 'alice', $3)`,
+        [ws, node, status],
+      );
+    await insert('open');
+    // Second OPEN row on the same key is rejected by the DB (INV-CONFLICT-DEDUP at the storage layer).
+    await expect(insert('open')).rejects.toMatchObject({ code: '23505' });
+    // A resolved row is exempt from the partial-unique index, so it inserts fine.
+    await expect(insert('resolved')).resolves.toBeDefined();
+  });
+
   it('has bidirectional adjacency indexes + GIN + partial-live index', async () => {
     const idx = async (table: string) =>
       (

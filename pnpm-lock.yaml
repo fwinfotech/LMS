@@ -50,6 +50,9 @@ importers:
       '@novaflow/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@novaflow/presence':
+        specifier: workspace:*
+        version: link:../../packages/presence
       '@novaflow/view-blocks':
         specifier: workspace:*
         version: link:../../packages/view-blocks
@@ -74,6 +77,9 @@ importers:
       '@novaflow/conflicts':
         specifier: workspace:*
         version: link:../../packages/conflicts
+      '@novaflow/conflicts-pg':
+        specifier: workspace:*
+        version: link:../../packages/conflicts-pg
       '@novaflow/crdt':
         specifier: workspace:*
         version: link:../../packages/crdt
@@ -89,6 +95,9 @@ importers:
       '@novaflow/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
+      '@novaflow/presence':
+        specifier: workspace:*
+        version: link:../../packages/presence
       '@novaflow/rollups':
         specifier: workspace:*
         version: link:../../packages/rollups
@@ -280,6 +289,18 @@ importers:
         specifier: workspace:*
         version: link:../shared-kernel
 
+  packages/conflicts-pg:
+    dependencies:
+      '@novaflow/conflicts':
+        specifier: workspace:*
+        version: link:../conflicts
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
   packages/crdt:
     dependencies:
       '@novaflow/database':
@@ -340,6 +361,15 @@ importers:
         version: link:../shared-kernel
 
   packages/permissions:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
+
+  packages/presence:
     dependencies:
       '@novaflow/database':
         specifier: workspace:*

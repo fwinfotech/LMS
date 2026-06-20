@@ -13,3 +13,5 @@ export {
   type ConflictServiceDeps,
   type DetectResult,
 } from './conflict-service';
+export { type ConflictStore, type StatusFilter } from './conflict-store';
+export { InMemoryConflictStore } from './in-memory-conflict-store';

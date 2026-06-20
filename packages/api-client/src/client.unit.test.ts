@@ -162,4 +162,79 @@ describe('NovaFlowClient', () => {
       expect(isApiError(err) && err.code).toBe('NETWORK_ERROR');
     }
   });
+
+  // --- 052 conflict inbox ---
+
+  it('listConflicts() GETs /v1/conflicts?status= and unwraps the card array (no idempotency key)', async () => {
+    const cards = [
+      { id: 'c1', workspaceId: 'ws-1', nodeId: 'n1', field: 'status', candidates: [], owner: 'a', status: 'open', createdAt: 't' },
+    ];
+    const t = new FakeTransport(() => ok(cards));
+    expect(await mk(t).listConflicts('open')).toEqual(cards);
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/conflicts?status=open');
+    expect(t.sent[0]!.method).toBe('GET');
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
+
+  it('listConflicts() defaults to open and maps an error code to a typed ApiError', async () => {
+    const t = new FakeTransport(() => ok([]));
+    await mk(t).listConflicts();
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/conflicts?status=open');
+
+    const e = new FakeTransport(() => errEnvelope(403, 'FORBIDDEN', 'no'));
+    await expect(mk(e).listConflicts()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('resolveConflict() POSTs choice+value with an Idempotency-Key and unwraps .data', async () => {
+    const card = { id: 'c1', workspaceId: 'ws-1', nodeId: 'n1', field: 'status', candidates: [], owner: 'a', status: 'resolved', createdAt: 't' };
+    const t = new FakeTransport(() => ok(card));
+    expect(await mk(t).resolveConflict('c1', 'merge', 'in_review')).toEqual(card);
+    const req = t.sent[0]!;
+    expect(req.method).toBe('POST');
+    expect(req.url).toBe('http://api.test/v1/conflicts/c1/resolve');
+    expect(req.headers['idempotency-key']).toBe('idem-1');
+    expect(JSON.parse(req.body!)).toEqual({ choice: 'merge', value: 'in_review' });
+  });
+
+  it('resolveConflict() omits value for mine/theirs and maps NOT_FOUND', async () => {
+    const t = new FakeTransport(() => ok({}));
+    await mk(t).resolveConflict('c1', 'theirs');
+    expect(JSON.parse(t.sent[0]!.body!)).toEqual({ choice: 'theirs' });
+
+    const e = new FakeTransport(() => errEnvelope(404, 'NOT_FOUND', 'gone'));
+    await expect(mk(e).resolveConflict('zzz', 'mine')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  // --- 052 presence ---
+
+  it('heartbeat() POSTs /v1/nodes/:id/presence and unwraps the viewer array', async () => {
+    const viewers = [{ accountId: 'a', lastSeen: 't' }];
+    const t = new FakeTransport(() => ok(viewers));
+    expect(await mk(t).heartbeat('n1')).toEqual(viewers);
+    expect(t.sent[0]!.method).toBe('POST');
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/nodes/n1/presence');
+  });
+
+  it('heartbeat() maps a not-found node to a typed ApiError', async () => {
+    const t = new FakeTransport(() => errEnvelope(404, 'NOT_FOUND', 'gone'));
+    await expect(mk(t).heartbeat('zzz')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('getPresence() GETs the viewer list (no idempotency key)', async () => {
+    const t = new FakeTransport(() => ok([]));
+    expect(await mk(t).getPresence('n1')).toEqual([]);
+    expect(t.sent[0]!.method).toBe('GET');
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/nodes/n1/presence');
+    expect(t.sent[0]!.headers['idempotency-key']).toBeUndefined();
+  });
+
+  it('leavePresence() DELETEs and resolves void; maps an error code', async () => {
+    const t = new FakeTransport(() => noContent());
+    await expect(mk(t).leavePresence('n1')).resolves.toBeUndefined();
+    expect(t.sent[0]!.method).toBe('DELETE');
+    expect(t.sent[0]!.url).toBe('http://api.test/v1/nodes/n1/presence');
+
+    const e = new FakeTransport(() => errEnvelope(403, 'FORBIDDEN', 'no'));
+    await expect(mk(e).leavePresence('n1')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
 });
