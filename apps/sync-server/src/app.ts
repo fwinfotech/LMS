@@ -4,9 +4,14 @@ import { PgMembershipRepository } from '@novaflow/permissions/pg';
 import { envelope } from '@novaflow/shared-kernel';
 import Fastify, { type FastifyInstance } from 'fastify';
 
+import { loadConfig, type ServerConfig } from './config';
 import { type CorsConfig, registerCors } from './cors';
 import { registerErrorHandler } from './errors';
 import { registerIdempotency } from './idempotency';
+import { buildLoggerOptions, genReqId } from './observability/logging';
+import { type Metrics } from './observability/metrics';
+import { type ObservabilityDeps, registerObservability } from './observability/register';
+import { type RateLimitDeps,registerRateLimit } from './ratelimit';
 import { devHeadersEnabled, resolvePrincipal } from './resolve-principal';
 import { registerRoutes } from './routes';
 
@@ -20,20 +25,63 @@ export interface AppDeps {
    * resolve no principal (INV-HEADER-NO-PRINCIPAL).
    */
   devHeaders?: boolean;
+  /** Validated config override (defaults to {@link loadConfig}). */
+  config?: ServerConfig;
+  /** Observability overrides (injectable metrics / log sink) for tests. */
+  observability?: ObservabilityDeps;
+  /** Rate-limit overrides (test sink / disable) for tests. */
+  rateLimit?: RateLimitDeps;
+  /** When false, the rate limiter is not registered (default true). */
+  enableRateLimit?: boolean;
+  /**
+   * Test seam: register extra routes synchronously here (same load position as the real routes, i.e.
+   * after the limiter is registered) so they are subject to the same limiter/observability hooks.
+   */
+  extend?: (app: FastifyInstance) => void;
+}
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  metrics: Metrics;
+  config: ServerConfig;
 }
 
 /**
- * Builds the Fastify app: the principal-resolution seam (041) replacing the old header hook,
- * error→envelope mapping, idempotency, and `/v1/health`. Routes are registered when a pool is given.
+ * Builds the Fastify app with structured logging (043), the principal-resolution seam (041), the
+ * error→envelope mapping, observability hooks + `/metrics`, the baseline rate limiter, idempotency,
+ * and `/v1/health`. Routes are registered when a pool is given.
  */
 export function buildApp(deps: AppDeps = {}): FastifyInstance {
-  const app = Fastify({ logger: false });
+  return buildAppFull(deps).app;
+}
+
+/** Like {@link buildApp} but also exposes the metrics surface + resolved config (for server + tests). */
+export function buildAppFull(deps: AppDeps = {}): BuiltApp {
+  const config = deps.config ?? loadConfig();
+
+  // Structured JSON logging replaces the disabled logger (FR-001); genReqId mints/reuses the
+  // correlation id (FR-002/FR-008).
+  // `disableRequestLogging` suppresses Fastify's built-in incoming/completed lines so OUR single
+  // structured completion line is the only one per request (FR-003, SC-001).
+  const app = Fastify({
+    logger: buildLoggerOptions(config),
+    genReqId,
+    disableRequestLogging: true,
+    // On close, drain in-flight requests but force-close idle keep-alive sockets so a graceful
+    // shutdown completes within the bounded window instead of waiting on an idle connection (SC-008).
+    forceCloseConnections: 'idle',
+  });
 
   // CORS first so preflight + headers wrap every route (browser clients call cross-origin).
   registerCors(app, deps.cors ?? {});
 
   app.decorateRequest('principal', null);
   app.decorateRequest('idempotencyKey', null);
+  app.decorateRequest('errorCode', undefined);
+  app.decorateRequest('startTime', undefined);
+
+  // Observability lifecycle (log line + metrics, error-swallowed) + GET /metrics (FR-001/FR-009).
+  const metrics = registerObservability(app, config, deps.observability ?? {});
 
   // Real auth at the boundary (041, Art. III): a request resolves a principal from a verified
   // session or API key via the single resolvePrincipal seam. The dev-header path is gated.
@@ -57,13 +105,29 @@ export function buildApp(deps: AppDeps = {}): FastifyInstance {
     });
   }
 
-  registerErrorHandler(app);
-  if (deps.pool) {
-    registerIdempotency(app, deps.pool);
-    registerRoutes(app, deps.pool);
+  // Rate limiter AFTER the principal hook so the key can use the resolved principal (FR-014, T020).
+  if (deps.enableRateLimit ?? true) {
+    registerRateLimit(app, config, deps.rateLimit ?? {});
   }
 
-  app.get('/v1/health', async () => envelope({ status: 'ok' }));
+  registerErrorHandler(app);
 
-  return app;
+  // Idempotency hooks live on the ROOT so they apply to every route (including routes a test adds
+  // directly on the returned instance), matching the pre-043 behaviour.
+  if (deps.pool) {
+    registerIdempotency(app, deps.pool);
+  }
+
+  // Routes load in a child context registered AFTER the rate-limit plugin so the plugin's global
+  // onRequest hook is in place before each route is built (a `void app.register(plugin)` followed by
+  // a sibling `app.get` does NOT pick up the deferred hook — the route must load after the plugin).
+  void app.register(async (instance) => {
+    if (deps.pool) {
+      registerRoutes(instance, deps.pool);
+    }
+    deps.extend?.(instance);
+    instance.get('/v1/health', async () => envelope({ status: 'ok' }));
+  });
+
+  return { app, metrics, config };
 }
