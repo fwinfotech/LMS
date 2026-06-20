@@ -44,6 +44,7 @@ import { RetentionModule } from './modules/retention/retention.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { RubricsModule } from './modules/rubrics/rubrics.module';
 import { SubmissionsModule } from './modules/submissions/submissions.module';
+import { SupportModule } from './modules/support/support.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
 import { buildPinoOptions } from './observability/logger.config';
@@ -99,6 +100,7 @@ import { buildPinoOptions } from './observability/logger.config';
     ProgramsModule,
     ContentStandardsModule,
     OperatorRecoveryModule,
+    SupportModule,
   ],
 })
 export class AppModule {}
