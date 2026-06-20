@@ -438,6 +438,18 @@ describe('createTenantClient', () => {
       'ClinicalRecord',
       'ClinicalNoteVersion',
       'ClinicalAccessEvent',
+      // Feature 036 — tele-law matter / case management. The MUTABLE matter + its MUTABLE
+      // polymorphic links + the gap-free per-(org,year) reference counter, and the APPEND-ONLY
+      // exhibit-introduction ledger + the APPEND-ONLY §65B recording-certification ledger, are all
+      // organizationId-scoped (the @OrgScoped admin plane — @RequirePermission('matter:read'|
+      // 'matter:manage')). There is NO @Public plane; link targets are ownership-verified through
+      // the tenant client; the bulk legal-hold reuses the 014 LegalHoldsService. Registered for
+      // catalog completeness + forced tenant scoping on every request-scoped read/write.
+      'Matter',
+      'MatterSequence',
+      'MatterLink',
+      'Exhibit',
+      'RecordingCertification',
     ].sort());
   });
 

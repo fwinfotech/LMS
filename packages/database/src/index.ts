@@ -456,6 +456,20 @@ export type {
   ClinicalAccessEvent,
 } from './generated/prisma/client.js';
 
+// Feature 036 — tele-law matter / case management.
+export {
+  MatterStatus,
+  MatterLinkTargetType,
+  ExhibitSourceType,
+} from './generated/prisma/client.js';
+export type {
+  Matter,
+  MatterSequence,
+  MatterLink,
+  Exhibit,
+  RecordingCertification,
+} from './generated/prisma/client.js';
+
 export {
   createTenantClient,
   TenantIsolationError,

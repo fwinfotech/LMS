@@ -20,6 +20,7 @@ import {
   INTEGRATION_ACTIONS,
   LEGAL_AGREEMENT_ACTIONS,
   LOBBY_ACTIONS,
+  MATTER_ACTIONS,
   MEDIA_ACTIONS,
   MEETING_ACTIONS,
   MEETING_ACCESS_ACTIONS,
@@ -169,6 +170,14 @@ const KNOWN_ACTIONS: ReadonlySet<string> = new Set([
   // recordType / contentHash / structuredScore / reason — NEVER the clinical free-text body, the
   // raw screening answers, or a patient name).
   ...CLINICAL_ACTIONS,
+  // Feature 036 — tele-law matter/case actions (matter.* / exhibit.* / certification.*) emit
+  // through the unchanged recorder and are hash-chained by 009. WITHOUT this every matter.*
+  // emission throws "Unknown audit action" at runtime, so the create/link/introduce/certify/
+  // bulk-hold write (and the state change it records) fails — the no-unaudited-path guarantee
+  // (FR-008). PII-free by construction (the typed matter-events.ts builders carry only ids /
+  // references / a sha256 contentHash / a gap-free exhibit number — NEVER a case party's name,
+  // the matter title beyond its identity, or any privileged content).
+  ...MATTER_ACTIONS,
   // Feature 009 — the audit backbone's own system-emitted actions (the
   // verification finding records itself through this recorder, FR-011).
   ...AUDIT_SYSTEM_ACTIONS,

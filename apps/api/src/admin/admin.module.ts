@@ -53,5 +53,9 @@ import { ServiceHealthReader } from './service-health.reader.js';
     ComplianceService,
     DashboardService,
   ],
+  // Feature 036 — export LegalHoldsService so MatterModule can REUSE the 014 legal-hold seam
+  // for the matter-scoped bulk-place (one-way: MatterModule imports AdminModule; AdminModule
+  // never imports MatterModule — acyclic).
+  exports: [LegalHoldsService],
 })
 export class AdminModule {}

@@ -131,6 +131,16 @@ export const PERMISSIONS = [
   // practitionerAccountId === actor.accountId) is a service-layer gate, not a guard cell.
   'booking:read',
   'booking:manage',
+  // Feature 036 — tele-law matter / case management. matter:read = view the org's matters +
+  // their links + exhibits + §65B recording certifications (Owner/Admin/Auditor; mirrors
+  // audit:read; never mutating). matter:manage = create/update/close a matter, link/unlink a
+  // meeting/recording/file/session, introduce an exhibit (gap-free per-matter marking), certify
+  // a recording (append-only §65B), and bulk-place a legal hold across a matter (reusing 014)
+  // (Owner/Admin only; mutating + privileged → MFA-gated). The §65B certification + the bulk
+  // legal-hold are trust-relevant evidentiary mutations, so matter:manage is privileged like
+  // legalhold:manage / consent:manage.
+  'matter:read',
+  'matter:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -214,6 +224,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 034 — booking: Owner holds both the read and the org-wide manage.
     'booking:read',
     'booking:manage',
+    // Feature 036 — matters: Owner holds both the read and the manage.
+    'matter:read',
+    'matter:manage',
   ]),
   ADMIN: new Set<Permission>([
     'org:settings:read',
@@ -282,6 +295,9 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // Feature 034 — booking: Admin holds both the read and the org-wide manage.
     'booking:read',
     'booking:manage',
+    // Feature 036 — matters: Admin holds both the read and the manage.
+    'matter:read',
+    'matter:manage',
   ]),
   HOST: new Set<Permission>([
     'org:settings:read',
@@ -416,6 +432,12 @@ export const ROLE_PERMISSIONS: Record<OrgRole, ReadonlySet<Permission>> = {
     // AUDITOR does NOT hold booking:manage (Owner/Admin + Host own-scope only — the
     // attendance:read/manage precedent EXACTLY).
     'booking:read',
+    // Feature 036 — matter:read is a READ (the matters catalog + a matter's links / exhibits /
+    // §65B certifications) — the AUDITOR holds it read-only; NOT in MUTATING_PERMISSIONS so the
+    // matrix test proves the Auditor can view the case trail but create/link/introduce/certify/
+    // bulk-hold nothing (US5/FR-009). The AUDITOR does NOT hold matter:manage (Owner/Admin-only
+    // mutating + privileged).
+    'matter:read',
   ]),
 };
 
@@ -492,6 +514,12 @@ export const MUTATING_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
   // lobby:admit precedent. booking:read is intentionally ABSENT (the Auditor read-only
   // invariant — the Auditor views the booking trail but mutates nothing, FR-004).
   'booking:manage',
+  // Feature 036 — creating/updating/closing a matter, linking/unlinking a meeting/recording/
+  // file/session, introducing an exhibit, certifying a recording (§65B), and bulk-placing a
+  // legal hold across a matter all mutate org evidentiary state. matter:read is intentionally
+  // ABSENT (the Auditor read-only invariant — the Auditor views the case trail but mutates
+  // nothing, US5/FR-009).
+  'matter:manage',
 ]);
 
 /**
@@ -542,6 +570,10 @@ export const PRIVILEGED_PERMISSIONS: ReadonlySet<Permission> =
     // is an Owner/Admin-only org compliance mutation (the procurement gate), MFA-gated like the
     // other privileged rows.
     'legal:manage',
+    // Feature 036 — managing matters (the §65B recording certification + the bulk legal-hold
+    // are trust-relevant evidentiary mutations) is an Owner/Admin-only org compliance mutation,
+    // MFA-gated like legalhold:manage / consent:manage / the other privileged rows.
+    'matter:manage',
   ]);
 
 /** Roles whose holders MUST enroll MFA before privileged actions (FR-028). */

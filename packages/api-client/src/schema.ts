@@ -4775,6 +4775,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/matters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the org matters (filterable, cursor-paged) */
+        get: operations["MattersController_list"];
+        put?: never;
+        /** Create a matter (idempotent on caseNumber; gap-free reference; MFA-gated) */
+        post: operations["MattersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one matter */
+        get: operations["MattersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a matter (audited, MFA-gated) */
+        patch: operations["MattersController_update"];
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a matter (409 if already closed; audited, MFA-gated) */
+        post: operations["MattersController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a matter's links */
+        get: operations["MattersController_listLinks"];
+        put?: never;
+        /** Link a meeting/recording/file/session to a matter (verified, idempotent, MFA-gated) */
+        post: operations["MattersController_addLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a link from a matter (audited, MFA-gated) */
+        delete: operations["MattersController_removeLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/exhibits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a matter's exhibits (ordered by number) */
+        get: operations["ExhibitsController_list"];
+        put?: never;
+        /** Introduce an exhibit (next gap-free per-matter number; hash snapshot; MFA-gated) */
+        post: operations["ExhibitsController_introduce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a matter's recording certifications */
+        get: operations["CertificationsController_list"];
+        put?: never;
+        /** Certify a recording §65B (append-only, immutable, MFA-gated) */
+        post: operations["CertificationsController_certify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/matters/{id}/legal-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk-place a legal hold across a matter (idempotent, audited, MFA-gated) */
+        post: operations["MatterLegalHoldsController_bulkPlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/admin/branding": {
         parameters: {
             query?: never;
@@ -9617,6 +9758,129 @@ export interface components {
         ComplianceDto: {
             health: components["schemas"]["HealthDetailDto"];
             checklist: components["schemas"]["ChecklistDto"];
+        };
+        MatterDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            /** @description server-authoritative gap-free reference (MAT/YYYY/NNNNNN) */
+            referenceNumber: string;
+            title: string;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED";
+            /** @description the count of exhibits introduced so far */
+            exhibitCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        MatterListDto: {
+            items: components["schemas"]["MatterDto"][];
+            nextCursor: string | null;
+        };
+        CreateMatterDto: {
+            /** @description the client-supplied case number (unique per org) */
+            caseNumber: string;
+            /** @description a business label for the matter (no privileged content) */
+            title: string;
+        };
+        UpdateMatterDto: {
+            /** @description a business label for the matter */
+            title?: string;
+        };
+        MatterLinkDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            linkType: "MEETING" | "RECORDING" | "FILE" | "MEDIA_SESSION" | "SEALED_SESSION";
+            /** Format: uuid */
+            targetId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MatterLinkListDto: {
+            items: components["schemas"]["MatterLinkDto"][];
+        };
+        CreateMatterLinkDto: {
+            /**
+             * @description the polymorphic target kind
+             * @enum {string}
+             */
+            linkType: "MEETING" | "RECORDING" | "FILE" | "MEDIA_SESSION" | "SEALED_SESSION";
+            /**
+             * Format: uuid
+             * @description the ownership-verified target id
+             */
+            targetId: string;
+        };
+        ExhibitDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description the gap-free, sequential per-matter exhibit number */
+            exhibitNumber: number;
+            /** @description the rendered mark (EX-001) */
+            exhibitMark: string;
+            /** @enum {string} */
+            sourceType: "RECORDING" | "FILE";
+            /** Format: uuid */
+            sourceId: string;
+            /** @description the snapshotted source integrity hash */
+            sourceContentHash: string | null;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ExhibitListDto: {
+            items: components["schemas"]["ExhibitDto"][];
+        };
+        IntroduceExhibitDto: {
+            /**
+             * @description the source kind (recording | file)
+             * @enum {string}
+             */
+            sourceType: "RECORDING" | "FILE";
+            /**
+             * Format: uuid
+             * @description the recording / file id introduced
+             */
+            sourceId: string;
+            /** @description a business label for the exhibit (no privileged content) */
+            title: string;
+        };
+        RecordingCertificationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            recordingId: string;
+            /** @description the snapshotted recording contentHash (sha256 hex) */
+            contentHash: string;
+            /** @description i18n key / §65B statement label */
+            statementRef: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RecordingCertificationListDto: {
+            items: components["schemas"]["RecordingCertificationDto"][];
+        };
+        CertifyRecordingDto: {
+            /**
+             * Format: uuid
+             * @description the FINALIZED recording to certify
+             */
+            recordingId: string;
+            /** @description an i18n key / a short PII-free §65B statement label (never content) */
+            statementRef?: string;
+        };
+        BulkPlaceLegalHoldDto: {
+            /** @description a PII-light reason recorded on each placed hold (never blocks) */
+            reason?: string;
+        };
+        BulkLegalHoldResultDto: {
+            /** @description the number of in-scope link targets considered */
+            scopeCount: number;
+            /** @description the number of holds placed/confirmed (idempotent) */
+            placedCount: number;
         };
         BrandingLogoDto: {
             assetId: string;
@@ -17867,6 +18131,317 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComplianceDto"];
+                };
+            };
+        };
+    };
+    MattersController_list: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "CLOSED";
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterListDto"];
+                };
+            };
+        };
+    };
+    MattersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMatterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterDto"];
+                };
+            };
+        };
+    };
+    MattersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterDto"];
+                };
+            };
+        };
+    };
+    MattersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMatterDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterDto"];
+                };
+            };
+        };
+    };
+    MattersController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterDto"];
+                };
+            };
+        };
+    };
+    MattersController_listLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterLinkListDto"];
+                };
+            };
+        };
+    };
+    MattersController_addLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMatterLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterLinkDto"];
+                };
+            };
+        };
+    };
+    MattersController_removeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExhibitsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExhibitListDto"];
+                };
+            };
+        };
+    };
+    ExhibitsController_introduce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntroduceExhibitDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExhibitDto"];
+                };
+            };
+        };
+    };
+    CertificationsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingCertificationListDto"];
+                };
+            };
+        };
+    };
+    CertificationsController_certify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertifyRecordingDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingCertificationDto"];
+                };
+            };
+        };
+    };
+    MatterLegalHoldsController_bulkPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkPlaceLegalHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLegalHoldResultDto"];
                 };
             };
         };
