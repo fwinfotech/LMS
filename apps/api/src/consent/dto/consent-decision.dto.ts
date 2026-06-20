@@ -59,6 +59,27 @@ export class AcceptConsentDto {
   @IsUUID()
   policyVersionId!: string;
 
+  // --- Feature 023 — acknowledgment provenance (additive, optional, captured onto the
+  // immutable ConsentRecord; null-safe for legacy rows; the raw acknowledgmentText is NEVER
+  // copied into an audit payload). ---
+  @ApiPropertyOptional({ type: 'string', description: 'The locale the notice was presented in (e.g. en | hi)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  presentedLocale?: string;
+
+  @ApiPropertyOptional({ type: 'string', description: 'The exact acknowledgment text the subject affirmed (evidence; never audited)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  acknowledgmentText?: string;
+
+  @ApiPropertyOptional({ type: 'string', description: 'How it was acknowledged (e.g. CHECKBOX | TYPED | CLICK)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  acknowledgmentMethod?: string;
+
   @ApiPropertyOptional({ type: 'string', description: 'Falls back to x-correlation-id' })
   @IsOptional()
   @IsString()

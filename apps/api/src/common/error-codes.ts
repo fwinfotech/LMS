@@ -119,6 +119,9 @@ export const ERROR_CODES = [
   'CONSENT_POLICY_NOT_FOUND', // 404 — unknown policy/version OR another org's (indistinguishable — tenant isolation)
   'CONSENT_VERSION_CONFLICT', // 409 — non-monotonic version publish / initial version != 1 / accepting a non-effective/superseded version (version-pinned)
   'CONSENT_DECISION_NOT_APPLICABLE', // 409 — a withdrawal with no outstanding acceptance, surfaced explicitly (R10 option)
+  // Feature 023 — verifiable parental consent + age-gating (DPDP s.9).
+  'CONSENT_GUARDIAN_REQUIRED', // 403 — a declared minor's consent is blocked until a VERIFIED guardian ceremony exists for the version (default-deny)
+  'GUARDIAN_VERIFICATION_CONFLICT', // 409 — a duplicate active guardian ceremony for (org, subject, version) / an invalid ceremony state transition (Article XII)
   // Feature 014 — admin console (org settings, retention, legal hold, diagnostics).
   'RETENTION_OUT_OF_BOUNDS', // 400 — a retention value outside the per-class min…max bounds; nothing saved (FR-010)
   'LEGAL_HOLD_CONFLICT', // 409 — lifting an already-LIFTED hold (an invalid state transition, Article XII)

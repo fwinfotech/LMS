@@ -538,6 +538,10 @@ export class ConsentAdminService {
       onBehalfBasis: row.onBehalfBasis,
       relationship: row.relationship,
       meetingId: row.meetingId,
+      // Feature 023 — acknowledgment provenance (null-safe for legacy rows; the raw
+      // acknowledgmentText is deliberately NOT surfaced — it stays on the record only).
+      presentedLocale: row.presentedLocale,
+      acknowledgmentMethod: row.acknowledgmentMethod,
       createdAt: row.createdAt.toISOString(),
     };
   }

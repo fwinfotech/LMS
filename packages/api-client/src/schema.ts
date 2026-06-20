@@ -861,6 +861,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/consent-subject-age": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Declare a subject's age band (idempotent upsert) — consent:manage */
+        post: operations["ConsentAdminController_declareSubjectAge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/consent-policies/{id}/guardian-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a guardian-consent ceremony (PENDING, version-pinned) — consent:manage */
+        post: operations["ConsentAdminController_startGuardianVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/guardian-verifications/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete a guardian ceremony (PENDING → VERIFIED|REJECTED, idempotent) — consent:manage */
+        post: operations["ConsentAdminController_completeGuardianVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/{meetingId}/consent/required": {
         parameters: {
             query?: never;
@@ -4658,6 +4709,10 @@ export interface components {
             relationship: string | null;
             /** Format: uuid */
             meetingId: string | null;
+            /** @description The locale the notice was presented in (null for legacy rows) */
+            presentedLocale: string | null;
+            /** @description How the subject acknowledged (null for legacy rows) */
+            acknowledgmentMethod: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -4718,6 +4773,109 @@ export interface components {
             /** Format: date-time */
             recordedAt: string;
         };
+        DeclareSubjectAgeDto: {
+            /** @enum {string} */
+            subjectType: "ACCOUNT" | "GUEST";
+            /**
+             * Format: uuid
+             * @description Set when subjectType=ACCOUNT
+             */
+            subjectAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Set when subjectType=GUEST
+             */
+            subjectGuestId?: string;
+            /**
+             * @description UNDER_13 | AGE_13_17 are minor bands (the under-18 enforcement input)
+             * @enum {string}
+             */
+            ageBand: "UNDER_13" | "AGE_13_17" | "ADULT" | "UNKNOWN";
+            /**
+             * Format: date-time
+             * @description OPTIONAL minimized evidence — never the enforcement input, never audited
+             */
+            dateOfBirth?: string;
+            /** @description Falls back to x-correlation-id */
+            correlationId?: string;
+        };
+        SubjectAgeProfileDto: {
+            /** Format: uuid */
+            id: string;
+            subjectKey: string;
+            /** @enum {string} */
+            ageBand: "UNDER_13" | "AGE_13_17" | "ADULT" | "UNKNOWN";
+            isMinor: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StartGuardianVerificationDto: {
+            /**
+             * @description The MINOR subject
+             * @enum {string}
+             */
+            subjectType: "ACCOUNT" | "GUEST";
+            /**
+             * Format: uuid
+             * @description Set when subjectType=ACCOUNT
+             */
+            subjectAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Set when subjectType=GUEST
+             */
+            subjectGuestId?: string;
+            /**
+             * @description The guardian acting party (distinct from the subject)
+             * @enum {string}
+             */
+            guardianActorType: "ACCOUNT" | "GUEST" | "SYSTEM";
+            /**
+             * Format: uuid
+             * @description Set when guardianActorType=ACCOUNT
+             */
+            guardianAccountId?: string;
+            /**
+             * Format: uuid
+             * @description Set when guardianActorType=GUEST
+             */
+            guardianGuestId?: string;
+            /** @description PII-free relationship label (e.g. PARENT | GUARDIAN) */
+            guardianRelationship?: string;
+            /** @description PII-free verification method/step label */
+            method?: string;
+            /** @description Falls back to x-correlation-id */
+            correlationId?: string;
+        };
+        GuardianVerificationDto: {
+            /** Format: uuid */
+            id: string;
+            subjectKey: string;
+            /** Format: uuid */
+            policyId: string;
+            /** Format: uuid */
+            policyVersionId: string;
+            version: number;
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "REJECTED";
+            guardianRelationship: string | null;
+            method: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CompleteGuardianVerificationDto: {
+            /**
+             * @description The terminal verification outcome
+             * @enum {string}
+             */
+            status: "VERIFIED" | "REJECTED";
+            /** @description PII-free verification method/step label */
+            method?: string;
+            /** @description Falls back to x-correlation-id */
+            correlationId?: string;
+        };
         RequiredConsentItemDto: {
             /** Format: uuid */
             policyId: string;
@@ -4756,6 +4914,12 @@ export interface components {
              * @description MUST be the currently-effective version (a stale id → 409)
              */
             policyVersionId: string;
+            /** @description The locale the notice was presented in (e.g. en | hi) */
+            presentedLocale?: string;
+            /** @description The exact acknowledgment text the subject affirmed (evidence; never audited) */
+            acknowledgmentText?: string;
+            /** @description How it was acknowledged (e.g. CHECKBOX | TYPED | CLICK) */
+            acknowledgmentMethod?: string;
             /** @description Falls back to x-correlation-id */
             correlationId?: string;
         };
@@ -8915,6 +9079,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErasureRequestResultDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_declareSubjectAge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclareSubjectAgeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectAgeProfileDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_startGuardianVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartGuardianVerificationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianVerificationDto"];
+                };
+            };
+        };
+    };
+    ConsentAdminController_completeGuardianVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteGuardianVerificationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianVerificationDto"];
                 };
             };
         };

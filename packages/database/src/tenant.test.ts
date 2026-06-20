@@ -276,6 +276,13 @@ describe('createTenantClient', () => {
       'ConsentPolicy',
       'ConsentPolicyVersion',
       'ConsentRecord',
+      // Feature 023 — verifiable parental consent + age-gating. The mutable age profile
+      // (idempotent upsert) + the append-only/state-guarded guardian ceremony are both
+      // organizationId-scoped; the singleton MinorConsentGate reads via the raw client
+      // scoping by orgId explicitly, but the models are registered for catalog completeness
+      // + the request-scoped admin ceremony reads/writes.
+      'SubjectAgeProfile',
+      'GuardianConsentVerification',
       // Feature 013.
       'AttendanceSegment',
       'AttendanceRecord',

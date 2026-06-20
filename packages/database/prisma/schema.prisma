@@ -219,6 +219,9 @@ model Organization {
   consentPolicies          ConsentPolicy[]
   consentPolicyVersions    ConsentPolicyVersion[]
   consentRecords           ConsentRecord[]
+  // Feature 023 back-relations (additive) — verifiable parental consent + age-gating.
+  subjectAgeProfiles       SubjectAgeProfile[]
+  guardianConsentVerifications GuardianConsentVerification[]
   // Feature 013 back-relations (additive) — attendance & participation tracking.
   attendanceSegments       AttendanceSegment[]
   attendanceRecords        AttendanceRecord[]
@@ -2090,9 +2093,10 @@ model ConsentPolicy {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization           @relation(fields: [organizationId], references: [id])
-  versions     ConsentPolicyVersion[]
-  records      ConsentRecord[]
+  organization           Organization                  @relation(fields: [organizationId], references: [id])
+  versions               ConsentPolicyVersion[]
+  records                ConsentRecord[]
+  guardianVerifications  GuardianConsentVerification[] // feature 023 (additive)
 
   // One logical policy per (org, key) — re-authoring/seed is idempotent (Article XII).
   @@unique([organizationId, key])
@@ -2125,9 +2129,10 @@ model ConsentPolicyVersion {
 
   createdAt DateTime @default(now())
 
-  organization Organization    @relation(fields: [organizationId], references: [id])
-  policy       ConsentPolicy   @relation(fields: [policyId], references: [id], onDelete: Cascade)
-  records      ConsentRecord[]
+  organization          Organization                  @relation(fields: [organizationId], references: [id])
+  policy                ConsentPolicy                 @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  records               ConsentRecord[]
+  guardianVerifications GuardianConsentVerification[] // feature 023 (additive)
 
   // One row per (policy, version) — monotonicity is enforced on write (FR-003).
   @@unique([policyId, version])
@@ -2176,6 +2181,14 @@ model ConsentRecord {
   meetingId    String?
   occurrenceId String?
 
+  // --- Feature 023 — acknowledgment provenance (additive, OPTIONAL, null-safe for legacy
+  // rows). Captured at accept time onto the immutable record (DPDP s.6 stronger evidence).
+  // The 009 append-only trigger covers these automatically (no trigger change). The raw
+  // acknowledgmentText is retained for evidence but is NEVER copied into an audit payload.
+  presentedLocale     String? // the locale the notice was presented in (e.g. 'en' | 'hi')
+  acknowledgmentText  String? // the exact acknowledgment label/text the subject affirmed
+  acknowledgmentMethod String? // how it was acknowledged (e.g. 'CHECKBOX' | 'TYPED' | 'CLICK')
+
   correlationId String // Article XIII; flows from x-correlation-id (FR-006)
   createdAt     DateTime @default(now()) // the decision timestamp (FR-006)
 
@@ -2190,6 +2203,116 @@ model ConsentRecord {
   // The evidence-pack consent seam for a session (009 reads by meeting, FR-023).
   @@index([organizationId, meetingId, createdAt])
   @@map("consent_record") // MUST match the 009 trigger's unquoted identifier (R4)
+}
+
+// ============================================================================
+// Feature 023 — verifiable parental consent + age-gating (DPDP s.9).
+// ============================================================================
+// Additive EXTENSION of feature 012's consent. Two new models gate a declared
+// minor's consent: a MUTABLE SubjectAgeProfile (the org's age declaration, an
+// idempotent upsert — NO append-only trigger) and an APPEND-ONLY +
+// state-guarded GuardianConsentVerification (the verifiable parental-consent
+// ceremony — no revert from VERIFIED, no delete; the migrations-extra trigger,
+// recording_immutable_integrity precedent). The enforcement input is the
+// declared ageBand; DOB is OPTIONAL minimized evidence. A subject with NO
+// SubjectAgeProfile row is treated as a NON-minor (opt-in enforcement) so the
+// adult corpus stays unaffected.
+
+/// Feature 023 — the declared age band of a consent subject (FR-002). UNDER_13 / AGE_13_17
+/// are MINOR bands (the under-18 enforcement input); ADULT / UNKNOWN are non-minor. The band
+/// is the enforcement input; the optional DOB is minimized evidence (never the input).
+enum ConsentAgeBand {
+  UNDER_13
+  AGE_13_17
+  ADULT
+  UNKNOWN
+}
+
+/// Feature 023 — the verification step of a guardian ceremony (FR-004). PENDING = started, not
+/// yet verified (default-deny — keeps the minor blocked); VERIFIED = the guardian's consent is
+/// verified for the version (unblocks the minor); REJECTED = verification failed (stays blocked).
+enum GuardianVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+/// SubjectAgeProfile (feature 023) — the org's declared age band for one consent subject per
+/// (org, subjectKey). MUTABLE: re-declaration is an idempotent upsert (NO append-only trigger).
+/// `isMinor` is the gate's enforcement flag (derived from ageBand at declaration time). The
+/// optional `dateOfBirth` is minimized evidence; the enforcement input is `ageBand`/`isMinor`.
+model SubjectAgeProfile {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (Article VII)
+
+  /// The stable resolved subject key ('acct:<id>' | 'guest:<id>') — matches ConsentRecord.subjectKey.
+  subjectKey       String
+  subjectType      AuditActorType // ACCOUNT | GUEST (the data principal)
+  subjectAccountId String? // set when subjectType = ACCOUNT
+  subjectGuestId   String? // set when subjectType = GUEST
+
+  ageBand     ConsentAgeBand // the declared band (the enforcement input, FR-002)
+  isMinor     Boolean // derived under-18 flag (UNDER_13 | AGE_13_17 ⇒ true)
+  dateOfBirth DateTime? // OPTIONAL minimized evidence — never the enforcement input, never audited
+
+  declaredByAccountId String // attribution — the acting Owner/Admin (feature 001)
+  correlationId       String // Article XIII; flows from x-correlation-id
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt // bumped on re-declaration (mutable upsert)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // One profile per (org, subjectKey) — re-declaration is an idempotent upsert (Article XII).
+  @@unique([organizationId, subjectKey])
+  @@index([organizationId, isMinor]) // the gate's minor-status lookup
+  @@map("subject_age_profile")
+}
+
+/// GuardianConsentVerification (feature 023) — the verifiable parental-consent ceremony for a
+/// declared minor, VERSION-PINNED to the exact ConsentPolicyVersion (FR-003/FR-004). The
+/// guardian is the ACTING party (distinct from the subject, the actor!=subject pattern). The
+/// status transitions PENDING → VERIFIED | REJECTED server-side; once VERIFIED it is append-only
+/// + state-guarded at the DB level (no revert, no delete — migrations-extra, FR-005). A VERIFIED
+/// row for (org, subjectKey, policyVersionId) is the ONLY thing that unblocks the minor's consent.
+model GuardianConsentVerification {
+  id             String @id @default(uuid())
+  organizationId String // tenant boundary (Article VII)
+
+  /// The MINOR subject this guardian ceremony is for ('acct:<id>' | 'guest:<id>').
+  subjectKey       String
+  subjectType      AuditActorType // ACCOUNT | GUEST (the minor data principal)
+  subjectAccountId String?
+  subjectGuestId   String?
+
+  policyId        String // the logical ConsentPolicy (denormalized for evidence queries)
+  policyVersionId String // the EXACT version this verification pins to (version-pinned, FR-003)
+
+  // --- The guardian acting party (FR-004) — DISTINCT from the subject. ---
+  guardianActorType    AuditActorType // ACCOUNT | GUEST | SYSTEM
+  guardianAccountId    String?
+  guardianGuestId      String?
+  guardianRelationship String? // PII-free relationship label (e.g. 'PARENT' | 'GUARDIAN')
+
+  status     GuardianVerificationStatus @default(PENDING) // PENDING | VERIFIED | REJECTED (FR-004)
+  method     String? // PII-free verification method/step label (e.g. 'MANUAL_ATTESTATION')
+  verifiedAt DateTime? // set on the PENDING → VERIFIED transition; never cleared (FR-005)
+
+  declaredByAccountId String // attribution — the acting Owner/Admin who ran the ceremony
+  correlationId       String // Article XIII
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy        ConsentPolicy        @relation(fields: [policyId], references: [id])
+  policyVersion ConsentPolicyVersion @relation(fields: [policyVersionId], references: [id])
+
+  // One ACTIVE ceremony per (org, subject, version) — a duplicate start is an idempotent 409.
+  @@unique([organizationId, subjectKey, policyVersionId])
+  // The gate's hot path: a VERIFIED verification for (org, subject, version).
+  @@index([organizationId, subjectKey, policyVersionId, status])
+  @@map("guardian_consent_verification")
 }
 
 // ============================================================================

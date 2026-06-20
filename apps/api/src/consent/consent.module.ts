@@ -9,6 +9,8 @@ import { TEMPLATE_CONSENT_GATE_PORT } from '../templates/consent-gate.port.js';
 import { ConsentAdminController } from './consent-admin.controller.js';
 import { ConsentAdminService } from './consent-admin.service.js';
 import { ConsentEvaluator } from './consent-evaluator.service.js';
+import { ConsentMinorService } from './consent-minor.service.js';
+import { MinorConsentGate } from './minor-consent.gate.js';
 import { ConsentRequirementResolver } from './consent-requirement.resolver.js';
 import { ConsentSessionController } from './consent-session.controller.js';
 import { ConsentSessionService } from './consent-session.service.js';
@@ -43,6 +45,11 @@ import { TemplateConsentGateAdapter } from './template-consent-gate.adapter.js';
     // The single source of truth + the requirement resolver.
     ConsentEvaluator,
     ConsentRequirementResolver,
+    // Feature 023 — the minor age-gate (a SINGLETON over raw PRISMA, injected by the
+    // evaluator) + the admin ceremony plane. Both registered HERE so the evaluator and the
+    // admin service share the one MinorConsentGate instance.
+    MinorConsentGate,
+    ConsentMinorService,
     // The participant + admin services.
     ConsentSessionService,
     ConsentAdminService,
@@ -63,6 +70,9 @@ import { TemplateConsentGateAdapter } from './template-consent-gate.adapter.js';
   exports: [
     ConsentEvaluator,
     ConsentRequirementResolver,
+    // Feature 023 — export the singleton gate so the evaluator + admin service (+ a future
+    // consumer) share the one instance.
+    MinorConsentGate,
     JoinConsentGateAdapter,
     RecordingConsentGateAdapter,
     FileConsentGateAdapter,

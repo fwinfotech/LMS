@@ -23,8 +23,15 @@ import {
   publishConsentVersion,
   withdrawConsent,
 } from './consent-helpers.js';
+import { mintMediaToken } from './media-helpers.js';
+import {
+  completeGuardianVerification,
+  declareSubjectAge,
+  startGuardianVerification,
+} from './consent-minor-helpers.js';
 
 const NOTICE_BODY = 'SECRET-NOTICE-BODY-must-never-appear';
+const DOB = '2015-03-14T00:00:00.000Z'; // a minor DOB — must NEVER appear in any audit payload
 
 describe('consent audit coverage (T065, SC-010)', () => {
   let h: Harness;
@@ -43,6 +50,75 @@ describe('consent audit coverage (T065, SC-010)', () => {
     expect(CONSENT_ACTIONS).toContain('consent.accepted');
     expect(CONSENT_ACTIONS).toContain('consent.version_published');
     expect(CONSENT_ACTIONS).toContain('consent.join_denied');
+    // Feature 023 — the 4 additive minor/guardian actions are registered.
+    expect(CONSENT_ACTIONS).toContain('consent.minor_flagged');
+    expect(CONSENT_ACTIONS).toContain('consent.guardian_verification_started');
+    expect(CONSENT_ACTIONS).toContain('consent.guardian_verified');
+    expect(CONSENT_ACTIONS).toContain('consent.minor_consent_blocked');
+  });
+
+  it('feature 023 — the minor ceremony records the 4 actions PII-free (no DOB, no name)', async () => {
+    const created = await createConsentPolicy(h, org, org.owner.accessToken, {
+      key: `cov.minor.${Date.now()}`,
+      audienceRole: 'PARTICIPANT',
+    });
+    const policyId = created.body['id'] as string;
+    const consentKey = created.body['key'] as string;
+    const meeting = await createConsentGatedMeeting(h, org, org.owner.accessToken, consentKey);
+    const sessionToken = await admittedConsentParticipant(h, meeting, 'Cov Minor');
+    const req = await getRequiredConsent(h, sessionToken, meeting.id);
+    const versionId = (req.body['items'] as { requiredVersionId: string }[])[0]!.requiredVersionId;
+    await acceptConsent(h, sessionToken, meeting.id, versionId);
+
+    const record = await h.prisma.consentRecord.findFirstOrThrow({
+      where: { meetingId: meeting.id, policyVersionId: versionId, decision: 'ACCEPT' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const subjectGuestId = record.subjectGuestId!;
+
+    // Declare minor (with a DOB that must never leak), start + verify a ceremony, then provoke
+    // a minor block at the gate BEFORE verifying for a separate subject.
+    await declareSubjectAge(h, org, org.owner.accessToken, {
+      subjectType: 'GUEST',
+      subjectGuestId,
+      ageBand: 'AGE_13_17',
+      dateOfBirth: DOB,
+    });
+    // The block now triggers at the join gate (consent.minor_consent_blocked).
+    expect((await mintMediaToken(h, sessionToken)).status).toBe(403);
+
+    const started = await startGuardianVerification(h, org, org.owner.accessToken, policyId, {
+      subjectType: 'GUEST',
+      subjectGuestId,
+      guardianActorType: 'SYSTEM',
+      guardianRelationship: 'PARENT',
+      method: 'MANUAL_ATTESTATION',
+    });
+    await completeGuardianVerification(
+      h,
+      org,
+      org.owner.accessToken,
+      started.body['id'] as string,
+      'VERIFIED',
+    );
+
+    for (const action of [
+      'consent.minor_flagged',
+      'consent.guardian_verification_started',
+      'consent.guardian_verified',
+      'consent.minor_consent_blocked',
+    ] as const) {
+      const events = await findAuditEvents(h, { organizationId: org.orgId, action });
+      expect(events.length, `${action} should be recorded`).toBeGreaterThan(0);
+      for (const ev of events) {
+        expect(ev.correlationId.length).toBeGreaterThan(0);
+        // No DOB and no notice body in any payload.
+        const payload = JSON.stringify({ n: ev.newValue ?? {}, o: ev.oldValue ?? {} });
+        expect(payload).not.toContain(DOB);
+        expect(payload).not.toContain('2015-03-14');
+        expect(payload).not.toContain(NOTICE_BODY);
+      }
+    }
   });
 
   it('every decision + supersession is recorded; no event carries the notice body', async () => {
