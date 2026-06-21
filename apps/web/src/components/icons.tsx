@@ -53,6 +53,22 @@ export const AwardIcon = (p: { size?: number }): ReactNode => (
   </Icon>
 );
 
+export const HelpCircleIcon = (p: { size?: number }): ReactNode => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.5a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5" />
+    <path d="M12 17.5h.01" />
+  </Icon>
+);
+
+export const LifeBuoyIcon = (p: { size?: number }): ReactNode => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.5" />
+    <path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />
+  </Icon>
+);
+
 export const CalendarIcon = (p: { size?: number }): ReactNode => (
   <Icon {...p}>
     <rect x="3" y="4" width="18" height="18" rx="2" />

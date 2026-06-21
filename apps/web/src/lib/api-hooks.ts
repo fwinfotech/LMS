@@ -540,3 +540,250 @@ export const useEnrollProgram = () => {
     },
   });
 };
+
+// --- Help center, support tickets, onboarding & feedback (054) ---
+//
+// These hooks surface the 054 member-facing backend (apps/api/src/modules/support). Every route is
+// signed-in-members-only behind JwtAuthGuard (FR-015); the help reads return only published content in
+// the resolved locale with `en` fallback, tickets are strictly requester-scoped (a member sees only
+// their OWN — FR-006/SC-003), the onboarding checklist's done-state is DERIVED server-side from already-
+// recorded signals (the client cannot mark a step done — INV-5). View shapes mirror the service
+// contracts (`HelpSearchResult`, `HelpArticleView`, `MyTicketRow`, `TicketRecord`, `OnboardingChecklist`).
+
+/** A help-center category row, tenant-scoped + ordered (054 GET /help/categories). */
+export interface HelpCategory {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+/** A search/list hit — locale-resolved + published-filtered server-side (054 GET /help/articles). */
+export interface HelpSearchResult {
+  articleId: string;
+  slug: string;
+  categoryId: string;
+  title: string;
+  snippet: string;
+  locale: 'en' | 'hi';
+}
+/** A fully-read published article in the resolved locale (054 GET /help/articles/{idOrSlug}). */
+export interface HelpArticleView {
+  id: string;
+  slug: string;
+  categoryId: string;
+  title: string;
+  body: string;
+  locale: 'en' | 'hi';
+}
+/** One curated, ordered FAQ entry in the resolved locale (054 GET /help/faqs). */
+export interface FaqView {
+  id: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+}
+
+/** Tenant-scoped help categories for the browse rail (054). */
+export const useHelpCategories = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['help-categories', session?.accountId],
+    queryFn: () => json<HelpCategory[]>(apiFetch, '/v1/help/categories'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Keyword + category help-article search (054 GET /help/articles). An empty `q` lists; the server caps
+ * page size. Cache-keyed on the full param set; previous page kept while the next loads.
+ */
+export const useHelpArticles = (q: string, categoryId?: string) => {
+  const { apiFetch, session } = useAuth();
+  const sp = new URLSearchParams();
+  if (q.trim().length > 0) sp.set('q', q.trim());
+  if (categoryId !== undefined && categoryId.length > 0) sp.set('categoryId', categoryId);
+  const qs = sp.toString();
+  return useQuery({
+    queryKey: ['help-articles', q.trim(), categoryId ?? ''],
+    queryFn: () =>
+      json<HelpSearchResult[]>(apiFetch, `/v1/help/articles${qs.length > 0 ? `?${qs}` : ''}`),
+    enabled: session !== null,
+    placeholderData: (prev) => prev,
+  });
+};
+
+/** Read one published article by id or slug (054 GET /help/articles/{idOrSlug}); 404 → not found. */
+export const useHelpArticle = (idOrSlug: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['help-article', idOrSlug],
+    queryFn: () =>
+      json<HelpArticleView>(apiFetch, `/v1/help/articles/${encodeURIComponent(idOrSlug)}`),
+    enabled: idOrSlug.length > 0,
+    retry: false,
+  });
+};
+
+/** Curated, ordered FAQ entries in the resolved locale (054 GET /help/faqs). */
+export const useFaqs = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['help-faqs', session?.accountId],
+    queryFn: () => json<FaqView[]>(apiFetch, '/v1/help/faqs'),
+    enabled: session !== null,
+  });
+};
+
+export const TICKET_CATEGORIES = ['account', 'billing', 'content', 'technical', 'other'] as const;
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+export type TicketStatus = 'new' | 'open' | 'pending' | 'resolved' | 'closed';
+
+/** A row in the requester's "my tickets" list (054 GET /support/tickets/mine — MyTicketRow). */
+export interface MyTicketRow {
+  id: string;
+  subject: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  lastActivityAt: string;
+}
+/** The full ticket record (054 — TicketRecord). */
+export interface TicketRecord {
+  id: string;
+  tenantId: string;
+  requesterId: string;
+  subject: string;
+  description: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  assigneeId: string | null;
+  openedAt: string;
+  lastActivityAt: string;
+}
+/** One reply in a ticket thread — requester or staff authored (054 — TicketReplyRecord). */
+export interface TicketReply {
+  id: string;
+  tenantId: string;
+  ticketId: string;
+  authorId: string;
+  authorRole: 'requester' | 'staff';
+  body: string;
+  createdAt: string;
+}
+/** A ticket + its chronological reply thread (054 GET /support/tickets/{id}). */
+export interface TicketThread {
+  ticket: TicketRecord;
+  replies: TicketReply[];
+}
+export interface OpenTicketInput {
+  subject: string;
+  description: string;
+  category: TicketCategory;
+}
+
+/**
+ * The requester's OWN tickets only — never another member's or org's (054 GET /support/tickets/mine,
+ * FR-006/SC-003). Optional status filter; cache-keyed per (account, status).
+ */
+export const useMyTickets = (status?: TicketStatus) => {
+  const { apiFetch, session } = useAuth();
+  const qs = status !== undefined ? `?status=${status}` : '';
+  return useQuery({
+    queryKey: ['my-tickets', session?.accountId, status ?? ''],
+    queryFn: () => json<MyTicketRow[]>(apiFetch, `/v1/support/tickets/mine${qs}`),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Read one ticket thread the member owns (054 GET /support/tickets/{id}). A member may read only a
+ * ticket they opened (403 otherwise); retries suppressed so a forbidden/not-found surfaces immediately.
+ */
+export const useTicketThread = (ticketId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['ticket-thread', ticketId],
+    queryFn: () => json<TicketThread>(apiFetch, `/v1/support/tickets/${ticketId}`),
+    enabled: ticketId.length > 0,
+    retry: false,
+  });
+};
+
+/** Open a new ticket owned by the requester (054 POST /support/tickets). Invalidates the mine list. */
+export const useOpenTicket = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OpenTicketInput) =>
+      json<TicketRecord>(apiFetch, '/v1/support/tickets', post(input)),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['my-tickets'] });
+    },
+  });
+};
+
+/**
+ * Reply on a ticket the member owns (054 POST /support/tickets/{id}/replies). A requester reply on a
+ * resolved ticket re-opens it server-side, so both the thread and the mine list are invalidated.
+ */
+export const useReplyToTicket = (ticketId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      json<TicketReply>(apiFetch, `/v1/support/tickets/${ticketId}/replies`, post({ body })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['ticket-thread', ticketId] });
+      void qc.invalidateQueries({ queryKey: ['my-tickets'] });
+    },
+  });
+};
+
+/** One onboarding step with its server-derived completion flag (054 — OnboardingStep). */
+export interface OnboardingStep {
+  key: 'complete_profile' | 'enroll_in_course' | 'start_first_lesson';
+  done: boolean;
+}
+/** The computed-on-read onboarding checklist (054 GET /onboarding/checklist — OnboardingChecklist). */
+export interface OnboardingChecklist {
+  steps: OnboardingStep[];
+  complete: boolean;
+  dismissed: boolean;
+}
+
+/** The fixed-default onboarding checklist, done-state derived server-side (054 GET /onboarding/checklist). */
+export const useOnboardingChecklist = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['onboarding-checklist', session?.accountId],
+    queryFn: () => json<OnboardingChecklist>(apiFetch, '/v1/onboarding/checklist'),
+    enabled: session !== null,
+  });
+};
+
+/** Dismiss the onboarding checklist — allowed only once complete (054 POST /onboarding/checklist/dismiss). */
+export const useDismissOnboarding = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch('/v1/onboarding/checklist/dismiss', post()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['onboarding-checklist'] });
+    },
+  });
+};
+
+export const FEEDBACK_KINDS = ['suggestion', 'praise', 'complaint'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+/** Fire-and-forget feedback submission for any signed-in member (054 POST /feedback). */
+export const useSubmitFeedback = () => {
+  const { apiFetch } = useAuth();
+  return useMutation({
+    mutationFn: (input: { kind: FeedbackKind; message: string }) =>
+      json<{ id: string; kind: FeedbackKind; createdAt: string }>(
+        apiFetch,
+        '/v1/feedback',
+        post(input),
+      ),
+  });
+};

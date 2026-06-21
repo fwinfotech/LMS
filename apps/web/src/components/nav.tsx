@@ -3,7 +3,15 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
-import { AwardIcon, BookIcon, ClipboardCheckIcon, CompassIcon, HomeIcon } from './icons';
+import {
+  AwardIcon,
+  BookIcon,
+  ClipboardCheckIcon,
+  CompassIcon,
+  HelpCircleIcon,
+  HomeIcon,
+  LifeBuoyIcon,
+} from './icons';
 
 const STAFF_ROLES = new Set(['instructor', 'org_admin', 'org_owner', 'super_admin']);
 
@@ -27,6 +35,8 @@ export const Nav = (): ReactNode => {
     { to: '/catalog', label: 'Catalog', icon: <CompassIcon /> },
     { to: '/programs', label: 'Programs', icon: <BookIcon /> },
     { to: '/certificates', label: 'Certificates', icon: <AwardIcon /> },
+    { to: '/help', label: 'Help', icon: <HelpCircleIcon /> },
+    { to: '/support', label: 'Support', icon: <LifeBuoyIcon /> },
     ...(isStaff ? [{ to: '/teach', label: 'Teach', icon: <ClipboardCheckIcon /> }] : []),
   ];
 

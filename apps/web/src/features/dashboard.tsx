@@ -19,6 +19,7 @@ import {
   useCourseProgress,
   useMyEnrollments,
 } from '../lib/api-hooks';
+import { OnboardingChecklist } from './support/OnboardingChecklist';
 
 const ACCENTS = ['var(--primary)', 'var(--accent)', 'var(--success)', 'var(--warn)'];
 
@@ -186,6 +187,8 @@ export const Dashboard = (): ReactNode => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <OnboardingChecklist />
+
           <Card>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <span style={{ color: 'var(--danger)' }}>
