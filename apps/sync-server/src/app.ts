@@ -145,6 +145,8 @@ export function buildAppFull(deps: AppDeps = {}): BuiltApp {
         enableReaper: deps.enableReaper ?? process.env.NODE_ENV !== 'test',
         // 051: the delivery worker interval runs outside tests by default; tests drive runOnce() by hand.
         enableNotificationWorker: deps.enableNotificationWorker ?? process.env.NODE_ENV !== 'test',
+        // 057: the retention sweeper background job runs outside tests by default; tests drive it by hand.
+        enableRetentionJob: process.env.NODE_ENV !== 'test',
         ...(deps.notificationEmailAdapter ? { notificationEmailAdapter: deps.notificationEmailAdapter } : {}),
         ...(deps.onNotifications ? { onNotifications: deps.onNotifications } : {}),
         ...(deps.notificationClock ? { notificationClock: deps.notificationClock } : {}),

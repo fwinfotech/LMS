@@ -1,4 +1,20 @@
 export {
+  type AdminPanel,
+  type AdminRole,
+  type AuditVerifyView,
+  buildAuditVerifyView,
+  buildConnectionStatus,
+  buildSessionRow,
+  canOpenAdminConsole,
+  canUsePanel,
+  type ConnectionStatusInput,
+  type ConnectionStatusView,
+  PANEL_MIN_ROLE,
+  type SessionRowInput,
+  type SessionRowView,
+  visiblePanels,
+} from './admin';
+export {
   type BillingView,
   type BillingViewInput,
   buildBillingView,

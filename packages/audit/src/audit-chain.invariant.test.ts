@@ -64,6 +64,38 @@ describe.skipIf(!hasTestDb)('AUDIT-CHAIN: append-only + tamper-evident', () => {
     expect(typeof result.brokenAt).toBe('number');
   });
 
+  // 057 T014 (SC-007, Art. V + Art. VIII): the sanctioned pseudonymise-on-erasure path is an APPEND,
+  // never a row mutation — so the chain still verifies ok:true after a subject is pseudonymised, with
+  // zero history rows deleted/updated, and the pseudonym map is derivable from the marker entries.
+  it('PSEUDONYMIZE-PRESERVES-CHAIN: chain still verifies ok:true after a pseudonymise-on-erasure', async () => {
+    const ws = await newWs();
+    await audit.append({ workspaceId: ws, action: 'node.created', target: 'n1', payload: { id: 'n1' } });
+    await audit.append({ workspaceId: ws, action: 'comment.created', target: 'c1', payload: { id: 'c1' } });
+    const before = await audit.list(ws);
+    expect(await audit.verify(ws)).toEqual({ ok: true });
+
+    // Erasure sanitisation: pseudonymise the subject. This appends a marker — no row is touched.
+    const marker = await audit.pseudonymizeSubject({
+      workspaceId: ws,
+      subjectId: 'subject-acct',
+      pseudonym: 'erased:abc123',
+    });
+    expect(marker.action).toBe('subject.pseudonymized');
+
+    const after = await audit.list(ws);
+    // No history row was deleted/updated: the originals are still present, byte-for-byte.
+    expect(after).toHaveLength(before.length + 1);
+    for (let i = 0; i < before.length; i += 1) {
+      expect(after[i]!.hash).toBe(before[i]!.hash);
+      expect(after[i]!.payload).toEqual(before[i]!.payload);
+    }
+    // The chain still verifies.
+    expect(await audit.verify(ws)).toEqual({ ok: true });
+    // The pseudonym is recoverable purely from the append-only markers (no PII).
+    const map = await audit.pseudonymMap(ws);
+    expect(map.get('subject-acct')).toBe('erased:abc123');
+  });
+
   it('keeps chains isolated per workspace', async () => {
     const w1 = await newWs();
     const w2 = await newWs();

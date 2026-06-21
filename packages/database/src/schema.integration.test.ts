@@ -487,4 +487,83 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     await ins();
     await expect(ins()).rejects.toMatchObject({ code: '23505' });
   });
+
+  // 057 T008: all enterprise-compliance tables exist, each carries a NOT NULL workspace_id (Art. II),
+  // and the key indexes/uniqueness constraints are present.
+  const COMPLIANCE_TABLES = [
+    'sso_connections',
+    'federated_identities',
+    'sso_assertion_replay',
+    'scim_connections',
+    'subject_keys',
+    'dsar_jobs',
+    'erasure_jobs',
+    'retention_rules',
+    'legal_holds',
+  ];
+
+  it('0015_enterprise_compliance: all new tables exist (T006/T008)', async () => {
+    const { rows } = await pool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema='public' AND table_name = ANY($1)`,
+      [COMPLIANCE_TABLES],
+    );
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...COMPLIANCE_TABLES].sort());
+  });
+
+  it('0015_enterprise_compliance: every new table has workspace_id NOT NULL (Art. II)', async () => {
+    for (const table of COMPLIANCE_TABLES) {
+      const col = (
+        await pool.query<{ is_nullable: string }>(
+          `SELECT is_nullable FROM information_schema.columns
+           WHERE table_schema='public' AND table_name=$1 AND column_name='workspace_id'`,
+          [table],
+        )
+      ).rows[0];
+      expect(col, `${table}.workspace_id should exist`).toBeDefined();
+      expect(col!.is_nullable, `${table}.workspace_id should be NOT NULL`).toBe('NO');
+    }
+  });
+
+  it('0015_enterprise_compliance: uniqueness + indexes enforce idempotency/replay/lookup', async () => {
+    const ssoIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='sso_connections'`)
+    ).rows.map((r) => r.indexname);
+    expect(ssoIdx).toContain('sso_connections_slug_key'); // (workspace, slug) unique
+
+    const fedIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='federated_identities'`)
+    ).rows.map((r) => r.indexname);
+    expect(fedIdx).toContain('federated_identities_key'); // (workspace, issuer, subject) unique
+
+    const erasureIdx = (
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='erasure_jobs'`)
+    ).rows.map((r) => r.indexname);
+    expect(erasureIdx).toContain('erasure_jobs_subject_key'); // one erasure per (workspace, subject)
+  });
+
+  it('0015_enterprise_compliance: federated identity natural key rejects a duplicate (issuer, subject)', async () => {
+    const ws = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('EC') RETURNING id`)).rows[0]!.id;
+    const acct = (await pool.query<{ id: string }>(`INSERT INTO accounts(email) VALUES('e@x.com') RETURNING id`)).rows[0]!.id;
+    const conn = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO sso_connections(workspace_id, slug, kind, secret_enc) VALUES($1,'okta','oidc','x') RETURNING id`,
+        [ws],
+      )
+    ).rows[0]!.id;
+    const link = () =>
+      pool.query(
+        `INSERT INTO federated_identities(workspace_id, account_id, connection_id, issuer, subject)
+         VALUES($1,$2,$3,'https://idp','sub-1')`,
+        [ws, acct, conn],
+      );
+    await link();
+    await expect(link()).rejects.toMatchObject({ code: '23505' });
+
+    // The erasure job natural key is one-per-subject.
+    const erase = () =>
+      pool.query(`INSERT INTO erasure_jobs(workspace_id, subject_id, requested_by, pseudonym) VALUES($1,'subj','off','erased:1')`, [ws]);
+    await erase();
+    await expect(erase()).rejects.toMatchObject({ code: '23505' });
+  });
 });

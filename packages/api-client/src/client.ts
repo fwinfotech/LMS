@@ -32,8 +32,10 @@ import type {
   Dashboard,
   DocState,
   DownloadUrl,
+  DsarExport,
   EffectivePermission,
   Entitlements,
+  ErasureJob,
   ExportArtifact,
   ExportInput,
   GoalProgress,
@@ -43,6 +45,7 @@ import type {
   HistoryEntry,
   ImpactResult,
   Invitation,
+  LegalHold,
   MarketplacePackage,
   Me,
   Member,
@@ -59,14 +62,17 @@ import type {
   RenderClause,
   ResolveChoice,
   ResolvedSharedView,
+  RetentionRule,
   SavedView,
   ScheduleResult,
+  ScimConnection,
   SearchResult,
   Session,
   ShareGrant,
   SprintBurndown,
   SprintForecast,
   SprintSummary,
+  SsoConnection,
   StoredOp,
   Subscription,
   ThroughputPeriod,
@@ -1101,6 +1107,73 @@ export class NovaFlowClient {
   }
   uninstallPackage(installationId: string, opts?: { idempotencyKey?: string }): Promise<{ removedDomains: string[]; effectiveEgress: string[] }> {
     return this.request('POST', '/v1/marketplace/uninstall', { body: { installationId }, ...(opts ?? {}) });
+  }
+
+  // --- 057 Admin Console: identity, compliance, sessions ---
+
+  /** List a workspace's active sessions (admin sessions panel, FR-038). */
+  listSessions(workspaceId: string): Promise<Session[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/sessions`, { safeRead: true });
+  }
+  /** Revoke a session (the revoked session 401s on its next request, FR-038). */
+  revokeSession(workspaceId: string, sessionId: string): Promise<{ sessionId: string; revoked: boolean }> {
+    return this.request('DELETE', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  /** List SSO connections (secrets never returned, FR-039/FR-046). */
+  listSsoConnections(workspaceId: string): Promise<SsoConnection[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/sso-connections`, { safeRead: true });
+  }
+  /** Enable/disable an SSO connection or toggle SSO enforcement / JIT (FR-039). */
+  updateSsoConnection(
+    workspaceId: string,
+    connId: string,
+    patch: { enforced?: boolean; jitEnabled?: boolean; status?: 'enabled' | 'disabled' },
+  ): Promise<Record<string, unknown>> {
+    return this.request('PATCH', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/sso-connections/${encodeURIComponent(connId)}`, { body: patch });
+  }
+  /** List SCIM connections (token digest never returned, FR-039/FR-046). */
+  listScimConnections(workspaceId: string): Promise<ScimConnection[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/scim-connections`, { safeRead: true });
+  }
+  /** Rotate a SCIM token; the new plaintext is returned ONCE (FR-039/FR-046). */
+  rotateScimToken(workspaceId: string, connId: string): Promise<{ connId: string; token: string }> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/admin/scim-connections/${encodeURIComponent(connId)}/rotate-token`);
+  }
+
+  /** Trigger a DSAR subject-access export (FR-017). */
+  dsarExport(workspaceId: string, subjectId: string): Promise<{ jobId: string; export: DsarExport }> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/dsar/exports`, { body: { subjectId } });
+  }
+  /** Trigger an erasure (double-confirmed; irreversible, FR-026). */
+  erase(workspaceId: string, subjectId: string): Promise<ErasureJob> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/erasures`, { body: { subjectId, confirm: true } });
+  }
+
+  /** List retention rules. */
+  listRetentionRules(workspaceId: string): Promise<RetentionRule[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/retention-rules`, { safeRead: true });
+  }
+  /** Create a retention rule (scope validated at definition time, FR-027). */
+  createRetentionRule(workspaceId: string, input: { name: string; scopeQuery: string; ageSeconds: number }): Promise<RetentionRule> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/retention-rules`, { body: input });
+  }
+  /** Manually trigger a sweep for a rule (FR-031). */
+  sweepRetentionRule(workspaceId: string, ruleId: string): Promise<{ ruleId: string; swept: number; skippedHeld: number }> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/retention-rules/${encodeURIComponent(ruleId)}/sweep`);
+  }
+
+  /** List legal holds. */
+  listLegalHolds(workspaceId: string): Promise<LegalHold[]> {
+    return this.request('GET', `/v1/workspaces/${encodeURIComponent(workspaceId)}/legal-holds`, { safeRead: true });
+  }
+  /** Place a legal hold (subject- and/or query-scoped, FR-032). */
+  placeLegalHold(workspaceId: string, input: { name: string; reason?: string; subjectId?: string; scopeQuery?: string }): Promise<LegalHold> {
+    return this.request('POST', `/v1/workspaces/${encodeURIComponent(workspaceId)}/legal-holds`, { body: input });
+  }
+  /** Release a legal hold (FR-035). */
+  releaseLegalHold(workspaceId: string, holdId: string): Promise<LegalHold> {
+    return this.request('DELETE', `/v1/workspaces/${encodeURIComponent(workspaceId)}/legal-holds/${encodeURIComponent(holdId)}`);
   }
 }
 

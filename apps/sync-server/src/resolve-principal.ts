@@ -26,6 +26,17 @@ import type { Principal } from './context';
  *
  * No request input can raise the resolved role above the stored membership / key role.
  */
+/**
+ * 057 (FR-003, Art. X): the additive SSO credential-resolution seam. SSO sign-in completes at the
+ * `/v1/auth/sso/*` callback by validating the IdP assertion and minting a STANDARD session (the same
+ * `sessions` store as a password login), so an SSO request resolves through the existing session path
+ * above — there is NO parallel auth path in route handlers. This optional hook is the named swap point
+ * the plan calls for: a deployment MAY register a resolver that turns a presented SSO credential into a
+ * `Principal` directly; when absent (the default), SSO relies purely on the session it minted. Either
+ * way the resolved role is the membership role, never an IdP claim.
+ */
+export type SsoCredentialResolver = (req: FastifyRequest, deps: ResolvePrincipalDeps) => Promise<Principal | null>;
+
 export interface ResolvePrincipalDeps {
   pool: Pool;
   sessions: SessionStore;
@@ -34,6 +45,8 @@ export interface ResolvePrincipalDeps {
   devHeaders: boolean;
   /** Hook to record (sampled) API-key usage; optional. */
   onKeyUse?: (key: { nodeId: string; workspaceId: string; accountId: string }) => void;
+  /** 057: optional SSO credential resolver tried after the session path (additive, never a route change). */
+  ssoResolver?: SsoCredentialResolver;
 }
 
 interface ApiKeyNodeRow {
@@ -149,10 +162,17 @@ export async function resolvePrincipal(
     return resolveApiKey(bearer, deps);
   }
 
-  // Session path: bearer token or session cookie.
+  // Session path: bearer token or session cookie. SSO sign-in mints a standard session here, so an
+  // SSO-authenticated request resolves through THIS path — no parallel auth path in routes (FR-003).
   const sessionToken = bearer ?? readSessionCookie(req);
   if (sessionToken) {
     const principal = await resolveSession(sessionToken, req, deps);
+    if (principal) return principal;
+  }
+
+  // 057: optional additive SSO credential resolver (the named swap point). Role from membership only.
+  if (deps.ssoResolver) {
+    const principal = await deps.ssoResolver(req, deps);
     if (principal) return principal;
   }
 

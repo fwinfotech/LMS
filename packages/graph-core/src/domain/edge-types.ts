@@ -37,6 +37,16 @@ export const SYSTEM_EDGE_TYPES = [
   // it validates and is traversable, but deliberately NOT in DEPENDENCY_EDGE_TYPES — tracked time is not a
   // scheduling dependency and must never enter dependency/impact/cycle traversal.
   'tracked_for',
+  // 057 SCIM provisioning: a member account (carried in edge properties 'actor', since accounts are not
+  // nodes) belongs to a SCIM Group/Team node. The edge is a self-edge on the group node so it satisfies
+  // the nodes FK; deprovision = tombstone the membership edge (FR-011/FR-012). A durable system edge so
+  // it validates and 056's group grants traverse it; deliberately NOT in DEPENDENCY_EDGE_TYPES.
+  'membership',
+  // 057 legal hold (FR-032/FR-033): a veto edge from a legal_hold node (from) → a covered node (to). The
+  // retention sweeper and the eraser refuse to remove/destroy any node with a LIVE inbound legal_hold
+  // edge. Release tombstones the edge. RESERVED below so it can never be minted through the generic edge
+  // surface (which would forge a deletion veto); only the dedicated LegalHoldService path creates it.
+  'legal_hold',
 ] as const;
 
 /**
@@ -48,7 +58,7 @@ export const SYSTEM_EDGE_TYPES = [
  * be created through their dedicated, separately-authorized path (e.g. `createGrant`), which is the sole
  * caller permitted to construct them. `linkNodes` refuses them by construction (AUTHZ-TRUST-SPINE).
  */
-export const RESERVED_EDGE_TYPES = ['granted_access'] as const;
+export const RESERVED_EDGE_TYPES = ['granted_access', 'legal_hold'] as const;
 
 /** True when an edge type is reserved/privileged and forbidden on the generic edge surface. */
 export function isReservedEdgeType(type: string): boolean {
