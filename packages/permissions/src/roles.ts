@@ -35,7 +35,17 @@ export type Action =
   // webhook endpoints, connectors, marketplace installs) is gated at org_owner — the workspace's
   // billing administrator. The server stays the sole authority (Art. III); entitlement gates layer on
   // top of this role gate via PolicyService.assertCan(..., { entitlement }).
-  | 'billing:manage';
+  | 'billing:manage'
+  // 057 enterprise identity & compliance. Each is a privileged administrative authority gated at a
+  // minimum role; a lower role cannot perform it (no escalation, Art. III). SSO/SCIM configuration and
+  // DSAR read-export are identity-admin concerns (org_admin); irreversible erasure and the data-shaping
+  // retention/legal-hold lifecycle gate higher, at org_owner.
+  | 'sso:manage'
+  | 'scim:manage'
+  | 'dsar:export'
+  | 'data:erase'
+  | 'retention:manage'
+  | 'hold:manage';
 
 /** Minimum role required for each action. */
 export const MIN_ROLE: Record<Action, Role> = {
@@ -75,6 +85,16 @@ export const MIN_ROLE: Record<Action, Role> = {
   // 060: billing/commerce administration. org_owner is the workspace billing administrator (FR-007);
   // a non-owner (member/admin/guest) is denied 403. Owners/super-admins inherit it.
   'billing:manage': 'org_owner',
+  // 057: SSO/SCIM federation configuration + DSAR right-of-access export are identity-admin authorities
+  // gated at org_admin (the workspace identity administrator); a member/guest is denied 403.
+  'sso:manage': 'org_admin',
+  'scim:manage': 'org_admin',
+  'dsar:export': 'org_admin',
+  // 057: irreversible erasure + the data-lifecycle controls (retention sweep, legal hold place/release)
+  // gate at org_owner — they destroy or veto data permanently and must sit with the workspace owner.
+  'data:erase': 'org_owner',
+  'retention:manage': 'org_owner',
+  'hold:manage': 'org_owner',
 };
 
 export function can(role: Role, action: Action): boolean {

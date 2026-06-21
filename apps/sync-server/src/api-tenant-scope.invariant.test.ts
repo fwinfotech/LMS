@@ -363,3 +363,52 @@ describe.skipIf(!hasTestDb)('INVARIANT INV-WORKSPACE-ISOLATION: attachment route
     expect(res.statusCode).toBe(404);
   });
 });
+
+/**
+ * 057 T042 (SC-005, Art. II): a SCIM-token principal is bound to exactly one workspace and can never
+ * read or mutate another workspace — provisioning with workspace A's token never reaches workspace B.
+ */
+describe.skipIf(!hasTestDb)('API-TENANT-SCOPE: a SCIM token cannot cross workspaces (SC-005)', () => {
+  let pool: Pool;
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    pool = createTestPool();
+    await applyMigrations(pool);
+    app = buildApp({ pool, devHeaders: false });
+    await app.ready();
+  });
+  beforeEach(() => resetDatabase(pool));
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  it('a User provisioned with A’s token is invisible to B; B’s token cannot read A’s scim_user', async () => {
+    const { mintScimToken } = await import('@novaflow/scim');
+    const wsA = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('A') RETURNING id`)).rows[0]!.id;
+    const wsB = (await pool.query<{ id: string }>(`INSERT INTO workspaces(name) VALUES('B') RETURNING id`)).rows[0]!.id;
+    const tokA = mintScimToken();
+    const tokB = mintScimToken();
+    await pool.query(`INSERT INTO scim_connections(workspace_id, name, token_digest) VALUES($1,'a',$2)`, [wsA, tokA.digest]);
+    await pool.query(`INSERT INTO scim_connections(workspace_id, name, token_digest) VALUES($1,'b',$2)`, [wsB, tokB.digest]);
+
+    const sh = (t: string) => ({ authorization: `Bearer ${t}`, 'content-type': 'application/scim+json' });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/scim/v2/Users',
+      headers: sh(tokA.token),
+      payload: { schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'], userName: 'a@x.com', externalId: 'ext-shared' },
+    });
+
+    // B's token cannot see A's user (resolves in B's store only → 404, never another workspace's data).
+    const cross = await app.inject({ method: 'GET', url: '/v1/scim/v2/Users/ext-shared', headers: sh(tokB.token) });
+    expect(cross.statusCode).toBe(404);
+
+    // Exactly one scim_user node exists, in A only.
+    const inA = await pool.query(`SELECT count(*)::int AS n FROM nodes WHERE workspace_id=$1 AND type='scim_user'`, [wsA]);
+    const inB = await pool.query(`SELECT count(*)::int AS n FROM nodes WHERE workspace_id=$1 AND type='scim_user'`, [wsB]);
+    expect((inA.rows[0] as { n: number }).n).toBe(1);
+    expect((inB.rows[0] as { n: number }).n).toBe(0);
+  });
+});

@@ -24,6 +24,16 @@ export const TABLES = {
   externalObjectMappings: 'external_object_mappings',
   packageBlobs: 'package_blobs',
   packageInstallGrants: 'package_install_grants',
+  // 057 enterprise identity & compliance durable config/job/key/replay tables.
+  ssoConnections: 'sso_connections',
+  federatedIdentities: 'federated_identities',
+  ssoAssertionReplay: 'sso_assertion_replay',
+  scimConnections: 'scim_connections',
+  subjectKeys: 'subject_keys',
+  dsarJobs: 'dsar_jobs',
+  erasureJobs: 'erasure_jobs',
+  retentionRules: 'retention_rules',
+  legalHolds: 'legal_holds',
 } as const;
 
 /**
@@ -57,6 +67,17 @@ export const TRUNCATE_ORDER: readonly string[] = [
   // reset between cases like every other durable store.
   'notification_preferences',
   'notification_deliveries',
+  // 057 enterprise identity & compliance. Reference workspaces/accounts/sso_connections; truncated
+  // before the root tables (CASCADE satisfies FK direction regardless of listed order).
+  'federated_identities',
+  'sso_assertion_replay',
+  'sso_connections',
+  'scim_connections',
+  'subject_keys',
+  'dsar_jobs',
+  'erasure_jobs',
+  'retention_rules',
+  'legal_holds',
   'workspace_members',
   'accounts',
   'workspaces',

@@ -4,7 +4,9 @@ import {
   DEPENDENCY_EDGE_TYPES,
   EdgeTypeRegistry,
   EPHEMERAL_EDGE_TYPES,
+  isReservedEdgeType,
   RECOGNIZED_EDGE_TYPES,
+  RESERVED_EDGE_TYPES,
   SYSTEM_EDGE_TYPES,
 } from './edge-types';
 
@@ -85,5 +87,33 @@ describe('edge-types: 054 tracked_for registration (T007)', () => {
   it('excludes tracked_for from dependency traversal (tracked time is not a scheduling edge)', () => {
     // A TimeEntry→Task link must never enter dependency/impact/cycle traversal.
     expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('tracked_for')).toBe(false);
+  });
+});
+
+describe('edge-types: 057 membership + legal_hold registration (T009/T010)', () => {
+  it('registers membership as a durable system + recognized edge type (SCIM group membership)', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('membership')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('membership');
+    expect(new EdgeTypeRegistry().has('membership')).toBe(true);
+  });
+
+  it('registers legal_hold as a durable system + recognized edge type (the deletion veto edge)', () => {
+    expect((SYSTEM_EDGE_TYPES as readonly string[]).includes('legal_hold')).toBe(true);
+    expect(RECOGNIZED_EDGE_TYPES).toContain('legal_hold');
+    expect(new EdgeTypeRegistry().has('legal_hold')).toBe(true);
+  });
+
+  it('reserves legal_hold so it can never be minted via the generic edge surface (veto cannot be forged)', () => {
+    expect((RESERVED_EDGE_TYPES as readonly string[]).includes('legal_hold')).toBe(true);
+    expect(isReservedEdgeType('legal_hold')).toBe(true);
+  });
+
+  it('does NOT reserve membership (it is created through the SCIM path but is not a veto/grant edge)', () => {
+    expect(isReservedEdgeType('membership')).toBe(false);
+  });
+
+  it('excludes membership + legal_hold from dependency traversal', () => {
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('membership')).toBe(false);
+    expect((DEPENDENCY_EDGE_TYPES as readonly string[]).includes('legal_hold')).toBe(false);
   });
 });

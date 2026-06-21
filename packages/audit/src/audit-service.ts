@@ -169,6 +169,57 @@ export class AuditService {
     return toRecord(rows[0]!);
   }
 
+  /**
+   * The sanctioned, hash-preserving pseudonymise-on-erasure path (057 T013, FR-021/FR-022,
+   * Art. V + Art. VIII coexistence).
+   *
+   * The append-only triggers (0002) forbid UPDATE/DELETE of any `audit_log` row, so a subject's PII
+   * can NEVER be removed by rewriting history rows — and it must not be. Instead the payloads stored at
+   * append time are already PII-free bounded summaries ({@link redactPayload}), and a person is named in
+   * the chain only by their (non-PII) subject id. Erasure renders that subject unreadable by:
+   *   1. crypto-shredding the per-subject key (the eraser's job — encrypted content becomes
+   *      unrecoverable), and
+   *   2. appending THIS new entry, a `subject.pseudonymized` marker that records the stable opaque
+   *      pseudonym the subject id now resolves to across every read surface (feed, DSAR re-export).
+   *
+   * Because this is an APPEND (never an UPDATE/DELETE), the existing chain is untouched and `verify()`
+   * still returns `ok: true` with zero history rows deleted. The marker payload carries only the subject
+   * id and its pseudonym — no PII is re-introduced (FR-025). Returns the appended record.
+   */
+  async pseudonymizeSubject(
+    input: { workspaceId: string; subjectId: string; pseudonym: string; actorId?: string | null },
+    executor?: Queryable,
+  ): Promise<AuditRecord> {
+    return this.append(
+      {
+        workspaceId: input.workspaceId,
+        actorId: input.actorId ?? null,
+        action: 'subject.pseudonymized',
+        target: input.subjectId,
+        payload: { subjectId: input.subjectId, pseudonym: input.pseudonym },
+      },
+      executor,
+    );
+  }
+
+  /**
+   * The set of (subjectId -> pseudonym) sanitisations applied for a workspace, derived purely from the
+   * append-only `subject.pseudonymized` markers (057). A read path folds this over raw audit/feed/export
+   * data so an erased subject appears only as their stable pseudonym, with no row mutated.
+   */
+  async pseudonymMap(workspaceId: string): Promise<Map<string, string>> {
+    const { rows } = await this.pool.query<{ target: string | null; payload: { pseudonym?: string } }>(
+      `SELECT target, payload FROM audit_log
+       WHERE workspace_id = $1 AND action = 'subject.pseudonymized' ORDER BY seq ASC`,
+      [workspaceId],
+    );
+    const map = new Map<string, string>();
+    for (const r of rows) {
+      if (r.target && r.payload?.pseudonym) map.set(r.target, r.payload.pseudonym);
+    }
+    return map;
+  }
+
   /** Every entry for a workspace in seq order (used by verify + the activity projection). */
   async list(workspaceId: string): Promise<AuditRecord[]> {
     const { rows } = await this.pool.query<AuditRow>(

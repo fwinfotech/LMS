@@ -766,3 +766,77 @@ export interface ThroughputProjection {
   buckets: ThroughputBucket[];
   samples: number[];
 }
+
+// 057 enterprise identity & compliance DTOs (Admin Console). Browser-safe wire shapes only — no server
+// imports (Art. X boundary). Mirror the route response envelopes.
+
+/** An SSO connection summary (secrets never present). */
+export interface SsoConnection {
+  id: string;
+  slug: string;
+  kind: 'saml' | 'oidc';
+  jitEnabled: boolean;
+  defaultRole: string;
+  enforced: boolean;
+  status: string;
+}
+
+/** A SCIM connection summary (token digest never present). */
+export interface ScimConnection {
+  id: string;
+  name: string;
+  defaultRole: string;
+  status: string;
+  lastSync: string | null;
+}
+
+/** A DSAR export package returned by the export route. */
+export interface DsarExport {
+  schema: 'novaflow.dsar.v1';
+  workspaceId: string;
+  subjectId: string;
+  generatedAt: string;
+  manifest: { categories: string[]; scope: string; counts: { authoredNodes: number; incidentEdges: number; auditEntries: number } };
+  person: Record<string, unknown> | null;
+  authoredNodes: Array<{ id: string; type: string; properties: Record<string, unknown> }>;
+  incidentEdges: Array<{ id: string; from: string; to: string; type: string; properties: Record<string, unknown> }>;
+  auditFootprint: Array<{ seq: number; action: string; role: 'actor' | 'target' }>;
+}
+
+/** An erasure job status. */
+export interface ErasureJob {
+  subjectId: string;
+  status: 'erased' | 'noop' | 'deferred' | 'none';
+  pseudonym?: string;
+  erasedAt?: string;
+}
+
+/** A retention rule. */
+export interface RetentionRule {
+  id: string;
+  name: string;
+  scopeQuery: string;
+  ageSeconds: number;
+  status: 'enabled' | 'disabled';
+}
+
+/** A legal hold record. */
+export interface LegalHold {
+  id: string;
+  name: string;
+  scopeQuery: string | null;
+  subjectId: string | null;
+  reason: string;
+  placedBy: string;
+  status: 'active' | 'released';
+}
+
+/** An active session (admin session panel). */
+export interface Session {
+  id: string;
+  accountId: string;
+  created: string;
+  lastSeen: string;
+  expires: string;
+  revoked: boolean;
+}

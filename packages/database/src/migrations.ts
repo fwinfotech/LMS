@@ -575,6 +575,169 @@ CREATE INDEX IF NOT EXISTS notifications_due_poll_idx
   WHERE type = 'notification' AND deleted IS NULL AND properties->>'status' = 'pending';
 `;
 
+// 057 enterprise identity & compliance. Additive only. SSO/SCIM config, federated identities, the
+// replay-defence ledger, per-subject crypto-shred keys, DSAR/erasure job records, retention rules,
+// and legal holds are durable operational/config state the graph is the wrong home for — each carries
+// workspace_id (Art. II). SCIM Groups are graph `nodes`; membership + legal_hold veto edges are
+// `edges` rows (Art. I — no shadow store). Secrets (OIDC client secret, SAML signing material, SCIM
+// token, wrapped subject key) are stored encrypted/non-reversibly (FR-045/FR-046). The tasks.md drafted
+// this as `0007`, but migrations are append-only and numbered sequentially; the real next free slot
+// after 0014 is 0015.
+const ENTERPRISE_COMPLIANCE = `
+-- SSO connections (SAML/OIDC) per workspace (FR-001). The OIDC client secret + SAML signing material
+-- are stored encrypted-at-rest in \`secret_enc\` (an AES-GCM envelope), never returned in plaintext
+-- after creation (FR-046). Public config (issuer, endpoints, signing cert/JWKS, audience/client id)
+-- lives in \`config\` jsonb. Mutable operational config — NOT append-only.
+CREATE TABLE IF NOT EXISTS sso_connections (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  slug          text NOT NULL,
+  kind          text NOT NULL,
+  config        jsonb NOT NULL DEFAULT '{}'::jsonb,
+  secret_enc    text,
+  jit_enabled   boolean NOT NULL DEFAULT false,
+  default_role  text NOT NULL DEFAULT 'member',
+  enforced      boolean NOT NULL DEFAULT false,
+  status        text NOT NULL DEFAULT 'enabled',
+  created       timestamptz NOT NULL DEFAULT now(),
+  updated       timestamptz NOT NULL DEFAULT now()
+);
+-- A connection is reached by (workspace, slug) on the callback/metadata routes.
+CREATE UNIQUE INDEX IF NOT EXISTS sso_connections_slug_key
+  ON sso_connections (workspace_id, slug);
+CREATE INDEX IF NOT EXISTS sso_connections_ws_idx ON sso_connections (workspace_id);
+
+-- Federated identity link: an \`accounts\` row bound to an IdP (issuer, subject) pair (FR-003). An
+-- account may have a password credential AND one or more federated identities. Workspace-scoped so
+-- the same external subject in two workspaces resolves two distinct principals (Art. II).
+CREATE TABLE IF NOT EXISTS federated_identities (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  account_id    uuid NOT NULL REFERENCES accounts(id),
+  connection_id uuid NOT NULL REFERENCES sso_connections(id),
+  issuer        text NOT NULL,
+  subject       text NOT NULL,
+  created       timestamptz NOT NULL DEFAULT now()
+);
+-- One identity per (workspace, issuer, subject): a retried assertion links to exactly one account.
+CREATE UNIQUE INDEX IF NOT EXISTS federated_identities_key
+  ON federated_identities (workspace_id, issuer, subject);
+CREATE INDEX IF NOT EXISTS federated_identities_account_idx
+  ON federated_identities (workspace_id, account_id);
+
+-- SSO assertion replay defence (FR-002): the set of seen assertion/token ids per connection. A
+-- replayed assertion (same id) mints no second session. TTL-pruned by \`expires\`. Workspace-scoped.
+CREATE TABLE IF NOT EXISTS sso_assertion_replay (
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  connection_id uuid NOT NULL REFERENCES sso_connections(id),
+  assertion_id  text NOT NULL,
+  expires       timestamptz NOT NULL,
+  created       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, connection_id, assertion_id)
+);
+CREATE INDEX IF NOT EXISTS sso_assertion_replay_expires_idx
+  ON sso_assertion_replay (expires);
+
+-- SCIM connections per workspace (FR-009). The per-connection bearer token is stored ONLY as a
+-- non-reversible digest (\`token_digest\`); verification is constant-time over the digest. The token is
+-- shown once at creation, like an epic-041 API key (FR-046). Workspace-scoped; the resolved
+-- ScimPrincipal is bound to exactly this workspace (Art. II).
+CREATE TABLE IF NOT EXISTS scim_connections (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  name          text NOT NULL DEFAULT '',
+  token_digest  text NOT NULL,
+  default_role  text NOT NULL DEFAULT 'member',
+  status        text NOT NULL DEFAULT 'enabled',
+  last_sync     timestamptz,
+  created       timestamptz NOT NULL DEFAULT now(),
+  updated       timestamptz NOT NULL DEFAULT now()
+);
+-- A presented bearer token resolves to exactly one connection by digest.
+CREATE INDEX IF NOT EXISTS scim_connections_token_idx ON scim_connections (token_digest);
+CREATE INDEX IF NOT EXISTS scim_connections_ws_idx ON scim_connections (workspace_id);
+
+-- Per-subject crypto-shred key envelope (FR-021). The subject's personal content is encrypted under a
+-- per-subject data key, itself wrapped by a workspace KEK and stored in \`wrapped_key\` (never returned
+-- plaintext, FR-046). Erasure destroys the key by flipping \`shredded\` + clearing \`wrapped_key\`, so the
+-- encrypted content becomes permanently unrecoverable. Mutable (the shred flips state) — NOT
+-- append-only; the fact of erasure is recorded in the append-only audit_log. Workspace-scoped.
+CREATE TABLE IF NOT EXISTS subject_keys (
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  subject_id    text NOT NULL,
+  wrapped_key   text,
+  shredded      boolean NOT NULL DEFAULT false,
+  shredded_at   timestamptz,
+  created       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (workspace_id, subject_id)
+);
+
+-- DSAR export job records (FR-017/FR-020): the durable record of who requested an export, for which
+-- subject, when, the scope boundary, and the produced manifest. The export package itself is computed
+-- on demand from the bounded subject subgraph (not stored). Workspace-scoped. NOT append-only.
+CREATE TABLE IF NOT EXISTS dsar_jobs (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  subject_id    text NOT NULL,
+  requested_by  text NOT NULL,
+  status        text NOT NULL DEFAULT 'completed',
+  manifest      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS dsar_jobs_ws_subject_idx ON dsar_jobs (workspace_id, subject_id);
+
+-- Erasure job records (FR-025): drive idempotency (an erasure of an already-erased subject is a no-op
+-- success) and the audited fact of erasure. \`pseudonym\` is the stable opaque token the subject is
+-- replaced by everywhere. Workspace-scoped. NOT append-only (status may roll completed/deferred).
+CREATE TABLE IF NOT EXISTS erasure_jobs (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  subject_id    text NOT NULL,
+  requested_by  text NOT NULL,
+  status        text NOT NULL DEFAULT 'completed',
+  pseudonym     text NOT NULL,
+  reason        text,
+  created       timestamptz NOT NULL DEFAULT now()
+);
+-- One terminal erasure per (workspace, subject): a retried erase collapses to one record (FR-025).
+CREATE UNIQUE INDEX IF NOT EXISTS erasure_jobs_subject_key
+  ON erasure_jobs (workspace_id, subject_id);
+
+-- Retention rules (FR-027): a NovaQL scope query + an age threshold (seconds) + action=tombstone,
+-- validated at definition time. The sweeper consumes live, enabled rules. Workspace-scoped. NOT
+-- append-only (status enable/disable).
+CREATE TABLE IF NOT EXISTS retention_rules (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id    uuid NOT NULL REFERENCES workspaces(id),
+  name            text NOT NULL DEFAULT '',
+  scope_query     text NOT NULL,
+  age_seconds     bigint NOT NULL,
+  action          text NOT NULL DEFAULT 'tombstone',
+  status          text NOT NULL DEFAULT 'enabled',
+  last_run        timestamptz,
+  created         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS retention_rules_ws_idx ON retention_rules (workspace_id, status);
+
+-- Legal holds (FR-032): the hold record (scope, reason, placed-by, status). Each covered node is
+-- linked by a \`legal_hold\` veto edge (an \`edges\` row, Art. I) the sweeper + eraser refuse to cross.
+-- A query-scoped hold re-evaluates its scope so later-matching data is covered (FR-034). Release
+-- tombstones the veto edges + flips status. Workspace-scoped. NOT append-only.
+CREATE TABLE IF NOT EXISTS legal_holds (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  name          text NOT NULL DEFAULT '',
+  scope_query   text,
+  subject_id    text,
+  reason        text NOT NULL DEFAULT '',
+  placed_by     text NOT NULL,
+  status        text NOT NULL DEFAULT 'active',
+  created       timestamptz NOT NULL DEFAULT now(),
+  released_at   timestamptz
+);
+CREATE INDEX IF NOT EXISTS legal_holds_ws_status_idx ON legal_holds (workspace_id, status);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -590,4 +753,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0012_collaboration', sql: COLLABORATION },
   { name: '0013_monetization', sql: MONETIZATION },
   { name: '0014_notifications', sql: NOTIFICATIONS },
+  { name: '0015_enterprise_compliance', sql: ENTERPRISE_COMPLIANCE },
 ];

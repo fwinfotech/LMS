@@ -59,16 +59,24 @@ import { NotificationService } from './notifications/service';
 import { NotificationWorker } from './notifications/worker';
 import { TokenBucketRateLimiter } from './presence-rate-limit';
 import { registerPresenceRoutes } from './presence-routes';
+import { startRetentionJob } from './retention-job';
+import { registerAdminRoutes } from './routes-admin';
 import { registerAnalyticsRoutes } from './routes-analytics';
 import { registerApiKeyRoutes } from './routes-api-keys';
 import { registerAttachmentRoutes } from './routes-attachments';
 import { registerAuthRoutes } from './routes-auth';
 import { registerCollaborationRoutes } from './routes-collaboration';
 import { registerDashboardRoutes } from './routes-dashboards';
+import { registerDsarRoutes } from './routes-dsar';
+import { registerErasureRoutes } from './routes-erasure';
 import { registerExportRoutes } from './routes-export';
+import { registerLegalHoldRoutes } from './routes-legal-hold';
 import { registerMemberRoutes } from './routes-members';
 import { registerMonetizationRoutes } from './routes-monetization';
 import { registerNotificationRoutes } from './routes-notifications';
+import { registerRetentionRoutes } from './routes-retention';
+import { registerScimRoutes } from './routes-scim';
+import { registerSsoRoutes } from './routes-sso';
 import { isSecurityNodeType } from './security-nodes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
@@ -141,6 +149,8 @@ export interface RegisterRoutesOptions {
   enableNotificationWorker?: boolean;
   /** 051: inject the clock used by the notification service + worker (tests advance it deterministically). */
   notificationClock?: import('@novaflow/shared-kernel').Clock;
+  /** 057: when true (default outside tests), start the durable retention sweeper background job. */
+  enableRetentionJob?: boolean;
 }
 
 /** Mounts the graph / NovaQL / CRDT routes onto the app (PRD §6.1–6.2, §7). */
@@ -1487,6 +1497,28 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
       return envelope({ restored: restored !== null });
     },
   );
+
+  // 057 enterprise identity & compliance. SSO (SAML/OIDC) callbacks + SCIM 2.0 provisioning + DSAR
+  // export + crypto-shred erasure + retention rules/sweep + legal holds + the Admin Console backing
+  // routes. SSO/SCIM resolve through the principal seams (no parallel route auth); the compliance routes
+  // are role-gated, per-workspace, audited, and never 500 on well-formed-but-rejected input (Art. IX).
+  // The KEK + pseudonym master secret comes from env (a deterministic test default keeps the gate
+  // green without a real KMS — "ports before runtimes").
+  const complianceMasterSecret = process.env.COMPLIANCE_MASTER_SECRET ?? 'novaflow-dev-compliance-master-secret';
+  registerSsoRoutes(app, { pool, sessions, audit });
+  registerScimRoutes(app, { pool, audit });
+  registerDsarRoutes(app, { pool, audit });
+  registerErasureRoutes(app, { pool, audit, masterSecret: complianceMasterSecret });
+  registerRetentionRoutes(app, { pool, audit });
+  registerLegalHoldRoutes(app, { pool, audit });
+  registerAdminRoutes(app, { pool, audit });
+
+  // 057: the durable retention sweeper background job (FR-028). Off in tests for determinism; the timer
+  // is unref'd and cleared on server close.
+  if (options.enableRetentionJob) {
+    const stopRetention = startRetentionJob({ pool, audit, logger: app.log }, 60 * 60 * 1000);
+    app.addHook('onClose', async () => stopRetention());
+  }
 }
 
 /**

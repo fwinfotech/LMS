@@ -100,4 +100,33 @@ describe('AUTHZ: role hierarchy + ownership are enforced', () => {
     // Concretely: an admin can never assign org_owner.
     expect(canAssignRole('org_admin', 'org_owner')).toBe(false);
   });
+
+  // 057 (Art. III, FR-019/FR-026/FR-036): every new compliance Action requires its minimum role, and a
+  // role one step below the minimum can never perform it (no escalation). SSO/SCIM config + DSAR export
+  // sit at org_admin; irreversible erasure + retention/legal-hold lifecycle sit at org_owner.
+  it('INV-COMPLIANCE-AUTHORITY: each 057 action requires its min role; a lower role is denied', () => {
+    const expectations: Array<{ action: Action; min: Role }> = [
+      { action: 'sso:manage', min: 'org_admin' },
+      { action: 'scim:manage', min: 'org_admin' },
+      { action: 'dsar:export', min: 'org_admin' },
+      { action: 'data:erase', min: 'org_owner' },
+      { action: 'retention:manage', min: 'org_owner' },
+      { action: 'hold:manage', min: 'org_owner' },
+    ];
+    for (const { action, min } of expectations) {
+      expect(MIN_ROLE[action]).toBe(min);
+      // The minimum role (and above) may; everything strictly below is denied.
+      for (const role of ROLE_ORDER as readonly Role[]) {
+        const allowed = ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(min);
+        expect(can(role, action)).toBe(allowed);
+        if (allowed) expect(() => policy.assertCan(P(role), action)).not.toThrow();
+        else expect(() => policy.assertCan(P(role), action)).toThrow(ForbiddenError);
+      }
+    }
+    // Concretely: a member can never erase, nor configure SSO; an admin can never erase.
+    expect(can('member', 'data:erase')).toBe(false);
+    expect(can('member', 'sso:manage')).toBe(false);
+    expect(can('org_admin', 'data:erase')).toBe(false);
+    expect(can('org_admin', 'sso:manage')).toBe(true);
+  });
 });
