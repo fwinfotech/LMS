@@ -149,6 +149,9 @@ importers:
       '@novaflow/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@novaflow/sharing':
+        specifier: workspace:*
+        version: link:../../packages/sharing
       '@novaflow/sso':
         specifier: workspace:*
         version: link:../../packages/sso
@@ -603,6 +606,24 @@ importers:
         version: link:../shared-kernel
 
   packages/shared-kernel: {}
+
+  packages/sharing:
+    dependencies:
+      '@novaflow/database':
+        specifier: workspace:*
+        version: link:../database
+      '@novaflow/graph-core':
+        specifier: workspace:*
+        version: link:../graph-core
+      '@novaflow/novaql':
+        specifier: workspace:*
+        version: link:../novaql
+      '@novaflow/permissions':
+        specifier: workspace:*
+        version: link:../permissions
+      '@novaflow/shared-kernel':
+        specifier: workspace:*
+        version: link:../shared-kernel
 
   packages/sso:
     dependencies:

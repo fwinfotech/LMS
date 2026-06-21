@@ -77,6 +77,7 @@ import { registerNotificationRoutes } from './routes-notifications';
 import { registerRetentionRoutes } from './routes-retention';
 import { registerScimRoutes } from './routes-scim';
 import { registerSsoRoutes } from './routes-sso';
+import { registerShareRoutes } from './share-routes';
 import { isSecurityNodeType } from './security-nodes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
@@ -355,6 +356,13 @@ export function registerRoutes(app: FastifyInstance, pool: Pool, options: Regist
   const monetization = buildMonetizationDeps(pool, monetizationConfig);
   registerMonetizationRoutes(app, pool, monetization, monetizationConfig);
   registerBillingWebhook(app, { billing: monetization.billing, subscriptions: monetization.subscriptions, audit: monetization.audit });
+
+  // 055 sharing, guest portals & public intake. The leak-proof share-scope spine made reachable over
+  // HTTP: authed share CRUD + a public principal-less resolver + guest read/comment + anonymous intake +
+  // plan-gated embeds. Public routes derive identity + scope SOLELY from the resolved token row (never a
+  // client header), so a token can never escalate to a member principal. Embeds are gated behind the
+  // entitlement engine (060). Audit goes through the same append-only ledger.
+  registerShareRoutes(app, { pool, audit, entitlements: monetization.entitlements });
 
   // 060 T049/T083: meter successful public `/v1` API calls per workspace+period, idempotently (one
   // record per request id, record-on-success). Append-only + idempotent so a retry never double-counts

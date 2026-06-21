@@ -34,6 +34,10 @@ export const TABLES = {
   erasureJobs: 'erasure_jobs',
   retentionRules: 'retention_rules',
   legalHolds: 'legal_holds',
+  // 055 sharing, guest portals & public intake durable stores.
+  shares: 'shares',
+  intakeForms: 'intake_forms',
+  shareResolveAttempts: 'share_resolve_attempts',
 } as const;
 
 /**
@@ -78,6 +82,11 @@ export const TRUNCATE_ORDER: readonly string[] = [
   'erasure_jobs',
   'retention_rules',
   'legal_holds',
+  // 055 sharing. intake_forms references shares; both reference workspaces. CASCADE satisfies FK
+  // direction regardless of listed order. share_resolve_attempts has no FK to root tables.
+  'intake_forms',
+  'shares',
+  'share_resolve_attempts',
   'workspace_members',
   'accounts',
   'workspaces',

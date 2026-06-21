@@ -39,6 +39,7 @@
     "@novaflow/rollups": "workspace:*",
     "@novaflow/scheduling": "workspace:*",
     "@novaflow/scim": "workspace:*",
+    "@novaflow/sharing": "workspace:*",
     "@novaflow/search": "workspace:*",
     "@novaflow/shared-kernel": "workspace:*",
     "@novaflow/sso": "workspace:*",

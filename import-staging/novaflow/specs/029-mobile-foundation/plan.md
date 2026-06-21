@@ -13,9 +13,10 @@ Stand up the **tested mobile core** for the NovaFlow React Native app — `@nova
 the shared client/view packages rather than building a second offline engine. Three framework-agnostic,
 node-tested pieces plus one deferred reference shell:
 
-1. **`SyncEngine` (P1)** — a thin subclass of the shared `@novaflow/api-client` `SyncEngine`
-   (offline-first writes, idempotency-keyed exactly-once replay) that adds a `createTask(properties)`
-   convenience routing to `createNode({ type: 'Task', ... })`. The offline-first trust property —
+1. **`SyncEngine` (P1)** — a thin engine that composes the shared `@novaflow/api-client`
+   `OfflineMutationQueue` + `clientSender` (offline-first writes, idempotency-keyed exactly-once replay)
+   and adds a `createTask(properties)` convenience enqueueing `createNode({ type: 'Task', ... })`. The
+   offline-first trust property —
    **OFFLINE-REPLAY** — is proven by a named invariant test: a task created offline reaches the server
    exactly once after reconnect, across an app restart and a dropped ack.
 2. **`AsyncStorageKeyValueStore` (P1)** — implements the shared `KeyValueStore` port over an injected
@@ -41,9 +42,11 @@ safety invariant — **OFFLINE-REPLAY** — ships as its own `*.invariant.test.t
 **Language/Version**: TypeScript (strict, `type: module`) on Node for the gated core and its tests; the
 excluded `native/App.tsx` targets React Native (browser-like RN runtime) but is not compiled by the gate.
 
-**Primary Dependencies**: `@novaflow/api-client` (workspace:*) — `SyncEngine` base class, `NovaFlowClient`,
-`KeyValueStore` port, `MemoryAuthProvider`, `Transport`/`HttpResponse`, `Properties`, `QueuedMutation`
-(reused by the shell); `@novaflow/view-blocks` (workspace:*) — `ViewNode`, `readDate`. Test-only:
+**Primary Dependencies**: `@novaflow/api-client` (workspace:*) — `OfflineMutationQueue` + `clientSender`
+(offline queue + replay), `MemoryKeyValueStore` / `KeyValueStore` port, `uuidGenerator` / `IdGenerator`,
+`CreateNodeInput` / `FlushResult`, `NovaFlowClient`, `MemoryAuthProvider`, `Transport`/`HttpResponse`,
+`Properties`, `QueuedMutation` (reused by tests/shell); `@novaflow/view-blocks` (workspace:*) — `ViewNode`,
+`readDate`. Test-only:
 Vitest. The deferred shell additionally imports `react`, `react-native`, and
 `@react-native-async-storage/async-storage` — none of which are dependencies of the gated package
 (`package.json` lists only the two workspace packages), since `native/` is outside the gate.
@@ -83,9 +86,10 @@ tests, and one excluded reference shell. No new package beyond `apps/mobile`; no
 listed; each is PASS with the real code that satisfies it.*
 
 - **VI. Idempotency & exactly-once** — PASS. This is the heart of the feature. `SyncEngine.createTask`
-  routes through the inherited `createNode`, which mints a client-side id used as BOTH the node id and
-  the `Idempotency-Key`; the inherited `OfflineMutationQueue` persists the write through the
-  `KeyValueStore` and replays it on reconnect under that key, so the server dedups a retry. The named
+  mints a client-side id used as BOTH the node id and the `Idempotency-Key` and enqueues a `createNode`
+  mutation keyed by it; the SyncEngine's own `OfflineMutationQueue` (over the `KeyValueStore`) persists
+  the write and replays it on reconnect via `clientSender` → `client.createNode(input, { idempotencyKey })`
+  under that key, so the server dedups a retry. The named
   invariant test `apps/mobile/src/sync/sync-engine.invariant.test.ts` (**OFFLINE-REPLAY**) proves a task
   created offline reaches the server **exactly once** across an app restart (a fresh engine over the same
   store) and a dropped first acknowledgement, and that an online create syncs immediately.
@@ -141,8 +145,9 @@ apps/mobile/
 │   │                                         #   AsyncStorageKeyValueStore/AsyncStorageLike/
 │   │                                         #   MemoryAsyncStorage, SyncEngine/CreateResult/SyncEngineOptions
 │   ├── sync/
-│   │   ├── sync-engine.ts                    # NEW: SyncEngine extends api-client SyncEngine; adds
-│   │   │                                     #   createTask(properties) → createNode({type:'Task',...})
+│   │   ├── sync-engine.ts                    # NEW: SyncEngine composes api-client OfflineMutationQueue +
+│   │   │                                     #   clientSender; adds createTask(properties) →
+│   │   │                                     #   enqueue createNode({type:'Task',...}); pending/flush/setOnline
 │   │   └── sync-engine.invariant.test.ts     # NEW: NAMED INVARIANT — OFFLINE-REPLAY (exactly-once across
 │   │                                         #   restart + dropped ack); + online-create-syncs-immediately
 │   ├── storage/
@@ -160,12 +165,13 @@ apps/mobile/
 
 # Reused UNCHANGED by this feature (no edits here):
 packages/api-client/src/
-├── sync-engine.ts                            # REUSE: base SyncEngine (createNode/createEdge/flush/
-│                                             #   setOnline/pending; client-minted id == Idempotency-Key)
-├── offline-queue.ts                          # REUSE: OfflineMutationQueue persistence + replay
-├── storage.ts                                # REUSE: KeyValueStore port (implemented by the adapter)
-├── client.ts                                 # REUSE: NovaFlowClient (envelope/typed-error/refresh)
-└── (MemoryAuthProvider, Transport, HttpResponse, Properties, QueuedMutation) — reused by tests/shell
+├── offline-queue.ts                          # REUSE: OfflineMutationQueue + clientSender + FlushResult
+│                                             #   (persistence + idempotency-keyed replay)
+├── storage.ts                                # REUSE: KeyValueStore port (implemented by the adapter) +
+│                                             #   MemoryKeyValueStore (engine default store)
+├── ids.ts                                    # REUSE: uuidGenerator / IdGenerator (client-minted id == key)
+├── client.ts                                 # REUSE: NovaFlowClient (createNode envelope/typed-error/refresh)
+└── (MemoryAuthProvider, Transport, HttpResponse, Properties, CreateNodeInput, QueuedMutation) — tests/shell
 packages/view-blocks/src/
 └── (ViewNode, readDate)                      # REUSE: view-node shape + due-date reading for myDay
 

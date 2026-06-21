@@ -177,9 +177,10 @@ public exports, wires capture → `createTask` and render → `myDay`, and is ex
 
 ### Functional Requirements
 
-- **FR-001**: The mobile core MUST provide a `SyncEngine` that extends the shared
-  `@novaflow/api-client` offline-first sync engine and adds a `createTask(properties)` convenience that
-  queues a `Task` node create through the shared `createNode` path (no duplicated queue/replay logic).
+- **FR-001**: The mobile core MUST provide a `SyncEngine` that composes the shared
+  `@novaflow/api-client` offline-first primitives — an `OfflineMutationQueue` over a `KeyValueStore`,
+  driven by `clientSender(client)` — and exposes a `createTask(properties)` convenience that enqueues a
+  `Task` node create routed through the shared `createNode` path (no duplicated queue/replay logic).
 - **FR-002**: A task created while the engine is offline MUST be queued (not sent), MUST report
   `synced: false`, and MUST appear in the pending count, with zero server effect until reconnect.
 - **FR-003**: The client-minted id of a queued write MUST serve as BOTH the node id and the

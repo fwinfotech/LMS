@@ -738,6 +738,61 @@ CREATE TABLE IF NOT EXISTS legal_holds (
 CREATE INDEX IF NOT EXISTS legal_holds_ws_status_idx ON legal_holds (workspace_id, status);
 `;
 
+const SHARES = `
+-- 055 sharing, guest portals & public intake: durable stores for the public/guest/intake/embed
+-- surfaces (constitution: durable state is durable — shares/revocation/intake/rate state survive a
+-- restart and are correct across instances). Additive only; the leak-proof scope itself is built via
+-- the existing ShareScope.forShare (no new scope model). Append-only triggers (0002) untouched.
+
+-- A share record (FR-001) — a row, NOT a graph node. Workspace-keyed (Art. II). A high-entropy
+-- unguessable token resolves WITHOUT a logged-in principal; \`kind\` opens a distinct trust boundary;
+-- \`scope\` (jsonb) carries the explicit leak-filtered node-id set and/or a saved-NovaQL query ref;
+-- \`revoked_at\` is a durable soft-revocation (FR-006, never a destructive delete — Art. V).
+CREATE TABLE IF NOT EXISTS shares (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  kind          text NOT NULL CHECK (kind IN ('public_read','guest','intake','embed')),
+  token         text NOT NULL,
+  created_by    uuid,
+  scope         jsonb NOT NULL DEFAULT '{}'::jsonb,
+  expires_at    timestamptz,
+  revoked_at    timestamptz,
+  created       timestamptz NOT NULL DEFAULT now(),
+  updated       timestamptz NOT NULL DEFAULT now()
+);
+-- A token resolves to exactly one share row (FR-005 lookup is by token; uniqueness is the safety key).
+CREATE UNIQUE INDEX IF NOT EXISTS shares_token_key ON shares (token);
+CREATE INDEX IF NOT EXISTS shares_ws_kind_idx ON shares (workspace_id, kind);
+
+-- An intake form definition (FR-016/FR-023): the field→property map + target node type + optional
+-- workflow trigger + a published/closed flag, linked to its \`intake\`-kind share. Workspace-scoped.
+CREATE TABLE IF NOT EXISTS intake_forms (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id  uuid NOT NULL REFERENCES workspaces(id),
+  share_id      uuid REFERENCES shares(id),
+  target_type   text NOT NULL,
+  field_map     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  workflow_id   uuid,
+  published     boolean NOT NULL DEFAULT false,
+  created       timestamptz NOT NULL DEFAULT now(),
+  updated       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS intake_forms_share_idx ON intake_forms (share_id);
+
+-- A durable per-source fixed-window counter (FR-021/FR-028): invalid-token resolution throttling +
+-- per-form/per-source intake rate limiting use this instead of an in-memory counter so the throttle is
+-- correct across instances and survives a restart. \`workspace_id\` is nullable (an anonymous resolve
+-- attempt has no workspace yet); the natural key is (source, window_start).
+CREATE TABLE IF NOT EXISTS share_resolve_attempts (
+  workspace_id  uuid,
+  source        text NOT NULL,
+  window_start  timestamptz NOT NULL,
+  count         int NOT NULL DEFAULT 0,
+  PRIMARY KEY (source, window_start)
+);
+CREATE INDEX IF NOT EXISTS share_resolve_attempts_window_idx ON share_resolve_attempts (source, window_start);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -754,4 +809,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0013_monetization', sql: MONETIZATION },
   { name: '0014_notifications', sql: NOTIFICATIONS },
   { name: '0015_enterprise_compliance', sql: ENTERPRISE_COMPLIANCE },
+  { name: '0016_shares', sql: SHARES },
 ];

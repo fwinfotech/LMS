@@ -1,13 +1,65 @@
 # NovaFlow — Spec-Kit Feature Index
 
-Generated 2026-06-20 from [docs/PRODUCT-GAP-ANALYSIS.md](../docs/PRODUCT-GAP-ANALYSIS.md). Every item in
-the gap analysis (Buckets 1, 1b, 2, 3, and 4 / Lenses A–E) is covered by exactly one of the 22 epics
-below. Each epic folder holds spec-kit artifacts: `spec.md` (what/why), `plan.md` (how), `tasks.md`
+Every NovaFlow feature folder holds spec-kit artifacts: `spec.md` (what/why), `plan.md` (how), `tasks.md`
 (dependency-ordered work). Project rules live in [`.specify/memory/constitution.md`](../.specify/memory/constitution.md).
+The catalog has two sets:
 
-Numbering continues after the historical build features (000–036) so these read as the next wave.
+- **Historical features `000–036` (as-built)** — the 31 features that were already built and merged to
+  `main` during the earlier autonomous build runs (every `packages/*` and `apps/*`). Their spec-kit
+  artifacts were **reverse-engineered from the real merged code on 2026-06-21** (each spec is marked
+  *"Built — as-built spec (backfilled 2026-06-20)"* and every `tasks.md` checkbox is `[x]`). They describe
+  what each feature actually shipped, scoped to that feature's own git diff.
+- **Forward epics `040–061` (planned)** — generated 2026-06-20 from
+  [docs/PRODUCT-GAP-ANALYSIS.md](../docs/PRODUCT-GAP-ANALYSIS.md). Every item in the gap analysis (Buckets
+  1, 1b, 2, 3, 4 / Lenses A–E) is covered by exactly one of the 22 epics. These are specified but **not
+  yet built**.
 
-## Dependency-ordered epics
+> **Numbering gaps are intentional.** The build numbers `008`, `016`, `017`, `018`, `020`, `032`, `033`,
+> `037`, `038`, `039` were skipped/renumbered during the autonomous runs — **no code was ever built for
+> them**, so they have no spec folder (fabricating one would be fiction). Numbers `037–039` sit between the
+> last historical feature (`036`) and the first forward epic (`040`). Original numbers are preserved so each
+> spec traces to its git branch and commit message.
+
+## Historical features (as-built, 000–036)
+
+As-built spec-kit artifacts reverse-engineered from the merged code. Area = the package/app the feature
+created or extended.
+
+| # | Feature | What shipped | Area |
+|---|---------|--------------|------|
+| 000 | [monorepo-tooling](000-monorepo-tooling/) | Turborepo + pnpm workspaces, strict TS, Vitest unit/integration/invariants gate | _root_ |
+| 001 | [database-foundation](001-database-foundation/) | raw-`pg` graph store (nodes/edges/crdt_ops/snapshots), SQL migration runner, append-only triggers, GIN/partial/adjacency indexes | `packages/database` |
+| 002 | [shared-kernel](002-shared-kernel/) | ids, typed errors, Result, clock, Lamport/LWW register, `{ data, meta }` envelope | `packages/shared-kernel` |
+| 002b | [testdb-skip](002b-testdb-skip/) | DB suites create test pools in `beforeAll` so they skip cleanly when `TEST_DATABASE_URL` is unset | `packages/database` |
+| 003 | [api-platform](003-api-platform/) | Fastify sync-server: `{ data, meta }` error envelope, request context / principal resolution, idempotency | `apps/sync-server` |
+| 004 | [graph-core](004-graph-core/) | node/edge model, type registry, traversal, impact analysis (Tarjan cycles), ports + Pg repositories | `packages/graph-core` |
+| 005 | [novaql](005-novaql/) | query language: lexer, parser (line/col errors), planner, executor | `packages/novaql` |
+| 006 | [crdt-core](006-crdt-core/) | Yjs adapter, op-log, snapshots, scalar LWW register | `packages/crdt` |
+| 007 | [sync-rest](007-sync-rest/) | graph + NovaQL + CRDT HTTP routes over `/v1` | `apps/sync-server` |
+| 009 | [permissions](009-permissions/) | node/edge RBAC engine (roles + ability matrix, `PolicyService`) + API enforcement | `packages/permissions` |
+| 010 | [offline-conflict](010-offline-conflict/) | Conflict Cards for unresolvable scalar merges | `packages/conflicts` |
+| 011 | [temporal](011-temporal/) | time-travel: as-of, diff, non-destructive restore | `packages/temporal` |
+| 012 | [workflow-engine](012-workflow-engine/) | sandboxed code steps with hard quotas (CPU/wall/memory/egress) | `packages/workflow-engine` |
+| 013 | [scheduling](013-scheduling/) | living critical path (CPM) + slip risk | `packages/scheduling` |
+| 014 | [forecasting](014-forecasting/) | Monte Carlo completion forecasting | `packages/forecasting` |
+| 015 | [notifications](015-notifications/) | rule-based notification engine | `packages/notifications` |
+| 019 | [audit](019-audit/) | append-only hash-chained audit log | `packages/audit` |
+| 021 | [api-client](021-api-client/) | typed transport (FetchTransport), auth/refresh bridge (one refresh+retry), offline queue, NovaFlowClient | `packages/api-client` |
+| 022 | [view-blocks](022-view-blocks/) | pure Kanban/Table/Timeline/Calendar view-models + inter-block selection | `packages/view-blocks` |
+| 023 | [web-foundation](023-web-foundation/) | React 19 + Vite SPA foundation: runtime context, client wiring, app shell, four views | `apps/web` |
+| 024 | [web-surfaces](024-web-surfaces/) | node CRUD, NovaQL console, time-travel, conflict cards (never-500 UI) | `apps/web` |
+| 025 | [crdt-browser](025-crdt-browser/) | browser-safe `@novaflow/crdt/browser` subpath | `packages/crdt` |
+| 026 | [web-doc-editor](026-web-doc-editor/) | collaborative Yjs doc editor over REST op endpoints | `apps/web` |
+| 027 | [web-offline-queue](027-web-offline-queue/) | route web writes through the api-client offline queue (exactly-once replay) | `apps/web` |
+| 028 | [web-board-editing](028-web-board-editing/) | Kanban inline status moves + per-column quick-add | `apps/web` |
+| 029 | [mobile-foundation](029-mobile-foundation/) | bare React Native app core — offline sync engine | `apps/mobile` |
+| 030 | [web-productivity](030-web-productivity/) | My Day, Focus/Pomodoro timer, wrap-up journal | `apps/web` |
+| 031 | [web-insights](031-web-insights/) | forecasting + cycle-time insights dashboard | `apps/web` |
+| 034 | [mobile-expansion](034-mobile-expansion/) | optimistic offline rendering + multi-screen shell | `apps/mobile` |
+| 035 | [cors-web-api](035-cors-web-api/) | CORS on the sync-server so the browser SPA can reach the API | `apps/sync-server` |
+| 036 | [fetch-binding](036-fetch-binding/) | bind `FetchTransport`'s fetch to `globalThis` (browser Illegal-invocation fix) | `packages/api-client` |
+
+## Forward epics (planned, 040–061)
 
 | # | Epic | Covers (gap-analysis source) | Depends on |
 |---|------|------------------------------|------------|
@@ -44,7 +96,8 @@ Numbering continues after the historical build features (000–036) so these rea
 
 ## Per-epic workflow (spec-kit)
 
-Specs/plans/tasks are generated. To continue any epic toward implementation:
+**Forward epics (040–061) — not yet built.** Specs/plans/tasks are generated; to continue an epic toward
+implementation:
 
 ```bash
 export SPECIFY_FEATURE=040-graph-edge-api      # pick an epic
@@ -53,9 +106,10 @@ export SPECIFY_FEATURE=040-graph-edge-api      # pick an epic
 /speckit.implement   # execute tasks.md
 ```
 
-## Historical as-built specs (000–036)
-
-`specs/000-*` … `specs/036-*` are **backfilled "as-built" specifications** for features already built
-and merged on `main` (each marked `Status: Built — as-built spec`). They were generated during the
-`/speckit-analyze` pass to document the existing system retroactively. They describe what *is* built;
-the forward-looking work to plan and implement is the 040–061 epics above.
+**Historical features (000–036) — already built and merged.** Their artifacts are *as-built*
+documentation reverse-engineered from the merged code (2026-06-21), each marked
+`Status: Built — as-built spec (backfilled 2026-06-20)` with every `tasks.md` checkbox `[x]`. They record
+what *is* implemented; do **not** re-run `/speckit.implement` on them. Use `/speckit.analyze` only to
+re-check an as-built doc against the live code if the feature is later changed. Each was scoped to its own
+feature commit (`git show <id>`); because later features mutate the same files, a doc may describe less
+than what current `main` now shows in that file — that is expected for per-feature as-built specs.

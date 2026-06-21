@@ -31,6 +31,23 @@ export {
   updatePreferences as updatePreferencesSlice,
 } from './notifications';
 export {
+  createShare,
+  type CreateShareInput,
+  getShare,
+  listShares,
+  type ResolvedShare as ResolvedShareLink,
+  resolveEmbed,
+  resolveShare,
+  revokeShare,
+  type Share as ShareLink,
+  type ShareKind as ShareLinkKind,
+  shareReason,
+  type SharesRequest,
+  type ShareScopeRef,
+  submitIntake,
+  type SubmitIntakeResult,
+} from './shares';
+export {
   clientSender,
   type FlushResult,
   type MutationSender,

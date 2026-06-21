@@ -1,8 +1,11 @@
+import type { Pool } from '@novaflow/database';
 import { type Action, PolicyService, type Principal as PolicyPrincipal } from '@novaflow/permissions';
+import { OutOfScopeError } from '@novaflow/sharing';
 import { ForbiddenError, UnauthorizedError } from '@novaflow/shared-kernel';
 import type { FastifyRequest } from 'fastify';
 
 import type { Principal } from './context';
+import { resolveTokenPrincipal, type TokenPrincipal } from './token-principal';
 
 const sharedPolicy = new PolicyService();
 
@@ -36,4 +39,28 @@ export function assertScope(p: Principal, action: Action): void {
 export function authorize(p: Principal, action: Action): void {
   assertScope(p, action);
   sharedPolicy.assertCan(policyPrincipal(p), action);
+}
+
+/**
+ * 055 T016 — resolve a share/embed token into a principal-DISTINCT {@link TokenPrincipal} WITHOUT the
+ * member-header 401 path (FR-005/FR-017). The public token routes call this instead of
+ * {@link requirePrincipal}: anonymous callers (no member principal) are the expected case here, so an
+ * unknown/revoked/expired token throws a typed 404 (never a member-auth 401). The resolved identity can
+ * never be passed to {@link authorize} — it has no role — so a token can never escalate to a member.
+ */
+export async function requireShareToken(pool: Pool, token: string): Promise<TokenPrincipal> {
+  return resolveTokenPrincipal(token, { pool });
+}
+
+/**
+ * Like {@link requireShareToken} but asserts the token is a GUEST token (FR-012/FR-013). A non-guest
+ * token presented to a guest-only route is rejected with OUT_OF_SCOPE so a public/intake/embed token can
+ * never be used to perform a guest comment.
+ */
+export async function requireGuest(pool: Pool, token: string): Promise<TokenPrincipal> {
+  const principal = await requireShareToken(pool, token);
+  if (principal.kind !== 'guest') {
+    throw new OutOfScopeError('This token is not a guest token');
+  }
+  return principal;
 }
