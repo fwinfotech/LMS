@@ -1,124 +1,122 @@
-import { Badge, Button, PageHeader, SearchField } from '@repo/ui-web';
+import { PageHeader } from '@repo/ui-web';
 import { type ReactNode, useState } from 'react';
 
-import { BookIcon } from '../components/icons';
-import { useCatalog, useEnroll, useMyEnrollments } from '../lib/api-hooks';
+import {
+  type CatalogSearchParams,
+  type FacetKey,
+  useCatalogSearch,
+  useEnroll,
+  useMyEnrollments,
+} from '../lib/api-hooks';
+import { FacetFilters, type FacetSelection } from './discovery/FacetFilters';
+import { Pagination } from './discovery/Pagination';
+import { SearchResults } from './discovery/SearchResults';
+import { Typeahead } from './discovery/Typeahead';
 
-const ACCENTS = ['var(--primary)', 'var(--accent)', 'var(--success)', 'var(--warn)'];
+const PAGE_SIZE = 12;
 
-/** Course discovery + enroll (035) — pixel-perfect tiles over the catalog API, idempotent enroll. */
+/**
+ * Course discovery (035 + 047). Faceted + ranked catalog search over `/v1/catalog/courses` with live facet
+ * counts, debounced typeahead over `/v1/catalog/suggest`, pagination, and honest loading/empty/error states.
+ * Server state lives only in the TanStack Query cache (Art. XVI) — this component owns just the UI selection.
+ */
 export const Catalog = (): ReactNode => {
-  const [q, setQ] = useState('');
-  const { data, isLoading } = useCatalog(q);
+  const [text, setText] = useState(''); // live keystrokes in the search box
+  const [query, setQuery] = useState(''); // committed search term that drives results
+  const [selection, setSelection] = useState<FacetSelection>({});
+  const [page, setPage] = useState(1);
+
+  const params: CatalogSearchParams = {
+    q: query,
+    ...(selection.level !== undefined ? { level: selection.level } : {}),
+    ...(selection.language !== undefined ? { language: selection.language } : {}),
+    ...(selection.priceBand !== undefined ? { priceBand: selection.priceBand } : {}),
+    ...(selection.category !== undefined ? { category: selection.category } : {}),
+    page,
+    limit: PAGE_SIZE,
+  };
+
+  const { data, isLoading, isError, refetch } = useCatalogSearch(params);
   const { data: mine } = useMyEnrollments();
   const enroll = useEnroll();
+
   const enrolledIds = new Set((mine?.items ?? []).map((e) => e.courseId));
-  const courses = data?.items ?? [];
+  const results = data?.items ?? [];
+  const hasFilters = Object.values(selection).some((v) => v !== undefined && v.length > 0);
+
+  const commitSearch = (v: string): void => {
+    setQuery(v);
+    setPage(1);
+  };
+
+  const toggleFacet = (facet: FacetKey, value: string): void => {
+    setSelection((prev) => {
+      const next = { ...prev };
+      if (next[facet] === value) delete next[facet];
+      else next[facet] = value;
+      return next;
+    });
+    setPage(1);
+  };
+
+  const clearFacets = (): void => {
+    setSelection({});
+    setPage(1);
+  };
 
   return (
     <div>
       <PageHeader
         eyebrow="Discover"
         title="Catalog"
-        actions={<SearchField placeholder="Search courses…" value={q} onValueChange={setQ} />}
+        actions={<Typeahead value={text} onChange={setText} onSubmit={commitSearch} />}
       />
-
-      {isLoading ? <p style={{ color: 'var(--muted)' }}>Loading…</p> : null}
 
       <div
         style={{
           display: 'grid',
-          gap: 12,
-          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+          gap: 18,
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          alignItems: 'start',
         }}
       >
-        {courses.map((c, i) => {
-          const enrolled = enrolledIds.has(c.id);
-          const accent = ACCENTS[i % ACCENTS.length]!;
-          return (
-            <div
-              key={c.id}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                borderRadius: 14,
-                padding: 16,
-                boxShadow: 'var(--shadow)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 12 }}>
-                <div
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 11,
-                    background: accent,
-                    display: 'grid',
-                    placeItems: 'center',
-                    color: '#fff',
-                    flexShrink: 0,
-                  }}
-                >
-                  <BookIcon size={19} />
-                </div>
-                <span
-                  style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--faint)' }}
-                >
-                  {c.id.slice(0, 8)}
-                </span>
-                {enrolled ? (
-                  <span style={{ marginLeft: 'auto' }}>
-                    <Badge tone="success">Enrolled</Badge>
-                  </span>
-                ) : null}
-              </div>
-              <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{c.title}</div>
-              <p
-                style={{
-                  fontSize: 13,
-                  color: 'var(--muted)',
-                  lineHeight: 1.5,
-                  margin: '6px 0 14px',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }}
-              >
-                {c.description}
-              </p>
-              <div style={{ marginTop: 'auto' }}>
-                <Button
-                  variant={enrolled ? 'secondary' : 'primary'}
-                  disabled={enrolled || enroll.isPending}
-                  onClick={() => enroll.mutate(c.id)}
-                  style={{ width: '100%' }}
-                >
-                  {enrolled ? 'Enrolled' : 'Enroll'}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {!isLoading && courses.length === 0 ? (
         <div
           style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 14,
-            padding: 24,
-            textAlign: 'center',
-            color: 'var(--muted)',
-            boxShadow: 'var(--shadow)',
+            display: 'grid',
+            gap: 18,
+            gridTemplateColumns: 'minmax(220px, 260px) minmax(0, 1fr)',
+            alignItems: 'start',
           }}
         >
-          {q.length > 0 ? `No courses match “${q}”.` : 'No published courses yet.'}
+          <FacetFilters
+            facets={data?.facets}
+            selection={selection}
+            onToggle={toggleFacet}
+            onClear={clearFacets}
+          />
+
+          <div>
+            <SearchResults
+              results={results}
+              total={data?.total ?? 0}
+              isLoading={isLoading}
+              isError={isError}
+              hasFilters={hasFilters}
+              query={query}
+              enrolledIds={enrolledIds}
+              enrollingId={enroll.isPending ? (enroll.variables ?? null) : null}
+              onEnroll={(id) => enroll.mutate(id)}
+              onRetry={() => void refetch()}
+            />
+            <Pagination
+              page={data?.page ?? page}
+              limit={data?.limit ?? PAGE_SIZE}
+              total={data?.total ?? 0}
+              onPage={setPage}
+            />
+          </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 };
