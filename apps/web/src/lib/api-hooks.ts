@@ -443,3 +443,100 @@ export const useRespondToReview = (courseId: string) => {
     onSuccess: () => invalidateReviews(qc, courseId),
   });
 };
+
+// --- Multi-course programs / learning paths (051) ---
+//
+// The 051 backend exposes the learner-facing program surface: enroll (POST /programs/{id}/enroll),
+// read own composed progress (GET /programs/{id}/progress), the latched program-completion credentials
+// (GET /me/program-credentials), and public credential verification. A paginated program catalog/detail
+// read-model is deferred in 051 (owned by the catalog feature consuming `ProgramPublished`); until it
+// ships, the UI composes the learner's programs from the enrolment/progress/credential endpoints that
+// do exist. These view shapes mirror the service contracts (`ProgramView`, `ProgramProgress`) verbatim.
+
+/** A program member course in program order, with its required flag (051 ProgramView.members). */
+export interface ProgramMemberView {
+  courseId: string;
+  position: number;
+  required: boolean;
+}
+/** A published program with its ordered member set (051 ProgramView). */
+export interface ProgramView {
+  id: string;
+  title: string;
+  description: string;
+  lifecycleState: string;
+  ownerId: string;
+  publishedAt: string | null;
+  members: ProgramMemberView[];
+}
+/** A learner's program enrolment (051 ProgramEnrollmentView). */
+export interface ProgramEnrollmentView {
+  id: string;
+  programId: string;
+  status: string;
+  enrolledAt: string;
+}
+/**
+ * The learner's composed program standing (051 ProgramProgress). `percentage` never exceeds 100 and
+ * reflects the *current* required member set; `nextCourseId` is the lowest-position member that is
+ * unlocked (all prerequisites met) but not yet complete, or `null` when none remain.
+ */
+export interface ProgramProgressView {
+  percentage: number;
+  completedRequired: number;
+  totalRequired: number;
+  nextCourseId: string | null;
+  earnedCompetencyIds: string[];
+}
+/** An issued, latched program-completion credential (051 GET /me/program-credentials). */
+export interface ProgramCredentialView {
+  id: string;
+  programId: string;
+  serial: string;
+  issuedAt: string;
+}
+
+/**
+ * The learner's earned program credentials, issued-desc (051 GET /me/program-credentials). This is the
+ * only authenticated learner read that lists programs by id, so it anchors the "my programs" surface.
+ */
+export const useMyProgramCredentials = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['program-credentials', session?.accountId],
+    queryFn: () => json<ProgramCredentialView[]>(apiFetch, '/v1/me/program-credentials'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * The learner's composed standing in one program (051 GET /programs/{id}/progress). Requires an active
+ * enrolment server-side (403 otherwise); retries are suppressed so a not-enrolled program surfaces its
+ * empty/enroll state immediately rather than after retry back-off.
+ */
+export const useProgramProgress = (programId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['program-progress', programId],
+    queryFn: () => json<ProgramProgressView>(apiFetch, `/v1/programs/${programId}/progress`),
+    enabled: programId.length > 0,
+    retry: false,
+  });
+};
+
+/**
+ * Enroll the learner in a program (051 POST /programs/{id}/enroll). Idempotent server-side — re-enrolling
+ * returns the same active enrolment. On success, lazily-granted member access and the learner's standing
+ * may change, so the program's progress is invalidated to recompose on read.
+ */
+export const useEnrollProgram = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (programId: string) =>
+      json<ProgramEnrollmentView>(apiFetch, `/v1/programs/${programId}/enroll`, post()),
+    onSuccess: (enrollment) => {
+      void qc.invalidateQueries({ queryKey: ['program-progress', enrollment.programId] });
+    },
+  });
+};
