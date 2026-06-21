@@ -8,6 +8,8 @@ import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
 import { Dashboard } from './features/dashboard';
 import { Login } from './features/login';
+import { ProgramDetail } from './features/programs/ProgramDetail';
+import { Programs } from './features/programs/Programs';
 import { Teach } from './features/teach';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
@@ -22,6 +24,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Dashboard /> },
           { path: 'catalog', element: <Catalog /> },
+          { path: 'programs', element: <Programs /> },
+          { path: 'programs/:programId', element: <ProgramDetail /> },
           { path: 'certificates', element: <Certificates /> },
           { path: 'courses/:courseId', element: <CourseView /> },
           { path: 'assessments/:assessmentId', element: <Assessment /> },
