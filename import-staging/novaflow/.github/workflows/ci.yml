@@ -1,0 +1,59 @@
+# Constitution hard gate on every change (FR-025/FR-026, SC-007): typecheck + lint + build, then the
+# Vitest unit/integration/invariants projects. A Postgres service is provisioned and TEST_DATABASE_URL
+# is set so DB-backed tests run; if it were absent they would skip cleanly (never red for a missing DB).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: novaflow
+          POSTGRES_PASSWORD: novaflow
+          POSTGRES_DB: novaflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U novaflow -d novaflow_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://novaflow:novaflow@localhost:5432/novaflow_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, lint, build
+        run: pnpm turbo run typecheck lint build
+
+      - name: Apply migrations to the test database
+        run: pnpm --filter @novaflow/database db:push
+
+      - name: Unit + integration tests
+        run: pnpm exec vitest run --project unit --project integration --no-file-parallelism
+
+      - name: Invariant tests
+        run: pnpm exec vitest run --project invariants --no-file-parallelism

@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@novaflow/database/testing": ["packages/database/src/testing/harness.ts"],
+      "@novaflow/*": ["packages/*/src/index.ts"]
+    }
+  },
+  "files": []
+}
