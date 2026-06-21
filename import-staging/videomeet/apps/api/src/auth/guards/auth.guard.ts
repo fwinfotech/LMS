@@ -1,0 +1,95 @@
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  type CanActivate,
+  type ExecutionContext,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { PrismaClient } from '@repo/database';
+import { AppException } from '../../common/app.exception.js';
+import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
+import type { ActorRequest } from '../../common/request-actor.js';
+import { CORRELATION_ID_HEADER } from '../../correlation-id.middleware.js';
+import { PRISMA } from '../../database/database.module.js';
+import { SessionService } from '../session.service.js';
+import { TokenService } from '../token.service.js';
+
+/**
+ * T025 — global AuthGuard (research R7/R8). Verifies the access JWT, then
+ * loads session + account + ACTIVE membership from Postgres on EVERY request
+ * (DB-authoritative — what makes FR-011 revocation and FR-016 role changes
+ * effective immediately, with zero token-invalidation machinery).
+ * `@Public()` bypasses for the enumerated public routes only.
+ */
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly tokens: TokenService,
+    private readonly sessions: SessionService,
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic === true) return true;
+
+    const request = context.switchToHttp().getRequest<ActorRequest>();
+    // Feature 019: the MachineAuthGuard runs first and may have already resolved a
+    // machine-credential actor (the public-API path). Don't re-authenticate it as a
+    // human session — the synthetic actor feeds the UNCHANGED PermissionsGuard.
+    if (request.actor !== undefined) return true;
+    const unauthorized = (): AppException =>
+      new AppException(
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_TOKEN',
+        'Authentication required',
+      );
+
+    const header = request.headers.authorization;
+    if (typeof header !== 'string' || !header.startsWith('Bearer ')) {
+      throw unauthorized();
+    }
+
+    const payload = await this.tokens.verifyAccessToken(header.slice(7));
+    if (payload === null) throw unauthorized();
+
+    // DB authority: session must still be live and the account present.
+    const session = await this.prisma.session.findUnique({
+      where: { id: payload.sid },
+      include: {
+        account: {
+          include: {
+            memberships: {
+              where: { status: 'ACTIVE' },
+              include: { organization: true },
+            },
+          },
+        },
+      },
+    });
+    if (
+      session === null ||
+      session.accountId !== payload.sub ||
+      !this.sessions.isActive(session)
+    ) {
+      throw unauthorized();
+    }
+
+    const correlationHeader = request.headers[CORRELATION_ID_HEADER];
+    const { memberships, ...account } = session.account;
+    request.actor = {
+      accountId: account.id,
+      sessionId: session.id,
+      account,
+      membership: memberships[0] ?? null,
+      correlationId:
+        typeof correlationHeader === 'string' ? correlationHeader : '',
+    };
+    return true;
+  }
+}
