@@ -1,10 +1,12 @@
-import { SidebarNavItem } from '@repo/ui-web';
+import { SidebarNavItem, VisuallyHidden } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 
+import { useUnreadCount } from '../lib/api-hooks';
 import { useAuth } from '../lib/auth';
 import {
   AwardIcon,
+  BellIcon,
   BookIcon,
   ClipboardCheckIcon,
   CompassIcon,
@@ -24,11 +26,36 @@ interface NavEntry {
 
 const reset = { textDecoration: 'none', color: 'inherit', display: 'block' } as const;
 
+/**
+ * Notifications nav row with the live unread count (021). The numeric badge is mirrored by a
+ * visually-hidden "N unread notifications" label so the count is not conveyed by colour/number alone
+ * (WCAG). Capped at 99+ for display.
+ */
+const NotificationsNavItem = (): ReactNode => {
+  const { data } = useUnreadCount();
+  const count = data?.count ?? 0;
+  const badge = count > 0 ? (count > 99 ? '99+' : count) : undefined;
+  return (
+    <NavLink to="/notifications" style={reset}>
+      {({ isActive }) => (
+        <SidebarNavItem
+          icon={<BellIcon />}
+          label="Notifications"
+          active={isActive}
+          {...(badge !== undefined ? { badge } : {})}
+        />
+      )}
+    </NavLink>
+  );
+};
+
 /** Role-aware sidebar navigation (034). Learners get learning surfaces; staff also get Teach. */
 export const Nav = (): ReactNode => {
   const { session } = useAuth();
+  const { data } = useUnreadCount();
   if (session === null) return null;
   const isStaff = STAFF_ROLES.has(session.role);
+  const unread = data?.count ?? 0;
 
   const entries: NavEntry[] = [
     { to: '/', end: true, label: 'Dashboard', icon: <HomeIcon /> },
@@ -47,6 +74,10 @@ export const Nav = (): ReactNode => {
           {({ isActive }) => <SidebarNavItem icon={e.icon} label={e.label} active={isActive} />}
         </NavLink>
       ))}
+      <NotificationsNavItem />
+      <VisuallyHidden>
+        {unread > 0 ? `${unread} unread notifications` : 'No unread notifications'}
+      </VisuallyHidden>
     </nav>
   );
 };

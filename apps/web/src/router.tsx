@@ -8,6 +8,8 @@ import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
 import { Dashboard } from './features/dashboard';
 import { Login } from './features/login';
+import { NotificationCenter } from './features/notifications/NotificationCenter';
+import { NotificationPreferences } from './features/notifications/NotificationPreferences';
 import { ProgramDetail } from './features/programs/ProgramDetail';
 import { Programs } from './features/programs/Programs';
 import { ArticleDetail } from './features/support/ArticleDetail';
@@ -35,6 +37,8 @@ export const router = createBrowserRouter([
           { path: 'help/articles/:idOrSlug', element: <ArticleDetail /> },
           { path: 'support', element: <SupportTickets /> },
           { path: 'support/:ticketId', element: <TicketThread /> },
+          { path: 'notifications', element: <NotificationCenter /> },
+          { path: 'settings/notifications', element: <NotificationPreferences /> },
           { path: 'courses/:courseId', element: <CourseView /> },
           { path: 'assessments/:assessmentId', element: <Assessment /> },
           { path: 'teach', element: <Teach /> },
