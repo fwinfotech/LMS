@@ -56,6 +56,103 @@ export const useCatalog = (q: string) => {
   });
 };
 
+// --- Faceted + ranked catalog discovery (047) ---
+
+/** One facet option with its live count for the current query (047 FacetOption). */
+export interface FacetOption {
+  value: string;
+  count: number;
+}
+/** Per-facet live counts for the current query (047 FacetCounts). */
+export interface FacetCounts {
+  level: FacetOption[];
+  language: FacetOption[];
+  priceBand: FacetOption[];
+  category: FacetOption[];
+}
+/** A ranked catalog result row (047 CatalogCourseView). Facet/rating fields are additive. */
+export interface CatalogResult {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: string | null;
+  level?: string;
+  language?: string;
+  category?: string;
+  priceBand?: string;
+  ratingAvg?: number | null;
+  ratingCount?: number;
+}
+/** A page of ranked results plus optional facet counts (047 CatalogPageView). */
+export interface CatalogPage {
+  items: CatalogResult[];
+  total: number;
+  page: number;
+  limit: number;
+  facets?: FacetCounts;
+}
+/** The four 047 facet dimensions (FR-003). */
+export type FacetKey = 'level' | 'language' | 'priceBand' | 'category';
+/** Active facet selections + keyword + page; server state lives only in the query cache (Art. XVI). */
+export interface CatalogSearchParams {
+  q: string;
+  level?: string;
+  language?: string;
+  priceBand?: string;
+  category?: string;
+  page: number;
+  limit: number;
+}
+
+/** Build the `/v1/catalog/courses` query string, omitting empty facets (FR-004 — facets=true for counts). */
+const buildCatalogQuery = (p: CatalogSearchParams): string => {
+  const sp = new URLSearchParams();
+  if (p.q.length > 0) sp.set('q', p.q);
+  if (p.level !== undefined && p.level.length > 0) sp.set('level', p.level);
+  if (p.language !== undefined && p.language.length > 0) sp.set('language', p.language);
+  if (p.priceBand !== undefined && p.priceBand.length > 0) sp.set('priceBand', p.priceBand);
+  if (p.category !== undefined && p.category.length > 0) sp.set('category', p.category);
+  sp.set('facets', 'true');
+  sp.set('page', String(p.page));
+  sp.set('limit', String(p.limit));
+  return sp.toString();
+};
+
+/** 047 — ranked, faceted catalog search. Asks for live facet counts; cache-keyed on the full param set. */
+export const useCatalogSearch = (params: CatalogSearchParams) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: [
+      'catalog-search',
+      params.q,
+      params.level ?? '',
+      params.language ?? '',
+      params.priceBand ?? '',
+      params.category ?? '',
+      params.page,
+      params.limit,
+    ],
+    queryFn: () => json<CatalogPage>(apiFetch, `/v1/catalog/courses?${buildCatalogQuery(params)}`),
+    placeholderData: (prev) => prev,
+  });
+};
+
+/** 047 — typeahead suggestions (FR-005). Disabled below the server's 2-char floor; debounce upstream. */
+export const useSuggest = (q: string, minChars = 2) => {
+  const { apiFetch } = useAuth();
+  const trimmed = q.trim();
+  return useQuery({
+    queryKey: ['catalog-suggest', trimmed],
+    queryFn: () =>
+      json<{ suggestions: string[] }>(
+        apiFetch,
+        `/v1/catalog/suggest?q=${encodeURIComponent(trimmed)}`,
+      ),
+    enabled: trimmed.length >= minChars,
+  });
+};
+
 export const useMyEnrollments = () => {
   const { apiFetch, session } = useAuth();
   return useQuery({
