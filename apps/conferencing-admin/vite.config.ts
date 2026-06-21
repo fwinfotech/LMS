@@ -20,6 +20,9 @@ export default defineConfig({
     port: 5174,
   },
   test: {
+    // Named so the root vitest.config can reference this app as a standalone Vitest project
+    // (`--project conferencing-admin`); jsdom + MSW/jest-dom setup live here, not in the root node-env projects.
+    name: 'conferencing-admin',
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],

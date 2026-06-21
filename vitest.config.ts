@@ -5,6 +5,21 @@ import { defineConfig } from 'vitest/config';
 // - integration: repositories, SQL, job handlers, adapter boundaries (*.integration.test.ts)
 // - invariants:  the Article-II safety-invariant gate (*.invariant.test.ts), wired here, populated by
 //                011/015/018/020/009. CI fails closed once these exist.
+//
+// Consolidation note (M2.5): the merged VideoMeet web/admin apps run their React + jsdom suites
+// under THEIR OWN vite config (jsdom env + MSW/jest-dom setupFiles in src/test/setup.ts). They are
+// referenced below as standalone Vitest projects ('apps/conferencing-web' / 'apps/conferencing-admin'),
+// which load each app's vite.config.ts. They are therefore EXCLUDED from the inline node-env
+// unit/integration/invariants projects so their tests are not also run bare in node (where
+// `document is not defined`). conferencing-mobile is a bare React Native app on JEST (jest.config.js),
+// NOT Vitest — it is excluded from every Vitest project (its suite runs via `jest`, exactly like
+// Lumen's own apps/mobile, whose RN/Jest-shaped tests are not part of the Vitest gate either).
+const NON_VITEST_OR_OWN_PROJECT = [
+  'apps/conferencing-web/**',
+  'apps/conferencing-admin/**',
+  'apps/conferencing-mobile/**',
+];
+
 export default defineConfig({
   test: {
     projects: [
@@ -12,21 +27,31 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['packages/**/*.test.{ts,tsx}', 'apps/**/*.test.{ts,tsx}'],
-          exclude: ['**/*.integration.test.ts', '**/*.invariant.test.ts', '**/node_modules/**'],
+          exclude: [
+            '**/*.integration.test.ts',
+            '**/*.invariant.test.ts',
+            '**/node_modules/**',
+            ...NON_VITEST_OR_OWN_PROJECT,
+          ],
         },
       },
       {
         test: {
           name: 'integration',
           include: ['packages/**/*.integration.test.ts', 'apps/**/*.integration.test.ts'],
+          exclude: ['**/node_modules/**', ...NON_VITEST_OR_OWN_PROJECT],
         },
       },
       {
         test: {
           name: 'invariants',
           include: ['packages/**/*.invariant.test.ts', 'apps/**/*.invariant.test.ts'],
+          exclude: ['**/node_modules/**', ...NON_VITEST_OR_OWN_PROJECT],
         },
       },
+      // Standalone app projects: load each app's own vite.config.ts (jsdom + setupFiles).
+      'apps/conferencing-web',
+      'apps/conferencing-admin',
     ],
   },
 });
