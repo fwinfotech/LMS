@@ -787,3 +787,134 @@ export const useSubmitFeedback = () => {
       ),
   });
 };
+
+// --- In-app notification center + preferences (021 + 033) ---
+//
+// These hooks surface the member-facing notifications backend. The recipient is always the authenticated
+// principal — every route is owner+tenant scoped server-side with NO recipient path/query param (Art.
+// IV/V), so there is nothing to pass. The 021 center: list (newest-first, capped at 100), unread count,
+// mark-one-read, mark-all-read; mark-read is a 204 no-op for a foreign/already-read id. The 033
+// preferences: a per-category × per-contact-channel matrix where REQUIRED categories are always-on and
+// non-mutable (the PUT returns 409 on a required-category mutation, so the UI must never attempt one).
+// View shapes mirror the service contracts (`listMine` rows, `unreadCount`, `getMatrix` PreferenceMatrixRow).
+
+/** One in-app notification, newest-first (021 GET /v1/notifications). */
+export interface NotificationView {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
+/** The four always-on required categories (033 REQUIRED_CATEGORIES — non-mutable, INV-3). */
+export const REQUIRED_NOTIFICATION_CATEGORIES = [
+  'security_account',
+  'certificates_grades',
+  'enrollment_deadlines',
+  'announcements',
+] as const;
+/** The optional, mutable categories (033 OPTIONAL_CATEGORIES). */
+export const OPTIONAL_NOTIFICATION_CATEGORIES = ['badges', 'social', 'promotional'] as const;
+export type NotificationCategory =
+  | (typeof REQUIRED_NOTIFICATION_CATEGORIES)[number]
+  | (typeof OPTIONAL_NOTIFICATION_CATEGORIES)[number];
+/** The mutable contact channels the preferences PUT accepts — in_app is always-on (033 CONTACT_CHANNELS). */
+export const NOTIFICATION_CHANNELS = ['email', 'push'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/** One cell of the preference matrix (033 GET /v1/notifications/preferences — PreferenceMatrixRow). */
+export interface PreferenceMatrixRow {
+  category: NotificationCategory;
+  channel: NotificationChannel;
+  enabled: boolean;
+  required: boolean;
+}
+/** A single optional pair to mute/unmute (033 PUT — required pairs are rejected with 409). */
+export interface PreferenceUpdate {
+  category: NotificationCategory;
+  channel: NotificationChannel;
+  enabled: boolean;
+}
+
+const NOTIFICATIONS_KEY = ['notifications'] as const;
+const UNREAD_COUNT_KEY = ['notifications', 'unread-count'] as const;
+const PREFERENCES_KEY = ['notification-preferences'] as const;
+
+/** The recipient's notifications, newest-first (021 GET /v1/notifications). `unreadOnly` filters server-side. */
+export const useNotifications = (unreadOnly = false) => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...NOTIFICATIONS_KEY, session?.accountId, unreadOnly] as const,
+    queryFn: () =>
+      json<NotificationView[]>(apiFetch, `/v1/notifications${unreadOnly ? '?unread=true' : ''}`),
+    enabled: session !== null,
+  });
+};
+
+/** The recipient's unread count for the bell badge (021 GET /v1/notifications/unread-count). */
+export const useUnreadCount = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...UNREAD_COUNT_KEY, session?.accountId] as const,
+    queryFn: () => json<{ count: number }>(apiFetch, '/v1/notifications/unread-count'),
+    enabled: session !== null,
+  });
+};
+
+/** Invalidate both the list and the unread-count after any read mutation (021). */
+const invalidateNotifications = (qc: ReturnType<typeof useQueryClient>): void => {
+  void qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+  void qc.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
+};
+
+/**
+ * Mark one notification read (021 POST /v1/notifications/:id/read — 204). Owner-scoped + idempotent
+ * server-side; a foreign/already-read id is a silent no-op. Invalidates the list + unread count.
+ */
+export const useMarkNotificationRead = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/v1/notifications/${id}/read`, post()),
+    onSuccess: () => invalidateNotifications(qc),
+  });
+};
+
+/** Mark every unread notification read in one action (021 POST /v1/notifications/read-all — 204). */
+export const useMarkAllNotificationsRead = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch('/v1/notifications/read-all', post()),
+    onSuccess: () => invalidateNotifications(qc),
+  });
+};
+
+/** The recipient's preference matrix (033 GET /v1/notifications/preferences). */
+export const useNotificationPreferences = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...PREFERENCES_KEY, session?.accountId] as const,
+    queryFn: () =>
+      json<{ items: PreferenceMatrixRow[] }>(apiFetch, '/v1/notifications/preferences'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Mute/unmute OPTIONAL category × contact-channel pairs (033 PUT /v1/notifications/preferences — 204).
+ * The caller must never include a required category (the server returns 409); invalidates the matrix.
+ */
+export const useUpdateNotificationPreferences = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (items: PreferenceUpdate[]) =>
+      apiFetch('/v1/notifications/preferences', put({ items })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: PREFERENCES_KEY });
+    },
+  });
+};
