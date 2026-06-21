@@ -1,0 +1,15 @@
+{
+  "extends": "../../conferencing.tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["jest", "react-native"],
+    "allowJs": false,
+    "noEmit": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src", "index.js", "App.tsx"],
+  "exclude": ["node_modules", ".mobile-build", "android", "ios"]
+}

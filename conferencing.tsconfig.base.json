@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "useUnknownInCatchVariables": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "paths": {
+      "@repo/conferencing-domain": ["./packages/conferencing-domain/src/index.ts"],
+      "@repo/conferencing-db": ["./packages/conferencing-db/src/index.ts"],
+      "@repo/conferencing-api-client": ["./packages/conferencing-api-client/src/index.ts"]
+    }
+  }
+}
