@@ -1,5 +1,5 @@
-import type { Prisma } from '@repo/conferencing-db';
-import type { TenantClient } from '@repo/conferencing-db';
+import type { Prisma } from '@repo/database';
+import type { TenantClient } from '@repo/database';
 
 /**
  * The set of `targetId`s and the correlation ids that together identify a
@@ -31,7 +31,7 @@ export async function resolveSessionKeys(
     where: { id: sessionRef },
     select: { id: true, meetingId: true },
   });
-  const recordings = await tenant.recording.findMany({
+  const recordings = await tenant.vmRecording.findMany({
     where: { mediaSessionId: sessionRef },
     select: { id: true },
   });

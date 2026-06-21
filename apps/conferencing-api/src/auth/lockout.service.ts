@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { Account, PrismaClient } from '@repo/conferencing-db';
+import type { VmAccount, PrismaClient } from '@repo/database';
 
 import type { PrismaLike } from '../audit/audit-events.repository.js';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -26,7 +26,7 @@ export class LockoutService {
   ) {}
 
   /** Throws 429 ACCOUNT_LOCKED (+ Retry-After) while the lock window is open. */
-  assertNotLocked(account: Pick<Account, 'lockedUntil'>): void {
+  assertNotLocked(account: Pick<VmAccount, 'lockedUntil'>): void {
     if (account.lockedUntil !== null && account.lockedUntil > new Date()) {
       const retryAfterSeconds = Math.max(
         1,
@@ -49,7 +49,7 @@ export class LockoutService {
    * just-triggered lock into 429 ACCOUNT_LOCKED.
    */
   async registerFailure(
-    account: Pick<Account, 'id' | 'email' | 'failedSignInCount'>,
+    account: Pick<VmAccount, 'id' | 'email' | 'failedSignInCount'>,
     correlationId: string,
     tx?: PrismaLike,
   ): Promise<Date | null> {
@@ -67,7 +67,7 @@ export class LockoutService {
 
     if (failedCount >= LOCKOUT_THRESHOLD) {
       const lockedUntil = new Date(Date.now() + LOCKOUT_MINUTES * 60_000);
-      await client.account.update({
+      await client.vmAccount.update({
         where: { id: account.id },
         data: { failedSignInCount: 0, lockedUntil },
       });
@@ -86,7 +86,7 @@ export class LockoutService {
       return lockedUntil;
     }
 
-    await client.account.update({
+    await client.vmAccount.update({
       where: { id: account.id },
       data: { failedSignInCount: failedCount },
     });
@@ -108,7 +108,7 @@ export class LockoutService {
   /** A successful sign-in resets the counter (FR-003). */
   async registerSuccess(accountId: string, tx?: PrismaLike): Promise<void> {
     const client = tx ?? this.prisma;
-    await client.account.update({
+    await client.vmAccount.update({
       where: { id: accountId },
       data: { failedSignInCount: 0, lockedUntil: null },
     });

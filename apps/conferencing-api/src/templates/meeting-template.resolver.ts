@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import {
   type MeetingTemplateConfig,
   MeetingTemplateConfigSchema,

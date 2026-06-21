@@ -18,7 +18,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -117,7 +117,7 @@ describe('EDUCATION courses, cohorts & enrollment (feature 037)', () => {
         endedAt: new Date(),
       },
     });
-    await prisma.attendanceRecord.create({
+    await prisma.vmAttendanceRecord.create({
       data: {
         organizationId,
         mediaSessionId: session.id,
@@ -159,7 +159,7 @@ describe('EDUCATION courses, cohorts & enrollment (feature 037)', () => {
     );
     expect([200, 201]).toContain(second.status);
     expect(second.body['id']).toBe(first.body['id']);
-    const count = await h.prisma.enrollment.count({
+    const count = await h.prisma.vmEnrollment.count({
       where: { cohortId, resolvedIdentityKey: `acct:${learnerAccountId}` },
     });
     expect(count).toBe(1);
@@ -181,7 +181,7 @@ describe('EDUCATION courses, cohorts & enrollment (feature 037)', () => {
     });
     expect(b.status).toBe(409);
     expect(b.body['code']).toBe('COHORT_FULL');
-    const enrolled = await h.prisma.enrollment.count({ where: { cohortId, status: 'ENROLLED' } });
+    const enrolled = await h.prisma.vmEnrollment.count({ where: { cohortId, status: 'ENROLLED' } });
     expect(enrolled).toBe(1);
   });
 
@@ -220,7 +220,7 @@ describe('EDUCATION courses, cohorts & enrollment (feature 037)', () => {
       { token: org.owner.accessToken, body: {} },
     );
     expect(withdraw.status).toBe(200);
-    const promoted = await h.prisma.enrollment.findUniqueOrThrow({
+    const promoted = await h.prisma.vmEnrollment.findUniqueOrThrow({
       where: { id: waitlisted.body['id'] as string },
     });
     expect(promoted.status).toBe('ENROLLED');

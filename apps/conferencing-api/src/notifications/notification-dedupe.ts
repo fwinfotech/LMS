@@ -1,4 +1,4 @@
-import type { NotificationChannel, NotificationKind } from '@repo/conferencing-db';
+import type { NotificationChannel, NotificationKind } from '@repo/database';
 
 /**
  * T013 — the PURE deterministic dedupe-key builder (R4/R5). The key IS the

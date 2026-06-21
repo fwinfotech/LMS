@@ -76,7 +76,7 @@ describe('recording template seam (T073, SC-015)', () => {
     // The indicator is broadcast (the template default does not bypass the indicator).
     expect(realtime.recordingStates.some((s) => s.delta.recordingActive)).toBe(true);
     // The snapshot config recorded the template (audit/explainability).
-    const recording = await h.prisma.recording.findFirstOrThrow({
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({
       where: { id: start.body['id'] as string },
     });
     const config = recording.appliedTemplateConfig as Record<string, unknown>;
@@ -102,7 +102,7 @@ describe('recording template seam (T073, SC-015)', () => {
     await h.app
       .get(RecordingService)
       .resolveOnSessionEnd({ mediaSessionId: session.id, reason: 'SESSION_ENDED' });
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(recording.retentionDueAt).not.toBeNull();
     // 7-day therapy window from the per-vertical default (RECORDING_RETENTION_DEFAULT_BY_VERTICAL).
     const ended = (await h.prisma.mediaSession.findFirstOrThrow({ where: { id: session.id } }))

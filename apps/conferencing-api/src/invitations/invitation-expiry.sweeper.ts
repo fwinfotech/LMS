@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 
@@ -40,7 +40,7 @@ export class InvitationExpirySweeper {
       for (const row of due) {
         // Idempotent: the guarded update transitions a row exactly once, so
         // exactly one audit event exists per PENDING→EXPIRED transition.
-        const result = await tx.invitation.updateMany({
+        const result = await tx.vmInvitation.updateMany({
           where: { id: row.id, status: 'PENDING' },
           data: { status: 'EXPIRED', statusChangedAt: ranAt },
         });

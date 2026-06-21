@@ -41,3 +41,24 @@ export const disconnectAll = async (): Promise<void> => {
   primaryClient = undefined;
   replicaClient = undefined;
 };
+
+export interface CreatePrismaClientOptions {
+  /** Postgres connection string. Falls back to DATABASE_URL when omitted. */
+  connectionString?: string | undefined;
+}
+
+/**
+ * Creates a standalone PrismaClient wired to the `pg` driver adapter.
+ *
+ * Ported from the former @repo/conferencing-db on consolidation M2 so the
+ * conferencing-api DatabaseModule keeps a single-instance, explicitly-configured
+ * client. Prisma 7 is Rust-engine-free and REQUIRES a driver adapter; this is the
+ * one place that constructs it. Prefer {@link getClient} for the pooled singletons.
+ */
+export const createPrismaClient = (options: CreatePrismaClientOptions = {}): PrismaClient => {
+  const connectionString = options.connectionString ?? process.env['DATABASE_URL'];
+  if (connectionString === undefined || connectionString === '') {
+    throw new Error('@repo/database: DATABASE_URL is not set and no connectionString was provided');
+  }
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+};

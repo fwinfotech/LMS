@@ -1,4 +1,4 @@
-import type { OrgRole, PrismaClient } from '@repo/conferencing-db';
+import type { OrgRole, PrismaClient } from '@repo/database';
 
 /** A resolved consent subject — the data principal whose standing is evaluated/recorded. */
 export interface ResolvedConsentSubject {

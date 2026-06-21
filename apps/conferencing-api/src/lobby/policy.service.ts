@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { AutoAdmitRule, PreScreeningGrant, PrismaClient } from '@repo/conferencing-db';
+import type { AutoAdmitRule, PreScreeningGrant, PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { LobbyEvents } from '../audit/lobby-events.js';

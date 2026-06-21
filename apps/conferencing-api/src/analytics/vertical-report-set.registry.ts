@@ -7,7 +7,7 @@
  * not separate engines). Switching the vertical changes the set/labels, never the facts/history.
  */
 
-import type { TemplateVertical } from '@repo/conferencing-db';
+import type { TemplateVertical } from '@repo/database';
 
 import type { MetricKey } from './metric-definitions.js';
 

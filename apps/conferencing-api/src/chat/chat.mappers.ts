@@ -3,7 +3,7 @@ import type {
   ChatMessage,
   ChatMessageRecipient,
   ChatPolicy,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import type {
   ChatDeletedPayload,

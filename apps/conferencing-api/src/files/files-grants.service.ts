@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { File, FileAccessGrant, PrismaClient } from '@repo/conferencing-db';
+import type { File, FileAccessGrant, PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { FileEvents } from '../audit/file-events.js';

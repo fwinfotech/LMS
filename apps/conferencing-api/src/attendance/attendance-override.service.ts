@@ -34,7 +34,7 @@ export class AttendanceOverrideService {
     const corr = dto.correlationId ?? actor.correlationId ?? newCorrelationId();
     const organizationId = this.tenantPrisma.organizationId;
 
-    const record = await this.tenantPrisma.tenant.attendanceRecord.findFirst({
+    const record = await this.tenantPrisma.tenant.vmAttendanceRecord.findFirst({
       where: { id: recordId },
       include: { certificate: true },
     });
@@ -48,7 +48,7 @@ export class AttendanceOverrideService {
       return toAttendanceRecordItemDto(record);
     }
 
-    const updated = await this.tenantPrisma.tenant.attendanceRecord.update({
+    const updated = await this.tenantPrisma.tenant.vmAttendanceRecord.update({
       where: { id: record.id },
       data: {
         overrideVerdict: dto.verdict,

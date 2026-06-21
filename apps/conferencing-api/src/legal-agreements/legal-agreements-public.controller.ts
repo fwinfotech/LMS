@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Inject, Param } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { Public } from '../common/decorators/public.decorator.js';
 import { PRISMA } from '../database/database.module.js';

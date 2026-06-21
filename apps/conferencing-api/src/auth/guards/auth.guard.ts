@@ -6,7 +6,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { AppException } from '../../common/app.exception.js';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
@@ -56,7 +56,7 @@ export class AuthGuard implements CanActivate {
     if (payload === null) throw unauthorized();
 
     // DB authority: session must still be live and the account present.
-    const session = await this.prisma.session.findUnique({
+    const session = await this.prisma.vmSession.findUnique({
       where: { id: payload.sid },
       include: {
         account: {

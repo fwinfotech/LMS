@@ -2,7 +2,7 @@ import type {
   ParticipantMediaState,
   ScreenShareEvent,
   ScreenShareState,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import type {
   ActiveShareDto,

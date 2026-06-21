@@ -4,7 +4,7 @@
  * AuditRetentionPort default returns { retain: true }; nothing auto-deletes the
  * audit trail; the audit table has the append-only DELETE trigger (no deletion path).
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AuditRecorder } from '../src/audit/audit-recorder.service.js';

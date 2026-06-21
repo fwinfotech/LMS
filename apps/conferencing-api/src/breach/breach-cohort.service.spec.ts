@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { describe, expect, it } from 'vitest';
 
 import { BreachCohortService } from './breach-cohort.service.js';

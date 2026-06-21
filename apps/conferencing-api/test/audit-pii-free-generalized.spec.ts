@@ -16,7 +16,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import {
   ADMIN_ACTIONS,
   ANALYTICS_ACTIONS,

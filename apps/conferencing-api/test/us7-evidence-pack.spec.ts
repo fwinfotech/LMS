@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AuditRecorder } from '../src/audit/audit-recorder.service.js';

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { MeetingOccurrence, Prisma, PrismaClient } from '@repo/conferencing-db';
+import type { MeetingOccurrence, Prisma, PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { MeetingEvents } from '../audit/meeting-events.js';

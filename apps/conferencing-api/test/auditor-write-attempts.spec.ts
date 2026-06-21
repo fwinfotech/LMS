@@ -145,7 +145,7 @@ describe('Auditor write attempts (T051)', () => {
     });
     expect(domains).toBe(0);
 
-    const invitation = await h.prisma.invitation.findUniqueOrThrow({
+    const invitation = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: pendingInvitationId },
     });
     expect(invitation.status).toBe('PENDING');
@@ -156,7 +156,7 @@ describe('Auditor write attempts (T051)', () => {
     expect(membership.role).toBe('PARTICIPANT');
     expect(membership.status).toBe('ACTIVE');
 
-    const targetAccount = await h.prisma.account.findUniqueOrThrow({
+    const targetAccount = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: target.accountId },
     });
     expect(targetAccount.mfaState).toBe('ENABLED');

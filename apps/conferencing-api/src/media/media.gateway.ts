@@ -7,7 +7,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { type OrgRole, ROLE_PERMISSIONS } from '@repo/conferencing-domain';
 import type { Server, Socket } from 'socket.io';
 
@@ -371,7 +371,7 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
     // 1) Member access token → re-check membership + session:read on subscribe.
     const access = await this.tokens.verifyAccessToken(token);
     if (access !== null) {
-      const session = await this.prisma.session.findUnique({
+      const session = await this.prisma.vmSession.findUnique({
         where: { id: access.sid },
         include: {
           account: { include: { memberships: { where: { status: 'ACTIVE' } } } },
@@ -433,7 +433,7 @@ export class MediaGateway implements SessionRealtimePort, OnGatewayConnection {
   ): Promise<SessionSocketPrincipal | null> {
     const access = await this.tokens.verifyAccessToken(token);
     if (access === null) return null;
-    const session = await this.prisma.session.findUnique({
+    const session = await this.prisma.vmSession.findUnique({
       where: { id: access.sid },
       include: {
         account: { include: { memberships: { where: { status: 'ACTIVE' } } } },

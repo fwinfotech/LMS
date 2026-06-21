@@ -4,7 +4,7 @@
  * ACCEPT⇒satisfied / DECLINE|WITHDRAW|none⇒blocked, audienceRole filtering, no-policy⇒
  * allSatisfied, ambiguity⇒blocked.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ConsentEvaluator } from '../src/consent/consent-evaluator.service.js';
@@ -98,7 +98,7 @@ describe('ConsentEvaluator (T016a)', () => {
       versions: [{ version: 1, effectiveFrom: '2026-01-01T00:00:00.000Z' }],
     });
     const subjectKey = 'guest:acc';
-    await prisma.consentRecord.create({
+    await prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId: policy.id,
@@ -121,7 +121,7 @@ describe('ConsentEvaluator (T016a)', () => {
     expect(r.items[0]!.standing).toBe('ACCEPTED');
 
     // A later DECLINE supersedes the ACCEPT (latest governs) ⇒ blocked.
-    await prisma.consentRecord.create({
+    await prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId: policy.id,
@@ -152,7 +152,7 @@ describe('ConsentEvaluator (T016a)', () => {
       ],
     });
     const subjectKey = 'guest:pin';
-    await prisma.consentRecord.create({
+    await prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId: policy.id,

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -55,7 +55,7 @@ export class AccountsService {
 
   async updateProfile(actor: RequestActor, displayName: string): Promise<MeResponseDto['account']> {
     const updated = await this.prisma.$transaction(async (tx) => {
-      const account = await tx.account.update({
+      const account = await tx.vmAccount.update({
         where: { id: actor.accountId },
         data: { displayName },
       });
@@ -92,7 +92,7 @@ export class AccountsService {
     const passwordHash = await this.passwords.hash(newPassword);
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: actor.accountId },
         data: { passwordHash, passwordUpdatedAt: new Date() },
       });
@@ -134,7 +134,7 @@ export class AccountsService {
       );
     }
     const email = newEmail.toLowerCase();
-    const existing = await this.prisma.account.findUnique({
+    const existing = await this.prisma.vmAccount.findUnique({
       where: { email },
     });
     if (existing !== null) {
@@ -175,7 +175,7 @@ export class AccountsService {
       if (accountId !== actor.accountId || newEmail === null) {
         throw new AppException(HttpStatus.BAD_REQUEST, 'INVALID_TOKEN', 'Token is invalid');
       }
-      const clash = await tx.account.findUnique({ where: { email: newEmail } });
+      const clash = await tx.vmAccount.findUnique({ where: { email: newEmail } });
       if (clash !== null) {
         throw new AppException(
           HttpStatus.CONFLICT,
@@ -184,7 +184,7 @@ export class AccountsService {
         );
       }
       const oldEmail = actor.account.email;
-      const account = await tx.account.update({
+      const account = await tx.vmAccount.update({
         where: { id: accountId },
         // The new address is verified by this very confirmation.
         data: { email: newEmail, emailVerifiedAt: new Date() },
@@ -208,7 +208,7 @@ export class AccountsService {
 
   async listSessions(actor: RequestActor): Promise<SessionListResponseDto> {
     const now = new Date();
-    const sessions = await this.prisma.session.findMany({
+    const sessions = await this.prisma.vmSession.findMany({
       where: { accountId: actor.accountId, revokedAt: null },
       orderBy: { createdAt: 'desc' },
     });
@@ -226,7 +226,7 @@ export class AccountsService {
   }
 
   async revokeSession(actor: RequestActor, sessionId: string): Promise<void> {
-    const session = await this.prisma.session.findUnique({
+    const session = await this.prisma.vmSession.findUnique({
       where: { id: sessionId },
     });
     // Foreign sessions are indistinguishable from nonexistent (contract).
@@ -296,7 +296,7 @@ export class AccountsService {
         where: { accountId: actor.accountId },
         include: { organization: { select: { id: true, name: true } } },
       }),
-      this.prisma.invitation.findMany({
+      this.prisma.vmInvitation.findMany({
         where: {
           OR: [
             { invitedByAccountId: actor.accountId },
@@ -308,7 +308,7 @@ export class AccountsService {
       this.prisma.termsAcceptance.findMany({
         where: { accountId: actor.accountId },
       }),
-      this.prisma.session.findMany({
+      this.prisma.vmSession.findMany({
         where: { accountId: actor.accountId },
       }),
     ]);
@@ -438,7 +438,7 @@ export class AccountsService {
       }
 
       // Anonymize: the row id remains as the pseudonymous reference (C7).
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: accountId },
         data: {
           email: `erased+${accountId}@erased.invalid`,

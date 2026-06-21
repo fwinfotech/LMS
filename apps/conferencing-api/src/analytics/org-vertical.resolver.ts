@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient, TemplateVertical } from '@repo/conferencing-db';
+import type { PrismaClient, TemplateVertical } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { DEFAULT_VERTICAL } from './vertical-report-set.registry.js';

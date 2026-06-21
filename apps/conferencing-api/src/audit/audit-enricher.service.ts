@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuditEvent, PrismaClient } from '@repo/conferencing-db';
+import type { AuditEvent, PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
@@ -48,7 +48,7 @@ export class AuditEnricher {
 
     const accounts =
       accountIds.size > 0
-        ? await this.prisma.account.findMany({
+        ? await this.prisma.vmAccount.findMany({
             where: { id: { in: [...accountIds] } },
             select: { id: true, displayName: true, erasedAt: true },
           })

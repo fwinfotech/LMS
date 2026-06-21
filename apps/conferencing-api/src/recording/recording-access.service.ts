@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { OrgRole } from '@repo/conferencing-db';
-import type { PrismaClient, Recording } from '@repo/conferencing-db';
+import type { OrgRole } from '@repo/database';
+import type { PrismaClient, VmRecording } from '@repo/database';
 import { decodeJwt } from 'jose';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -147,7 +147,7 @@ export class RecordingAccessService {
   private async resolveCaller(token: string): Promise<AccessCaller> {
     const access = await this.tokens.verifyAccessToken(token);
     if (access !== null) {
-      const session = await this.prisma.session.findUnique({
+      const session = await this.prisma.vmSession.findUnique({
         where: { id: access.sid },
         include: {
           account: { include: { memberships: { where: { status: 'ACTIVE' } } } },
@@ -312,7 +312,7 @@ export class RecordingAccessService {
    */
   async authorizeAccess(
     caller: AccessCaller,
-    recording: Recording,
+    recording: VmRecording,
     capability: RecordingAccessCapabilityDto,
     cid: string,
   ): Promise<void> {
@@ -345,8 +345,8 @@ export class RecordingAccessService {
   // --- helpers ----------------------------------------------------------------
 
   /** Load a recording in the caller's org; 404 if absent / cross-org (tenant isolation). */
-  private async loadRecording(organizationId: string, recordingId: string): Promise<Recording> {
-    const recording = await this.prisma.recording.findFirst({
+  private async loadRecording(organizationId: string, recordingId: string): Promise<VmRecording> {
+    const recording = await this.prisma.vmRecording.findFirst({
       where: { id: recordingId, organizationId },
     });
     if (recording === null) throw notFound();
@@ -356,14 +356,14 @@ export class RecordingAccessService {
   private async findRecordingByIdAndOrg(
     recordingId: string,
     organizationId: string,
-  ): Promise<Recording | null> {
-    return this.prisma.recording.findFirst({
+  ): Promise<VmRecording | null> {
+    return this.prisma.vmRecording.findFirst({
       where: { id: recordingId, organizationId },
     });
   }
 
   /** The playback audience roles for a recording (from the snapshot template config). */
-  private audienceFor(recording: Recording): string[] {
+  private audienceFor(recording: VmRecording): string[] {
     const config = recording.appliedTemplateConfig;
     if (config !== null && typeof config === 'object' && !Array.isArray(config)) {
       const audience = (config as Record<string, unknown>)['playbackAudience'];
@@ -410,14 +410,14 @@ export class RecordingAccessService {
     cid: string,
   ): Promise<void> {
     void token;
-    const recording = await this.prisma.recording.findUnique({ where: { id: recordingId } });
+    const recording = await this.prisma.vmRecording.findUnique({ where: { id: recordingId } });
     if (recording === null) return; // cannot attribute to a recording row
     await this.recordServeDenialFor(recording, reason, cid);
   }
 
   /** Record a serve denial for a known recording (audit + access event). */
   private async recordServeDenialFor(
-    recording: Recording,
+    recording: VmRecording,
     reason: string,
     cid: string,
   ): Promise<void> {
@@ -446,7 +446,7 @@ export class RecordingAccessService {
   /** Append a RecordingAccessEvent for a caller-driven access (issue/denial). */
   private async recordAccessEvent(
     caller: AccessCaller,
-    recording: Recording,
+    recording: VmRecording,
     input: {
       eventType: 'URL_ISSUED' | 'ACCESS_DENIED';
       capability?: RecordingAccessCapabilityDto;
@@ -473,7 +473,7 @@ export class RecordingAccessService {
 
   /** Append a RecordingAccessEvent for a grant-driven use (view/download). */
   private async appendAccessEvent(
-    recording: Recording,
+    recording: VmRecording,
     input: {
       eventType: 'VIEWED' | 'DOWNLOADED';
       actor: MediaActor;

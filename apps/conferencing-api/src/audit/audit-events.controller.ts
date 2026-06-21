@@ -1,6 +1,6 @@
 import { Controller, Get, Header, HttpStatus, Inject, Param, Query, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import type { AuditEvent, Prisma, PrismaClient } from '@repo/conferencing-db';
+import type { AuditEvent, Prisma, PrismaClient } from '@repo/database';
 
 import { AppException } from '../common/app.exception.js';
 import { pageLimit } from '../common/pagination.js';
@@ -43,7 +43,7 @@ export class AuditEventsController {
   /** Resolves the targetAccountId convenience filter to concrete target ids. */
   private async targetFilterFor(accountId: string) {
     const tenant = this.tenantPrisma.tenant;
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { id: accountId },
       select: { email: true },
     });
@@ -51,7 +51,7 @@ export class AuditEventsController {
       where: { accountId },
       select: { id: true },
     });
-    const invitations = await tenant.invitation.findMany({
+    const invitations = await tenant.vmInvitation.findMany({
       where: {
         OR: [
           { acceptedByAccountId: accountId },

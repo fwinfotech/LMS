@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import type { Invitation, Organization, PrismaClient } from '@repo/conferencing-db';
+import type { VmInvitation, Organization, PrismaClient } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -19,7 +19,7 @@ import {
   InvitationPreviewResponseDto,
 } from './dto/invitations.dto.js';
 
-type InvitationWithOrg = Invitation & { organization: Organization };
+type InvitationWithOrg = VmInvitation & { organization: Organization };
 
 /**
  * T036/T083 — public preview + acceptance (contracts/invitations.md).
@@ -38,12 +38,12 @@ export class InvitationAcceptanceController {
   ) {}
 
   private async findByToken(token: string): Promise<InvitationWithOrg> {
-    const invitation = await this.prisma.invitation.findUnique({
+    const invitation = await this.prisma.vmInvitation.findUnique({
       where: { tokenHash: hashToken(token) },
       include: { organization: true },
     });
     if (invitation === null) {
-      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Invitation not found');
+      throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'VmInvitation not found');
     }
     return invitation;
   }
@@ -57,7 +57,7 @@ export class InvitationAcceptanceController {
       return invitation;
     }
     const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.invitation.updateMany({
+      const result = await tx.vmInvitation.updateMany({
         where: { id: invitation.id, status: 'PENDING' },
         data: { status: 'EXPIRED', statusChangedAt: new Date() },
       });
@@ -76,7 +76,7 @@ export class InvitationAcceptanceController {
     return updated;
   }
 
-  private terminalStatusException(invitation: Invitation): AppException {
+  private terminalStatusException(invitation: VmInvitation): AppException {
     switch (invitation.status) {
       case 'EXPIRED':
         return new AppException(
@@ -154,7 +154,7 @@ export class InvitationAcceptanceController {
     try {
       const membership = await this.prisma.$transaction(async (tx) => {
         // Re-validate at the acceptance instant, inside the transaction.
-        const current = await tx.invitation.findUniqueOrThrow({
+        const current = await tx.vmInvitation.findUniqueOrThrow({
           where: { id: invitation.id },
         });
         if (current.status !== 'PENDING') {
@@ -216,7 +216,7 @@ export class InvitationAcceptanceController {
           },
           include: { account: true },
         });
-        await tx.invitation.update({
+        await tx.vmInvitation.update({
           where: { id: current.id },
           data: {
             status: 'ACCEPTED',

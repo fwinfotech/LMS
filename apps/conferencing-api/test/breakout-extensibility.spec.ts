@@ -7,7 +7,7 @@
  * (assignment is host-driven manual + simple group auto only). The design-review proof
  * that the seam is present and unused.
  */
-import { BreakoutEventType } from '@repo/conferencing-db';
+import { BreakoutEventType } from '@repo/database';
 import { describe, expect, it } from 'vitest';
 
 import { AutoAssignRequest } from '../src/breakout/dto/breakout.dto.js';

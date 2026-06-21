@@ -4,7 +4,7 @@
  * `intakeSummaryRedacted: true`; the host projection includes `intakeSummary`.
  * The single-projection invariant means no handler can leak host-only fields.
  */
-import type { LobbyArrival } from '@repo/conferencing-db';
+import type { LobbyArrival } from '@repo/database';
 import { describe, expect, it } from 'vitest';
 
 import { toArrivalView } from '../src/lobby/lobby.mappers.js';

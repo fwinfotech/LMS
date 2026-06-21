@@ -51,7 +51,7 @@ describe('US1 — accept / decline (T026)', () => {
     expect(res.body['decision']).toBe('ACCEPT');
     expect(res.body['allSatisfied']).toBe(true);
 
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { id: res.body['recordId'] as string },
     });
     expect(record.policyVersionId).toBe(versionId);
@@ -72,7 +72,7 @@ describe('US1 — accept / decline (T026)', () => {
     expect(denied.status).toBe(403);
     expect(denied.body['code']).toBe('CONSENT_REQUIRED');
 
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { id: res.body['recordId'] as string },
     });
     expect(record.decision).toBe('DECLINE');
@@ -86,7 +86,7 @@ describe('US1 — accept / decline (T026)', () => {
     expect(accepted.body['allSatisfied']).toBe(true);
 
     // Both records stand (append-only); the later ACCEPT governs.
-    const records = await h.prisma.consentRecord.findMany({
+    const records = await h.prisma.vmConsentRecord.findMany({
       where: { policyVersionId: versionId, subjectKey: { startsWith: 'guest:' } },
       orderBy: { createdAt: 'asc' },
     });

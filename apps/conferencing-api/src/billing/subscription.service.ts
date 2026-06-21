@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -149,7 +149,7 @@ export class SubscriptionService {
     }
 
     const grantSeats = (
-      await this.prisma.seatGrant.findMany({
+      await this.prisma.vmSeatGrant.findMany({
         where: { organizationId: orgId, status: 'ACTIVE' },
         select: { seats: true },
       })
@@ -225,7 +225,7 @@ export class SubscriptionService {
 
   private async sumActiveGrantSeats(
     tx: {
-      seatGrant: {
+      vmSeatGrant: {
         findMany: (a: {
           where: Record<string, unknown>;
           select: { seats: true };
@@ -236,7 +236,7 @@ export class SubscriptionService {
     subscriptionId: string | undefined,
   ): Promise<number> {
     if (subscriptionId === undefined) return 0;
-    const grants = await tx.seatGrant.findMany({
+    const grants = await tx.vmSeatGrant.findMany({
       where: { organizationId: orgId, status: 'ACTIVE' },
       select: { seats: true },
     });

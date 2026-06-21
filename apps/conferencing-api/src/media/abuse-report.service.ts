@@ -1,11 +1,11 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type {
-  AbuseReport,
+  VmAbuseReport,
   AbuseReportState,
   MediaSession,
   PrismaClient,
   TenantClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import type { MediaActor } from '../audit/media-events.js';
@@ -85,7 +85,7 @@ export class AbuseReportService {
     }
 
     const report = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.abuseReport.create({
+      const created = await tx.vmAbuseReport.create({
         data: {
           organizationId: principal.organizationId,
           meetingId: principal.meetingId,
@@ -155,7 +155,7 @@ export class AbuseReportService {
     options: { meetingId?: string; hostScopeAccountId: string | null },
   ): Promise<AbuseReportListDto> {
     const meetingIds = await this.hostScopedMeetingIds(tenant, options.hostScopeAccountId);
-    const reports = await tenant.abuseReport.findMany({
+    const reports = await tenant.vmAbuseReport.findMany({
       where: {
         ...(options.meetingId !== undefined ? { meetingId: options.meetingId } : {}),
         ...(meetingIds !== null ? { meetingId: { in: meetingIds } } : {}),
@@ -172,7 +172,7 @@ export class AbuseReportService {
   }
 
   /** The current review state = the latest event's newState (the row is the filed evidence). */
-  private async currentState(tenant: TenantClient, report: AbuseReport): Promise<AbuseReportState> {
+  private async currentState(tenant: TenantClient, report: VmAbuseReport): Promise<AbuseReportState> {
     const latest = await tenant.abuseReportEvent.findFirst({
       where: { abuseReportId: report.id },
       orderBy: { createdAt: 'desc' },
@@ -196,7 +196,7 @@ export class AbuseReportService {
     hostScopeAccountId: string | null,
     correlationId: string,
   ): Promise<AbuseReportItemDto> {
-    const report = await tenant.abuseReport.findFirst({ where: { id: reportId } });
+    const report = await tenant.vmAbuseReport.findFirst({ where: { id: reportId } });
     if (report === null) throw notFound();
     // HOST own-scope: the report's meeting must be hosted by this actor.
     if (hostScopeAccountId !== null) {
@@ -276,7 +276,7 @@ export class AbuseReportService {
   }
 }
 
-function toItem(report: AbuseReport): AbuseReportItemDto {
+function toItem(report: VmAbuseReport): AbuseReportItemDto {
   return {
     reportId: report.id,
     meetingId: report.meetingId,

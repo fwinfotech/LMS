@@ -5,7 +5,7 @@
  * additively); Recording.appliedTemplateConfig (Json) accommodates future niche
  * settings without a column add; no recording transcript/clip action exists.
  */
-import { RecordingLifecycleEventType } from '@repo/conferencing-db';
+import { RecordingLifecycleEventType } from '@repo/database';
 import { RECORDING_ACTIONS } from '@repo/conferencing-domain';
 import { describe, expect, it } from 'vitest';
 

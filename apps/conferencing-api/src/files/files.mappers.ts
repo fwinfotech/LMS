@@ -1,4 +1,4 @@
-import type { File, FileAccessEvent, FileAccessGrant, FileVersion } from '@repo/conferencing-db';
+import type { File, FileAccessEvent, FileAccessGrant, FileVersion } from '@repo/database';
 
 import type {
   FileAccessCapabilityDto,

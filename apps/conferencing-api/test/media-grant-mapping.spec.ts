@@ -6,7 +6,7 @@
  * one room and bound to the identity at mint time (asserted in the integration
  * suites; here we assert the pure capability mapping).
  */
-import { MediaParticipantRole } from '@repo/conferencing-db';
+import { MediaParticipantRole } from '@repo/database';
 import { describe, expect, it } from 'vitest';
 
 import { capabilitiesFor, resolveParticipantRole } from '../src/media/media.mappers.js';

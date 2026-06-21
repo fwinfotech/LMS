@@ -4,7 +4,7 @@ import type {
   BreakoutSession,
   MediaSession,
   PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { BreakoutEvents } from '../audit/breakout-events.js';

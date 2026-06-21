@@ -93,7 +93,7 @@ describe('US5 — legal hold across classes (T031, FR-013/FR-015)', () => {
     });
     expect(placed.status).toBe(201);
     // No per-row column for attendance — the hold row alone records the preservation.
-    const row = await h.prisma.legalHold.findFirstOrThrow({
+    const row = await h.prisma.vmLegalHold.findFirstOrThrow({
       where: { id: placed.body['id'] as string },
     });
     expect(row.dataClass).toBe('ATTENDANCE');
@@ -108,7 +108,7 @@ describe('US5 — legal hold across classes (T031, FR-013/FR-015)', () => {
       scopeId: scope.mediaSessionId,
     });
     expect(placed.status).toBe(201);
-    const row = await h.prisma.legalHold.findFirstOrThrow({
+    const row = await h.prisma.vmLegalHold.findFirstOrThrow({
       where: { id: placed.body['id'] as string },
     });
     expect(row.dataClass).toBe('AUDIT_LOG');

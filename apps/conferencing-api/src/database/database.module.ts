@@ -1,5 +1,5 @@
 import { Global, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { createPrismaClient, PrismaClient } from '@repo/conferencing-db';
+import { createPrismaClient, PrismaClient } from '@repo/database';
 
 import { API_ENV, type ApiEnv, loadApiEnv } from '../config/env.js';
 

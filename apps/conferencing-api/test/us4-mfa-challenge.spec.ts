@@ -51,7 +51,7 @@ describe('US4 — MFA sign-in challenge (T070)', () => {
 
   it('enrolled sign-in returns mfa_required (no session); a valid TOTP completes to a TokenPair (US4-AS3)', async () => {
     const actor = await enroll(h);
-    const sessionsBefore = await h.prisma.session.count({
+    const sessionsBefore = await h.prisma.vmSession.count({
       where: { accountId: actor.accountId, revokedAt: null },
     });
 
@@ -64,7 +64,7 @@ describe('US4 — MFA sign-in challenge (T070)', () => {
     expect(signin.body['accessToken']).toBeUndefined(); // NO session yet
 
     // No session created by the password step alone.
-    const sessionsAfterPassword = await h.prisma.session.count({
+    const sessionsAfterPassword = await h.prisma.vmSession.count({
       where: { accountId: actor.accountId, revokedAt: null },
     });
     expect(sessionsAfterPassword).toBe(sessionsBefore);

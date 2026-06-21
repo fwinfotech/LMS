@@ -101,7 +101,7 @@ export class EvidencePackService {
     meetingRef: string | null,
   ): Promise<EvidencePackResponseDto['consent']> {
     if (meetingRef === null) return [];
-    const records = await this.tenantPrisma.tenant.consentRecord.findMany({
+    const records = await this.tenantPrisma.tenant.vmConsentRecord.findMany({
       where: { meetingId: meetingRef },
       orderBy: { createdAt: 'asc' },
     });
@@ -138,7 +138,7 @@ export class EvidencePackService {
 
   /** Composes 008's Recording lifecycle facts + access trail for the session. */
   private async composeRecording(sessionRef: string): Promise<RecordingEvidenceDto[]> {
-    const recordings = await this.tenantPrisma.tenant.recording.findMany({
+    const recordings = await this.tenantPrisma.tenant.vmRecording.findMany({
       where: { mediaSessionId: sessionRef },
       orderBy: { startedAt: 'asc' },
     });

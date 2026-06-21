@@ -63,7 +63,7 @@ describe('US4 — recording integrity + custody (T042, SC-005)', () => {
 
   it('the contentHash is set at finalize + carried on the finalized event + lifecycle row', async () => {
     const { recordingId } = await finalized();
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(recording.contentHash).toBeTruthy();
     const finalizedEvents = await findAuditEvents(h, {
       organizationId: org.orgId,
@@ -84,7 +84,7 @@ describe('US4 — recording integrity + custody (T042, SC-005)', () => {
     const res = await verifyRecording(h, org.orgId, recordingId, org.owner.accessToken);
     expect(res.status).toBe(200);
     expect(res.body['integrityOk']).toBe(true);
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(recording.integrityVerifiedAt).not.toBeNull();
     const verified = await findAuditEvents(h, {
       organizationId: org.orgId,
@@ -96,7 +96,7 @@ describe('US4 — recording integrity + custody (T042, SC-005)', () => {
 
   it('mutating the stored file → integrityOk:false, mismatch flagged + recorded, serve refused 409', async () => {
     const { hostToken, recordingId } = await finalized();
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
 
     // Replace the encrypted bytes on disk with garbage (tamper).
     const path = join(
@@ -113,7 +113,7 @@ describe('US4 — recording integrity + custody (T042, SC-005)', () => {
     expect(res.status).toBe(200);
     expect(res.body['integrityOk']).toBe(false);
 
-    const after = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const after = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(after.integrityMismatch).toBe(true);
     const mismatch = await findAuditEvents(h, {
       organizationId: org.orgId,

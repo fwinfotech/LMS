@@ -93,7 +93,7 @@ describe('Integration audit completeness (feature 019)', () => {
       data: { id: 'audit-sess-1', sessionId: 'audit-sess-1' },
     });
     await sweeper.dispatchDue();
-    const delivered = await h.prisma.webhookDelivery.findFirstOrThrow({
+    const delivered = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
       where: { subscriptionId: subId, status: 'DELIVERED' },
     });
     await replayDelivery(h, org.orgId, org.owner.accessToken, delivered.id);
@@ -107,16 +107,16 @@ describe('Integration audit completeness (feature 019)', () => {
       occurredAt: new Date(),
       data: { id: 'audit-sess-2', sessionId: 'audit-sess-2' },
     });
-    let failing = await h.prisma.webhookDelivery.findFirstOrThrow({
+    let failing = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
       where: { subscriptionId: subId, idempotencyKey: { contains: 'audit-sess-2' } },
     });
     for (let i = 0; i < 10 && failing.status !== 'FAILED'; i += 1) {
-      await h.prisma.webhookDelivery.update({
+      await h.prisma.vmWebhookDelivery.update({
         where: { id: failing.id },
         data: { nextAttemptAt: new Date(Date.now() - 1000) },
       });
       await sweeper.dispatchDue();
-      failing = await h.prisma.webhookDelivery.findFirstOrThrow({ where: { id: failing.id } });
+      failing = await h.prisma.vmWebhookDelivery.findFirstOrThrow({ where: { id: failing.id } });
     }
 
     expect(await actions('integration.webhook_subscription_created')).toBeGreaterThanOrEqual(1);

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import type {
@@ -40,7 +40,7 @@ export class AttendanceVerdictAdapter implements AttendanceVerdictPort {
   }
 
   private async attendanceVerdict(meetingId: string): Promise<AttendanceVerdictDecision> {
-    const records = await this.prisma.attendanceRecord.findMany({
+    const records = await this.prisma.vmAttendanceRecord.findMany({
       where: { meetingId },
       select: { finalizedAt: true },
     });
@@ -54,7 +54,7 @@ export class AttendanceVerdictAdapter implements AttendanceVerdictPort {
   }
 
   private async certificateVerdict(meetingId: string): Promise<AttendanceVerdictDecision> {
-    const records = await this.prisma.attendanceRecord.findMany({
+    const records = await this.prisma.vmAttendanceRecord.findMany({
       where: { meetingId },
       select: {
         finalizedAt: true,

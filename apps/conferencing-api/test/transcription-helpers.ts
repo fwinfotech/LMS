@@ -67,7 +67,7 @@ export async function seedAiConsentAccept(
   subjectSuffix: string,
   meetingId: string,
 ): Promise<void> {
-  await h.prisma.consentRecord.create({
+  await h.prisma.vmConsentRecord.create({
     data: {
       organizationId: orgId,
       policyId,
@@ -93,7 +93,7 @@ export async function seedAiConsentWithdraw(
   subjectSuffix: string,
   meetingId: string,
 ): Promise<void> {
-  await h.prisma.consentRecord.create({
+  await h.prisma.vmConsentRecord.create({
     data: {
       organizationId: orgId,
       policyId,

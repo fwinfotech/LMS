@@ -33,8 +33,8 @@ const config: VitestConfig = {
       '@repo/conferencing-domain': fileURLToPath(
         new URL('../../packages/conferencing-domain/src/index.ts', import.meta.url),
       ),
-      '@repo/conferencing-db': fileURLToPath(
-        new URL('../../packages/conferencing-db/src/index.ts', import.meta.url),
+      '@repo/database': fileURLToPath(
+        new URL('../../packages/database/src/index.ts', import.meta.url),
       ),
     },
   },

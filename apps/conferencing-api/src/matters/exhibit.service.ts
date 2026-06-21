@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { type Exhibit, Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { type Exhibit, Prisma, type PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -154,7 +154,7 @@ export class ExhibitService {
     sourceId: string,
   ): Promise<string | null> {
     if (sourceType === 'RECORDING') {
-      const recording = await this.tenantPrisma.tenant.recording.findUnique({
+      const recording = await this.tenantPrisma.tenant.vmRecording.findUnique({
         where: { id: sourceId },
         select: { contentHash: true },
       });

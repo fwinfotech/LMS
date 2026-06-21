@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { AvailabilitySlot, BookablePage, Booking, WaitlistEntry } from '@repo/conferencing-db';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import type { AvailabilitySlot, BookablePage, Booking, WaitlistEntry } from '@repo/database';
+import { Prisma, type PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import {

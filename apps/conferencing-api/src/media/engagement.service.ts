@@ -6,8 +6,8 @@ import type {
   PollState,
   PrismaClient,
   QaQuestion,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { EngagementEvents } from '../audit/engagement-events.js';

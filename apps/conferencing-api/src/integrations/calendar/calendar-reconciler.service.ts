@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
 import { PRISMA } from '../../database/database.module.js';

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MeetingPasscode, Prisma, TenantClient } from '@repo/conferencing-db';
+import type { MeetingPasscode, Prisma, TenantClient } from '@repo/database';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
 import { MeetingAccessEvents } from '../../audit/meeting-access-events.js';

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { ConsentPolicyVersion, OrgRole, PrismaClient } from '@repo/conferencing-db';
+import type { ConsentPolicyVersion, OrgRole, PrismaClient } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -203,7 +203,7 @@ export class ConsentSessionService {
       acknowledgmentMethod?: string;
     } = {},
   ) {
-    return this.prisma.consentRecord.create({
+    return this.prisma.vmConsentRecord.create({
       data: {
         organizationId: principal.organizationId,
         policyId: version.policyId,

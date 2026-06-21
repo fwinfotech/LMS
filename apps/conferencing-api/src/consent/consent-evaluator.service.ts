@@ -4,7 +4,7 @@ import type {
   ConsentPolicyVersion,
   OrgRole,
   PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { MinorConsentGate } from './minor-consent.gate.js';
@@ -164,7 +164,7 @@ export class ConsentEvaluator {
     if (await this.minorGate.isBlockedForMinor(organizationId, subjectKey, policyVersionId)) {
       return 'REQUIRED';
     }
-    const latest = await this.prisma.consentRecord.findFirst({
+    const latest = await this.prisma.vmConsentRecord.findFirst({
       where: { organizationId, subjectKey, policyVersionId },
       orderBy: { createdAt: 'desc' },
     });

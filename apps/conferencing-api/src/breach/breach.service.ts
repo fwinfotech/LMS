@@ -4,7 +4,7 @@ import {
   type BreachNotification,
   Prisma,
   type PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { BreachEvents } from '../audit/breach-events.js';

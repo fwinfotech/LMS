@@ -320,7 +320,7 @@ describe('feature 036 — matter / case management', () => {
     expect(res.body['placedCount']).toBe(3);
 
     // The recording's legalHold column flipped (the 014 seam) — proves the hold reached the data.
-    const held = await h.prisma.recording.findUnique({ where: { id: recording.id } });
+    const held = await h.prisma.vmRecording.findUnique({ where: { id: recording.id } });
     expect(held?.legalHold).toBe(true);
     const heldFile = await h.prisma.file.findUnique({ where: { id: file.id } });
     expect(heldFile?.legalHold).toBe(true);

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, PrismaClient } from '@repo/conferencing-db';
+import type { MediaSession, PrismaClient } from '@repo/database';
 
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';
@@ -68,7 +68,7 @@ export class AttendanceSessionService {
   }): Promise<AttendanceRecordItemDto> {
     const principal = await this.resolvePrincipal(input.sessionToken);
     const session = await this.resolveSession(principal, input.mediaSessionId);
-    const record = await this.prisma.attendanceRecord.findFirst({
+    const record = await this.prisma.vmAttendanceRecord.findFirst({
       where: {
         mediaSessionId: session.id,
         resolvedIdentityKey: principal.resolvedIdentityKey,

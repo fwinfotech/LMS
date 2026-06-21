@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -109,16 +109,16 @@ export class InvitationsService {
     const { created, superseded } = await this.prisma.$transaction(async (tx) => {
       // FR-021 — supersede the prior live invite (one PENDING per address
       // per org; the partial unique index is the last line of defense).
-      const prior = await tx.invitation.findFirst({
+      const prior = await tx.vmInvitation.findFirst({
         where: { organizationId: orgId, email, status: 'PENDING' },
       });
       if (prior !== null) {
-        await tx.invitation.update({
+        await tx.vmInvitation.update({
           where: { id: prior.id },
           data: { status: 'SUPERSEDED', statusChangedAt: new Date() },
         });
       }
-      const row = await tx.invitation.create({
+      const row = await tx.vmInvitation.create({
         data: {
           organizationId: orgId,
           email,
@@ -130,7 +130,7 @@ export class InvitationsService {
         include: { invitedBy: true },
       });
       if (prior !== null) {
-        await tx.invitation.update({
+        await tx.vmInvitation.update({
           where: { id: prior.id },
           data: { supersededById: row.id },
         });
@@ -176,7 +176,7 @@ export class InvitationsService {
 
   async list(query: ListInvitationsQueryDto): Promise<Page<InvitationViewDto>> {
     const limit = pageLimit(query.limit);
-    const rows = await this.tenantPrisma.tenant.invitation.findMany({
+    const rows = await this.tenantPrisma.tenant.vmInvitation.findMany({
       where: {
         ...(query.status !== undefined ? { status: query.status } : {}),
         ...(query.email !== undefined ? { email: query.email.toLowerCase() } : {}),
@@ -191,7 +191,7 @@ export class InvitationsService {
 
   async revoke(actor: RequestActor, invitationId: string): Promise<void> {
     const orgId = this.tenantPrisma.organizationId;
-    const invitation = await this.tenantPrisma.tenant.invitation.findUnique({
+    const invitation = await this.tenantPrisma.tenant.vmInvitation.findUnique({
       where: { id: invitationId },
     });
     if (invitation === null) {
@@ -207,7 +207,7 @@ export class InvitationsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.invitation.update({
+      await tx.vmInvitation.update({
         where: { id: invitation.id },
         data: { status: 'REVOKED', statusChangedAt: new Date() },
       });

@@ -58,7 +58,7 @@ async function fullLifecycle(
     token: org.owner.accessToken,
     body: {},
   });
-  const record = await h.prisma.attendanceRecord.findFirstOrThrow({
+  const record = await h.prisma.vmAttendanceRecord.findFirstOrThrow({
     where: { mediaSessionId: sessionId, resolvedIdentityKey: key },
   });
   await api(h, 'POST', `/orgs/${org.orgId}/attendance/${record.id}/override`, {

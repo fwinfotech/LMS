@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, PrismaClient, ReactionKind } from '@repo/conferencing-db';
+import type { MediaSession, PrismaClient, ReactionKind } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { EngagementEvents } from '../audit/engagement-events.js';

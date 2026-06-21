@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { LobbyRoom, Meeting, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { LobbyRoom, Meeting, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { LobbyEvents } from '../audit/lobby-events.js';

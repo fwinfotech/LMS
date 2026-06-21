@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { AuditEvent, Prisma, PrismaClient } from '@repo/conferencing-db';
+import type { AuditEvent, Prisma, PrismaClient } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import { AppModule } from '../src/app.module.js';
@@ -185,7 +185,7 @@ export async function createAccount(
  * mfa_required sign-in branch).
  */
 export async function seedMfaEnabled(harness: Harness, accountId: string): Promise<void> {
-  await harness.prisma.account.update({
+  await harness.prisma.vmAccount.update({
     where: { id: accountId },
     data: { mfaState: 'ENABLED', mfaEnabledAt: new Date() },
   });
@@ -292,7 +292,7 @@ export async function seedMemberWithSession(
 ): Promise<SeededMember> {
   const { TokenService } = await import('../src/auth/token.service.js');
   const email = uniqueEmail(`seed-${role.toLowerCase()}`);
-  const account = await harness.prisma.account.create({
+  const account = await harness.prisma.vmAccount.create({
     data: {
       email,
       displayName: options.displayName ?? `Seeded ${role}`,
@@ -307,7 +307,7 @@ export async function seedMemberWithSession(
     data: { organizationId: orgId, accountId: account.id, role },
   });
   const sessionId = randomUUID();
-  await harness.prisma.session.create({
+  await harness.prisma.vmSession.create({
     data: {
       id: sessionId,
       accountId: account.id,

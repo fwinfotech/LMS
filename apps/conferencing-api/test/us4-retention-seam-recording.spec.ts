@@ -69,7 +69,7 @@ describe('US4 — recording retention seam (T022, CRITICAL PATH b)', () => {
     });
 
     await sweeper.sweepDueRecordings();
-    const after = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const after = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(after.status).toBe('DELETED_BY_RETENTION');
   });
 });

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { sha256Hex } from './certificate.service.js';
@@ -20,7 +20,7 @@ export class CertificateVerifyService {
 
   async verify(rawToken: string): Promise<CertificateVerificationDto> {
     const verifyTokenHash = sha256Hex(rawToken);
-    const cert = await this.prisma.certificate.findUnique({
+    const cert = await this.prisma.vmCertificate.findUnique({
       where: { verifyTokenHash },
       select: {
         status: true,

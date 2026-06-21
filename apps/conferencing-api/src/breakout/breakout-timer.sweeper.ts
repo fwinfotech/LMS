@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { BreakoutSession, MediaSession, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { BreakoutSession, MediaSession, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 

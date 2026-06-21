@@ -7,7 +7,7 @@
  * breakoutReturned emits to the identity rooms or the whole room per the null flag;
  * every emit is null-safe when `server` is undefined; payloads are PII-minimal.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TokenService } from '../src/auth/token.service.js';

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { ResolvedSnapshotConfigSchema, type TemplateMessage } from '@repo/conferencing-domain';
 
 import type {

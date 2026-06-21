@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BrandAsset, BrandingSettings, PrismaClient } from '@repo/conferencing-db';
+import type { BrandAsset, BrandingSettings, PrismaClient } from '@repo/database';
 import {
   type AppliedTheme,
   type BrandPalette,

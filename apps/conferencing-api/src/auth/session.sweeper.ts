@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { Logger } from 'nestjs-pino';
 
 import { API_ENV, type ApiEnv } from '../config/env.js';
@@ -37,7 +37,7 @@ export class SessionSweeper {
           FOR UPDATE SKIP LOCKED`,
       );
       if (due.length === 0) return 0;
-      const result = await tx.session.updateMany({
+      const result = await tx.vmSession.updateMany({
         where: { id: { in: due.map((row) => row.id) }, revokedAt: null },
         data: { revokedAt: ranAt, revokedReason: 'expired' },
       });
@@ -52,7 +52,7 @@ export class SessionSweeper {
           FOR UPDATE SKIP LOCKED`,
       );
       if (due.length === 0) return 0;
-      const result = await tx.account.updateMany({
+      const result = await tx.vmAccount.updateMany({
         where: { id: { in: due.map((row) => row.id) }, mfaState: 'PENDING' },
         data: { mfaState: 'DISABLED', mfaSecretEnc: null },
       });

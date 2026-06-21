@@ -1,4 +1,4 @@
-import type { CrisisEvent, PatientSafetyContext } from '@repo/conferencing-db';
+import type { CrisisEvent, PatientSafetyContext } from '@repo/database';
 
 import type {
   CrisisEscalationKindDto,

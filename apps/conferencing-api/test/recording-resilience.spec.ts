@@ -67,7 +67,7 @@ describe('recording resilience (T059, SC-013)', () => {
       reason: 'SESSION_ENDED',
     });
 
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(recording.status).toBe('FINALIZED');
     expect(recording.stopReason).toBe('SESSION_ENDED');
     expect(recording.contentHash).toBeTruthy();
@@ -107,7 +107,7 @@ describe('recording resilience (T059, SC-013)', () => {
     expect(stop.status).toBe(200);
     expect(stop.body['status']).toBe('FAILED');
 
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(recording.status).toBe('FAILED');
     expect(recording.contentHash).toBeNull(); // no usable recording claimed
     // The indicator resolved + the failure recorded.

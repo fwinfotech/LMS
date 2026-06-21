@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@repo/conferencing-db';
+import type { NotificationKind } from '@repo/database';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@repo/conferencing-db';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';

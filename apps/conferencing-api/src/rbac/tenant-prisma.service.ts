@@ -1,6 +1,6 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
-import { createTenantClient, type PrismaClient, type TenantClient } from '@repo/conferencing-db';
+import { createTenantClient, type PrismaClient, type TenantClient } from '@repo/database';
 
 import type { ActorRequest } from '../common/request-actor.js';
 import { PRISMA } from '../database/database.module.js';

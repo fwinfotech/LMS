@@ -6,7 +6,7 @@ import {
   type NotificationKind,
   Prisma,
   type PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 

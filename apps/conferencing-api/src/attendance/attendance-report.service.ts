@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@repo/conferencing-db';
+import type { Prisma } from '@repo/database';
 
 import { buildPage, pageLimit } from '../common/pagination.js';
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
@@ -33,7 +33,7 @@ export class AttendanceReportService {
     const limit = pageLimit(query.limit);
     const where = await this.buildWhere(query, hostAccountId);
 
-    const rows = await this.tenantPrisma.tenant.attendanceRecord.findMany({
+    const rows = await this.tenantPrisma.tenant.vmAttendanceRecord.findMany({
       where,
       include: { certificate: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -51,7 +51,7 @@ export class AttendanceReportService {
     hostAccountId: string | null,
   ): Promise<AttendanceRecordItemDto[]> {
     const where = await this.buildWhere(query, hostAccountId);
-    const rows = await this.tenantPrisma.tenant.attendanceRecord.findMany({
+    const rows = await this.tenantPrisma.tenant.vmAttendanceRecord.findMany({
       where,
       include: { certificate: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -62,8 +62,8 @@ export class AttendanceReportService {
   private async buildWhere(
     query: AttendanceReportQueryDto,
     hostAccountId: string | null,
-  ): Promise<Prisma.AttendanceRecordWhereInput> {
-    const and: Prisma.AttendanceRecordWhereInput[] = [];
+  ): Promise<Prisma.VmAttendanceRecordWhereInput> {
+    const and: Prisma.VmAttendanceRecordWhereInput[] = [];
     if (query.meetingId !== undefined) and.push({ meetingId: query.meetingId });
     if (query.mediaSessionId !== undefined) and.push({ mediaSessionId: query.mediaSessionId });
     if (query.participantKey !== undefined) {

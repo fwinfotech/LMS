@@ -7,7 +7,7 @@
  * annotation event type is emitted, no annotation endpoint exists). The
  * design-review proof that the seam is present and unused.
  */
-import { ScreenShareEventType } from '@repo/conferencing-db';
+import { ScreenShareEventType } from '@repo/database';
 import { SCREEN_SHARE_ACTIONS } from '@repo/conferencing-domain';
 import { describe, expect, it } from 'vitest';
 

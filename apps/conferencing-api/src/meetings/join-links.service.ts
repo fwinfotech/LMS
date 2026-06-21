@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { JoinLink, Meeting, MeetingOccurrence, PrismaClient } from '@repo/conferencing-db';
+import type { JoinLink, Meeting, MeetingOccurrence, PrismaClient } from '@repo/database';
 
 import { TokenService } from '../auth/token.service.js';
 import { AppException } from '../common/app.exception.js';

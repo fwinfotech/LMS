@@ -90,7 +90,7 @@ describe('US5 — vertical-specific report sets', () => {
   });
 
   it('US5-AS4 / SC-001: education.certificateIssuance reconciles with the 013 ISSUED certificates', async () => {
-    const issued = await h.prisma.certificate.count({
+    const issued = await h.prisma.vmCertificate.count({
       where: { organizationId: org.orgId, status: 'ISSUED' },
     });
     expect(issued).toBe(6);

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NotificationChannel, PrismaClient } from '@repo/conferencing-db';
+import type { NotificationChannel, PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { contactRefOf, resolvedIdentityKey } from './recipient-contact.identity.js';

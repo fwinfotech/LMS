@@ -53,7 +53,7 @@ describe('US1 — invitation lifecycle (T032)', () => {
     expect(h.mailbox.lastTo(email, 'invitation')).toBeDefined();
 
     // No raw token at rest — only the SHA-256 hash (R15).
-    const row = await h.prisma.invitation.findUniqueOrThrow({
+    const row = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitation['id'] as string },
     });
     const rawToken = h.mailbox.lastTo(email, 'invitation')?.data['token'] as string;
@@ -111,7 +111,7 @@ describe('US1 — invitation lifecycle (T032)', () => {
     const invitationId = (created.body['invitation'] as { id: string }).id;
 
     // Force the invitation overdue.
-    await h.prisma.invitation.update({
+    await h.prisma.vmInvitation.update({
       where: { id: invitationId },
       data: { expiresAt: new Date(Date.now() - 60_000) },
     });
@@ -119,7 +119,7 @@ describe('US1 — invitation lifecycle (T032)', () => {
     const sweeper = (h.app as INestApplication).get(InvitationExpirySweeper);
     await sweeper.sweep();
 
-    const row = await h.prisma.invitation.findUniqueOrThrow({
+    const row = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitationId },
     });
     expect(row.status).toBe('EXPIRED');
@@ -150,7 +150,7 @@ describe('US1 — invitation lifecycle (T032)', () => {
     expect(second.status).toBe(201);
     expect(second.body['supersededInvitationId']).toBe(firstId);
 
-    const firstRow = await h.prisma.invitation.findUniqueOrThrow({
+    const firstRow = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: firstId },
     });
     expect(firstRow.status).toBe('SUPERSEDED');
@@ -162,7 +162,7 @@ describe('US1 — invitation lifecycle (T032)', () => {
     expect(preview.body['code']).toBe('INVITATION_NOT_PENDING');
 
     // Exactly one PENDING per address per org (partial unique index).
-    const pending = await h.prisma.invitation.count({
+    const pending = await h.prisma.vmInvitation.count({
       where: { organizationId: org.orgId, email, status: 'PENDING' },
     });
     expect(pending).toBe(1);

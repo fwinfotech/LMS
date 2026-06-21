@@ -155,7 +155,7 @@ export async function seedFinalizedRecording(
   options: { contentHash?: string; status?: string; integrityMismatch?: boolean } = {},
 ): Promise<{ id: string; contentHash: string }> {
   const contentHash = options.contentHash ?? randomUUID().replace(/-/g, '') + 'a'.repeat(32);
-  const recording = await h.prisma.recording.create({
+  const recording = await h.prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: scope.mediaSessionId,

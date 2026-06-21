@@ -71,7 +71,7 @@ describe('Rights ERASURE fulfilment runs the 020 orchestrator (feature 021)', ()
     expect(execution.status).toBe('EXECUTED');
 
     // The subject account was actually pseudonymized by the 020 executor.
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: subject.accountId },
     });
     expect(account.erasedAt).not.toBeNull();

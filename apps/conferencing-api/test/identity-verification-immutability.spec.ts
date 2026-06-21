@@ -5,7 +5,7 @@
  * identity_verification_immutable() trigger refuses each, leaving the row unchanged. A PENDING
  * row may still advance to VERIFIED (the legitimate proofing completion still works).
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';

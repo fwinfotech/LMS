@@ -94,7 +94,7 @@ describe('US4 — recovery-code regeneration & MFA reset (T071)', () => {
     );
     expect(reset.status).toBe(204);
 
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: member.accountId },
     });
     expect(account.mfaState).toBe('DISABLED');
@@ -161,7 +161,7 @@ describe('US4 — recovery-code regeneration & MFA reset (T071)', () => {
     expect(denied.status).toBe(403);
     expect(denied.body['code']).toBe('PERMISSION_DENIED');
 
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: otherAdmin.accountId },
     });
     expect(account.mfaState).toBe('ENABLED'); // unchanged
@@ -176,7 +176,7 @@ describe('US4 — recovery-code regeneration & MFA reset (T071)', () => {
       body: { code: generateTotpCode(enrolled.secret) },
     });
     expect(disable.status).toBe(204);
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: participant.accountId },
     });
     expect(account.mfaState).toBe('DISABLED');

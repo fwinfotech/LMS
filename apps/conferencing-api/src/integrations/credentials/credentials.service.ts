@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MachineCredential, PrismaClient } from '@repo/conferencing-db';
+import type { MachineCredential, PrismaClient } from '@repo/database';
 import { type OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';

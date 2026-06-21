@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import type { EraseResult, ErasureSubject, SubjectEraser } from '../erasure/subject-eraser.js';
@@ -32,7 +32,7 @@ export class AccountEraser implements SubjectEraser, OnModuleInit {
     if (subject.subjectAccountId === null) {
       return { action: 'NONE', affectedCount: 0 };
     }
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { id: subject.subjectAccountId },
     });
     if (account === null) {

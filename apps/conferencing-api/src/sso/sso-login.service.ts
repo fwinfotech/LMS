@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { Membership, PrismaClient } from '@repo/conferencing-db';
+import type { Membership, PrismaClient } from '@repo/database';
 import { correlationId, type OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -152,10 +152,10 @@ export class SsoLoginService {
     const conn = connection;
     const result = await this.prisma.$transaction(async (tx) => {
       // Find-or-create the Account by the verified email.
-      let account = await tx.account.findUnique({ where: { email: verified.email } });
+      let account = await tx.vmAccount.findUnique({ where: { email: verified.email } });
       let accountCreated = false;
       if (account === null) {
-        account = await tx.account.create({
+        account = await tx.vmAccount.create({
           data: {
             email: verified.email,
             displayName: verified.email,

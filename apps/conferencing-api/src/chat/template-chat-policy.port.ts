@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ChatAnnounceMode } from '@repo/conferencing-db';
+import type { ChatAnnounceMode } from '@repo/database';
 
 /**
  * T017 — the per-vertical chat-config seam (FR-007/FR-015, C8; owned by 011/012).

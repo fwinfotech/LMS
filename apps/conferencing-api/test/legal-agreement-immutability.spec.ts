@@ -4,7 +4,7 @@
  * trigger; the row is unchanged. (026 creates the table; 009 owns the enforcement.) A change
  * of standing is a NEW record, never an edit.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';

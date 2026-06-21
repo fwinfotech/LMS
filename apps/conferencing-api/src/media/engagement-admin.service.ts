@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { TenantClient } from '@repo/conferencing-db';
+import type { TenantClient } from '@repo/database';
 
 import { AppException } from '../common/app.exception.js';
 import type {

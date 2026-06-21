@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Recording } from '@repo/conferencing-db';
+import type { VmRecording } from '@repo/database';
 
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
 import type {
@@ -33,7 +33,7 @@ export class RecordingAdminService {
     limit?: number;
   }): Promise<RecordingLibraryPageDto> {
     const limit = clampLimit(input.limit);
-    const rows = await this.tenantPrisma.tenant.recording.findMany({
+    const rows = await this.tenantPrisma.tenant.vmRecording.findMany({
       where: {
         ...(input.meetingId !== undefined ? { meetingId: input.meetingId } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
@@ -54,7 +54,7 @@ export class RecordingAdminService {
   }
 
   async getAccessLog(input: { recordingId: string }): Promise<RecordingAccessLogDto | null> {
-    const recording = await this.tenantPrisma.tenant.recording.findFirst({
+    const recording = await this.tenantPrisma.tenant.vmRecording.findFirst({
       where: { id: input.recordingId },
     });
     if (recording === null) return null;
@@ -90,7 +90,7 @@ export class RecordingAdminService {
 
   // --- helpers ----------------------------------------------------------------
 
-  private async projectLibraryItem(recording: Recording): Promise<RecordingLibraryItemDto> {
+  private async projectLibraryItem(recording: VmRecording): Promise<RecordingLibraryItemDto> {
     const startedByDisplayName = await this.actorNameOrLabel(
       recording.startedByActorType,
       recording.startedByAccountId,
@@ -114,7 +114,7 @@ export class RecordingAdminService {
   /** Resolve an actor's claimed display name (account or guest); '' when unknown. */
   private async actorName(accountId: string | null, guestId: string | null): Promise<string> {
     if (accountId !== null) {
-      const account = await this.tenantPrisma.raw.account.findUnique({
+      const account = await this.tenantPrisma.raw.vmAccount.findUnique({
         where: { id: accountId },
         select: { displayName: true },
       });

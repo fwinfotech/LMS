@@ -3,7 +3,7 @@
  * CreditNote, or an InvoiceIrn row is refused BY THE DATABASE (the append-only triggers). A
  * credit note credits an invoice WITHOUT mutating the source invoice (the invoice byte-stays).
  */
-import { Prisma } from '@repo/conferencing-db';
+import { Prisma } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { issueInvoiceViaIssuer, seedGstProfile } from './billing-helpers.js';

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { type PrismaClient, type UsageMeter } from '@repo/conferencing-db';
+import { type PrismaClient, type UsageMeter } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 

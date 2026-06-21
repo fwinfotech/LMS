@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import type { MeetingHostGrant, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { MeetingHostGrant, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
 import { type MeetingAccessActor, MeetingAccessEvents } from '../../audit/meeting-access-events.js';

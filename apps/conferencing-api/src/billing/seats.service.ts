@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -36,7 +36,7 @@ export class SeatsService {
       where: { organizationId: orgId },
     });
     const baseSeats = subscription?.seats ?? 0;
-    const grants = await this.prisma.seatGrant.findMany({
+    const grants = await this.prisma.vmSeatGrant.findMany({
       where: { organizationId: orgId, status: 'ACTIVE' },
       orderBy: { createdAt: 'desc' },
     });
@@ -102,7 +102,7 @@ export class SeatsService {
 
     const grant = await this.prisma.$transaction(async (tx) => {
       const subscription = await this.requireSubscription(tx, orgId);
-      const created = await tx.seatGrant.create({
+      const created = await tx.vmSeatGrant.create({
         data: {
           organizationId: orgId,
           subscriptionId: subscription.id,
@@ -141,7 +141,7 @@ export class SeatsService {
     const cid = correlationId();
 
     const revoked = await this.prisma.$transaction(async (tx) => {
-      const grant = await tx.seatGrant.findFirst({
+      const grant = await tx.vmSeatGrant.findFirst({
         where: { id: grantId, organizationId: orgId },
       });
       if (grant === null) {
@@ -157,7 +157,7 @@ export class SeatsService {
 
       const subscription = await this.requireSubscription(tx, orgId);
       const otherGrantSeats = (
-        await tx.seatGrant.findMany({
+        await tx.vmSeatGrant.findMany({
           where: { organizationId: orgId, status: 'ACTIVE', id: { not: grantId } },
           select: { seats: true },
         })
@@ -173,7 +173,7 @@ export class SeatsService {
       }
 
       const now = new Date();
-      const row = await tx.seatGrant.update({
+      const row = await tx.vmSeatGrant.update({
         where: { id: grantId },
         data: {
           status: 'REVOKED',
@@ -226,7 +226,7 @@ export class SeatsService {
 
   private async sumActiveGrantSeats(
     tx: {
-      seatGrant: {
+      vmSeatGrant: {
         findMany: (a: {
           where: Record<string, unknown>;
           select: { seats: true };
@@ -235,7 +235,7 @@ export class SeatsService {
     },
     orgId: string,
   ): Promise<number> {
-    const grants = await tx.seatGrant.findMany({
+    const grants = await tx.vmSeatGrant.findMany({
       where: { organizationId: orgId, status: 'ACTIVE' },
       select: { seats: true },
     });

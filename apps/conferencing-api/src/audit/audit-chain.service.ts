@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuditEvent, PrismaClient } from '@repo/conferencing-db';
+import type { AuditEvent, PrismaClient } from '@repo/database';
 import {
   ACCOUNT_CHAIN_KEY,
   AUDIT_CHAIN_GENESIS,

@@ -99,7 +99,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
       occurredAt: new Date(),
       data: { id: 'consent_1' },
     });
-    const noDelivery = await h.prisma.webhookDelivery.findMany({
+    const noDelivery = await h.prisma.vmWebhookDelivery.findMany({
       where: { subscriptionId: subId },
     });
     expect(noDelivery.length).toBe(0);
@@ -112,7 +112,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
       occurredAt: new Date(),
       data: { id: 'rec_1', recordingId: 'rec_1', meetingId: 'mtg_1' },
     });
-    const delivery = await h.prisma.webhookDelivery.findFirstOrThrow({
+    const delivery = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
       where: { subscriptionId: subId },
     });
     const payload = delivery.payload as Record<string, unknown>;
@@ -144,7 +144,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
 
     // First sweep → RETRYING + nextAttemptAt backed off + one attempt logged.
     await sweeper.dispatchDue();
-    let delivery = await h.prisma.webhookDelivery.findFirstOrThrow({
+    let delivery = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
       where: { subscriptionId: subId },
       include: { attempts: true },
     });
@@ -155,12 +155,12 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
 
     // Drive past the bound: force each attempt's nextAttemptAt due, sweep until FAILED.
     for (let i = 0; i < 10 && delivery.status !== 'FAILED'; i += 1) {
-      await h.prisma.webhookDelivery.update({
+      await h.prisma.vmWebhookDelivery.update({
         where: { id: delivery.id },
         data: { nextAttemptAt: new Date(Date.now() - 1000) },
       });
       await sweeper.dispatchDue();
-      delivery = await h.prisma.webhookDelivery.findFirstOrThrow({
+      delivery = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
         where: { id: delivery.id },
         include: { attempts: true },
       });
@@ -195,7 +195,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
       data: { id: 'mtg_ok_1', meetingId: 'mtg_ok_1' },
     });
     await sweeper.dispatchDue();
-    const delivery = await h.prisma.webhookDelivery.findFirstOrThrow({
+    const delivery = await h.prisma.vmWebhookDelivery.findFirstOrThrow({
       where: { subscriptionId: subId, replayOfDeliveryId: null },
     });
     expect(delivery.status).toBe('DELIVERED');
@@ -210,7 +210,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
     const replay = await replayDelivery(h, org.orgId, org.owner.accessToken, delivery.id);
     expect(replay.status).toBe(202);
     const replayId = replay.body['deliveryId'] as string;
-    const replayRow = await h.prisma.webhookDelivery.findUniqueOrThrow({
+    const replayRow = await h.prisma.vmWebhookDelivery.findUniqueOrThrow({
       where: { id: replayId },
     });
     expect(replayRow.replayOfDeliveryId).toBe(delivery.id);
@@ -238,7 +238,7 @@ describe('US2 — webhook signing, retry, replay (feature 019)', () => {
 
     // A cross-org delivery id is 404 (the detail read is tenant-scoped).
     const orgB = await createOrgWithOwner(h);
-    const anyDelivery = await h.prisma.webhookDelivery.findFirst({
+    const anyDelivery = await h.prisma.vmWebhookDelivery.findFirst({
       where: { organizationId: org.orgId },
     });
     if (anyDelivery !== null) {

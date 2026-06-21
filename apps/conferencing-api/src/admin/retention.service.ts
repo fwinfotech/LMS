@@ -4,7 +4,7 @@ import {
   RetentionDataClass,
   RetentionMode,
   type RetentionPolicy,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import type { PlanEntitlements } from '@repo/conferencing-domain';
 
 /**

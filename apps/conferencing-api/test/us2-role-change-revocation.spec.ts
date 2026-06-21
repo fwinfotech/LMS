@@ -191,7 +191,7 @@ describe('US2 — role change & revocation (T053)', () => {
     const next = await api(h, 'GET', '/me', { token: member.accessToken });
     expect(next.status).toBe(401);
 
-    const session = await h.prisma.session.findUniqueOrThrow({
+    const session = await h.prisma.vmSession.findUniqueOrThrow({
       where: { id: member.sessionId },
     });
     expect(session.revokedAt).not.toBeNull();

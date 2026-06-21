@@ -60,7 +60,7 @@ describe('Subject-data erasure engine (feature 020)', () => {
     expect(result.status).toBe('EXECUTED');
     expect(result.idempotentReplay).toBe(false);
 
-    const account = await h.prisma.account.findUniqueOrThrow({ where: { id: member.accountId } });
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({ where: { id: member.accountId } });
     expect(account.email).toBe(`erased+${member.accountId}@erased.invalid`);
     expect(account.email).not.toBe(originalEmail);
     expect(account.displayName).toBe('Erased user');
@@ -132,7 +132,7 @@ describe('Subject-data erasure engine (feature 020)', () => {
     const result = await executeFor(outsider.accountId, org.orgId, `xtenant-${outsider.accountId}`);
     expect(result.status).toBe('NOOP');
 
-    const account = await h.prisma.account.findUniqueOrThrow({ where: { id: outsider.accountId } });
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({ where: { id: outsider.accountId } });
     expect(account.erasedAt).toBeNull();
     expect(account.displayName).toBe('Outsider');
 
@@ -153,7 +153,7 @@ describe('Subject-data erasure engine (feature 020)', () => {
     expect(result.status).toBe('PARTIAL');
 
     // The owner account is NOT erased (the org must transfer ownership first).
-    const owner = await h.prisma.account.findUniqueOrThrow({
+    const owner = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: soloOrg.owner.accountId },
     });
     expect(owner.erasedAt).toBeNull();

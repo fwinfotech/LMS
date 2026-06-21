@@ -6,7 +6,7 @@
  * chatDeleted for a PRIVATE → the identity rooms only; every emit is null-safe when
  * `server` is undefined (the recording-adapter unit path). Payloads are PII-minimal.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TokenService } from '../src/auth/token.service.js';

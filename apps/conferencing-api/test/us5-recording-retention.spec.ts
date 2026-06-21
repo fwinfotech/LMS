@@ -51,11 +51,11 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
       where: { id: session.id },
       data: { endedAt: new Date() },
     });
-    await h.prisma.recording.update({
+    await h.prisma.vmRecording.update({
       where: { id: recordingId },
       data: { retentionDueAt: new Date(Date.now() - 60_000), retentionPolicyApplied: 'short-test' },
     });
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     return { hostToken: host.hostToken, recordingId, storageKey: recording.storageKey as string };
   }
 
@@ -78,7 +78,7 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
 
   it('a due recording is deleted server-side: media gone, DELETED_BY_RETENTION, record survives, recorded', async () => {
     const { recordingId, storageKey } = await dueRecording();
-    const before = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const before = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     const contentHash = before.contentHash;
     const path = join(process.env['RECORDING_STORAGE_DIR'] as string, storageKey);
 
@@ -87,7 +87,7 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
 
     // The media file is gone.
     await expect(stat(path)).rejects.toThrow();
-    const after = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const after = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(after.status).toBe('DELETED_BY_RETENTION');
     expect(after.storageKey).toBeNull();
     expect(after.sizeBytes).toBeNull();
@@ -110,13 +110,13 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
   it('re-running the sweep is idempotent — no double-delete, no error, no resurrection', async () => {
     const { recordingId } = await dueRecording();
     await sweeper.sweepDueRecordings();
-    const afterFirst = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const afterFirst = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(afterFirst.status).toBe('DELETED_BY_RETENTION');
 
     // Re-run (and a simulated overlapping tick) — the row is no longer FINALIZED-due.
     await sweeper.sweepDueRecordings();
     await sweeper.sweepDueRecordings();
-    const afterSecond = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const afterSecond = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(afterSecond.status).toBe('DELETED_BY_RETENTION');
     expect(afterSecond.storageKey).toBeNull();
     // Exactly ONE retention_deleted audit event (no double-delete).
@@ -135,7 +135,7 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
     const recordingId = start.body['id'] as string;
     // First sweep — not yet due (retentionDueAt null while live).
     await sweeper.sweepDueRecordings();
-    expect((await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
+    expect((await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
       'FINALIZED',
     );
 
@@ -147,12 +147,12 @@ describe('US5 — retention deletion (T046, SC-007/SC-009)', () => {
       where: { id: session.id },
       data: { endedAt: new Date() },
     });
-    await h.prisma.recording.update({
+    await h.prisma.vmRecording.update({
       where: { id: recordingId },
       data: { retentionDueAt: new Date(Date.now() - 1000) },
     });
     await sweeper.sweepDueRecordings();
-    expect((await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
+    expect((await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
       'DELETED_BY_RETENTION',
     );
   });

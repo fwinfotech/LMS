@@ -7,8 +7,8 @@ import type {
   MeetingOccurrence,
   OrgRole,
   PrismaClient,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { type LobbyActor, LobbyEvents } from '../audit/lobby-events.js';
@@ -245,7 +245,7 @@ export class LobbyService {
         throw invalidToken();
       }
       // The link-joined host is attributed by the meeting's host account.
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {

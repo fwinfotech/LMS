@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Meeting, PrismaClient } from '@repo/conferencing-db';
+import type { Meeting, PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 

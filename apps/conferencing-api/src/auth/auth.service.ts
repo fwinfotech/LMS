@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { Account, Membership, PrismaClient, VerificationPurpose } from '@repo/conferencing-db';
+import type { VmAccount, Membership, PrismaClient, VerificationPurpose } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import type { PrismaLike } from '../audit/audit-events.repository.js';
@@ -110,7 +110,7 @@ export class AuthService {
   }
 
   private async buildTokenPair(
-    account: Account,
+    account: VmAccount,
     membership: Membership | null,
     refreshToken: string,
     sessionId: string,
@@ -164,7 +164,7 @@ export class AuthService {
     }
     await this.passwords.assertCompliant(input.password);
 
-    const existing = await this.prisma.account.findUnique({
+    const existing = await this.prisma.vmAccount.findUnique({
       where: { email },
     });
     if (existing !== null) {
@@ -178,7 +178,7 @@ export class AuthService {
     const passwordHash = await this.passwords.hash(input.password);
 
     const { account, rawToken } = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.account.create({
+      const created = await tx.vmAccount.create({
         data: { email, displayName: input.displayName, passwordHash },
       });
       await tx.termsAcceptance.create({
@@ -217,7 +217,7 @@ export class AuthService {
   async verifyEmail(rawToken: string, correlationId: string): Promise<{ verified: boolean }> {
     await this.prisma.$transaction(async (tx) => {
       const { accountId } = await this.consumeVerificationToken(rawToken, 'EMAIL_VERIFY', tx);
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: accountId },
         data: { emailVerifiedAt: new Date() },
       });
@@ -231,7 +231,7 @@ export class AuthService {
 
   /** 202 always — never reveals whether the email exists. */
   async resendVerification(email: string): Promise<void> {
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { email: email.toLowerCase() },
     });
     if (account === null || account.emailVerifiedAt !== null) return;
@@ -250,7 +250,7 @@ export class AuthService {
     userAgent: string | null,
     correlationId: string,
   ): Promise<({ status: 'ok' } & TokenPairResult) | { status: 'mfa_required'; mfaToken: string }> {
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { email: input.email.toLowerCase() },
       include: {
         memberships: { where: { status: 'ACTIVE' } },
@@ -305,7 +305,7 @@ export class AuthService {
       );
     }
 
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { id: payload.sub },
       include: { memberships: { where: { status: 'ACTIVE' } } },
     });
@@ -397,7 +397,7 @@ export class AuthService {
 
   /** 202 always — no enumeration. */
   async forgotPassword(email: string, correlationId: string): Promise<void> {
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { email: email.toLowerCase() },
     });
     if (account === null || account.erasedAt !== null) return;
@@ -425,7 +425,7 @@ export class AuthService {
 
     const accountId = await this.prisma.$transaction(async (tx) => {
       const { accountId: id } = await this.consumeVerificationToken(rawToken, 'PASSWORD_RESET', tx);
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id },
         data: {
           passwordHash,
@@ -446,7 +446,7 @@ export class AuthService {
       return id;
     });
 
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { id: accountId },
     });
     if (account !== null) {

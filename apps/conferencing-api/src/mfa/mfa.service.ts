@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { IdentityEvents } from '../audit/identity-access-events.js';
@@ -35,7 +35,7 @@ export class MfaService {
     }
 
     const secret = generateTotpSecret();
-    await this.prisma.account.update({
+    await this.prisma.vmAccount.update({
       where: { id: actor.accountId },
       data: { mfaState: 'PENDING', mfaSecretEnc: this.cipher.encrypt(secret) },
     });
@@ -52,7 +52,7 @@ export class MfaService {
   }
 
   async confirmEnrollment(actor: RequestActor, code: string): Promise<{ recoveryCodes: string[] }> {
-    const account = await this.prisma.account.findUniqueOrThrow({
+    const account = await this.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     if (account.mfaState !== 'PENDING' || account.mfaSecretEnc === null) {
@@ -74,7 +74,7 @@ export class MfaService {
     }
 
     const rawCodes = await this.prisma.$transaction(async (tx) => {
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: account.id },
         data: { mfaState: 'ENABLED', mfaEnabledAt: new Date() },
       });
@@ -96,7 +96,7 @@ export class MfaService {
     actor: RequestActor,
     code: string,
   ): Promise<{ recoveryCodes: string[] }> {
-    const account = await this.prisma.account.findUniqueOrThrow({
+    const account = await this.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     if (account.mfaState !== 'ENABLED' || account.mfaSecretEnc === null) {
@@ -130,7 +130,7 @@ export class MfaService {
 
   /** Voluntary disable — only for roles where MFA is optional (FR-031). */
   async disable(actor: RequestActor, code: string): Promise<void> {
-    const account = await this.prisma.account.findUniqueOrThrow({
+    const account = await this.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     if (account.mfaState !== 'ENABLED' || account.mfaSecretEnc === null) {
@@ -153,7 +153,7 @@ export class MfaService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: account.id },
         data: { mfaState: 'DISABLED', mfaSecretEnc: null, mfaEnabledAt: null },
       });

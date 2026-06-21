@@ -51,7 +51,7 @@ async function borderlineRecord(
   await endMediaSession(h, sessionId, new Date(base.getTime() + 60 * 60_000));
   const session = await h.prisma.mediaSession.findUniqueOrThrow({ where: { id: sessionId } });
   await h.app.get(AttendanceService).deriveSession(session, { finalize: true });
-  const record = await h.prisma.attendanceRecord.findFirstOrThrow({
+  const record = await h.prisma.vmAttendanceRecord.findFirstOrThrow({
     where: { mediaSessionId: sessionId, resolvedIdentityKey: key },
   });
   expect(record.derivedVerdict).toBe('PARTIAL');
@@ -106,7 +106,7 @@ describe('US3 — host-verified override (SC-006)', () => {
 
   it('no override ⇒ effective = derived (opt-in)', async () => {
     const { recordId } = await borderlineRecord(h, org);
-    const record = await h.prisma.attendanceRecord.findUniqueOrThrow({ where: { id: recordId } });
+    const record = await h.prisma.vmAttendanceRecord.findUniqueOrThrow({ where: { id: recordId } });
     expect(record.overrideVerdict).toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe('US3 — host-verified override (SC-006)', () => {
     // Re-derive (finalize again) — the derived baseline refreshes, the override survives.
     const session = await h.prisma.mediaSession.findUniqueOrThrow({ where: { id: sessionId } });
     await h.app.get(AttendanceService).deriveSession(session, { finalize: true });
-    const after = await h.prisma.attendanceRecord.findUniqueOrThrow({ where: { id: recordId } });
+    const after = await h.prisma.vmAttendanceRecord.findUniqueOrThrow({ where: { id: recordId } });
     expect(after.derivedVerdict).toBe('PARTIAL');
     expect(after.overrideVerdict).toBe('PRESENT'); // preserved
   });

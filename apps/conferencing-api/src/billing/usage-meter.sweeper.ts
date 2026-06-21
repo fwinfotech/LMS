@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { Prisma, type PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 
@@ -141,7 +141,7 @@ export class UsageMeterSweeper {
     const where: Prisma.ParticipantMediaStateWhereInput = {
       updatedAt: { ...(watermark !== null ? { gt: watermark } : {}), lte: ranAt },
     };
-    const recWhere: Prisma.RecordingWhereInput = {
+    const recWhere: Prisma.VmRecordingWhereInput = {
       updatedAt: { ...(watermark !== null ? { gt: watermark } : {}), lte: ranAt },
     };
     const aiWhere: Prisma.AiTranscriptionSessionWhereInput = {
@@ -149,7 +149,7 @@ export class UsageMeterSweeper {
     };
     const [pms, rec, ai] = await Promise.all([
       this.prisma.participantMediaState.groupBy({ by: ['organizationId'], where }),
-      this.prisma.recording.groupBy({ by: ['organizationId'], where: recWhere }),
+      this.prisma.vmRecording.groupBy({ by: ['organizationId'], where: recWhere }),
       this.prisma.aiTranscriptionSession.groupBy({ by: ['organizationId'], where: aiWhere }),
     ]);
     const orgs = new Set<string>([
@@ -208,7 +208,7 @@ export class UsageMeterSweeper {
     }
 
     // --- RECORDING_GB_STORED (FINALIZED Recording.sizeBytes → GiB × 1e6 micro-units) --------
-    const recordings = await tx.recording.findMany({
+    const recordings = await tx.vmRecording.findMany({
       where: {
         organizationId,
         status: 'FINALIZED',

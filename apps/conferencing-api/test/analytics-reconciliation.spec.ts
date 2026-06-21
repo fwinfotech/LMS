@@ -83,7 +83,7 @@ describe('Analytics reconciliation with source records (SC-001)', () => {
   });
 
   it('attendance.present == PRESENT AttendanceRecord count', async () => {
-    const expected = await h.prisma.attendanceRecord.count({
+    const expected = await h.prisma.vmAttendanceRecord.count({
       where: { organizationId: org.orgId, derivedVerdict: 'PRESENT' },
     });
     const report = (await getUsage(h, org.orgId, admin.accessToken, range))
@@ -99,7 +99,7 @@ describe('Analytics reconciliation with source records (SC-001)', () => {
   });
 
   it('recording.count == FINALIZED Recording count', async () => {
-    const expected = await h.prisma.recording.count({
+    const expected = await h.prisma.vmRecording.count({
       where: { organizationId: org.orgId, status: 'FINALIZED' },
     });
     const report = (await getUsage(h, org.orgId, admin.accessToken, range))

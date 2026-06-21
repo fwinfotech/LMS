@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { File, FileVersion, PrismaClient } from '@repo/conferencing-db';
+import type { File, FileVersion, PrismaClient } from '@repo/database';
 import { decodeJwt } from 'jose';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';

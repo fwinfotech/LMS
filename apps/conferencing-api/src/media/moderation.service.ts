@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, ParticipantMediaState, PrismaClient } from '@repo/conferencing-db';
+import type { MediaSession, ParticipantMediaState, PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import type { MediaActor } from '../audit/media-events.js';
@@ -294,7 +294,7 @@ export class ModerationService {
       if (meeting === null || meeting.organizationId !== host.org) {
         throw invalidToken();
       }
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {

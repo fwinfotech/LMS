@@ -1,4 +1,4 @@
-import type { PrismaClient, UsageMeter } from '@repo/conferencing-db';
+import type { PrismaClient, UsageMeter } from '@repo/database';
 
 /**
  * Feature 040 (T011) — the idempotent COGS cost-rate + coupon catalog seed (upsert by natural
@@ -67,7 +67,7 @@ export async function seedBillingCost(
       currency: coupon.currency,
       isActive: true,
     };
-    await prisma.coupon.upsert({
+    await prisma.vmCoupon.upsert({
       where: { code: coupon.code },
       create: { code: coupon.code, ...data },
       update: data,

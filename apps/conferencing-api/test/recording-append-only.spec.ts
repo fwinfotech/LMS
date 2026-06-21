@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';
@@ -34,7 +34,7 @@ async function seedFinalizedRecording(prisma: PrismaClient, org: TestOrg): Promi
       roomName: `room-${randomUUID().slice(0, 8)}`,
     },
   });
-  const rec = await prisma.recording.create({
+  const rec = await prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.id,
@@ -89,7 +89,7 @@ describe('Recording append-only (T027, 008 deferred triggers)', () => {
     const id = await seedFinalizedRecording(prisma, org);
     // advance integrityVerifiedAt (the legitimate verify flow) — allowed
     await expect(
-      prisma.recording.update({
+      prisma.vmRecording.update({
         where: { id },
         data: { integrityVerifiedAt: new Date(), legalHold: true, retentionDueAt: new Date() },
       }),
@@ -98,7 +98,7 @@ describe('Recording append-only (T027, 008 deferred triggers)', () => {
 
   it('any UPDATE/DELETE on RecordingLifecycleEvent / RecordingAccessEvent is refused (append-only)', async () => {
     const id = await seedFinalizedRecording(prisma, org);
-    const rec = await prisma.recording.findUniqueOrThrow({ where: { id } });
+    const rec = await prisma.vmRecording.findUniqueOrThrow({ where: { id } });
     const life = await prisma.recordingLifecycleEvent.create({
       data: {
         organizationId: org.orgId,

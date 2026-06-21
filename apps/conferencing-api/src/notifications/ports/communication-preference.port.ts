@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { NotificationKind } from '@repo/conferencing-db';
+import type { NotificationKind } from '@repo/database';
 
 /**
  * T020 — communication-preference / consent honoring (FR-028, build-order forward

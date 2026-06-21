@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { Prisma, type PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 
@@ -231,9 +231,9 @@ export class BillingTrialSweeper {
       );
       let grantsExpired = 0;
       for (const { id } of due) {
-        const grant = await tx.seatGrant.findUnique({ where: { id } });
+        const grant = await tx.vmSeatGrant.findUnique({ where: { id } });
         if (grant === null) continue;
-        const result = await tx.seatGrant.updateMany({
+        const result = await tx.vmSeatGrant.updateMany({
           where: { id, status: 'ACTIVE' },
           data: { status: 'EXPIRED' },
         });

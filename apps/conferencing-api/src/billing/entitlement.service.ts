@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import type {
   OrgEntitlements,
   OrgNumericLimits,
@@ -66,7 +66,7 @@ export class EntitlementService {
 
     // ACTIVE seat grants (counted into the allowance regardless of paid-status —
     // a granted seat is a granted seat; the sweeper expires them server-side).
-    const activeGrants = await this.prisma.seatGrant.findMany({
+    const activeGrants = await this.prisma.vmSeatGrant.findMany({
       where: { organizationId, status: 'ACTIVE' },
       select: { seats: true },
     });

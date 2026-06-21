@@ -7,7 +7,7 @@
  * + the vertical); a missing / different-org / ARCHIVED row surfaces 404
  * TEMPLATE_NOT_FOUND; and the resolve(orgId, templateId) shape is unchanged.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { buildMeetingTemplateConfigSchema } from '@repo/conferencing-domain';
 import { describe, expect, it } from 'vitest';
 

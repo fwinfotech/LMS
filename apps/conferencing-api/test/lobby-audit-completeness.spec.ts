@@ -5,7 +5,7 @@
  * token/secret or PII beyond claimed name + reason; an auto_admitted event
  * records the matched rule + actorType SYSTEM (FR-029).
  */
-import type { AuditEvent } from '@repo/conferencing-db';
+import type { AuditEvent } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {

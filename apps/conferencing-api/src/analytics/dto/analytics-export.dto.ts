@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { TemplateVertical } from '@repo/conferencing-db';
+import { TemplateVertical } from '@repo/database';
 import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
 
 import { RANGE_PRESETS, type RangePreset } from './analytics-query.dto.js';

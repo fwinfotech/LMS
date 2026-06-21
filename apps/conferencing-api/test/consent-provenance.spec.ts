@@ -62,7 +62,7 @@ describe('consent acknowledgment provenance (feature 023, FR-008)', () => {
     expect(accepted.status).toBe(200);
 
     // Persisted on the immutable record.
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { meetingId: meeting.id, policyVersionId: versionId, decision: 'ACCEPT' },
       orderBy: { createdAt: 'desc' },
     });
@@ -125,7 +125,7 @@ describe('consent acknowledgment provenance (feature 023, FR-008)', () => {
     const accepted = await acceptConsent(h, sessionToken, meeting.id, versionId);
     expect(accepted.status).toBe(200);
 
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { meetingId: meeting.id, policyVersionId: versionId, decision: 'ACCEPT' },
       orderBy: { createdAt: 'desc' },
     });

@@ -64,7 +64,7 @@ describe('US1 — recording lifecycle + indicator (T024, SC-001)', () => {
     });
     expect(session.recordingActive).toBe(true);
     expect(session.activeRecordingId).toBe(res.body['id']);
-    const recording = await h.prisma.recording.findFirstOrThrow({
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({
       where: { id: res.body['id'] as string },
     });
     expect(recording.status).toBe('ACTIVE');
@@ -107,7 +107,7 @@ describe('US1 — recording lifecycle + indicator (T024, SC-001)', () => {
     const session = await h.prisma.mediaSession.findFirstOrThrow({
       where: { meetingId: host.meeting.id },
     });
-    const active = await h.prisma.recording.count({
+    const active = await h.prisma.vmRecording.count({
       where: { mediaSessionId: session.id, status: 'ACTIVE' },
     });
     expect(active).toBe(1);
@@ -128,7 +128,7 @@ describe('US1 — recording lifecycle + indicator (T024, SC-001)', () => {
     expect(stop.body['durationMs']).toBeGreaterThan(0);
     expect(stop.body['sizeBytes']).toBeGreaterThan(0);
 
-    const recording = await h.prisma.recording.findFirstOrThrow({
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({
       where: { id: recordingId },
     });
     expect(recording.status).toBe('FINALIZED');
@@ -204,7 +204,7 @@ describe('US1 — recording lifecycle + indicator (T024, SC-001)', () => {
     const session = await h.prisma.mediaSession.findFirstOrThrow({
       where: { meetingId: host.meeting.id },
     });
-    const all = await h.prisma.recording.findMany({
+    const all = await h.prisma.vmRecording.findMany({
       where: { mediaSessionId: session.id },
       orderBy: { segmentSequence: 'asc' },
     });

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { Prisma, type PrismaClient, type WebhookDelivery } from '@repo/conferencing-db';
+import { Prisma, type PrismaClient, type VmWebhookDelivery } from '@repo/database';
 import { correlationId, type WebhookPayload } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
@@ -73,7 +73,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
         data: event.data,
       };
       try {
-        await this.prisma.webhookDelivery.create({
+        await this.prisma.vmWebhookDelivery.create({
           data: {
             organizationId: event.organizationId,
             subscriptionId: subscription.id,
@@ -96,7 +96,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
 
   /** Deliver a single due delivery: sign, POST, log the attempt, transition. */
   async deliverOne(deliveryId: string): Promise<void> {
-    const delivery = await this.prisma.webhookDelivery.findUnique({
+    const delivery = await this.prisma.vmWebhookDelivery.findUnique({
       where: { id: deliveryId },
       include: { subscription: true },
     });
@@ -138,7 +138,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
         },
       });
       if (succeeded) {
-        await tx.webhookDelivery.update({
+        await tx.vmWebhookDelivery.update({
           where: { id: delivery.id },
           data: {
             status: 'DELIVERED',
@@ -160,7 +160,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
       }
 
       if (attemptNumber >= delivery.maxAttempts) {
-        await tx.webhookDelivery.update({
+        await tx.vmWebhookDelivery.update({
           where: { id: delivery.id },
           data: {
             status: 'FAILED',
@@ -182,7 +182,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
       }
 
       const delaySec = backoff(attemptNumber, this.env.webhookBackoffBaseSec);
-      await tx.webhookDelivery.update({
+      await tx.vmWebhookDelivery.update({
         where: { id: delivery.id },
         data: {
           status: 'RETRYING',
@@ -194,7 +194,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
     });
   }
 
-  private toItem(d: WebhookDelivery): WebhookDeliveryItemDto {
+  private toItem(d: VmWebhookDelivery): WebhookDeliveryItemDto {
     return {
       id: d.id,
       subscriptionId: d.subscriptionId,
@@ -214,7 +214,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
     const limit = pageLimit(query.limit);
     // Explicit org filter (this service is a singleton — it runs from the sweeper too —
     // so it cannot use the request-scoped tenant client; the org is the route param).
-    const rows = await this.prisma.webhookDelivery.findMany({
+    const rows = await this.prisma.vmWebhookDelivery.findMany({
       where: {
         organizationId: orgId,
         ...(query.subscriptionId !== undefined ? { subscriptionId: query.subscriptionId } : {}),
@@ -230,7 +230,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
   }
 
   async get(orgId: string, id: string): Promise<WebhookDeliveryDetailDto> {
-    const row = await this.prisma.webhookDelivery.findFirst({
+    const row = await this.prisma.vmWebhookDelivery.findFirst({
       where: { id, organizationId: orgId },
       include: { attempts: { orderBy: { attemptNumber: 'asc' } } },
     });
@@ -250,7 +250,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
   }
 
   async replay(orgId: string, id: string, actor: RequestActor): Promise<ReplayAckDto> {
-    const source = await this.prisma.webhookDelivery.findFirst({
+    const source = await this.prisma.vmWebhookDelivery.findFirst({
       where: { id, organizationId: orgId },
       include: { subscription: true },
     });
@@ -266,7 +266,7 @@ export class DeliveriesService implements WebhookEventHandler, OnModuleInit {
     }
 
     const replay = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.webhookDelivery.create({
+      const row = await tx.vmWebhookDelivery.create({
         data: {
           organizationId: orgId,
           subscriptionId: source.subscriptionId,

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 
@@ -176,12 +176,12 @@ export class AnalyticsRefreshSweeper {
         _max: { updatedAt: true },
         where,
       }),
-      this.prisma.attendanceRecord.groupBy({
+      this.prisma.vmAttendanceRecord.groupBy({
         by: ['organizationId'],
         _max: { updatedAt: true },
         where,
       }),
-      this.prisma.recording.groupBy({ by: ['organizationId'], _max: { updatedAt: true }, where }),
+      this.prisma.vmRecording.groupBy({ by: ['organizationId'], _max: { updatedAt: true }, where }),
     ]);
     accumulate(occ);
     accumulate(session);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AutoAdmitOutcome, InviteStatus, OrgRole } from '@repo/conferencing-db';
+import type { AutoAdmitOutcome, InviteStatus, OrgRole } from '@repo/database';
 
 /**
  * T028 — the PURE admission engine (R3/C1/FR-003). Side-effect-free: no DB, no

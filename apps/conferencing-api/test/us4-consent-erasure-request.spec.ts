@@ -49,12 +49,12 @@ describe('US4 — erasure request (T061, FR-017)', () => {
     const req = await getRequiredConsent(h, sessionToken, meeting.id);
     const versionId = (req.body['items'] as { requiredVersionId: string }[])[0]!.requiredVersionId;
     const accepted = await acceptConsent(h, sessionToken, meeting.id, versionId);
-    const acceptRecord = await h.prisma.consentRecord.findFirstOrThrow({
+    const acceptRecord = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { id: accepted.body['recordId'] as string },
     });
     const subjectGuestId = acceptRecord.subjectGuestId!;
 
-    const before = await h.prisma.consentRecord.count({ where: { organizationId: org.orgId } });
+    const before = await h.prisma.vmConsentRecord.count({ where: { organizationId: org.orgId } });
 
     const res = await api(h, 'POST', `/orgs/${org.orgId}/consent-erasure-requests`, {
       token: org.owner.accessToken,
@@ -77,9 +77,9 @@ describe('US4 — erasure request (T061, FR-017)', () => {
 
     // NOTHING was deleted — the prior consent records are untouched (append-only; the
     // erasure pseudonymizes mutable PII and RETAINS the consent record as a pseudonymous ref).
-    const after = await h.prisma.consentRecord.count({ where: { organizationId: org.orgId } });
+    const after = await h.prisma.vmConsentRecord.count({ where: { organizationId: org.orgId } });
     expect(after).toBe(before);
-    const stillThere = await h.prisma.consentRecord.findUnique({ where: { id: acceptRecord.id } });
+    const stillThere = await h.prisma.vmConsentRecord.findUnique({ where: { id: acceptRecord.id } });
     expect(stillThere).not.toBeNull();
 
     // Feature 020 — the request now reaches the REAL executor: the guest identity's PII is

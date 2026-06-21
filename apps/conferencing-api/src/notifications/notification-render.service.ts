@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NotificationKind, PrismaClient } from '@repo/conferencing-db';
+import type { NotificationKind, PrismaClient } from '@repo/database';
 
 import { API_ENV, type ApiEnv } from '../config/env.js';
 import { PRISMA } from '../database/database.module.js';
@@ -88,7 +88,7 @@ export class NotificationRenderService {
     const branding = await this.resolveBranding(request.organizationId);
 
     // 1) Org override for the recipient locale (raw client — org from the intent).
-    const orgRow = await this.prisma.notificationTemplate.findUnique({
+    const orgRow = await this.prisma.vmNotificationTemplate.findUnique({
       where: {
         organizationId_kind_state_locale: {
           organizationId: request.organizationId,

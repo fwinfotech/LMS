@@ -57,7 +57,7 @@ describe('US5 — domain-restricted invites (T081)', () => {
     expect(h.mailbox.messagesTo('someone@gmail.test')).toHaveLength(0);
 
     // No invitation row exists.
-    const rows = await h.prisma.invitation.count({
+    const rows = await h.prisma.vmInvitation.count({
       where: { organizationId: org.orgId, email: 'someone@gmail.test' },
     });
     expect(rows).toBe(0);

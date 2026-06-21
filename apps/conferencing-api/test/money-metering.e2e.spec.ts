@@ -15,7 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { Prisma } from '@repo/conferencing-db';
+import { Prisma } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { CogsRefreshSweeper } from '../src/billing/cogs-refresh.sweeper.js';
@@ -262,7 +262,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
       const org = await createOrgWithOwner(h);
       // A platform PERCENT coupon (applies in any currency).
       const code = `PCT20_${randomUUID().slice(0, 8).toUpperCase()}`;
-      await h.prisma.coupon.create({
+      await h.prisma.vmCoupon.create({
         data: { code, discountType: 'PERCENT', discountValue: 20, isActive: true },
       });
       // Redeem it for the org so the issuer's resolver applies it.
@@ -458,7 +458,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
     it('a valid redeem applies (201) and is audited; redeeming the SAME coupon again for the SAME org → 409', async () => {
       const org = await createOrgWithOwner(h);
       const code = `WELCOME_${randomUUID().slice(0, 8).toUpperCase()}`;
-      await h.prisma.coupon.create({
+      await h.prisma.vmCoupon.create({
         data: { code, discountType: 'PERCENT', discountValue: 15, isActive: true },
       });
 
@@ -486,7 +486,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
       expect(second.body['code']).toBe('COUPON_ALREADY_REDEEMED');
 
       // Exactly one redemption row persisted.
-      const rows = await h.prisma.couponRedemption.findMany({
+      const rows = await h.prisma.vmCouponRedemption.findMany({
         where: { organizationId: org.orgId, code },
       });
       expect(rows.length).toBe(1);
@@ -496,7 +496,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
       const orgA = await createOrgWithOwner(h);
       const orgB = await createOrgWithOwner(h);
       const code = `SHARED_${randomUUID().slice(0, 8).toUpperCase()}`;
-      await h.prisma.coupon.create({
+      await h.prisma.vmCoupon.create({
         data: { code, discountType: 'FIXED', discountValue: 5000, currency: 'INR', isActive: true },
       });
 
@@ -635,7 +635,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
 
       // Redeem (billing:manage) → 403 (the AUDITOR is read-only; no rbac change for 040).
       const code = `AUD_${randomUUID().slice(0, 8).toUpperCase()}`;
-      await h.prisma.coupon.create({
+      await h.prisma.vmCoupon.create({
         data: { code, discountType: 'PERCENT', discountValue: 10, isActive: true },
       });
       const redeem = await api(h, 'POST', `/orgs/${org.orgId}/billing/coupons/redeem`, {
@@ -645,7 +645,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
       expect(redeem.status).toBe(403);
 
       // No redemption was written.
-      const rows = await h.prisma.couponRedemption.findMany({
+      const rows = await h.prisma.vmCouponRedemption.findMany({
         where: { organizationId: org.orgId, code },
       });
       expect(rows.length).toBe(0);
@@ -664,7 +664,7 @@ describe('Feature 040 — money / metering / COGS / dunning / coupons (e2e)', ()
         expect(res.status).toBe(403);
       }
       const code = `PART_${randomUUID().slice(0, 8).toUpperCase()}`;
-      await h.prisma.coupon.create({
+      await h.prisma.vmCoupon.create({
         data: { code, discountType: 'PERCENT', discountValue: 10, isActive: true },
       });
       const redeem = await api(h, 'POST', `/orgs/${org.orgId}/billing/coupons/redeem`, {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ScreenSharePermissionMode } from '@repo/conferencing-db';
+import type { ScreenSharePermissionMode } from '@repo/database';
 
 /**
  * T016 — the per-vertical default share-permission seam (FR-009, C2; owned by

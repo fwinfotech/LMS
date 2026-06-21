@@ -199,7 +199,7 @@ export async function seedAttendance(
     firstJoinAt?: Date | null;
   },
 ): Promise<string> {
-  const record = await h.prisma.attendanceRecord.create({
+  const record = await h.prisma.vmAttendanceRecord.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.mediaSessionId,
@@ -253,7 +253,7 @@ export async function seedRecording(
   session: SeededSession,
   options: { durationMs?: number; stoppedAt: Date } = { stoppedAt: new Date() },
 ): Promise<void> {
-  await h.prisma.recording.create({
+  await h.prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.mediaSessionId,
@@ -280,7 +280,7 @@ export async function seedCertificate(
   attendanceRecordId: string,
   options: { identityKey: string; issuedAt: Date },
 ): Promise<void> {
-  await h.prisma.certificate.create({
+  await h.prisma.vmCertificate.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.mediaSessionId,
@@ -311,7 +311,7 @@ export async function seedBilling(
     update: { seats: options.seats, status: 'ACTIVE' },
   });
   if (options.grantSeats !== undefined && options.grantSeats > 0) {
-    await h.prisma.seatGrant.create({
+    await h.prisma.vmSeatGrant.create({
       data: {
         organizationId: org.orgId,
         subscriptionId: subscription.id,
@@ -366,7 +366,7 @@ export async function seedConsent(
       publishedByAccountId: org.owner.accountId,
     },
   });
-  await h.prisma.consentRecord.create({
+  await h.prisma.vmConsentRecord.create({
     data: {
       organizationId: org.orgId,
       policyId: policy.id,

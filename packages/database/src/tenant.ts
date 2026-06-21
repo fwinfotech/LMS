@@ -1,4 +1,4 @@
-import type { PrismaClient } from './generated/prisma/client.js';
+import type { PrismaClient } from './generated/client';
 
 /**
  * Models owned by an organization (the tenant boundary). Every query against
@@ -11,7 +11,7 @@ import type { PrismaClient } from './generated/prisma/client.js';
  */
 export const TENANT_OWNED_MODELS = new Set<string>([
   'Membership',
-  'Invitation',
+  'VmInvitation',
   'OrganizationDomain',
   'GuestJoinAuthorization',
   'GuestIdentity',
@@ -48,7 +48,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'BreakoutMembership',
   'BreakoutEvent',
   // Feature 008 — recording & playback (Article VII).
-  'Recording',
+  'VmRecording',
   'RecordingAccessGrant',
   'RecordingAccessEvent',
   'RecordingLifecycleEvent',
@@ -70,7 +70,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // the org-claim-scoped raw client (the 004/006/008/010/011 split).
   'ConsentPolicy',
   'ConsentPolicyVersion',
-  'ConsentRecord',
+  'VmConsentRecord',
   // Feature 023 — verifiable parental consent + age-gating (Article VII). The admin ceremony
   // plane (declare age / start / verify) auto-scopes through the request-scoped tenant client;
   // the singleton MinorConsentGate reads both via the RAW global client scoping by
@@ -86,8 +86,8 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // raw global client (the 004/006/008/010/011/012 split — derivation is session-scoped,
   // the public verify is token-bounded by construction).
   'AttendanceSegment',
-  'AttendanceRecord',
-  'Certificate',
+  'VmAttendanceRecord',
+  'VmCertificate',
   'AttendanceExport',
   // Feature 014 — admin console (org settings, retention, legal hold). Each is
   // organizationId-scoped so every read/write goes through TenantPrismaService and
@@ -96,7 +96,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // so a foreign scope is unreachable.
   'OrgMeetingDefaults',
   'RetentionPolicy',
-  'LegalHold',
+  'VmLegalHold',
   // Feature 015 — billing & subscriptions (Article VII). Each owned commercial model
   // is organizationId-scoped so every read/write through TenantPrismaService is tenant-
   // bounded and another org is NOT_FOUND by construction. `Plan` and `AddOn` are
@@ -105,7 +105,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // recorded org-less) and is written via the org-claim-scoped raw client on the public
   // webhook path (the 004/006/008 split), so it too is excluded here.
   'Subscription',
-  'SeatGrant',
+  'VmSeatGrant',
   'SubscriptionAddOn',
   'Invoice',
   // Feature 016 — notifications & reminders (Article VII). Templates + the delivery log
@@ -113,7 +113,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // another org is NOT_FOUND by construction. The delivery adapters stamp organizationId
   // from the intent via the org-claim-scoped raw client (the 004/006/008 split); the
   // public webhook reconciles by providerMessageId → row → its org (never cross-tenant).
-  'NotificationTemplate',
+  'VmNotificationTemplate',
   'NotificationLog',
   // Feature 025 — multichannel notifications (SMS + WhatsApp, Article VII). The per-recipient
   // mobile contact + opt-in and the per-org channel policy are organizationId-scoped so the
@@ -153,7 +153,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // client-asserted (the billing ProcessedWebhookEvent precedent) — INTENTIONALLY EXCLUDED.
   'MachineCredential',
   'WebhookSubscription',
-  'WebhookDelivery',
+  'VmWebhookDelivery',
   'WebhookDeliveryAttempt',
   'CalendarConnection',
   'CalendarSyncMapping',
@@ -214,7 +214,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // token's org claim explicitly (the 004/005 media split — a guest has no membership).
   // Registering all four keeps the catalog complete + defends the request-scoped reads against
   // a forgotten orgId.
-  'AbuseReport',
+  'VmAbuseReport',
   'AbuseReportEvent',
   'HandRaiseRequest',
   'HandRaiseEvent',
@@ -346,10 +346,10 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   // derivation reads 013 attendance via the RAW global client scoping by organizationId explicitly
   // (the attendance derivation is session-scoped — the 013 split). Registering all five keeps the
   // catalog complete + forces tenant scoping on every request-scoped read/write.
-  'Course',
+  'VmCourse',
   'Cohort',
   'CohortSession',
-  'Enrollment',
+  'VmEnrollment',
   'CohortCompletion',
   // Feature 038 — in-session engagement (polls/quizzes, Q&A, reactions). The MUTABLE
   // Poll lifecycle + its PollOption set + the MUTABLE QaQuestion + the MUTABLE
@@ -395,7 +395,7 @@ export const TENANT_OWNED_MODELS = new Set<string>([
   'MeteredUsage',
   'CogsDailyFact',
   'DunningSchedule',
-  'CouponRedemption',
+  'VmCouponRedemption',
   // Feature 009 — audit hash chain. `AuditEvent` is ALREADY registered above
   // (001) — its new chain columns ride that registration. `AuditChainHead` is
   // INTENTIONALLY EXCLUDED: it is recorder-only infrastructure addressed by

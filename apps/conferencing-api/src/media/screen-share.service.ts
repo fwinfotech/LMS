@@ -5,8 +5,8 @@ import type {
   PrismaClient,
   ScreenShareEvent,
   ScreenShareState,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import type { MediaActor } from '../audit/media-events.js';
@@ -715,7 +715,7 @@ export class ScreenShareService {
       if (meeting === null || meeting.organizationId !== host.org) {
         throw invalidToken();
       }
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {

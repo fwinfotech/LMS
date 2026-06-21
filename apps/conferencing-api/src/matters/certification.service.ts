@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { Prisma, type PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -66,7 +66,7 @@ export class CertificationService {
     }
 
     // Foreign/unknown recording → 404 (tenant isolation). The FINALIZED + hash + no-mismatch gate.
-    const recording = await this.tenantPrisma.tenant.recording.findUnique({
+    const recording = await this.tenantPrisma.tenant.vmRecording.findUnique({
       where: { id: dto.recordingId },
       select: { id: true, status: true, contentHash: true, integrityMismatch: true },
     });

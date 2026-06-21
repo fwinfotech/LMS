@@ -1,9 +1,9 @@
 import type {
   MediaSession,
-  Recording,
+  VmRecording,
   RecordingAccessEvent,
   RecordingLifecycleEvent,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import type { RecordingStateDelta } from '../media/dto/session-events.dto.js';
 import type {
@@ -27,7 +27,7 @@ import type {
  */
 
 /** Project a Recording row to the wire RecordingDto (host/participant surface). */
-export function toRecordingDto(recording: Recording, startedByDisplayName: string): RecordingDto {
+export function toRecordingDto(recording: VmRecording, startedByDisplayName: string): RecordingDto {
   return {
     id: recording.id,
     meetingId: recording.meetingId,
@@ -76,7 +76,7 @@ export function toRecordingStateDelta(
 
 /** Project a Recording row to the admin library item (lifecycle facts + status). */
 export function toLibraryItem(
-  recording: Recording,
+  recording: VmRecording,
   names: { startedByDisplayName: string; stoppedByDisplayName: string | null },
 ): RecordingLibraryItemDto {
   return {

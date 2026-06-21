@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { Account, Membership } from '@repo/conferencing-db';
+import type { VmAccount, Membership } from '@repo/database';
 import { ORG_ROLES, type OrgRole } from '@repo/conferencing-domain';
 
 /**
@@ -66,7 +66,7 @@ export class MembershipSummaryDto {
   role!: OrgRole;
 }
 
-export function toPublicAccount(account: Account): PublicAccountDto {
+export function toPublicAccount(account: VmAccount): PublicAccountDto {
   return {
     id: account.id,
     email: account.email,
@@ -77,7 +77,7 @@ export function toPublicAccount(account: Account): PublicAccountDto {
   };
 }
 
-export function toMembershipView(membership: Membership & { account: Account }): MembershipViewDto {
+export function toMembershipView(membership: Membership & { account: VmAccount }): MembershipViewDto {
   return {
     id: membership.id,
     accountId: membership.accountId,

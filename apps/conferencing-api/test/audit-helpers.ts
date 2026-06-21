@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import type { TestOrg } from './helpers.js';
 
@@ -38,7 +38,7 @@ export async function seedRecordedSession(
       roomName: `room-${randomUUID().slice(0, 8)}`,
     },
   });
-  const recording = await prisma.recording.create({
+  const recording = await prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.id,

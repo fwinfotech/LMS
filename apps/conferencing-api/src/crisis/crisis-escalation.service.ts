@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { CrisisEvent, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { CrisisEvent, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';

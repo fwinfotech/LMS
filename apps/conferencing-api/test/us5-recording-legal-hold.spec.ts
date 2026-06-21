@@ -47,7 +47,7 @@ describe('US5 — legal hold suppresses deletion (T047, SC-008)', () => {
       where: { id: session.id },
       data: { endedAt: new Date() },
     });
-    await h.prisma.recording.update({
+    await h.prisma.vmRecording.update({
       where: { id: recordingId },
       data: {
         retentionDueAt: new Date(Date.now() - 60_000),
@@ -55,7 +55,7 @@ describe('US5 — legal hold suppresses deletion (T047, SC-008)', () => {
         retentionPolicyApplied: 'short-test',
       },
     });
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     return { recordingId, storageKey: recording.storageKey as string };
   }
 
@@ -84,7 +84,7 @@ describe('US5 — legal hold suppresses deletion (T047, SC-008)', () => {
 
     // The media is preserved + the status stays FINALIZED.
     await expect(stat(path)).resolves.toBeTruthy();
-    const after = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const after = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(after.status).toBe('FINALIZED');
     expect(after.storageKey).toBe(storageKey);
     // The suppression is recorded.
@@ -103,14 +103,14 @@ describe('US5 — legal hold suppresses deletion (T047, SC-008)', () => {
   it('lifting the hold lets the next sweep delete it (the hold delays, never cancels)', async () => {
     const { recordingId } = await dueHeldRecording();
     await sweeper.sweepDueRecordings();
-    expect((await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
+    expect((await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
       'FINALIZED',
     );
 
     // Lift the hold.
-    await h.prisma.recording.update({ where: { id: recordingId }, data: { legalHold: false } });
+    await h.prisma.vmRecording.update({ where: { id: recordingId }, data: { legalHold: false } });
     await sweeper.sweepDueRecordings();
-    const after = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const after = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(after.status).toBe('DELETED_BY_RETENTION');
     const deleted = await findAuditEvents(h, {
       organizationId: org.orgId,

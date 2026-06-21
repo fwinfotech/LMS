@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { z } from '@repo/conferencing-domain';
 
 import { API_ENV, type ApiEnv } from '../config/env.js';

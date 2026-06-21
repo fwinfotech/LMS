@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { Logger } from 'nestjs-pino';
 
 import { API_ENV, type ApiEnv } from '../../config/env.js';
@@ -125,7 +125,7 @@ export class EmailNotificationAdapter implements NotificationPort {
       this.logger.warn({ meetingId }, 'notification context: meeting not found');
       return { title: 'your meeting', organizationName: 'VideoMeet', hostName: 'Host' };
     }
-    const host = await this.prisma.account.findUnique({
+    const host = await this.prisma.vmAccount.findUnique({
       where: { id: meeting.hostAccountId },
       select: { displayName: true },
     });

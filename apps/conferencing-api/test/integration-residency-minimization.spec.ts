@@ -47,7 +47,7 @@ describe('Integration residency + minimization (feature 019)', () => {
       });
     }
 
-    const deliveries = await h.prisma.webhookDelivery.findMany({
+    const deliveries = await h.prisma.vmWebhookDelivery.findMany({
       where: { organizationId: org.orgId },
     });
     expect(deliveries.length).toBe(WEBHOOK_EVENT_TYPES.length);

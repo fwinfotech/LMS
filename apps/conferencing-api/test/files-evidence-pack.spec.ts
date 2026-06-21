@@ -4,7 +4,7 @@
  * that exchanged files reflects which files were exchanged + who accessed them; a
  * session with no files still yields fileAccess:[]; the section is tenant-scoped.
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';

@@ -147,7 +147,7 @@ describe('Feature 032 — enterprise SSO + SCIM invariants', () => {
     });
     expect(dbMembership.role).toBe('HOST');
     expect(dbMembership.status).toBe('ACTIVE');
-    const account = await h.prisma.account.findUniqueOrThrow({ where: { email } });
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({ where: { email } });
     expect(account.emailVerifiedAt).not.toBeNull();
   });
 
@@ -222,7 +222,7 @@ describe('Feature 032 — enterprise SSO + SCIM invariants', () => {
     expect(res.status).toBe(401);
     expect(res.body['code']).toBe('SSO_LOGIN_DENIED');
     // No account was created for the rejected email.
-    const account = await h.prisma.account.findUnique({ where: { email } });
+    const account = await h.prisma.vmAccount.findUnique({ where: { email } });
     expect(account).toBeNull();
   });
 
@@ -241,7 +241,7 @@ describe('Feature 032 — enterprise SSO + SCIM invariants', () => {
     const res = await api(h, 'POST', '/auth/sso/callback', { body: { assertion } });
     expect(res.status).toBe(401);
     expect(res.body['code']).toBe('SSO_LOGIN_DENIED');
-    expect(await h.prisma.account.findUnique({ where: { email } })).toBeNull();
+    expect(await h.prisma.vmAccount.findUnique({ where: { email } })).toBeNull();
   });
 
   it('INVARIANT US5: re-login + re-POST same externalId is idempotent (no dup membership)', async () => {
@@ -316,7 +316,7 @@ describe('Feature 032 — enterprise SSO + SCIM invariants', () => {
     expect(membership.status).toBe('REVOKED');
 
     // ALL of the user's sessions are revoked → the live access token is rejected next request.
-    const sessions = await h.prisma.session.findMany({ where: { account: { email } } });
+    const sessions = await h.prisma.vmSession.findMany({ where: { account: { email } } });
     expect(sessions.length).toBeGreaterThan(0);
     expect(sessions.every((s) => s.revokedAt !== null)).toBe(true);
 

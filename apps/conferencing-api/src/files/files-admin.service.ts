@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { File } from '@repo/conferencing-db';
+import type { File } from '@repo/database';
 
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';
 import type {

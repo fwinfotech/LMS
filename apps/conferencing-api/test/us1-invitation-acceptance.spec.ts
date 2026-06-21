@@ -100,7 +100,7 @@ describe('US1 — invitation acceptance (T033)', () => {
     expect(memberships).toBe(0);
 
     // The invitation stays PENDING (nothing consumed).
-    const invitation = await h.prisma.invitation.findUniqueOrThrow({
+    const invitation = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitationId },
     });
     expect(invitation.status).toBe('PENDING');
@@ -175,7 +175,7 @@ describe('US1 — invitation acceptance (T033)', () => {
     const invitee = await createAccount(h, { email });
 
     // Sweeper has NOT run; the row is still PENDING but past its expiry.
-    await h.prisma.invitation.update({
+    await h.prisma.vmInvitation.update({
       where: { id: invitationId },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
@@ -188,7 +188,7 @@ describe('US1 — invitation acceptance (T033)', () => {
     expect(accept.body['code']).toBe('INVITATION_EXPIRED');
 
     // The expiry is reflected in status (US1-AS5) and the attempt recorded.
-    const row = await h.prisma.invitation.findUniqueOrThrow({
+    const row = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitationId },
     });
     expect(row.status).toBe('EXPIRED');

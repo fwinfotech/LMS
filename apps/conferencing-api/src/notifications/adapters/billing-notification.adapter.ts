@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NotificationKind, PrismaClient } from '@repo/conferencing-db';
+import type { NotificationKind, PrismaClient } from '@repo/database';
 
 import type {
   BillingNotificationIntent,

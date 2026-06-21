@@ -39,7 +39,7 @@ function rosterCsv(emails: readonly string[]): string {
 }
 
 async function countInvitations(org: TestOrg): Promise<number> {
-  return h.prisma.invitation.count({ where: { organizationId: org.orgId } });
+  return h.prisma.vmInvitation.count({ where: { organizationId: org.orgId } });
 }
 
 describe('interop import — CLIENT_ROSTER dry-run → apply → re-apply (idempotent)', () => {

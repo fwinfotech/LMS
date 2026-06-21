@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import type { MediaActor } from '../audit/media-events.js';
@@ -35,7 +35,7 @@ export class RecordingIntegrityService {
     actor: MediaActor;
     correlationId: string;
   }): Promise<RecordingVerifyDto> {
-    const recording = await this.prisma.recording.findFirst({
+    const recording = await this.prisma.vmRecording.findFirst({
       where: { id: input.recordingId, organizationId: input.orgId },
     });
     if (recording === null) throw notFound();
@@ -60,7 +60,7 @@ export class RecordingIntegrityService {
     const integrityOk = rehash !== null && rehash === recording.contentHash;
 
     if (integrityOk) {
-      await this.prisma.recording.update({
+      await this.prisma.vmRecording.update({
         where: { id: recording.id },
         data: { integrityVerifiedAt: verifiedAt },
       });
@@ -74,7 +74,7 @@ export class RecordingIntegrityService {
       );
       await this.appendLifecycle(recording, input.actor, 'INTEGRITY_VERIFIED', input.correlationId);
     } else {
-      await this.prisma.recording.update({
+      await this.prisma.vmRecording.update({
         where: { id: recording.id },
         data: { integrityMismatch: true },
       });

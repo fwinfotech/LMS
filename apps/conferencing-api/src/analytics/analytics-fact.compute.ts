@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { isMetricKey, metricDefinition } from './metric-definitions.js';
 import { localDayKey } from './org-day.js';
@@ -160,7 +160,7 @@ export class AnalyticsFactCompute {
     }
 
     // --- attendance.* + noShow.rate + completeness + vertical recurrence/retention/completion -
-    const attendance = await this.prisma.attendanceRecord.findMany({
+    const attendance = await this.prisma.vmAttendanceRecord.findMany({
       where: { organizationId },
       select: {
         meetingId: true,
@@ -254,7 +254,7 @@ export class AnalyticsFactCompute {
     }
 
     // --- recording.count / recording.durationSec (Recording FINALIZED) ----------------------
-    const recordings = await this.prisma.recording.findMany({
+    const recordings = await this.prisma.vmRecording.findMany({
       where: { organizationId, status: 'FINALIZED' },
       select: { meetingId: true, durationMs: true, stoppedAt: true, startedAt: true },
     });
@@ -270,7 +270,7 @@ export class AnalyticsFactCompute {
     }
 
     // --- education.certificateIssuance + certificate.issuanceRate (Certificate ISSUED) ------
-    const certificates = await this.prisma.certificate.findMany({
+    const certificates = await this.prisma.vmCertificate.findMany({
       where: { organizationId },
       select: { meetingId: true, subjectKey: true, status: true, issuedAt: true },
     });
@@ -294,7 +294,7 @@ export class AnalyticsFactCompute {
     }
 
     // --- consent.currentRate (ConsentRecord ACCEPT ÷ all decisions) -------------------------
-    const consents = await this.prisma.consentRecord.findMany({
+    const consents = await this.prisma.vmConsentRecord.findMany({
       where: { organizationId },
       select: { subjectKey: true, decision: true, createdAt: true },
     });
@@ -363,7 +363,7 @@ export class AnalyticsFactCompute {
     });
     if (subscription === null) return;
 
-    const grants = await this.prisma.seatGrant.findMany({
+    const grants = await this.prisma.vmSeatGrant.findMany({
       where: { organizationId, status: 'ACTIVE' },
       select: { seats: true },
     });

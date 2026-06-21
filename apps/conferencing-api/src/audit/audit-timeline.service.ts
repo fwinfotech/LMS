@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { AuditEvent } from '@repo/conferencing-db';
+import type { AuditEvent } from '@repo/database';
 
 import { AppException } from '../common/app.exception.js';
 import { TenantPrismaService } from '../rbac/tenant-prisma.service.js';

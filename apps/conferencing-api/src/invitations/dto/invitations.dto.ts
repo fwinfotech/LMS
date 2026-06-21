@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { Account, Invitation } from '@repo/conferencing-db';
+import type { VmAccount, VmInvitation } from '@repo/database';
 import { ORG_ROLES, type OrgRole } from '@repo/conferencing-domain';
 import { IsEmail, IsEnum, IsIn, IsOptional } from 'class-validator';
 
@@ -50,7 +50,7 @@ export class InvitationViewDto {
 }
 
 export function toInvitationView(
-  invitation: Invitation & { invitedBy: Account },
+  invitation: VmInvitation & { invitedBy: VmAccount },
 ): InvitationViewDto {
   return {
     id: invitation.id,

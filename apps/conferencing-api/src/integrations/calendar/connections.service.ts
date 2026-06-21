@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { type CalendarConnection, Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { type CalendarConnection, Prisma, type PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
 import { AppException } from '../../common/app.exception.js';

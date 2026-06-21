@@ -85,7 +85,7 @@ describe('US2 — present threshold honored server-side (SC-004)', () => {
   it('SC-004 safe default: no rule → present if any presence (recorded source)', async () => {
     const present = await deriveWith(5, null);
     expect(present.derived).toBe('PRESENT');
-    const record = await h.prisma.attendanceRecord.findFirstOrThrow({
+    const record = await h.prisma.vmAttendanceRecord.findFirstOrThrow({
       where: { mediaSessionId: present.sessionId, derivedVerdict: 'PRESENT' },
     });
     expect(record.appliedRuleSource).toBe('SAFE_DEFAULT_ANY_PRESENCE');

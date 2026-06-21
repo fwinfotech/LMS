@@ -97,8 +97,8 @@ describe('US6 — admin recording library + access log (T051, SC-011)', () => {
 
   it('a DELETED_BY_RETENTION row shows deleted with custody/contentHash intact', async () => {
     const { recordingId } = await finalized();
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
-    await h.prisma.recording.update({
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
+    await h.prisma.vmRecording.update({
       where: { id: recordingId },
       data: {
         status: 'DELETED_BY_RETENTION',

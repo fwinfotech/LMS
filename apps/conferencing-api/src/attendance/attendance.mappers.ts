@@ -1,4 +1,4 @@
-import type { AttendanceRecord, Certificate } from '@repo/conferencing-db';
+import type { VmAttendanceRecord, VmCertificate } from '@repo/database';
 
 import type {
   AttendanceRecordItemDto,
@@ -13,7 +13,7 @@ export function secToMin(sec: number): number {
 }
 
 /** The effective verdict = override ?? derived (R4) — computed, never stored. */
-export function effectiveVerdict(record: AttendanceRecord): AttendanceVerdictDto {
+export function effectiveVerdict(record: VmAttendanceRecord): AttendanceVerdictDto {
   return (record.overrideVerdict ?? record.derivedVerdict) as AttendanceVerdictDto;
 }
 
@@ -37,7 +37,7 @@ function scoreInputsOf(value: unknown): Record<string, unknown> | null {
 
 /** AttendanceRecord (+ optional certificate) → the report item DTO. */
 export function toAttendanceRecordItemDto(
-  record: AttendanceRecord & { certificate?: Certificate | null },
+  record: VmAttendanceRecord & { certificate?: VmCertificate | null },
 ): AttendanceRecordItemDto {
   const overridden = record.overrideVerdict !== null;
   const cert = record.certificate ?? null;
@@ -83,7 +83,7 @@ export function toAttendanceRecordItemDto(
 
 /** Certificate row → the certificate DTO (verifyUrl/qrSvg supplied separately at issuance). */
 export function toCertificateDto(
-  cert: Certificate,
+  cert: VmCertificate,
   extra: { verifyUrl?: string | null; qrSvg?: string | null } = {},
 ): CertificateDto {
   return {

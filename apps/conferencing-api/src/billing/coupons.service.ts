@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import { Prisma, type PrismaClient } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -30,7 +30,7 @@ export class CouponDiscountResolver {
     const { organizationId, currency, subtotalMinor } = params;
     if (subtotalMinor <= 0) return null;
     const now = new Date();
-    const redemptions = await tx.couponRedemption.findMany({
+    const redemptions = await tx.vmCouponRedemption.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
       include: { coupon: true },
@@ -75,7 +75,7 @@ export class CouponsService {
   /** GET — the ACTIVE platform coupon catalog (the same for every org). */
   async getCatalog(): Promise<CouponCatalogDto> {
     const now = new Date();
-    const coupons = await this.prisma.coupon.findMany({
+    const coupons = await this.prisma.vmCoupon.findMany({
       where: {
         isActive: true,
         validFrom: { lte: now },
@@ -96,7 +96,7 @@ export class CouponsService {
 
   /** GET — this org's coupon redemptions (newest first; tenant-scoped → foreign invisible). */
   async listRedemptions(): Promise<CouponRedemptionListDto> {
-    const rows = await this.tenantPrisma.tenant.couponRedemption.findMany({
+    const rows = await this.tenantPrisma.tenant.vmCouponRedemption.findMany({
       where: { organizationId: this.tenantPrisma.organizationId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
@@ -119,7 +119,7 @@ export class CouponsService {
     const orgId = this.tenantPrisma.organizationId;
     const normalized = code.trim().toUpperCase();
     const now = new Date();
-    const coupon = await this.prisma.coupon.findUnique({ where: { code: normalized } });
+    const coupon = await this.prisma.vmCoupon.findUnique({ where: { code: normalized } });
     if (coupon === null) {
       throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Coupon not found');
     }
@@ -138,7 +138,7 @@ export class CouponsService {
     const cid = newCorrelationId();
     try {
       const redemption = await this.prisma.$transaction(async (tx) => {
-        const row = await tx.couponRedemption.create({
+        const row = await tx.vmCouponRedemption.create({
           data: {
             organizationId: orgId,
             couponId: coupon.id,
@@ -148,7 +148,7 @@ export class CouponsService {
           },
         });
         // Advisory platform counter (the per-org @@unique is the real guard).
-        await tx.coupon.update({
+        await tx.vmCoupon.update({
           where: { id: coupon.id },
           data: { redeemedCount: { increment: 1 } },
         });

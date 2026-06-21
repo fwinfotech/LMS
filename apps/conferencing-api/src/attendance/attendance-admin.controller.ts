@@ -261,7 +261,7 @@ export class AttendanceAdminController {
     actor: RequestActor,
     mediaSessionId: string,
     attemptedAction: string,
-  ): Promise<import('@repo/conferencing-db').MediaSession> {
+  ): Promise<import('@repo/database').MediaSession> {
     const session = await this.attendance.findSession(
       mediaSessionId,
       this.tenantPrisma.organizationId,

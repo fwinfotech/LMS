@@ -56,7 +56,7 @@ describe('US4 — withdrawal (T059, SC-008)', () => {
     expect(withdrawn.body['decision']).toBe('WITHDRAW');
 
     // The prior ACCEPT row is RETAINED (not erased).
-    const acceptRow = await h.prisma.consentRecord.findUnique({
+    const acceptRow = await h.prisma.vmConsentRecord.findUnique({
       where: { id: accepted.body['recordId'] as string },
     });
     expect(acceptRow).not.toBeNull();
@@ -93,7 +93,7 @@ describe('US4 — withdrawal (T059, SC-008)', () => {
     await acceptConsent(h, sessionToken, meeting.id, versionId);
 
     // Resolve the guest id from the seeded record.
-    const acceptRecord = await h.prisma.consentRecord.findFirstOrThrow({
+    const acceptRecord = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { policyId, decision: 'ACCEPT' },
     });
     const subjectGuestId = acceptRecord.subjectGuestId!;
@@ -112,7 +112,7 @@ describe('US4 — withdrawal (T059, SC-008)', () => {
       },
     );
     expect(res.status).toBe(200);
-    const record = await h.prisma.consentRecord.findUniqueOrThrow({
+    const record = await h.prisma.vmConsentRecord.findUniqueOrThrow({
       where: { id: res.body['recordId'] as string },
     });
     // The actor (the Admin account) is distinct from the subject (the guest principal).

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, PrismaClient } from '@repo/conferencing-db';
+import type { MediaSession, PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -62,7 +62,7 @@ export class PrivilegeService {
     // interval exists; the create + the no-open check race to ONE winner via a
     // conditional count inside a transaction (the room is single-host-authoritative,
     // but a double-submit must still converge).
-    const active = await this.prisma.recording.findFirst({
+    const active = await this.prisma.vmRecording.findFirst({
       where: { mediaSessionId: session.id, status: 'ACTIVE' },
       orderBy: { startedAt: 'desc' },
       select: { id: true },

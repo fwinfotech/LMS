@@ -80,7 +80,7 @@ describe('US3 — abuse reporting (feature 027)', () => {
     expect(JSON.stringify(res.body)).not.toContain('SUPER_SECRET_PII');
 
     // The note IS stored as evidence on the row.
-    const row = await h.prisma.abuseReport.findUniqueOrThrow({ where: { id: reportId } });
+    const row = await h.prisma.vmAbuseReport.findUniqueOrThrow({ where: { id: reportId } });
     expect(row.note).toBe(SECRET_NOTE);
     expect(row.category).toBe('HARASSMENT');
 
@@ -108,9 +108,9 @@ describe('US3 — abuse reporting (feature 027)', () => {
     const reportId = res.body['reportId'] as string;
 
     await expect(
-      h.prisma.abuseReport.update({ where: { id: reportId }, data: { category: 'OTHER' } }),
+      h.prisma.vmAbuseReport.update({ where: { id: reportId }, data: { category: 'OTHER' } }),
     ).rejects.toThrow(/append-only/i);
-    await expect(h.prisma.abuseReport.delete({ where: { id: reportId } })).rejects.toThrow(
+    await expect(h.prisma.vmAbuseReport.delete({ where: { id: reportId } })).rejects.toThrow(
       /append-only/i,
     );
   });
@@ -119,7 +119,7 @@ describe('US3 — abuse reporting (feature 027)', () => {
     const { meeting, reporterToken } = await setup();
     const res = await fileAbuseReport(h, reporterToken, meeting.id, { category: 'OTHER' });
     expect(res.status).toBe(201);
-    const row = await h.prisma.abuseReport.findUniqueOrThrow({
+    const row = await h.prisma.vmAbuseReport.findUniqueOrThrow({
       where: { id: res.body['reportId'] as string },
     });
     expect(row.reportedParticipantId).toBeNull();

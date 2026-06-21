@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, PrismaClient, Recording } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { MediaSession, PrismaClient, VmRecording } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -156,13 +156,13 @@ export class RecordingService {
       throw consentNotSatisfied();
     }
 
-    const segmentSequence = await this.prisma.recording.count({
+    const segmentSequence = await this.prisma.vmRecording.count({
       where: { mediaSessionId: session.id },
     });
 
     // The Recording is created PENDING, then the guarded CAS claims the room's
     // active pointer — two concurrent starts converge to ONE active recording.
-    const recording = await this.prisma.recording.create({
+    const recording = await this.prisma.vmRecording.create({
       data: {
         organizationId: principal.organizationId,
         mediaSessionId: session.id,
@@ -189,7 +189,7 @@ export class RecordingService {
     });
     if (claimed.count !== 1) {
       // Another start won the race — this PENDING row never became active.
-      await this.prisma.recording.delete({ where: { id: recording.id } });
+      await this.prisma.vmRecording.delete({ where: { id: recording.id } });
       throw recordingAlreadyActive();
     }
 
@@ -210,7 +210,7 @@ export class RecordingService {
       // Egress could not start → FAILED (never a silent success). Release the
       // pointer + indicator stays false; record the failure.
       await this.prisma.$transaction([
-        this.prisma.recording.update({
+        this.prisma.vmRecording.update({
           where: { id: recording.id },
           data: { status: 'FAILED', stopReason: 'EGRESS_FAILED', stoppedAt: new Date() },
         }),
@@ -237,7 +237,7 @@ export class RecordingService {
       throw egressStartFailed();
     }
 
-    const active = await this.prisma.recording.update({
+    const active = await this.prisma.vmRecording.update({
       where: { id: recording.id },
       data: { status: 'ACTIVE', egressHandle },
     });
@@ -307,14 +307,14 @@ export class RecordingService {
 
     await this.requireHostOrDeny(principal, session, 'stop', null, input.correlationId);
 
-    const active = await this.prisma.recording.findFirst({
+    const active = await this.prisma.vmRecording.findFirst({
       where: { mediaSessionId: session.id, status: 'ACTIVE' },
       orderBy: { startedAt: 'desc' },
     });
     if (active === null) {
       // A duplicate stop on an already-FINALIZED recording is an idempotent no-op
       // returning the most-recent recording's current state.
-      const last = await this.prisma.recording.findFirst({
+      const last = await this.prisma.vmRecording.findFirst({
         where: { mediaSessionId: session.id },
         orderBy: { startedAt: 'desc' },
       });
@@ -368,7 +368,7 @@ export class RecordingService {
     });
     if (session === null) return;
 
-    const active = await this.prisma.recording.findFirst({
+    const active = await this.prisma.vmRecording.findFirst({
       where: { mediaSessionId: session.id, status: 'ACTIVE' },
       orderBy: { startedAt: 'desc' },
     });
@@ -399,7 +399,7 @@ export class RecordingService {
    * FAILED (never a silent success) + recording.failed.
    */
   private async finalizeRecording(
-    recording: Recording,
+    recording: VmRecording,
     session: MediaSession,
     ctx: {
       actor: MediaActor;
@@ -410,7 +410,7 @@ export class RecordingService {
       organizationId: string;
       correlationId: string;
     },
-  ): Promise<Recording> {
+  ): Promise<VmRecording> {
     let storageBackend: string;
     let storageKey: string;
     let sizeBytes: number;
@@ -432,7 +432,7 @@ export class RecordingService {
       sizeBytes = put.sizeBytes;
     } catch {
       const failed = await this.prisma.$transaction(async (tx) => {
-        const row = await tx.recording.update({
+        const row = await tx.vmRecording.update({
           where: { id: recording.id },
           data: {
             status: 'FAILED',
@@ -486,7 +486,7 @@ export class RecordingService {
     );
 
     const finalized = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.recording.update({
+      const row = await tx.vmRecording.update({
         where: { id: recording.id },
         data: {
           status: 'FINALIZED',
@@ -567,7 +567,7 @@ export class RecordingService {
   /** Backfill retentionDueAt for FINALIZED recordings of a (now-ended) session. */
   private async backfillRetention(session: MediaSession): Promise<void> {
     if (session.endedAt === null) return;
-    const pending = await this.prisma.recording.findMany({
+    const pending = await this.prisma.vmRecording.findMany({
       where: { mediaSessionId: session.id, status: 'FINALIZED', retentionDueAt: null },
       select: { id: true, appliedTemplateConfig: true },
     });
@@ -578,7 +578,7 @@ export class RecordingService {
         rec.appliedTemplateConfig,
       );
       if (retentionDueAt === null) continue;
-      await this.prisma.recording.updateMany({
+      await this.prisma.vmRecording.updateMany({
         where: { id: rec.id, status: 'FINALIZED', retentionDueAt: null },
         data: { retentionDueAt },
       });
@@ -808,7 +808,7 @@ export class RecordingService {
       if (meeting === null || meeting.organizationId !== host.org) {
         throw invalidToken();
       }
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {
@@ -963,7 +963,7 @@ function consentNotSatisfied(): AppException {
   return new AppException(
     HttpStatus.FORBIDDEN,
     'CONSENT_NOT_SATISFIED',
-    'Recording cannot start until the required consent is satisfied',
+    'VmRecording cannot start until the required consent is satisfied',
   );
 }
 function recordingAlreadyActive(): AppException {

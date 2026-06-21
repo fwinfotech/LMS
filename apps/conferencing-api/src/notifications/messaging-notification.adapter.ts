@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NotificationChannel } from '@repo/conferencing-db';
+import type { NotificationChannel } from '@repo/database';
 
 import {
   MESSAGING_PORT,

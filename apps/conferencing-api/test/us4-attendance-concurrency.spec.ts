@@ -68,7 +68,7 @@ describe('US4/US8 — concurrent finalize/issue/export converge (SC-013)', () =>
     );
     for (const r of results) expect(r.status).toBe(200);
     // No duplicate certificates from the race: one identity per (session, subject).
-    const certs = await h.prisma.certificate.findMany({
+    const certs = await h.prisma.vmCertificate.findMany({
       where: { mediaSessionId: sessionId },
       select: { subjectKey: true },
     });
@@ -100,7 +100,7 @@ describe('US4/US8 — concurrent finalize/issue/export converge (SC-013)', () =>
     ]);
     for (const r of ops) expect(r.status).toBe(200);
     // One record per identity (no fork from the concurrent finalizes).
-    const records = await h.prisma.attendanceRecord.groupBy({
+    const records = await h.prisma.vmAttendanceRecord.groupBy({
       by: ['resolvedIdentityKey'],
       where: { mediaSessionId: sessionId },
       _count: true,

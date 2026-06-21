@@ -273,7 +273,7 @@ export async function seedSeatGrant(
   subscriptionId: string,
   options: { seats?: number; expiresAt?: Date; status?: 'ACTIVE' | 'EXPIRED' | 'REVOKED' } = {},
 ): Promise<string> {
-  const grant = await h.prisma.seatGrant.create({
+  const grant = await h.prisma.vmSeatGrant.create({
     data: {
       organizationId: org.orgId,
       subscriptionId,

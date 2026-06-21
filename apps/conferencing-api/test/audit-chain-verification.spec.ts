@@ -8,8 +8,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import type { AuditEventInput } from '@repo/conferencing-domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

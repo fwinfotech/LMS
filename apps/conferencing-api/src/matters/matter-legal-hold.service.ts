@@ -92,7 +92,7 @@ export class MatterLegalHoldService {
           fileIds.add(link.targetId);
           break;
         case 'RECORDING': {
-          const recording = await this.tenantPrisma.tenant.recording.findUnique({
+          const recording = await this.tenantPrisma.tenant.vmRecording.findUnique({
             where: { id: link.targetId },
             select: { mediaSessionId: true },
           });

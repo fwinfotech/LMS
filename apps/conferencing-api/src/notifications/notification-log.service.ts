@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { NotificationLog } from '@repo/conferencing-db';
+import type { NotificationLog } from '@repo/database';
 
 import { AppException } from '../common/app.exception.js';
 import { buildPage, type Page, pageLimit } from '../common/pagination.js';

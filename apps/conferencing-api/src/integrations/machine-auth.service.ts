@@ -1,11 +1,11 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type {
-  Account,
+  VmAccount,
   MachineCredential,
   Membership,
   Organization,
   PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { type OrgRole } from '@repo/conferencing-domain';
 
 import { TokenService } from '../auth/token.service.js';
@@ -83,7 +83,7 @@ export class MachineAuthService {
     // by an MFA-verified owner), so mfaState=ENABLED — its mapped role's full perms
     // (incl. MFA-gated privileged perms) are usable, gated ONLY by the matrix +
     // the permissionSubset. The synthetic account is never persisted / never read.
-    const account: Account = {
+    const account: VmAccount = {
       id: `machine:${credential.id}`,
       email: `machine+${credential.keyId}@machine.local`,
       emailVerifiedAt: credential.createdAt,

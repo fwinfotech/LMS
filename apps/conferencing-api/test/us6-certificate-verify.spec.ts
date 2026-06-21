@@ -125,7 +125,7 @@ describe('US6 — public verify + revoke (SC-009/SC-010/SC-014)', () => {
     expect(verify.body['valid']).toBe(false);
 
     // The issuance record persists (issued-then-revoked).
-    const cert = await h.prisma.certificate.findUniqueOrThrow({ where: { id: certificateId } });
+    const cert = await h.prisma.vmCertificate.findUniqueOrThrow({ where: { id: certificateId } });
     expect(cert.issuedAt).toBeDefined();
     expect(cert.revokedByAccountId).toBe(org.owner.accountId);
 

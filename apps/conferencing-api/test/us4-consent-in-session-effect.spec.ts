@@ -83,7 +83,7 @@ describe('US4 — in-session withdrawal effect (T060, SC-008)', () => {
       },
     });
     // The participant had accepted (so recording would be ALLOWED before the withdrawal).
-    await h.prisma.consentRecord.create({
+    await h.prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId,
@@ -107,7 +107,7 @@ describe('US4 — in-session withdrawal effect (T060, SC-008)', () => {
     );
 
     // The participant WITHDRAWS (append a WITHDRAW that supersedes the ACCEPT).
-    await h.prisma.consentRecord.create({
+    await h.prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId,

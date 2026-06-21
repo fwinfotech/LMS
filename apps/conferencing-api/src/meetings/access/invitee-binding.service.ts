@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { JoinLink, MeetingInvitee, Prisma, TenantClient } from '@repo/conferencing-db';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma as PrismaNS } from '@repo/conferencing-db';
+import type { JoinLink, MeetingInvitee, Prisma, TenantClient } from '@repo/database';
+import type { PrismaClient } from '@repo/database';
+import { Prisma as PrismaNS } from '@repo/database';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';
 import { MeetingAccessEvents } from '../../audit/meeting-access-events.js';

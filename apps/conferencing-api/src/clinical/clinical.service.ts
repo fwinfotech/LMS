@@ -5,8 +5,8 @@ import type {
   ClinicalNoteVersion,
   ClinicalRecord,
   ClinicalRecordType,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 import {
   type InstrumentScore,
   type OrgRole,

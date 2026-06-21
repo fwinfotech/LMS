@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { Cohort, CohortSession, Course, Enrollment } from '@repo/conferencing-db';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import type { Cohort, CohortSession, VmCourse, VmEnrollment } from '@repo/database';
+import { Prisma, type PrismaClient } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -68,10 +68,10 @@ export class CoursesAdminService {
 
   /** Create a course (DRAFT). Idempotent-shaped on (org, slug) → 409 COURSE_CONFLICT on dupe. */
   async createCourse(actor: RequestActor, dto: CreateCourseDto): Promise<CourseDto> {
-    let course: Course;
+    let course: VmCourse;
     try {
       const completionRule = ruleToJson(dto.completionRule);
-      course = await this.tenantPrisma.tenant.course.create({
+      course = await this.tenantPrisma.tenant.vmCourse.create({
         data: {
           organizationId: this.tenantPrisma.organizationId,
           slug: dto.slug,
@@ -102,9 +102,9 @@ export class CoursesAdminService {
   async listCourses(actor: RequestActor, query: ListCoursesQueryDto): Promise<CourseListDto> {
     void actor; // courses are not own-scoped (the cohort is the own-scope unit); read is org-wide.
     const limit = pageLimit(query.limit);
-    const where: Prisma.CourseWhereInput =
+    const where: Prisma.VmCourseWhereInput =
       query.status !== undefined ? { status: query.status } : {};
-    const rows = await this.tenantPrisma.tenant.course.findMany({
+    const rows = await this.tenantPrisma.tenant.vmCourse.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
@@ -130,7 +130,7 @@ export class CoursesAdminService {
         'An ARCHIVED course cannot be published',
       );
     }
-    const updated = await this.tenantPrisma.tenant.course.update({
+    const updated = await this.tenantPrisma.tenant.vmCourse.update({
       where: { id: course.id },
       data: { status: 'PUBLISHED', publishedAt: new Date() },
     });
@@ -149,7 +149,7 @@ export class CoursesAdminService {
   async archiveCourse(actor: RequestActor, courseId: string): Promise<CourseDto> {
     const course = await this.requireCourse(courseId);
     if (course.status === 'ARCHIVED') return toCourseDto(course);
-    const updated = await this.tenantPrisma.tenant.course.update({
+    const updated = await this.tenantPrisma.tenant.vmCourse.update({
       where: { id: course.id },
       data: { status: 'ARCHIVED', archivedAt: new Date() },
     });
@@ -308,7 +308,7 @@ export class CoursesAdminService {
       throw new AppException(
         HttpStatus.CONFLICT,
         'COURSE_CONFLICT',
-        'Enrollment is only open for an OPEN cohort',
+        'VmEnrollment is only open for an OPEN cohort',
       );
     }
     const resolvedIdentityKey =
@@ -317,7 +317,7 @@ export class CoursesAdminService {
         : `guest:${slugifyName(dto.displayName)}`;
 
     // Idempotent: an existing (cohort, identity) row is reused — never a second row.
-    const existing = await this.tenantPrisma.tenant.enrollment.findFirst({
+    const existing = await this.tenantPrisma.tenant.vmEnrollment.findFirst({
       where: { cohortId: cohort.id, resolvedIdentityKey },
     });
     if (existing !== null) {
@@ -329,7 +329,7 @@ export class CoursesAdminService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const enrolledCount = await tx.enrollment.count({
+      const enrolledCount = await tx.vmEnrollment.count({
         where: {
           organizationId: this.tenantPrisma.organizationId,
           cohortId: cohort.id,
@@ -347,9 +347,9 @@ export class CoursesAdminService {
       const status = full ? 'WAITLISTED' : 'ENROLLED';
       const waitlistPosition = full ? await this.nextWaitlistPosition(tx, cohort.id) : null;
 
-      let row: Enrollment;
+      let row: VmEnrollment;
       try {
-        row = await tx.enrollment.create({
+        row = await tx.vmEnrollment.create({
           data: {
             organizationId: this.tenantPrisma.organizationId,
             cohortId: cohort.id,
@@ -365,7 +365,7 @@ export class CoursesAdminService {
       } catch (error) {
         // A concurrent enroll won the unique (cohort, identity) — reuse it (idempotent, FR-001).
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          const won = await tx.enrollment.findFirst({
+          const won = await tx.vmEnrollment.findFirst({
             where: { cohortId: cohort.id, resolvedIdentityKey },
           });
           if (won !== null) return toEnrollmentDto(won);
@@ -400,7 +400,7 @@ export class CoursesAdminService {
 
   async listEnrollments(actor: RequestActor, cohortId: string): Promise<EnrollmentListDto> {
     const cohort = await this.requireCohort(actor, cohortId);
-    const rows = await this.tenantPrisma.tenant.enrollment.findMany({
+    const rows = await this.tenantPrisma.tenant.vmEnrollment.findMany({
       where: { cohortId: cohort.id },
       orderBy: [{ status: 'asc' }, { waitlistPosition: 'asc' }, { enrolledAt: 'asc' }],
     });
@@ -414,7 +414,7 @@ export class CoursesAdminService {
     enrollmentId: string,
   ): Promise<EnrollmentDto> {
     const cohort = await this.requireCohort(actor, cohortId);
-    const enrollment = await this.tenantPrisma.tenant.enrollment.findFirst({
+    const enrollment = await this.tenantPrisma.tenant.vmEnrollment.findFirst({
       where: { id: enrollmentId, cohortId: cohort.id },
     });
     if (enrollment === null) throw this.enrollmentNotFound();
@@ -424,7 +424,7 @@ export class CoursesAdminService {
     const wasEnrolled = enrollment.status === 'ENROLLED';
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.enrollment.update({
+      const updated = await tx.vmEnrollment.update({
         where: { id: enrollment.id },
         data: { status: 'WITHDRAWN', waitlistPosition: null, withdrawnAt: new Date() },
       });
@@ -452,10 +452,10 @@ export class CoursesAdminService {
   private async reactivateWithdrawn(
     actor: RequestActor,
     cohort: Cohort,
-    enrollment: Enrollment,
+    enrollment: VmEnrollment,
   ): Promise<EnrollmentDto> {
     return this.prisma.$transaction(async (tx) => {
-      const enrolledCount = await tx.enrollment.count({
+      const enrolledCount = await tx.vmEnrollment.count({
         where: {
           organizationId: this.tenantPrisma.organizationId,
           cohortId: cohort.id,
@@ -472,7 +472,7 @@ export class CoursesAdminService {
       }
       const status = full ? 'WAITLISTED' : 'ENROLLED';
       const waitlistPosition = full ? await this.nextWaitlistPosition(tx, cohort.id) : null;
-      const updated = await tx.enrollment.update({
+      const updated = await tx.vmEnrollment.update({
         where: { id: enrollment.id },
         data: { status, waitlistPosition, withdrawnAt: null, enrolledByAccountId: actor.accountId },
       });
@@ -506,7 +506,7 @@ export class CoursesAdminService {
     tx: Prisma.TransactionClient,
     cohortId: string,
   ): Promise<number> {
-    const last = await tx.enrollment.findFirst({
+    const last = await tx.vmEnrollment.findFirst({
       where: {
         organizationId: this.tenantPrisma.organizationId,
         cohortId,
@@ -524,7 +524,7 @@ export class CoursesAdminService {
     actor: RequestActor,
     cohortId: string,
   ): Promise<void> {
-    const head = await tx.enrollment.findFirst({
+    const head = await tx.vmEnrollment.findFirst({
       where: {
         organizationId: this.tenantPrisma.organizationId,
         cohortId,
@@ -533,7 +533,7 @@ export class CoursesAdminService {
       orderBy: { waitlistPosition: 'asc' },
     });
     if (head === null) return;
-    await tx.enrollment.update({
+    await tx.vmEnrollment.update({
       where: { id: head.id },
       data: { status: 'ENROLLED', waitlistPosition: null, promotedAt: new Date() },
     });
@@ -550,7 +550,7 @@ export class CoursesAdminService {
   }
 
   private async toCohortDtoWithCount(cohort: Cohort): Promise<CohortDto> {
-    const enrolledCount = await this.tenantPrisma.tenant.enrollment.count({
+    const enrolledCount = await this.tenantPrisma.tenant.vmEnrollment.count({
       where: { cohortId: cohort.id, status: 'ENROLLED' },
     });
     return toCohortDto(cohort, enrolledCount);
@@ -567,12 +567,12 @@ export class CoursesAdminService {
     return { instructorAccountId: actor.accountId };
   }
 
-  private async requireCourse(courseId: string): Promise<Course> {
-    const course = await this.tenantPrisma.tenant.course.findFirst({
+  private async requireCourse(courseId: string): Promise<VmCourse> {
+    const course = await this.tenantPrisma.tenant.vmCourse.findFirst({
       where: { id: courseId },
     });
     if (course === null) {
-      throw new AppException(HttpStatus.NOT_FOUND, 'COURSE_NOT_FOUND', 'Course not found');
+      throw new AppException(HttpStatus.NOT_FOUND, 'COURSE_NOT_FOUND', 'VmCourse not found');
     }
     return course;
   }
@@ -588,7 +588,7 @@ export class CoursesAdminService {
   }
 
   private enrollmentNotFound(): AppException {
-    return new AppException(HttpStatus.NOT_FOUND, 'COURSE_NOT_FOUND', 'Enrollment not found');
+    return new AppException(HttpStatus.NOT_FOUND, 'COURSE_NOT_FOUND', 'VmEnrollment not found');
   }
 
   private mapConflict(error: unknown, message: string): AppException | unknown {

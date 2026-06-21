@@ -129,7 +129,7 @@ describe('US5 — recording consent gate (REAL adapter) (T052, SC-009)', () => {
     const { host } = await gateMeetingWithUnconsentedParticipant('rec.ok');
 
     // The seeded participant accepts (seed an ACCEPT record for that subject).
-    await h.prisma.consentRecord.create({
+    await h.prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId,

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 
@@ -42,7 +42,7 @@ export class BreachCohortService {
 
     // Resolve affected recordings → their meetings (org-scoped), folded into the set.
     if (input.affectedRecordingIds.length > 0) {
-      const recordings = await this.prisma.recording.findMany({
+      const recordings = await this.prisma.vmRecording.findMany({
         where: {
           organizationId: input.organizationId,
           id: { in: [...input.affectedRecordingIds] },
@@ -64,7 +64,7 @@ export class BreachCohortService {
     const meetingIdList = [...meetingIds];
 
     // Members + guests with an attendance record for an affected meeting (org-scoped).
-    const records = await this.prisma.attendanceRecord.findMany({
+    const records = await this.prisma.vmAttendanceRecord.findMany({
       where: {
         organizationId: input.organizationId,
         meetingId: { in: meetingIdList },

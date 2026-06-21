@@ -85,7 +85,7 @@ describe('recording tenant isolation (T072, SC-012/FR-025)', () => {
 
   it('the storage object key is org-namespaced (org/<orgId>/…)', async () => {
     const a = await finalized(orgA);
-    const recording = await h.prisma.recording.findFirstOrThrow({ where: { id: a.recordingId } });
+    const recording = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: a.recordingId } });
     expect(recording.storageKey).toContain(`org/${orgA.orgId}/recording/`);
   });
 

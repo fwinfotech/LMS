@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { Certificate, MediaSession, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { VmCertificate, MediaSession, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { AttendanceEvents } from '../audit/attendance-events.js';
@@ -62,13 +62,13 @@ export class CertificateService {
     correlationId?: string,
   ): Promise<CertificateIssuanceResultDto> {
     const corr = correlationId ?? newCorrelationId();
-    const records = await this.prisma.attendanceRecord.findMany({
+    const records = await this.prisma.vmAttendanceRecord.findMany({
       where: { mediaSessionId: session.id },
       include: { certificate: true },
     });
 
     const items: CertificateDto[] = [];
-    const newlyCreated: Certificate[] = [];
+    const newlyCreated: VmCertificate[] = [];
     let created = 0;
     let issued = 0;
     let skippedNotPresent = 0;
@@ -95,9 +95,9 @@ export class CertificateService {
         effectiveMinutes: Math.round(record.effectiveLengthSec / 60),
       };
 
-      let cert: Certificate;
+      let cert: VmCertificate;
       try {
-        cert = await this.prisma.certificate.create({
+        cert = await this.prisma.vmCertificate.create({
           data: {
             organizationId: session.organizationId,
             mediaSessionId: session.id,
@@ -117,7 +117,7 @@ export class CertificateService {
       } catch (err) {
         // A concurrent issuance won the unique (org, session, subject) — reuse it (idempotent).
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-          const existing = await this.prisma.certificate.findFirst({
+          const existing = await this.prisma.vmCertificate.findFirst({
             where: {
               organizationId: session.organizationId,
               mediaSessionId: session.id,
@@ -198,13 +198,13 @@ export class CertificateService {
     limit?: number;
   }): Promise<CertificateListDto> {
     const limit = pageLimit(input.limit);
-    const and: Prisma.CertificateWhereInput[] = [{ organizationId: input.organizationId }];
+    const and: Prisma.VmCertificateWhereInput[] = [{ organizationId: input.organizationId }];
     if (input.meetingId !== undefined) and.push({ meetingId: input.meetingId });
     if (input.mediaSessionId !== undefined) and.push({ mediaSessionId: input.mediaSessionId });
     if (input.status !== undefined) and.push({ status: input.status });
     if (input.hostMeetingIds !== null) and.push({ meetingId: { in: input.hostMeetingIds } });
 
-    const rows = await this.prisma.certificate.findMany({
+    const rows = await this.prisma.vmCertificate.findMany({
       where: { AND: and },
       orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
@@ -229,7 +229,7 @@ export class CertificateService {
     correlationId?: string;
   }): Promise<CertificateDto> {
     const corr = input.correlationId ?? newCorrelationId();
-    const cert = await this.prisma.certificate.findFirst({
+    const cert = await this.prisma.vmCertificate.findFirst({
       where: { id: input.certificateId, organizationId: input.organizationId },
     });
     if (cert === null) throw notFound();
@@ -239,7 +239,7 @@ export class CertificateService {
       return toCertificateDto(cert);
     }
 
-    const updated = await this.prisma.certificate.update({
+    const updated = await this.prisma.vmCertificate.update({
       where: { id: cert.id },
       data: {
         status: 'REVOKED',
@@ -268,7 +268,7 @@ export class CertificateService {
     organizationId: string,
     certificateId: string,
   ): Promise<{ meetingId: string } | null> {
-    return this.prisma.certificate.findFirst({
+    return this.prisma.vmCertificate.findFirst({
       where: { id: certificateId, organizationId },
       select: { meetingId: true },
     });
@@ -305,10 +305,10 @@ export class CertificateService {
       actorAccountId: string | null;
       correlationId: string;
     },
-  ): Promise<{ certificate: Certificate; verifyUrl: string }> {
+  ): Promise<{ certificate: VmCertificate; verifyUrl: string }> {
     const rawToken = randomBytes(32).toString('base64url');
     const verifyTokenHash = sha256Hex(rawToken);
-    const cert = await tx.certificate.create({
+    const cert = await tx.vmCertificate.create({
       data: {
         organizationId: params.record.organizationId,
         mediaSessionId: params.record.mediaSessionId,
@@ -330,7 +330,7 @@ export class CertificateService {
 }
 
 function notFound(): AppException {
-  return new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Certificate not found');
+  return new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'VmCertificate not found');
 }
 
 /**

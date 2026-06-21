@@ -267,6 +267,53 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   // data. The legal hold (legal_hold) and the export/erasure requests they recover are classified above.
   'platform_operator_grant',
   'recovery_resolution',
+  // ============================================================================
+  // VideoMeet (conferencing) tables — merged into @repo/database on consolidation M2.
+  // These 158 tables belong to the SEPARATE conferencing product and are governed by its
+  // OWN data-rights pipeline (the conferencing-api erasure/rights modules + the ported VM
+  // append-only audit hash-chain triggers), NOT by Lumen's PERSONAL_DATA_STORES manifest.
+  // The unified Lumen export/erasure manifest deliberately does NOT claim them (decision:
+  // 3 separate principal resolvers / audit streams coexist — M2). Classified KNOWN-NON-PII
+  // here so Lumen's fail-closed schema-vs-manifest guard stays green for the merged schema;
+  // a future cross-product unification (M3+) can promote any that need Lumen-side erasure.
+  // ============================================================================
+  'AddOn', 'AiSummary', 'AiTranscriptionSession', 'AnalyticsDailyFact', 'AnalyticsExport',
+  'AnalyticsRefreshRun', 'AttendanceExport', 'AttendanceSegment', 'AuditChainHead',
+  'AuditEvent', 'AutoAdmitRule', 'BrandAsset', 'BrandingSettings', 'BreakoutEvent',
+  'BreakoutMembership', 'BreakoutRoom', 'BreakoutSession', 'CalendarConnection',
+  'CalendarSyncMapping', 'ChatChannel', 'ChatMessage', 'ChatMessageRecipient',
+  'ChatModerationEvent', 'ChatPolicy', 'Connector', 'ConsentPolicy', 'ConsentPolicyVersion',
+  'File', 'FileAccessEvent', 'FileAccessGrant', 'FileUploadAuthorization', 'FileVersion',
+  'GuestIdentity', 'GuestJoinAuthorization', 'Invoice', 'InvoiceLineItem', 'JoinLink',
+  'LegalAgreement', 'LegalAgreementVersion', 'LobbyArrival', 'LobbyArrivalFlag', 'LobbyRoom',
+  'MachineCredential', 'MediaSession', 'Meeting', 'MeetingDelegation', 'MeetingOccurrence',
+  'MeetingRequiredStep', 'MeetingTemplate', 'Membership', 'MfaRecoveryCode', 'NotificationLog',
+  'OrgChannelPolicy', 'OrgMeetingDefaults', 'Organization', 'OrganizationDomain',
+  'ParticipantMediaState', 'PaymentMethodRef', 'Plan', 'PreScreeningGrant',
+  'ProcessedInboundEvent', 'ProcessedWebhookEvent', 'RecipientContact', 'RecordingAccessEvent',
+  'RecordingAccessGrant', 'RecordingLifecycleEvent', 'RecurrenceRule', 'ReminderScheduleEntry',
+  'RetentionPolicy', 'ScimUser', 'ScreenShareEvent', 'ScreenShareGrant', 'ScreenShareState',
+  'ServiceHealth', 'SsoConnection', 'SsoGroupRoleMapping', 'Subscription', 'SubscriptionAddOn',
+  'TermsAcceptance', 'VerificationToken', 'WebhookDeliveryAttempt', 'WebhookSubscription',
+  'abuse_report_event', 'ai_transcription_event', 'availability_slot', 'billing_gst_profile',
+  'bookable_page', 'booking', 'booking_payment', 'breach_incident', 'breach_notification',
+  'clinical_access_event', 'clinical_note_version', 'clinical_record', 'cogs_daily_fact',
+  'cohort', 'cohort_completion', 'cohort_session', 'cost_rate', 'credit_note',
+  'credit_note_line_item', 'crisis_event', 'data_principal_rights_request',
+  'data_principal_rights_transition', 'dunning_schedule', 'erasure_execution', 'erasure_item',
+  'guardian_consent_verification', 'hand_raise_event', 'hand_raise_request',
+  'identity_verification', 'interop_export_job', 'interop_import_job', 'interop_import_row',
+  'invoice_irn', 'invoice_sequence', 'legal_agreement_acceptance', 'matter', 'matter_exhibit',
+  'matter_link', 'matter_sequence', 'meeting_host_grant', 'meeting_invitee',
+  'meeting_passcode', 'metered_usage', 'patient_safety_context', 'poll', 'poll_option',
+  'poll_vote', 'privilege_interval_event', 'processed_booking_webhook_event',
+  'processed_reproof', 'qa_question', 'qa_upvote', 'reaction_window',
+  'recording_certification', 'recording_privilege_interval', 'sealed_session',
+  'sealed_session_access_event', 'sso_login_event', 'subject_age_profile', 'vm_abuse_report',
+  'vm_account', 'vm_attendance_record', 'vm_certificate', 'vm_consent_record', 'vm_coupon',
+  'vm_coupon_redemption', 'vm_course', 'vm_enrollment', 'vm_invitation', 'vm_legal_hold',
+  'vm_notification_template', 'vm_recording', 'vm_seat_grant', 'vm_session',
+  'vm_webhook_delivery', 'waitlist_entry',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

@@ -124,7 +124,7 @@ describe('US4 — MFA enrollment & the privileged gate (T069)', () => {
     expect(otpauthUri).toContain(encodeURIComponent(actor.email));
 
     // State is PENDING; the secret is encrypted at rest, never plaintext.
-    const pending = await h.prisma.account.findUniqueOrThrow({
+    const pending = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     expect(pending.mfaState).toBe('PENDING');
@@ -140,7 +140,7 @@ describe('US4 — MFA enrollment & the privileged gate (T069)', () => {
     expect(wrong.body['code']).toBe('INVALID_MFA_CODE');
     expect(
       (
-        await h.prisma.account.findUniqueOrThrow({
+        await h.prisma.vmAccount.findUniqueOrThrow({
           where: { id: actor.accountId },
         })
       ).mfaState,
@@ -158,7 +158,7 @@ describe('US4 — MFA enrollment & the privileged gate (T069)', () => {
       expect(code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
     }
 
-    const enabled = await h.prisma.account.findUniqueOrThrow({
+    const enabled = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     expect(enabled.mfaState).toBe('ENABLED');

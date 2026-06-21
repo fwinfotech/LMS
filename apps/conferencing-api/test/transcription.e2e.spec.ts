@@ -379,7 +379,7 @@ describe('Feature 033 — AI consent & transcription (REAL gate)', () => {
       where: { id: session.id },
       data: { legalHold: false },
     });
-    const consentBefore = await h.prisma.consentRecord.count({
+    const consentBefore = await h.prisma.vmConsentRecord.count({
       where: { organizationId: org.orgId, meetingId: g.host.meeting.id },
     });
     const eventsBefore = await h.prisma.aiTranscriptionEvent.count({
@@ -402,7 +402,7 @@ describe('Feature 033 — AI consent & transcription (REAL gate)', () => {
     expect(summaries.every((s) => s.storageKey === null)).toBe(true);
 
     // The consent records + the event evidence are PRESERVED; a RETENTION_DELETED event is added.
-    const consentAfter = await h.prisma.consentRecord.count({
+    const consentAfter = await h.prisma.vmConsentRecord.count({
       where: { organizationId: org.orgId, meetingId: g.host.meeting.id },
     });
     expect(consentAfter).toBe(consentBefore);

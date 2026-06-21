@@ -71,7 +71,7 @@ describe('consent audit coverage (T065, SC-010)', () => {
     const versionId = (req.body['items'] as { requiredVersionId: string }[])[0]!.requiredVersionId;
     await acceptConsent(h, sessionToken, meeting.id, versionId);
 
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { meetingId: meeting.id, policyVersionId: versionId, decision: 'ACCEPT' },
       orderBy: { createdAt: 'desc' },
     });

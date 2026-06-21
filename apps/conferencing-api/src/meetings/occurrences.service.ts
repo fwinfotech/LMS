@@ -5,7 +5,7 @@ import type {
   Prisma,
   PrismaClient,
   RecurrenceRule,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { MeetingEvents } from '../audit/meeting-events.js';

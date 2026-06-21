@@ -4,7 +4,7 @@ import {
   type PrismaClient,
   type SsoConnection,
   type SsoGroupRoleMapping,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { type OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';

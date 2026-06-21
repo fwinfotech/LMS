@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient, WebhookSubscription } from '@repo/conferencing-db';
+import type { PrismaClient, WebhookSubscription } from '@repo/database';
 import { isWebhookEventType } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../../audit/audit-recorder.service.js';

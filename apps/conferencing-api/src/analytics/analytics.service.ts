@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient, TemplateVertical } from '@repo/conferencing-db';
+import type { PrismaClient, TemplateVertical } from '@repo/database';
 
 import { AppException } from '../common/app.exception.js';
 import { API_ENV, type ApiEnv } from '../config/env.js';

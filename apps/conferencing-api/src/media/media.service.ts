@@ -6,8 +6,8 @@ import type {
   MeetingOccurrence,
   ParticipantMediaState,
   PrismaClient,
-} from '@repo/conferencing-db';
-import { MediaParticipantRole, Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { MediaParticipantRole, Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ConsentEvents } from '../audit/consent-events.js';
@@ -513,7 +513,7 @@ export class MediaService {
       if (meeting === null || meeting.organizationId !== host.org) {
         throw invalidToken();
       }
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {

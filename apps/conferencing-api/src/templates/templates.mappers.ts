@@ -1,4 +1,4 @@
-import type { MeetingRequiredStep, MeetingTemplate } from '@repo/conferencing-db';
+import type { MeetingRequiredStep, MeetingTemplate } from '@repo/database';
 import type { MeetingTemplateConfig } from '@repo/conferencing-domain';
 
 import type {

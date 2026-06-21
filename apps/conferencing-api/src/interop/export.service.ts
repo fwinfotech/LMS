@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { InteropExportJob, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { InteropExportJob, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { AppException } from '../common/app.exception.js';

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 import { Logger } from 'nestjs-pino';
 
@@ -50,7 +50,7 @@ export class RecordingRetentionSweeper {
 
     // First: log + count due+held recordings the sweeper observes (the hold
     // suppression — delays, never cancels). The claim below excludes them.
-    const held = await this.prisma.recording.findMany({
+    const held = await this.prisma.vmRecording.findMany({
       where: {
         status: 'FINALIZED',
         legalHold: true,
@@ -88,7 +88,7 @@ export class RecordingRetentionSweeper {
     });
 
     for (const recordingId of due) {
-      const recording = await this.prisma.recording.findUnique({
+      const recording = await this.prisma.vmRecording.findUnique({
         where: { id: recordingId },
       });
       if (recording === null || recording.status !== 'FINALIZED') continue;
@@ -99,7 +99,7 @@ export class RecordingRetentionSweeper {
       }
 
       // The EXACTLY-ONCE guarded transition: only a still-FINALIZED row is flipped.
-      const result = await this.prisma.recording.updateMany({
+      const result = await this.prisma.vmRecording.updateMany({
         where: { id: recordingId, status: 'FINALIZED' },
         data: {
           status: 'DELETED_BY_RETENTION',
@@ -153,7 +153,7 @@ export class RecordingRetentionSweeper {
   ): Promise<void> {
     const recording =
       extra?.recording ??
-      (await this.prisma.recording.findUnique({
+      (await this.prisma.vmRecording.findUnique({
         where: { id: recordingId },
         select: {
           organizationId: true,

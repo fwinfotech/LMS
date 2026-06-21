@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { BrandingSettings, Prisma, PrismaClient } from '@repo/conferencing-db';
+import type { BrandingSettings, Prisma, PrismaClient } from '@repo/database';
 import {
   type AppliedTheme,
   type BrandPalette,

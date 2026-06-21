@@ -1,4 +1,4 @@
-import type { Exhibit, Matter, MatterLink, RecordingCertification } from '@repo/conferencing-db';
+import type { Exhibit, Matter, MatterLink, RecordingCertification } from '@repo/database';
 
 import type {
   ExhibitDto,

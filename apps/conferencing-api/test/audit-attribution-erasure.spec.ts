@@ -4,7 +4,7 @@
  * survives; the explorer renders "Erased user") AND the chain still verifies
  * intact (the hash was over the unchanged ref — erasure does not break the chain).
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';

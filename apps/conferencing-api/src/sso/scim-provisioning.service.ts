@@ -4,7 +4,7 @@ import {
   type PrismaClient,
   type ScimUser,
   type SsoConnection,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { correlationId, type OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -103,9 +103,9 @@ export class ScimProvisioningService {
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         // Find-or-create the Account (the IdP/HR vouches the org-bound email).
-        let account = await tx.account.findUnique({ where: { email } });
+        let account = await tx.vmAccount.findUnique({ where: { email } });
         if (account === null) {
-          account = await tx.account.create({
+          account = await tx.vmAccount.create({
             data: {
               email,
               displayName: payload.displayName ?? email,

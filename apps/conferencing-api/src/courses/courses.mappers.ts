@@ -2,9 +2,9 @@ import type {
   Cohort,
   CohortCompletion,
   CohortSession,
-  Course,
-  Enrollment,
-} from '@repo/conferencing-db';
+  VmCourse,
+  VmEnrollment,
+} from '@repo/database';
 
 import type {
   CohortCompletionDto,
@@ -42,7 +42,7 @@ function ruleFromJson(value: unknown): CompletionRuleDto | null {
     : out;
 }
 
-export function toCourseDto(row: Course): CourseDto {
+export function toCourseDto(row: VmCourse): CourseDto {
   return {
     id: row.id,
     slug: row.slug,
@@ -83,7 +83,7 @@ export function toCohortSessionDto(row: CohortSession): CohortSessionDto {
   };
 }
 
-export function toEnrollmentDto(row: Enrollment): EnrollmentDto {
+export function toEnrollmentDto(row: VmEnrollment): EnrollmentDto {
   return {
     id: row.id,
     cohortId: row.cohortId,

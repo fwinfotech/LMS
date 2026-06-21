@@ -4,7 +4,7 @@ import type {
   PrismaClient,
   ScreenShareEvent,
   ScreenShareState,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ScreenShareEvents } from '../audit/screen-share-events.js';

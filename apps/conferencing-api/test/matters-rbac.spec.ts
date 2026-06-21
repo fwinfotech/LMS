@@ -102,7 +102,7 @@ describe('feature 036 — matter RBAC (US5, FR-009)', () => {
   it('matter:manage is PRIVILEGED: an Owner without MFA is 403 MFA_ENROLLMENT_REQUIRED on a write', async () => {
     // A fresh org whose owner has NO MFA — the privileged gate must refuse the write.
     const noMfa = await createOrgWithOwner(h);
-    await h.prisma.account.update({
+    await h.prisma.vmAccount.update({
       where: { id: noMfa.owner.accountId },
       data: { mfaState: 'DISABLED', mfaEnabledAt: null },
     });

@@ -39,7 +39,7 @@ describe('US3 — temporary seat-grant expiry (T039)', () => {
     expect(before.body['seatAllowance']).toBe(8);
 
     await sweeper.sweep();
-    const grant = await h.prisma.seatGrant.findUnique({ where: { id: grantId } });
+    const grant = await h.prisma.vmSeatGrant.findUnique({ where: { id: grantId } });
     expect(grant?.status).toBe('EXPIRED');
 
     const after = await getSeats(h, org.orgId, org.owner.accessToken);

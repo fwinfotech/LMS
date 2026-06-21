@@ -1,4 +1,4 @@
-import type { RecordingPrivilegeInterval, SealedSession } from '@repo/conferencing-db';
+import type { RecordingPrivilegeInterval, SealedSession } from '@repo/database';
 
 import type { RecordingManifest } from '../recording/recording-privilege.registry.js';
 import type {

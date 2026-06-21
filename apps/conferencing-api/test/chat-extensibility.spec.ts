@@ -8,7 +8,7 @@
  * manual). Also: NO message-edit endpoint exists (a correction is a new message;
  * removal is tombstoned — C9/FR-004). The design-review proof.
  */
-import { ChatDeletionReason, ChatModerationEventType } from '@repo/conferencing-db';
+import { ChatDeletionReason, ChatModerationEventType } from '@repo/database';
 import { CHAT_ACTIONS } from '@repo/conferencing-domain';
 import { describe, expect, it } from 'vitest';
 

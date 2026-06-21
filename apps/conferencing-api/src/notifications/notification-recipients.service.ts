@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import type { DeliveryRecipient } from './notification-delivery.service.js';
@@ -65,7 +65,7 @@ export class NotificationRecipientsService {
 
   /** A single account as a recipient (used by billing/certificate paths). */
   async accountRecipient(accountId: string): Promise<DeliveryRecipient | null> {
-    const account = await this.prisma.account.findUnique({
+    const account = await this.prisma.vmAccount.findUnique({
       where: { id: accountId },
       select: { email: true, displayName: true },
     });
@@ -99,7 +99,7 @@ export class NotificationRecipientsService {
     const out: DeliveryRecipient[] = [];
 
     // Members + guests who have an attendance record for this meeting.
-    const records = await this.prisma.attendanceRecord.findMany({
+    const records = await this.prisma.vmAttendanceRecord.findMany({
       where: { organizationId, meetingId },
       select: { accountId: true, guestIdentityId: true, displayName: true },
     });

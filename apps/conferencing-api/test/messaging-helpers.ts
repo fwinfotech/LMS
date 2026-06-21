@@ -1,4 +1,4 @@
-import type { NotificationChannel } from '@repo/conferencing-db';
+import type { NotificationChannel } from '@repo/database';
 
 import { DevOutboxAdapter } from '../src/messaging/dev-outbox.adapter.js';
 import { NotificationDeliveryService } from '../src/notifications/notification-delivery.service.js';

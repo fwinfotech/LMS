@@ -16,7 +16,7 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import type { MeetingInvitee, MeetingPasscode } from '@repo/conferencing-db';
+import type { MeetingInvitee, MeetingPasscode } from '@repo/database';
 
 import type { ActorRequest, RequestActor } from '../../common/request-actor.js';
 import { CORRELATION_ID_HEADER } from '../../correlation-id.middleware.js';

@@ -3,7 +3,7 @@
  * table, a direct UPDATE/DELETE on a seeded row is refused by the 009-authored append-only
  * trigger; the row is unchanged. (012 creates the table; 009 owns the enforcement.)
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PRISMA } from '../src/database/database.module.js';
@@ -46,7 +46,7 @@ describe('consent_record immutability (T045, SC-005)', () => {
         publishedByAccountId: org.owner.accountId,
       },
     });
-    const record = await prisma.consentRecord.create({
+    const record = await prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId: policy.id,
@@ -69,7 +69,7 @@ describe('consent_record immutability (T045, SC-005)', () => {
       prisma.$executeRawUnsafe(`UPDATE consent_record SET decision = 'WITHDRAW' WHERE id = $1`, id),
     ).rejects.toThrow(/append-only/i);
     // Unchanged.
-    const row = await prisma.consentRecord.findUniqueOrThrow({ where: { id } });
+    const row = await prisma.vmConsentRecord.findUniqueOrThrow({ where: { id } });
     expect(row.decision).toBe('ACCEPT');
   });
 
@@ -78,7 +78,7 @@ describe('consent_record immutability (T045, SC-005)', () => {
     await expect(
       prisma.$executeRawUnsafe(`DELETE FROM consent_record WHERE id = $1`, id),
     ).rejects.toThrow(/append-only/i);
-    const row = await prisma.consentRecord.findUnique({ where: { id } });
+    const row = await prisma.vmConsentRecord.findUnique({ where: { id } });
     expect(row).not.toBeNull();
   });
 });

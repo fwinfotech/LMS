@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { MediaParticipantRole } from '@repo/conferencing-db';
+import { MediaParticipantRole } from '@repo/database';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
 import { API_ENV, type ApiEnv } from '../config/env.js';

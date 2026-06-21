@@ -1,4 +1,4 @@
-import type { LobbyArrival, LobbyArrivalFlag, OrgRole } from '@repo/conferencing-db';
+import type { LobbyArrival, LobbyArrivalFlag, OrgRole } from '@repo/database';
 
 import type { ArrivalFlagDto, ArrivalViewDto, IntakeSummaryViewDto } from './dto/admission.dto.js';
 import type { ArrivalSelfDto, MediaHandoffDto } from './dto/arrivals.dto.js';

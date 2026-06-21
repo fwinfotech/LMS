@@ -86,7 +86,7 @@ describe('US2 — consent gate before capture (T032, SC-002)', () => {
     // No ACTIVE recording, no egress, no indicator broadcast (recordingActive stays false).
     expect(session.recordingActive).toBe(false);
     expect(session.activeRecordingId).toBeNull();
-    const active = await h.prisma.recording.count({
+    const active = await h.prisma.vmRecording.count({
       where: { mediaSessionId: session.id, status: 'ACTIVE' },
     });
     expect(active).toBe(0);

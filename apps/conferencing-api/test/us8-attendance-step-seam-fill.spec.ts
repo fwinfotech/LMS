@@ -144,7 +144,7 @@ describe('US8 — 011 attendance/certificate seam filled by the real engine (SC-
     expect(f1.status).toBe(200);
     expect(f2.status).toBe(200);
     expect(f2.body['recordCount']).toBe(f1.body['recordCount']);
-    const count = await h.prisma.attendanceRecord.count({ where: { mediaSessionId: sessionId } });
+    const count = await h.prisma.vmAttendanceRecord.count({ where: { mediaSessionId: sessionId } });
     expect(count).toBe(f1.body['recordCount']);
   });
 });

@@ -1,4 +1,4 @@
-import type { BreakoutMembership, BreakoutRoom, BreakoutSession } from '@repo/conferencing-db';
+import type { BreakoutMembership, BreakoutRoom, BreakoutSession } from '@repo/database';
 
 import type {
   BreakoutClosingWarningPayload,

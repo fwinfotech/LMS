@@ -11,7 +11,7 @@
     // sources outside rootDir cannot participate in an emitting program.
     "paths": {
       "@repo/conferencing-domain": ["../../packages/conferencing-domain/dist/index.d.ts"],
-      "@repo/conferencing-db": ["../../packages/conferencing-db/dist/index.d.ts"]
+      "@repo/database": ["../../packages/database/dist/index.d.ts"]
     }
   },
   "include": ["src"]

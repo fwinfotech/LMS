@@ -73,7 +73,7 @@ describe('US2 — version bump invalidates stale acceptances (T036, SC-003)', ()
     expect(acceptedV2.body['allSatisfied']).toBe(true);
     expect((await mintMediaToken(h, sessionToken)).status).toBe(201);
 
-    const records = await h.prisma.consentRecord.findMany({
+    const records = await h.prisma.vmConsentRecord.findMany({
       where: { policyId, decision: 'ACCEPT', subjectKey: { startsWith: 'guest:' } },
       orderBy: { createdAt: 'asc' },
     });

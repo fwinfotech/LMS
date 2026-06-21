@@ -68,7 +68,7 @@ describe('US1 — minor guardian gate (NO-MINOR-CONSENT-WITHOUT-VERIFIED-GUARDIA
     await acceptConsent(h, sessionToken, meeting.id, versionId);
 
     // Read the subject's guest id from the accept record (the subjectKey is guest:<id>).
-    const record = await h.prisma.consentRecord.findFirstOrThrow({
+    const record = await h.prisma.vmConsentRecord.findFirstOrThrow({
       where: { meetingId: meeting.id, policyVersionId: versionId, decision: 'ACCEPT' },
       orderBy: { createdAt: 'desc' },
     });

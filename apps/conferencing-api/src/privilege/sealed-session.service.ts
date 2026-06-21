@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { MediaSession, PrismaClient, SealedSession } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { MediaSession, PrismaClient, SealedSession } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import type { MediaActor } from '../audit/media-events.js';

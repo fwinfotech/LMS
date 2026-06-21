@@ -1,12 +1,12 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
-  type LegalHold,
+  type VmLegalHold,
   LegalHoldScopeType,
   LegalHoldStatus,
   type Prisma,
   type PrismaClient,
   RetentionDataClass,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -52,7 +52,7 @@ export class LegalHoldsService {
   /** List the org's holds (newest-first, cursor-paged, filtered) via the tenant client. */
   async list(query: ListLegalHoldsQueryDto): Promise<LegalHoldListDto> {
     const limit = pageLimit(query.limit);
-    const where: Prisma.LegalHoldWhereInput = {
+    const where: Prisma.VmLegalHoldWhereInput = {
       ...(query.dataClass !== undefined
         ? { dataClass: query.dataClass as RetentionDataClass }
         : {}),
@@ -62,7 +62,7 @@ export class LegalHoldsService {
         : {}),
       ...(query.scopeId !== undefined ? { scopeId: query.scopeId } : {}),
     };
-    const rows = await this.tenantPrisma.tenant.legalHold.findMany({
+    const rows = await this.tenantPrisma.tenant.vmLegalHold.findMany({
       where,
       orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
@@ -80,7 +80,7 @@ export class LegalHoldsService {
 
     const saved = await this.prisma.$transaction(async (tx) => {
       // Idempotent: re-placing an already-ACTIVE hold returns the existing row.
-      const existing = await tx.legalHold.findUnique({
+      const existing = await tx.vmLegalHold.findUnique({
         where: {
           organizationId_dataClass_scopeType_scopeId_status: {
             organizationId: orgId,
@@ -93,7 +93,7 @@ export class LegalHoldsService {
       });
       if (existing !== null) return existing;
 
-      const hold = await tx.legalHold.create({
+      const hold = await tx.vmLegalHold.create({
         data: {
           organizationId: orgId,
           dataClass: dto.dataClass as RetentionDataClass,
@@ -133,7 +133,7 @@ export class LegalHoldsService {
     const cid = correlationId();
 
     // Foreign/unknown id → 404 via the tenant client (cross-tenant indistinguishable).
-    const hold = await this.tenantPrisma.tenant.legalHold.findUnique({
+    const hold = await this.tenantPrisma.tenant.vmLegalHold.findUnique({
       where: { id: holdId },
     });
     if (hold === null) {
@@ -148,7 +148,7 @@ export class LegalHoldsService {
     }
 
     const saved = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.legalHold.update({
+      const updated = await tx.vmLegalHold.update({
         where: { id: holdId },
         data: {
           status: 'LIFTED',
@@ -159,7 +159,7 @@ export class LegalHoldsService {
       });
 
       // Unflip only if no OTHER ACTIVE hold still covers the same scope row.
-      const stillHeld = await tx.legalHold.count({
+      const stillHeld = await tx.vmLegalHold.count({
         where: {
           organizationId: orgId,
           dataClass: hold.dataClass,
@@ -203,7 +203,7 @@ export class LegalHoldsService {
     legalHold: boolean,
   ): Promise<void> {
     if (dataClass === 'RECORDING' && scopeType === 'SESSION') {
-      await tx.recording.updateMany({
+      await tx.vmRecording.updateMany({
         where: { organizationId, mediaSessionId: scopeId },
         data: { legalHold },
       });
@@ -252,7 +252,7 @@ export class LegalHoldsService {
     }
   }
 
-  private toDto(row: LegalHold): LegalHoldDto {
+  private toDto(row: VmLegalHold): LegalHoldDto {
     return {
       id: row.id,
       dataClass: row.dataClass,

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AttendanceRecord, MediaSession, PrismaClient } from '@repo/conferencing-db';
+import type { VmAttendanceRecord, MediaSession, PrismaClient } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { API_ENV, type ApiEnv } from '../config/env.js';
@@ -11,7 +11,7 @@ import { characterizeLateEarly, computeEffectiveLength } from './effective-lengt
 import { computeParticipationScore } from './participation-score.js';
 
 export interface DeriveResult {
-  records: AttendanceRecord[];
+  records: VmAttendanceRecord[];
   effectiveLengthSec: number;
   effectiveLengthBasis: string;
 }
@@ -74,7 +74,7 @@ export class AttendanceService {
     const resolved = await this.ruleReader.resolveForMeeting(session.meetingId);
     const finalizedAt = options.finalize === true ? new Date() : undefined;
 
-    const records: AttendanceRecord[] = [];
+    const records: VmAttendanceRecord[] = [];
     for (const d of derived) {
       const verdict = evaluateVerdict(
         d.creditedDurationSec,
@@ -95,7 +95,7 @@ export class AttendanceService {
         breakoutDurationSec: d.breakoutDurationSec,
       });
 
-      const record = await this.prisma.attendanceRecord.upsert({
+      const record = await this.prisma.vmAttendanceRecord.upsert({
         where: {
           mediaSessionId_resolvedIdentityKey: {
             mediaSessionId: session.id,

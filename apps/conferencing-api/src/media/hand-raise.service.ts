@@ -5,8 +5,8 @@ import type {
   MediaSession,
   ParticipantMediaState,
   PrismaClient,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ModerationEvents } from '../audit/moderation-events.js';

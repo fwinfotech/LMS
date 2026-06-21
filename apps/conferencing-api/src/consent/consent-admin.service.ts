@@ -4,10 +4,10 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type {
   ConsentPolicy,
   ConsentPolicyVersion,
-  ConsentRecord,
+  VmConsentRecord,
   PrismaClient,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ConsentEvents } from '../audit/consent-events.js';
@@ -212,7 +212,7 @@ export class ConsentAdminService {
 
     const versionFilterId = await this.versionFilterId(policyId, query.version);
     const limit = pageLimit(query.limit);
-    const rows = await this.tenantPrisma.tenant.consentRecord.findMany({
+    const rows = await this.tenantPrisma.tenant.vmConsentRecord.findMany({
       where: {
         policyId,
         ...(versionFilterId !== undefined ? { policyVersionId: versionFilterId } : {}),
@@ -239,7 +239,7 @@ export class ConsentAdminService {
       select: { id: true, key: true },
     });
     if (policy === null) throw this.notFound();
-    const rows = await this.tenantPrisma.tenant.consentRecord.findMany({
+    const rows = await this.tenantPrisma.tenant.vmConsentRecord.findMany({
       where: { policyId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { policyVersion: { select: { version: true } } },
@@ -273,7 +273,7 @@ export class ConsentAdminService {
     }
 
     // The record's actor (the Admin) is DISTINCT from the subject (the data principal).
-    const record = await this.tenantPrisma.tenant.consentRecord.create({
+    const record = await this.tenantPrisma.tenant.vmConsentRecord.create({
       data: {
         organizationId: this.tenantPrisma.organizationId,
         policyId,
@@ -507,7 +507,7 @@ export class ConsentAdminService {
   }
 
   private toAcceptanceItem(
-    row: ConsentRecord,
+    row: VmConsentRecord,
     policyKey: string,
     version: number,
   ): ConsentAcceptanceItemDto {

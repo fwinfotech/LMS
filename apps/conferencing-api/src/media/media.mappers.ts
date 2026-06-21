@@ -1,5 +1,5 @@
-import type { MediaSession, ParticipantMediaState } from '@repo/conferencing-db';
-import { MediaParticipantRole } from '@repo/conferencing-db';
+import type { MediaSession, ParticipantMediaState } from '@repo/database';
+import { MediaParticipantRole } from '@repo/database';
 
 import type {
   MediaCapabilitiesDto,

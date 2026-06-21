@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { ChatChannel, ChatPolicy, MediaSession, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { ChatChannel, ChatPolicy, MediaSession, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { ChatEvents } from '../audit/chat-events.js';

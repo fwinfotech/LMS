@@ -65,7 +65,7 @@ describe('NO-FULFIL-BEFORE-VERIFY (feature 021)', () => {
     expect(erasure).toBeNull();
 
     // The subject account was NOT erased.
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: subject.accountId },
     });
     expect(account.erasedAt).toBeNull();

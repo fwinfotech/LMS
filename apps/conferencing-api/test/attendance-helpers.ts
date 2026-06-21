@@ -1,4 +1,4 @@
-import { Prisma } from '@repo/conferencing-db';
+import { Prisma } from '@repo/database';
 
 import { api, type Harness, type TestOrg } from './helpers.js';
 import { beginArrival, hostSession, participantSession } from './lobby-helpers.js';

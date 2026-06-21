@@ -7,7 +7,7 @@ import type {
   PrismaClient,
   RecurrenceRule,
   ReminderScheduleEntry,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { IdentityEvents } from '../audit/identity-access-events.js';

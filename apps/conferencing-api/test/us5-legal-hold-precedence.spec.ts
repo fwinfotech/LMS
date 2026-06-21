@@ -66,7 +66,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
     expect(placed.body['status']).toBe('ACTIVE');
 
     // The in-scope Recording.legalHold flipped true in the same tx.
-    const held = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const held = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(held.legalHold).toBe(true);
 
     const placedEvents = await findAuditEvents(h, {
@@ -78,7 +78,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
 
     // The sweep skips the held recording even though it is due.
     await sweeper.sweepDueRecordings();
-    const afterSweep = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const afterSweep = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(afterSweep.status).toBe('FINALIZED'); // NOT deleted — the hold wins (FR-014)
   });
 
@@ -90,7 +90,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
       scopeId: mediaSessionId,
     });
     await sweeper.sweepDueRecordings(); // skipped while held
-    expect((await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
+    expect((await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } })).status).toBe(
       'FINALIZED',
     );
 
@@ -103,7 +103,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
     expect(lifted.status).toBe(200);
     expect(lifted.body['status']).toBe('LIFTED');
 
-    const unheld = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const unheld = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(unheld.legalHold).toBe(false); // unflipped (no other ACTIVE hold)
 
     const liftedEvents = await findAuditEvents(h, {
@@ -114,7 +114,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
     expect(liftedEvents.length).toBe(1);
 
     await sweeper.sweepDueRecordings();
-    const deleted = await h.prisma.recording.findFirstOrThrow({ where: { id: recordingId } });
+    const deleted = await h.prisma.vmRecording.findFirstOrThrow({ where: { id: recordingId } });
     expect(deleted.status).toBe('DELETED_BY_RETENTION'); // retention resumed
   });
 
@@ -132,7 +132,7 @@ describe('US5 — legal-hold precedence (T030, CRITICAL PATH c)', () => {
       scopeId: mediaSessionId,
     });
     expect(second.body['id']).toBe(first.body['id']);
-    const rows = await h.prisma.legalHold.findMany({
+    const rows = await h.prisma.vmLegalHold.findMany({
       where: { organizationId: org.orgId, scopeId: mediaSessionId, status: 'ACTIVE' },
     });
     expect(rows.length).toBe(1);

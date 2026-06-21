@@ -154,7 +154,7 @@ describe('Tenant isolation (T052, SC-004)', () => {
     });
     expect(membershipB.role).toBe('PARTICIPANT');
     expect(membershipB.status).toBe('ACTIVE');
-    const invitationB = await h.prisma.invitation.findUniqueOrThrow({
+    const invitationB = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitationBId },
     });
     expect(invitationB.status).toBe('PENDING');

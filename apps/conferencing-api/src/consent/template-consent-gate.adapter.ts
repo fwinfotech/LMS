@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import type {
@@ -85,7 +85,7 @@ export class TemplateConsentGateAdapter implements TemplateConsentGatePort {
     organizationId: string,
     policyVersionId: string,
   ): Promise<boolean> {
-    const records = await this.prisma.consentRecord.findMany({
+    const records = await this.prisma.vmConsentRecord.findMany({
       where: { organizationId, policyVersionId },
       orderBy: { createdAt: 'desc' },
       select: { subjectKey: true, decision: true },

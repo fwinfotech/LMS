@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 
 import type { PrismaLike } from '../audit/audit-events.repository.js';
 import { PRISMA } from '../database/database.module.js';

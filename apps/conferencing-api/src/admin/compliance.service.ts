@@ -86,7 +86,7 @@ export class ComplianceService {
   /** True when every privileged account has MFA enabled; null when there are none to confirm. */
   private async allHaveMfa(accountIds: string[]): Promise<boolean | null> {
     if (accountIds.length === 0) return null; // unconfirmed (default-deny → ATTENTION)
-    const withoutMfa = await this.tenantPrisma.raw.account.count({
+    const withoutMfa = await this.tenantPrisma.raw.vmAccount.count({
       where: { id: { in: accountIds }, mfaState: { not: 'ENABLED' } },
     });
     return withoutMfa === 0;

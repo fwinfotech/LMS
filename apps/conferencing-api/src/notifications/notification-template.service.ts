@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { type NotificationKind, type PrismaClient } from '@repo/conferencing-db';
+import { type NotificationKind, type PrismaClient } from '@repo/database';
 import { correlationId } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -41,7 +41,7 @@ export class NotificationTemplateService {
 
   /** Every (kind, state, locale) resolved: org override → built-in default. */
   async list(): Promise<NotificationTemplateListDto> {
-    const orgRows = await this.tenantPrisma.tenant.notificationTemplate.findMany({
+    const orgRows = await this.tenantPrisma.tenant.vmNotificationTemplate.findMany({
       where: { organizationId: this.tenantPrisma.organizationId },
     });
     const byKey = new Map<string, { subject: string; body: string }>();
@@ -70,7 +70,7 @@ export class NotificationTemplateService {
     locale: string,
   ): Promise<NotificationTemplateDto> {
     this.requireValidKey(kind, state, locale);
-    const orgRow = await this.tenantPrisma.tenant.notificationTemplate.findFirst({
+    const orgRow = await this.tenantPrisma.tenant.vmNotificationTemplate.findFirst({
       where: {
         organizationId: this.tenantPrisma.organizationId,
         kind: kind as NotificationKind,
@@ -105,7 +105,7 @@ export class NotificationTemplateService {
     const templateKey = `${kind}:${state}:${locale}`;
 
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.notificationTemplate.findUnique({
+      const existing = await tx.vmNotificationTemplate.findUnique({
         where: {
           organizationId_kind_state_locale: {
             organizationId: orgId,
@@ -120,7 +120,7 @@ export class NotificationTemplateService {
         body: dto.body,
         updatedByAccountId: actorAccountId,
       };
-      await tx.notificationTemplate.upsert({
+      await tx.vmNotificationTemplate.upsert({
         where: {
           organizationId_kind_state_locale: {
             organizationId: orgId,
@@ -174,7 +174,7 @@ export class NotificationTemplateService {
     const templateKey = `${kind}:${state}:${locale}`;
 
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.notificationTemplate.findUnique({
+      const existing = await tx.vmNotificationTemplate.findUnique({
         where: {
           organizationId_kind_state_locale: {
             organizationId: orgId,
@@ -185,7 +185,7 @@ export class NotificationTemplateService {
         },
       });
       if (existing === null) return; // idempotent no-op
-      await tx.notificationTemplate.delete({ where: { id: existing.id } });
+      await tx.vmNotificationTemplate.delete({ where: { id: existing.id } });
       await this.audit.record(
         NotificationEvents.templateUpdated({
           organizationId: orgId,

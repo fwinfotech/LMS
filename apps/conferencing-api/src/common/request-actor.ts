@@ -1,4 +1,4 @@
-import type { Account, Membership, Organization } from '@repo/conferencing-db';
+import type { VmAccount, Membership, Organization } from '@repo/database';
 import type { Request } from 'express';
 
 /**
@@ -22,7 +22,7 @@ export interface MachinePrincipal {
 export interface RequestActor {
   readonly accountId: string;
   readonly sessionId: string;
-  readonly account: Account;
+  readonly account: VmAccount;
   /** The single ACTIVE membership (MVP single-org rule) or null. */
   readonly membership: (Membership & { organization: Organization }) | null;
   readonly correlationId: string;

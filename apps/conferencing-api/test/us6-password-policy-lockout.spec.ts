@@ -135,7 +135,7 @@ describe('US6 — password policy & lockout (T087)', () => {
     expect(h.mailbox.lastTo(email, 'lockout_notice')).toBeDefined();
 
     // Clear the lock (time travel) and verify success resets the counter.
-    await h.prisma.account.update({
+    await h.prisma.vmAccount.update({
       where: { id: accountId },
       data: { lockedUntil: null },
     });
@@ -144,7 +144,7 @@ describe('US6 — password policy & lockout (T087)', () => {
     });
     expect(success.status).toBe(200);
 
-    const account = await h.prisma.account.findUniqueOrThrow({
+    const account = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: accountId },
     });
     expect(account.failedSignInCount).toBe(0);

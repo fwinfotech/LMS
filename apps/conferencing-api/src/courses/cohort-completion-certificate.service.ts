@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { AttendanceRecord } from '@repo/conferencing-db';
-import { type Prisma, type PrismaClient } from '@repo/conferencing-db';
+import type { VmAttendanceRecord } from '@repo/database';
+import { type Prisma, type PrismaClient } from '@repo/database';
 
 import { CertificateService } from '../attendance/certificate.service.js';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -166,7 +166,7 @@ export class CohortCompletionCertificateService {
     organizationId: string,
     cohortId: string,
     resolvedIdentityKey: string,
-  ): Promise<AttendanceRecord | null> {
+  ): Promise<VmAttendanceRecord | null> {
     const sessions = await this.prisma.cohortSession.findMany({
       where: { organizationId, cohortId },
       select: { meetingId: true },
@@ -174,7 +174,7 @@ export class CohortCompletionCertificateService {
     const meetingIds = sessions.map((s) => s.meetingId);
     if (meetingIds.length === 0) return null;
 
-    const candidates = await this.prisma.attendanceRecord.findMany({
+    const candidates = await this.prisma.vmAttendanceRecord.findMany({
       where: {
         organizationId,
         meetingId: { in: meetingIds },

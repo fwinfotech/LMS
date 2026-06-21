@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { MediaSession } from '@repo/conferencing-db';
+import type { MediaSession } from '@repo/database';
 import { correlationId as newCorrelationId } from '@repo/conferencing-domain';
 
 import { type AttendanceActor, AttendanceEvents } from '../audit/attendance-events.js';

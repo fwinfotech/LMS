@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AuditEvent } from '@repo/conferencing-db';
+import type { AuditEvent } from '@repo/database';
 
 import { AuditEnricher } from '../audit/audit-enricher.service.js';
 import { redactEventForViewer, type RedactionProfile } from '../audit/audit-redaction.js';
@@ -52,7 +52,7 @@ export class DashboardService {
       tenant.membership.count({ where: { status: 'ACTIVE' } }),
       tenant.meeting.count({ where: { status: 'SCHEDULED' } }),
       tenant.meeting.count({ where: { status: 'STARTED' } }),
-      tenant.recording.count({ where: { status: 'FINALIZED' } }),
+      tenant.vmRecording.count({ where: { status: 'FINALIZED' } }),
     ]);
     return { members, upcomingMeetings, activeMeetings, recordings, openComplianceItems };
   }

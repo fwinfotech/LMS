@@ -120,7 +120,7 @@ export async function seedFinalizedRecording(
   scope: SeededMeeting,
   options: { retentionDueAt?: Date | null; legalHold?: boolean } = {},
 ): Promise<string> {
-  const recording = await h.prisma.recording.create({
+  const recording = await h.prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: scope.mediaSessionId,

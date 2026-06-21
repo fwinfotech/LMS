@@ -93,7 +93,7 @@ describe('consent edge cases + extensibility (T066/T068)', () => {
     const req = await getRequiredConsent(h, sessionToken, meeting.id);
     const versionId = (req.body['items'] as { requiredVersionId: string }[])[0]!.requiredVersionId;
     const accepted = await acceptConsent(h, sessionToken, meeting.id, versionId);
-    const record = await h.prisma.consentRecord.findUniqueOrThrow({
+    const record = await h.prisma.vmConsentRecord.findUniqueOrThrow({
       where: { id: accepted.body['recordId'] as string },
     });
     expect(record.subjectType).toBe('GUEST');
@@ -165,7 +165,7 @@ describe('consent edge cases + extensibility (T066/T068)', () => {
     const versionId = (created.body['versions'] as { id: string }[])[0]!.id;
     // A guardian-on-behalf record uses the acting-party-distinct-from-subject + relationship
     // fields (modeled now so the V1/V2 guardian flow lands without reshape).
-    const record = await h.prisma.consentRecord.create({
+    const record = await h.prisma.vmConsentRecord.create({
       data: {
         organizationId: org.orgId,
         policyId,

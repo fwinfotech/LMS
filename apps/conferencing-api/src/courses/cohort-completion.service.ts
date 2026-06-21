@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { AttendanceRecord, Cohort, CohortCompletion } from '@repo/conferencing-db';
-import { Prisma, type PrismaClient } from '@repo/conferencing-db';
+import type { VmAttendanceRecord, Cohort, CohortCompletion } from '@repo/database';
+import { Prisma, type PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { AppException } from '../common/app.exception.js';
@@ -55,7 +55,7 @@ export class CohortCompletionService {
     const sessionMeetingIds = sessions.map((s) => s.meetingId);
     const sessionsTotal = sessionMeetingIds.length;
 
-    const course = await this.tenantPrisma.tenant.course.findFirstOrThrow({
+    const course = await this.tenantPrisma.tenant.vmCourse.findFirstOrThrow({
       where: { id: cohort.courseId },
     });
     const resolved = resolveCohortCompletionRule({
@@ -63,7 +63,7 @@ export class CohortCompletionService {
       courseRule: course.completionRule,
     });
 
-    const enrollments = await this.tenantPrisma.tenant.enrollment.findMany({
+    const enrollments = await this.tenantPrisma.tenant.vmEnrollment.findMany({
       where: { cohortId: cohort.id, status: 'ENROLLED' },
       orderBy: { enrolledAt: 'asc' },
     });
@@ -222,9 +222,9 @@ export class CohortCompletionService {
     if (sessionMeetingIds.length === 0) return counts;
 
     const records: Pick<
-      AttendanceRecord,
+      VmAttendanceRecord,
       'meetingId' | 'resolvedIdentityKey' | 'derivedVerdict' | 'overrideVerdict'
-    >[] = await this.prisma.attendanceRecord.findMany({
+    >[] = await this.prisma.vmAttendanceRecord.findMany({
       where: { organizationId, meetingId: { in: sessionMeetingIds } },
       select: {
         meetingId: true,

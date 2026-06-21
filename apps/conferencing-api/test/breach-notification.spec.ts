@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -65,7 +65,7 @@ async function seedCohort(
       roomName: `room-${randomUUID().slice(0, 8)}`,
     },
   });
-  const recording = await prisma.recording.create({
+  const recording = await prisma.vmRecording.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.id,
@@ -94,7 +94,7 @@ async function seedCohort(
     },
   });
   // The member attended (account record); the guest attended (guest record).
-  await prisma.attendanceRecord.create({
+  await prisma.vmAttendanceRecord.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.id,
@@ -105,7 +105,7 @@ async function seedCohort(
       correlationId: randomUUID(),
     },
   });
-  await prisma.attendanceRecord.create({
+  await prisma.vmAttendanceRecord.create({
     data: {
       organizationId: org.orgId,
       mediaSessionId: session.id,

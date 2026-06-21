@@ -5,8 +5,8 @@ import type {
   BreakoutSession,
   MediaSession,
   PrismaClient,
-} from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+} from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { BreakoutEvents } from '../audit/breakout-events.js';
@@ -356,7 +356,7 @@ export class BreakoutService {
       if (meeting === null || meeting.organizationId !== host.org) {
         throw invalidToken();
       }
-      const account = await this.prisma.account.findUnique({
+      const account = await this.prisma.vmAccount.findUnique({
         where: { id: meeting.hostAccountId },
       });
       return {

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { OrgRole, PrismaClient, Recording } from '@repo/conferencing-db';
+import type { OrgRole, PrismaClient, VmRecording } from '@repo/database';
 
 import type { MediaActor } from '../audit/media-events.js';
 import { TokenService } from '../auth/token.service.js';
@@ -79,7 +79,7 @@ export class PrivilegeManifestReadService {
     // An org member access token (ADMIN/OWNER/AUDITOR) → resolve the active membership.
     const access = await this.tokens.verifyAccessToken(token);
     if (access !== null) {
-      const session = await this.prisma.session.findUnique({
+      const session = await this.prisma.vmSession.findUnique({
         where: { id: access.sid },
         include: {
           account: { include: { memberships: { where: { status: 'ACTIVE' } } } },
@@ -120,8 +120,8 @@ export class PrivilegeManifestReadService {
     };
   }
 
-  private async loadRecording(organizationId: string, recordingId: string): Promise<Recording> {
-    const recording = await this.prisma.recording.findFirst({
+  private async loadRecording(organizationId: string, recordingId: string): Promise<VmRecording> {
+    const recording = await this.prisma.vmRecording.findFirst({
       where: { id: recordingId, organizationId },
     });
     if (recording === null) throw notFound();

@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { Meeting, MeetingOccurrence, RecurrenceRule } from '@repo/conferencing-db';
-import { PrismaClient } from '@repo/conferencing-db';
+import type { Meeting, MeetingOccurrence, RecurrenceRule } from '@repo/database';
+import { PrismaClient } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { MeetingEvents } from '../audit/meeting-events.js';

@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { InteropImportJob, PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { InteropImportJob, PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
 import { AppException } from '../common/app.exception.js';
@@ -197,7 +197,7 @@ export class InteropImportService {
         fields.accountId !== null
           ? `acct:${fields.accountId}`
           : `guest:${slugifyName(fields.displayName)}`;
-      const existing = await this.tenantPrisma.tenant.enrollment.findFirst({
+      const existing = await this.tenantPrisma.tenant.vmEnrollment.findFirst({
         where: { cohortId, resolvedIdentityKey: identityKey },
       });
       if (existing !== null) {

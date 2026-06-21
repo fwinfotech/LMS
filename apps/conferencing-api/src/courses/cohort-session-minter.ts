@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@repo/conferencing-db';
+import type { Prisma } from '@repo/database';
 
 import { JoinLinksService } from '../meetings/join-links.service.js';
 

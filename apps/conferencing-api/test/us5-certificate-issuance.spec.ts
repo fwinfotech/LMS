@@ -112,7 +112,7 @@ describe('US5 — certificate issuance (SC-008/SC-009)', () => {
     expect(criteria['creditedMinutes']).toBe(40);
 
     // No certificate for the PARTIAL subject.
-    const partialCert = await h.prisma.certificate.findFirst({
+    const partialCert = await h.prisma.vmCertificate.findFirst({
       where: { mediaSessionId: sessionId, subjectKey: partialKey },
     });
     expect(partialCert).toBeNull();
@@ -135,7 +135,7 @@ describe('US5 — certificate issuance (SC-008/SC-009)', () => {
     const createdFirst = first.body['created'] as number;
     expect(createdFirst).toBeGreaterThanOrEqual(1);
 
-    const before = await h.prisma.certificate.count({ where: { mediaSessionId: sessionId } });
+    const before = await h.prisma.vmCertificate.count({ where: { mediaSessionId: sessionId } });
     const second = await api(
       h,
       'POST',
@@ -143,7 +143,7 @@ describe('US5 — certificate issuance (SC-008/SC-009)', () => {
       { token: org.owner.accessToken, body: {} },
     );
     expect(second.body['created']).toBe(0); // idempotent — nothing new minted
-    const after = await h.prisma.certificate.count({ where: { mediaSessionId: sessionId } });
+    const after = await h.prisma.vmCertificate.count({ where: { mediaSessionId: sessionId } });
     expect(after).toBe(before);
     // The re-run omits verifyUrl/qrSvg for pre-existing items.
     const items = second.body['items'] as Record<string, unknown>[];
@@ -157,7 +157,7 @@ describe('US5 — certificate issuance (SC-008/SC-009)', () => {
       token: org.owner.accessToken,
       body: {},
     });
-    const partialRecord = await h.prisma.attendanceRecord.findFirstOrThrow({
+    const partialRecord = await h.prisma.vmAttendanceRecord.findFirstOrThrow({
       where: { mediaSessionId: sessionId, resolvedIdentityKey: partialKey },
     });
     // Override the partial subject to PRESENT.
@@ -173,7 +173,7 @@ describe('US5 — certificate issuance (SC-008/SC-009)', () => {
       { token: org.owner.accessToken, body: {} },
     );
     expect(res.body['created']).toBe(1);
-    const cert = await h.prisma.certificate.findFirst({
+    const cert = await h.prisma.vmCertificate.findFirst({
       where: { mediaSessionId: sessionId, subjectKey: partialKey },
     });
     expect(cert).not.toBeNull();

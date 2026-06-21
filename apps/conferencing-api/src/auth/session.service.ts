@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { Account, PrismaClient, Session } from '@repo/conferencing-db';
+import type { VmAccount, PrismaClient, VmSession } from '@repo/database';
 
 import type { PrismaLike } from '../audit/audit-events.repository.js';
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -29,7 +29,7 @@ export type SessionRevocationReason =
   | 'account_erased';
 
 export interface IssuedSession {
-  session: Session;
+  session: VmSession;
   refreshToken: string;
 }
 
@@ -61,7 +61,7 @@ export class SessionService {
     const client = tx ?? this.prisma;
     const sessionId = crypto.randomUUID();
     const refreshToken = this.newRefreshToken(sessionId);
-    const session = await client.session.create({
+    const session = await client.vmSession.create({
       data: {
         id: sessionId,
         accountId,
@@ -74,7 +74,7 @@ export class SessionService {
   }
 
   /** True when the session is currently usable (not revoked/expired). */
-  isActive(session: Session, now = new Date()): boolean {
+  isActive(session: VmSession, now = new Date()): boolean {
     return (
       session.revokedAt === null &&
       session.absoluteExpiresAt > now &&
@@ -89,7 +89,7 @@ export class SessionService {
   async rotate(
     rawRefreshToken: string,
     correlationId: string,
-  ): Promise<{ session: Session & { account: Account }; refreshToken: string }> {
+  ): Promise<{ session: VmSession & { account: VmAccount }; refreshToken: string }> {
     const invalid = (): AppException =>
       new AppException(
         HttpStatus.UNAUTHORIZED,
@@ -100,7 +100,7 @@ export class SessionService {
     const sessionId = rawRefreshToken.split('.')[0];
     if (sessionId === undefined || sessionId.length === 0) throw invalid();
 
-    const session = await this.prisma.session.findUnique({
+    const session = await this.prisma.vmSession.findUnique({
       where: { id: sessionId },
       include: { account: true },
     });
@@ -111,7 +111,7 @@ export class SessionService {
     const presentedHash = hashToken(rawRefreshToken);
     if (presentedHash !== session.refreshTokenHash) {
       // Reuse of a superseded token — revoke the whole session.
-      await this.prisma.session.update({
+      await this.prisma.vmSession.update({
         where: { id: session.id },
         data: { revokedAt: new Date(), revokedReason: 'reuse_detected' },
       });
@@ -133,7 +133,7 @@ export class SessionService {
 
     const refreshToken = this.newRefreshToken(session.id);
     // Atomic compare-and-swap: only rotates if the hash is still current.
-    const updated = await this.prisma.session.updateMany({
+    const updated = await this.prisma.vmSession.updateMany({
       where: { id: session.id, refreshTokenHash: presentedHash },
       data: {
         refreshTokenHash: hashToken(refreshToken),
@@ -153,7 +153,7 @@ export class SessionService {
     tx?: PrismaLike,
   ): Promise<void> {
     const client = tx ?? this.prisma;
-    await client.session.updateMany({
+    await client.vmSession.updateMany({
       where: { id: sessionId, accountId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: reason },
     });
@@ -172,7 +172,7 @@ export class SessionService {
     tx?: PrismaLike,
   ): Promise<number> {
     const client = tx ?? this.prisma;
-    const result = await client.session.updateMany({
+    const result = await client.vmSession.updateMany({
       where: {
         accountId,
         revokedAt: null,

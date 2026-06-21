@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@repo/conferencing-db';
+import type { NotificationKind } from '@repo/database';
 
 /**
  * T012 — the safe built-in default templates (en + hi) + the bounded placeholder

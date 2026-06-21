@@ -85,7 +85,7 @@ describe('Privacy rights (T104)', () => {
     expect(erased.status).toBe(202);
     expect(erased.body['erased']).toBe(true);
 
-    const row = await h.prisma.account.findUniqueOrThrow({
+    const row = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: actor.accountId },
     });
     expect(row.email).toBe(`erased+${actor.accountId}@erased.invalid`);
@@ -130,7 +130,7 @@ describe('Privacy rights (T104)', () => {
     expect(response.body['code']).toBe('LAST_OWNER');
 
     // Untouched.
-    const row = await h.prisma.account.findUniqueOrThrow({
+    const row = await h.prisma.vmAccount.findUniqueOrThrow({
       where: { id: org.owner.accountId },
     });
     expect(row.erasedAt).toBeNull();
@@ -159,7 +159,7 @@ describe('Privacy rights (T104)', () => {
     // Email NOT changed until the new address confirms.
     expect(
       (
-        await h.prisma.account.findUniqueOrThrow({
+        await h.prisma.vmAccount.findUniqueOrThrow({
           where: { id: actor.accountId },
         })
       ).email,
@@ -183,7 +183,7 @@ describe('Privacy rights (T104)', () => {
     expect(actions).toContain('account.email_changed');
 
     // Pending invitations remain bound to the ORIGINAL address (spec edge).
-    const invitation = await h.prisma.invitation.findUniqueOrThrow({
+    const invitation = await h.prisma.vmInvitation.findUniqueOrThrow({
       where: { id: invitationId },
     });
     expect(invitation.email).toBe(oldEmail);

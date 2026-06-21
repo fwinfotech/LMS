@@ -5,7 +5,7 @@ import type {
   LobbyArrival,
   MediaSession,
   PrismaClient,
-} from '@repo/conferencing-db';
+} from '@repo/database';
 
 import { PRISMA } from '../database/database.module.js';
 import { type PresenceInterval, summarizePresence } from './presence-intervals.js';

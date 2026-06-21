@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Scope } from '@nestjs/common';
-import type { PrismaClient } from '@repo/conferencing-db';
-import { Prisma } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
+import { Prisma } from '@repo/database';
 import type { OrgRole } from '@repo/conferencing-domain';
 
 import { AuditRecorder } from '../audit/audit-recorder.service.js';
@@ -285,7 +285,7 @@ export class MembershipsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.account.update({
+      await tx.vmAccount.update({
         where: { id: target.accountId },
         data: { mfaState: 'DISABLED', mfaSecretEnc: null, mfaEnabledAt: null },
       });

@@ -1,4 +1,4 @@
-import type { JoinLink, Meeting, MeetingOccurrence, RecurrenceRule } from '@repo/conferencing-db';
+import type { JoinLink, Meeting, MeetingOccurrence, RecurrenceRule } from '@repo/database';
 
 import type { DelegationDto } from './dto/delegations.dto.js';
 import type {

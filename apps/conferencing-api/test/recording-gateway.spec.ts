@@ -5,7 +5,7 @@
  * and NO media/content/token; every emit is null-safe when `server` is undefined;
  * the indicator rides the /session channel (no second namespace).
  */
-import type { PrismaClient } from '@repo/conferencing-db';
+import type { PrismaClient } from '@repo/database';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TokenService } from '../src/auth/token.service.js';
