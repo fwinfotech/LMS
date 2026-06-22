@@ -159,6 +159,9 @@ importers:
       '@repo/conflicts-pg':
         specifier: workspace:*
         version: link:../../packages/conflicts-pg
+      '@repo/crdt':
+        specifier: workspace:*
+        version: link:../../packages/crdt
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -186,6 +189,9 @@ importers:
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@repo/temporal':
+        specifier: workspace:*
+        version: link:../../packages/temporal
       '@repo/view-blocks':
         specifier: workspace:*
         version: link:../../packages/view-blocks
@@ -280,6 +286,9 @@ importers:
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@swc/core@1.15.41)(@types/node@24.13.2)(typescript@5.9.3)
+      yjs:
+        specifier: ^13.6.0
+        version: 13.6.31
 
   apps/conferencing-admin:
     dependencies:

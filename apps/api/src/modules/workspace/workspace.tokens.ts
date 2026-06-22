@@ -14,3 +14,6 @@ export const EDGE_REPO = Symbol('EDGE_REPO');
 export const GRAPH_SERVICE = Symbol('GRAPH_SERVICE');
 export const AUTHZ_SERVICE = Symbol('AUTHZ_SERVICE');
 export const NOVAQL_EXECUTOR = Symbol('NOVAQL_EXECUTOR');
+export const OPLOG_STORE = Symbol('OPLOG_STORE');
+export const CRDT_SERVICE = Symbol('CRDT_SERVICE');
+export const TEMPORAL_SERVICE = Symbol('TEMPORAL_SERVICE');
