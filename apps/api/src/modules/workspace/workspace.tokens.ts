@@ -22,3 +22,4 @@ export const PRESENCE_LIMITER = Symbol('PRESENCE_LIMITER');
 export const PRESENCE_WINDOW_MS = Symbol('PRESENCE_WINDOW_MS');
 export const SCHEDULING_SERVICE = Symbol('SCHEDULING_SERVICE');
 export const SEARCH_SERVICE = Symbol('SEARCH_SERVICE');
+export const POLICY_SERVICE = Symbol('POLICY_SERVICE');
