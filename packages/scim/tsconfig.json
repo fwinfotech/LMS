@@ -1,0 +1,7 @@
+{
+  "extends": "../../novaflow.tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
