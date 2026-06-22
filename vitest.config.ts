@@ -18,6 +18,10 @@ const NON_VITEST_OR_OWN_PROJECT = [
   'apps/conferencing-web/**',
   'apps/conferencing-admin/**',
   'apps/conferencing-mobile/**',
+  // NovaFlow web runs its React + jsdom suite as a standalone project (below); novaflow-mobile is a
+  // bare React Native app (Jest, not Vitest) — both excluded from the inline node-env projects.
+  'apps/novaflow-web/**',
+  'apps/novaflow-mobile/**',
 ];
 
 export default defineConfig({
@@ -52,6 +56,7 @@ export default defineConfig({
       // Standalone app projects: load each app's own vite.config.ts (jsdom + setupFiles).
       'apps/conferencing-web',
       'apps/conferencing-admin',
+      'apps/novaflow-web',
     ],
   },
 });

@@ -41,6 +41,8 @@ describe('responsive layout primitives', () => {
   it('Stack constrains its min-width so children can shrink (no overflow)', () => {
     const { container } = render(<Stack data-testid="stack">x</Stack>);
     const stack = container.querySelector('[data-testid="stack"]') as HTMLElement;
-    expect(stack.style.minWidth).toBe('0');
+    // React 19 normalizes the numeric `minWidth: 0` to '0px' (NovaFlow's React rendered bare '0');
+    // both are equivalent CSS and satisfy the shrink-to-zero intent.
+    expect(stack.style.minWidth).toMatch(/^0(px)?$/);
   });
 });

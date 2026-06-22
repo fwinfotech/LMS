@@ -63,7 +63,7 @@ describe('loadConfig (config boundary)', () => {
 
   // SC-006: .env.example completeness audit — every variable loadConfig reads is documented.
   it('.env.example documents every variable loadConfig reads', () => {
-    const envExamplePath = fileURLToPath(new URL('../../../.env.example', import.meta.url));
+    const envExamplePath = fileURLToPath(new URL('../.env.example', import.meta.url));
     const text = readFileSync(envExamplePath, 'utf8');
     for (const name of CONFIG_ENV_VARS) {
       expect(text, `${name} must be documented in .env.example`).toMatch(

@@ -11,7 +11,7 @@ import { type ActivityEvent, type CanReadNode, produce } from './producer';
  *   (c) the produced row carries the recipient's own `workspace_id` (the event's workspace).
  *
  * Guards Principle II (workspace isolation) and Principle III (authorization). The route-boundary
- * re-assertion lives in apps/sync-server/src/notifications.invariant.test.ts (T030).
+ * re-assertion lives in apps/novaflow-sync-server/src/notifications.invariant.test.ts (T030).
  */
 describe('INV-051-A: no-leak / self-notify (producer)', () => {
   // A generated read-permission oracle: W1 members can read W1 sources; a forbidden set is denied.

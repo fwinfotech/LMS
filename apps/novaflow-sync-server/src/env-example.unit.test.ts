@@ -10,7 +10,7 @@ import { CONFIG_ENV_VARS } from './config';
  * server reads through `loadConfig` MUST be documented in the repo-root `.env.example`, and no real
  * secret value may be committed there.
  */
-const envExamplePath = fileURLToPath(new URL('../../../.env.example', import.meta.url));
+const envExamplePath = fileURLToPath(new URL('../.env.example', import.meta.url));
 const text = readFileSync(envExamplePath, 'utf8');
 
 describe('.env.example', () => {

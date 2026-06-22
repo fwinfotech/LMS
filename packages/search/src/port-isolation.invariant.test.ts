@@ -62,7 +62,7 @@ function offendingImports(source: string): string[] {
 
 describe('INVARIANT port-isolation', () => {
   it('routes.ts imports only the @repo/search barrel, never a concrete adapter path', () => {
-    const path = join(REPO_ROOT, 'apps/sync-server/src/routes.ts');
+    const path = join(REPO_ROOT, 'apps/novaflow-sync-server/src/routes.ts');
     const src = readIfExists(path);
     expect(src, `expected ${path} to exist`).not.toBeNull();
     expect(offendingImports(src!)).toEqual([]);
