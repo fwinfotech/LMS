@@ -12,6 +12,7 @@ import { BillingModule } from './modules/billing/billing.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
+import { ConferencingModule } from './modules/conferencing/conferencing.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { ContentStandardsModule } from './modules/content-standards/content-standards.module';
 import { CouponsSeatsModule } from './modules/coupons-seats/coupons-seats.module';
@@ -101,6 +102,10 @@ import { buildPinoOptions } from './observability/logger.config';
     ContentStandardsModule,
     OperatorRecoveryModule,
     SupportModule,
+    // M4 consolidation — VideoMeet (conferencing) folded into this single Nest process.
+    // All conferencing controllers are namespaced under `conferencing/`; VideoMeet's authz
+    // guards run only for those routes (see ConferencingModule).
+    ConferencingModule,
   ],
 })
 export class AppModule {}

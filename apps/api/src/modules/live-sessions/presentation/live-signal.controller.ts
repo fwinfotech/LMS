@@ -15,7 +15,7 @@ const signalSchema = z.object({
   eventType: z.enum(['participant_joined', 'participant_left', 'recording_ready']),
   timestamp: z.number().int(),
   signature: z.string().min(1),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 
 /**
