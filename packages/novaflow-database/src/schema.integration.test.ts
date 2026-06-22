@@ -17,7 +17,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
   it('creates the core graph + CRDT + audit tables', async () => {
     const { rows } = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema='public' AND table_name = ANY($1)`,
+       WHERE table_schema='novaflow' AND table_name = ANY($1)`,
       [['accounts', 'audit_log', 'crdt_ops', 'crdt_snapshots', 'edges', 'nodes', 'workspaces']],
     );
     expect(rows.map((r) => r.table_name).sort()).toEqual([
@@ -35,7 +35,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const cols = (
       await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
-         WHERE table_schema='public' AND table_name='accounts' AND column_name = ANY($1)`,
+         WHERE table_schema='novaflow' AND table_name='accounts' AND column_name = ANY($1)`,
         [['credential_digest', 'credential_updated']],
       )
     ).rows.map((r) => r.column_name).sort();
@@ -44,14 +44,14 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const tables = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name = ANY($1)`,
+         WHERE table_schema='novaflow' AND table_name = ANY($1)`,
         [['sessions', 'auth_attempts']],
       )
     ).rows.map((r) => r.table_name).sort();
     expect(tables).toEqual(['auth_attempts', 'sessions']);
 
     const sessIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='sessions'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='sessions'`)
     ).rows.map((r) => r.indexname);
     expect(sessIdx).toContain('sessions_token_digest_idx');
   });
@@ -61,7 +61,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const col = (
       await pool.query<{ column_name: string; is_generated: string }>(
         `SELECT column_name, is_generated FROM information_schema.columns
-         WHERE table_schema='public' AND table_name='nodes' AND column_name='title_tsv'`,
+         WHERE table_schema='novaflow' AND table_name='nodes' AND column_name='title_tsv'`,
       )
     ).rows[0];
     expect(col?.column_name).toBe('title_tsv');
@@ -69,7 +69,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
 
     // The GIN index over the title vector is present.
     const nodeIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='nodes'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='nodes'`)
     ).rows.map((r) => r.indexname);
     expect(nodeIdx).toContain('nodes_title_tsv_gin');
     expect(nodeIdx).toContain('nodes_title_lower_idx');
@@ -103,20 +103,20 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const tables = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name = ANY($1)`,
+         WHERE table_schema='novaflow' AND table_name = ANY($1)`,
         [['conflict_cards', 'presence']],
       )
     ).rows.map((r) => r.table_name).sort();
     expect(tables).toEqual(['conflict_cards', 'presence']);
 
     const ccIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='conflict_cards'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='conflict_cards'`)
     ).rows.map((r) => r.indexname);
     expect(ccIdx).toContain('conflict_cards_open_key'); // partial unique (FR-006)
     expect(ccIdx).toContain('conflict_cards_ws_status_idx'); // filtered list (FR-003)
 
     const presIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='presence'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='presence'`)
     ).rows.map((r) => r.indexname);
     expect(presIdx).toContain('presence_node_last_seen_idx'); // viewer query + sweep (FR-015/FR-019)
   });
@@ -148,7 +148,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const idx = async (table: string) =>
       (
         await pool.query<{ indexname: string }>(
-          `SELECT indexname FROM pg_indexes WHERE tablename=$1`,
+          `SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename=$1`,
           [table],
         )
       ).rows.map((r) => r.indexname);
@@ -213,7 +213,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const col = (
       await pool.query<{ column_name: string; data_type: string; is_nullable: string }>(
         `SELECT column_name, data_type, is_nullable FROM information_schema.columns
-         WHERE table_schema='public' AND table_name='nodes' AND column_name='created_by'`,
+         WHERE table_schema='novaflow' AND table_name='nodes' AND column_name='created_by'`,
       )
     ).rows[0];
     expect(col?.column_name).toBe('created_by');
@@ -221,7 +221,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     expect(col?.is_nullable).toBe('YES'); // pre-existing rows are null → workspace-administered
 
     const edgeIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='edges'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='edges'`)
     ).rows.map((r) => r.indexname);
     expect(edgeIdx).toContain('edges_granted_access_in_idx'); // inbound grant traversal (FR-015)
   });
@@ -230,14 +230,14 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const table = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name='storage_config'`,
+         WHERE table_schema='novaflow' AND table_name='storage_config'`,
       )
     ).rows[0];
     expect(table?.table_name).toBe('storage_config');
 
     const nodeIdx = (
       await pool.query<{ indexname: string; indexdef: string }>(
-        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='nodes'`,
+        `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='novaflow' AND tablename='nodes'`,
       )
     ).rows;
     const pending = nodeIdx.find((i) => i.indexname === 'nodes_pending_attachments_idx');
@@ -270,7 +270,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const table = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name='view_shares'`,
+         WHERE table_schema='novaflow' AND table_name='view_shares'`,
       )
     ).rows[0];
     expect(table?.table_name).toBe('view_shares');
@@ -278,7 +278,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const cols = (
       await pool.query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns
-         WHERE table_schema='public' AND table_name='view_shares'`,
+         WHERE table_schema='novaflow' AND table_name='view_shares'`,
       )
     ).rows.map((r) => r.column_name).sort();
     expect(cols).toEqual(
@@ -287,7 +287,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
 
     const edgeIdx = (
       await pool.query<{ indexname: string; indexdef: string }>(
-        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='edges'`,
+        `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='novaflow' AND tablename='edges'`,
       )
     ).rows;
     const natural = edgeIdx.find((i) => i.indexname === 'edges_shared_with_natural_key');
@@ -318,7 +318,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
   it('0012_collaboration: the natural-key + reverse indexes, outbox, and rate-limit table exist', async () => {
     const edgeIdx = (
       await pool.query<{ indexname: string; indexdef: string }>(
-        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='edges'`,
+        `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='novaflow' AND tablename='edges'`,
       )
     ).rows;
     const reacted = edgeIdx.find((i) => i.indexname === 'edges_reacted_to_natural_key');
@@ -335,14 +335,14 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const tables = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name = ANY($1)`,
+         WHERE table_schema='novaflow' AND table_name = ANY($1)`,
         [['notification_outbox', 'collab_rate_limits']],
       )
     ).rows.map((r) => r.table_name).sort();
     expect(tables).toEqual(['collab_rate_limits', 'notification_outbox']);
 
     const outboxIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='notification_outbox'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='notification_outbox'`)
     ).rows.map((r) => r.indexname);
     expect(outboxIdx).toContain('notification_outbox_dedup_key');
     expect(outboxIdx).toContain('notification_outbox_undelivered_idx');
@@ -384,7 +384,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     ];
     const { rows } = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema='public' AND table_name = ANY($1)`,
+       WHERE table_schema='novaflow' AND table_name = ANY($1)`,
       [expected],
     );
     expect(rows.map((r) => r.table_name).sort()).toEqual([...expected].sort());
@@ -425,7 +425,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     const tables = (
       await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
-         WHERE table_schema='public' AND table_name = ANY($1)`,
+         WHERE table_schema='novaflow' AND table_name = ANY($1)`,
         [['notification_preferences', 'notification_deliveries']],
       )
     ).rows.map((r) => r.table_name).sort();
@@ -454,7 +454,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
     // The due-poll partial index over the notification NODES exists with the right predicate.
     const nodeIdx = (
       await pool.query<{ indexname: string; indexdef: string }>(
-        `SELECT indexname, indexdef FROM pg_indexes WHERE tablename='nodes'`,
+        `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='novaflow' AND tablename='nodes'`,
       )
     ).rows;
     const due = nodeIdx.find((i) => i.indexname === 'notifications_due_poll_idx');
@@ -505,7 +505,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
   it('0015_enterprise_compliance: all new tables exist (T006/T008)', async () => {
     const { rows } = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema='public' AND table_name = ANY($1)`,
+       WHERE table_schema='novaflow' AND table_name = ANY($1)`,
       [COMPLIANCE_TABLES],
     );
     expect(rows.map((r) => r.table_name).sort()).toEqual([...COMPLIANCE_TABLES].sort());
@@ -516,7 +516,7 @@ describe.skipIf(!hasTestDb)('database schema', () => {
       const col = (
         await pool.query<{ is_nullable: string }>(
           `SELECT is_nullable FROM information_schema.columns
-           WHERE table_schema='public' AND table_name=$1 AND column_name='workspace_id'`,
+           WHERE table_schema='novaflow' AND table_name=$1 AND column_name='workspace_id'`,
           [table],
         )
       ).rows[0];
@@ -527,17 +527,17 @@ describe.skipIf(!hasTestDb)('database schema', () => {
 
   it('0015_enterprise_compliance: uniqueness + indexes enforce idempotency/replay/lookup', async () => {
     const ssoIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='sso_connections'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='sso_connections'`)
     ).rows.map((r) => r.indexname);
     expect(ssoIdx).toContain('sso_connections_slug_key'); // (workspace, slug) unique
 
     const fedIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='federated_identities'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='federated_identities'`)
     ).rows.map((r) => r.indexname);
     expect(fedIdx).toContain('federated_identities_key'); // (workspace, issuer, subject) unique
 
     const erasureIdx = (
-      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE tablename='erasure_jobs'`)
+      await pool.query<{ indexname: string }>(`SELECT indexname FROM pg_indexes WHERE schemaname='novaflow' AND tablename='erasure_jobs'`)
     ).rows.map((r) => r.indexname);
     expect(erasureIdx).toContain('erasure_jobs_subject_key'); // one erasure per (workspace, subject)
   });
