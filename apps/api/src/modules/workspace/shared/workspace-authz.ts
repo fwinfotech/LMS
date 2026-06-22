@@ -35,3 +35,8 @@ export function canReadNode(
 ): boolean {
   return sharedPolicy.canReadNode(policyPrincipal(p), node);
 }
+
+/** Bare role gate (no API-key scope check) — member/role management uses this directly (US4). */
+export function assertRole(p: Principal, action: Action): void {
+  sharedPolicy.assertCan(policyPrincipal(p), action);
+}
