@@ -195,6 +195,9 @@ importers:
       '@repo/presence':
         specifier: workspace:*
         version: link:../../packages/presence
+      '@repo/reporting':
+        specifier: workspace:*
+        version: link:../../packages/reporting
       '@repo/rollups':
         specifier: workspace:*
         version: link:../../packages/rollups

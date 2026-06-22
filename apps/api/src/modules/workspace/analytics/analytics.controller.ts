@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Inject, Post, UseFilters, UseGuards, VERSION_NEUTRAL } from '@nestjs/common';
-import type { GraphNode, GraphService } from '@repo/graph-core';
+import type { GraphService } from '@repo/graph-core';
 import { envelope, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import type { SchedulingService } from '@repo/scheduling';
 
@@ -9,29 +9,7 @@ import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
 import { GRAPH_SERVICE, SCHEDULING_SERVICE } from '../workspace.tokens';
-
-/** A board row projected from a node — id + title/status/assignee/estimate (049 FR-006). */
-interface BoardRow {
-  id: string;
-  title: string;
-  status: string;
-  assignee: string;
-  estimate: string;
-}
-
-const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
-
-/** Project a task node to a board row. */
-function nodeToBoardRow(node: GraphNode): BoardRow {
-  const p = node.properties ?? {};
-  return {
-    id: node.id,
-    title: str(p['title']),
-    status: str(p['status']),
-    assignee: str(p['assignee']),
-    estimate: str(p['estimate']),
-  };
-}
+import { nodeToBoardRow } from './board-row';
 
 /**
  * 049 analytics surface (CPM + board), ported from `routes-analytics.ts`. Extends epic 048's @repo/analytics
