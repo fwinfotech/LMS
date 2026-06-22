@@ -1,7 +1,7 @@
 import { PgSessionStore } from '@repo/auth';
 import type { Pool } from '@repo/novaflow-database';
-import { PgMembershipRepository } from '@repo/permissions/pg';
 import { envelope } from '@repo/novaflow-shared-kernel';
+import { PgMembershipRepository } from '@repo/permissions/pg';
 import type { StoragePort } from '@repo/storage';
 import Fastify, { type FastifyInstance } from 'fastify';
 

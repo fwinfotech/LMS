@@ -1,6 +1,6 @@
 import type { GraphNode, ID } from '@repo/graph-core';
-import { atLeast, type Principal } from '@repo/permissions';
 import { ForbiddenError } from '@repo/novaflow-shared-kernel';
+import { atLeast, type Principal } from '@repo/permissions';
 
 import {
   type AuthzGraphPort,

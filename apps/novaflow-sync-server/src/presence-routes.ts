@@ -1,6 +1,6 @@
 import type { GraphService } from '@repo/graph-core';
-import type { PresenceStore } from '@repo/presence';
 import { type Clock, envelope, RateLimitedError, systemClock } from '@repo/novaflow-shared-kernel';
+import type { PresenceStore } from '@repo/presence';
 import type { FastifyInstance } from 'fastify';
 
 import { authorize, requirePrincipal } from './guards';

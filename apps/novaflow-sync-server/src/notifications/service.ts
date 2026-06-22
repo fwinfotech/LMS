@@ -1,5 +1,3 @@
-import type { Pool, Queryable } from '@repo/novaflow-database';
-import { withTransaction } from '@repo/novaflow-database';
 import {
   type ActivityEvent,
   type Channel,
@@ -10,6 +8,8 @@ import {
   toNotificationEvent,
   type UserRules,
 } from '@repo/notifications';
+import type { Pool, Queryable } from '@repo/novaflow-database';
+import { withTransaction } from '@repo/novaflow-database';
 import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
 
 import type {

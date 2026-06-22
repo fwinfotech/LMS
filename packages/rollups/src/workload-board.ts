@@ -1,7 +1,7 @@
-import type { Pool } from '@repo/novaflow-database';
 import type { GraphNode } from '@repo/graph-core';
-import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
+import type { Pool } from '@repo/novaflow-database';
 import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
+import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
 
 /**
  * Workload / capacity board (046 US3, FR-018..FR-022). For each Person (optionally scoped to a Team),

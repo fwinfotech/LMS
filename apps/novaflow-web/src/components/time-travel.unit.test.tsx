@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Transport } from '@repo/novaflow-api-client';
 import { applyUpdate, captureUpdate, createDoc, encodeState, type Update, xml as yXml } from '@repo/crdt/browser';
+import type { Transport } from '@repo/novaflow-api-client';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';

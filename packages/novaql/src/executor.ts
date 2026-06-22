@@ -1,5 +1,5 @@
-import type { Pool } from '@repo/novaflow-database';
 import type { GraphNode } from '@repo/graph-core';
+import type { Pool } from '@repo/novaflow-database';
 
 import type { Query } from './ast';
 import type { QueryContext } from './context';

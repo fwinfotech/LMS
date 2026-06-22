@@ -1,7 +1,7 @@
 import { FakeBillingAdapter, type ProviderEvent } from '@repo/billing';
+import { generateSigningKeyPair, signPackage } from '@repo/marketplace';
 import type { Pool } from '@repo/novaflow-database';
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from '@repo/novaflow-database/testing';
-import { generateSigningKeyPair, signPackage } from '@repo/marketplace';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

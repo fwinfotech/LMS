@@ -1,6 +1,6 @@
 import type { GraphNode } from '@repo/graph-core';
-import { atLeast, type PolicyService } from '@repo/permissions';
 import { ForbiddenError } from '@repo/novaflow-shared-kernel';
+import { atLeast, type PolicyService } from '@repo/permissions';
 
 import type { Principal } from './context';
 import { policyPrincipal } from './guards';

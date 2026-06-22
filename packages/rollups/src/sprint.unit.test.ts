@@ -1,6 +1,6 @@
 import type { GraphNode } from '@repo/graph-core';
-import type { NovaqlExecutor, NovaqlResult } from '@repo/novaql';
 import { fixedClock } from '@repo/novaflow-shared-kernel';
+import type { NovaqlExecutor, NovaqlResult } from '@repo/novaql';
 import { describe, expect, it } from 'vitest';
 
 import { sprintBurndown, sprintForecast, sprintSummary } from './sprint';

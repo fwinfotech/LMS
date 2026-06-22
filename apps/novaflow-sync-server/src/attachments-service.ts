@@ -1,7 +1,6 @@
+import type { GraphNode, GraphService } from '@repo/graph-core';
 import type { Pool, Queryable } from '@repo/novaflow-database';
 import { withTransaction } from '@repo/novaflow-database';
-import type { GraphNode, GraphService } from '@repo/graph-core';
-import type { PolicyService, Principal } from '@repo/permissions';
 import {
   type Clock,
   InvalidStateTransitionError,
@@ -12,6 +11,7 @@ import {
   uuidv7,
   ValidationFailedError,
 } from '@repo/novaflow-shared-kernel';
+import type { PolicyService, Principal } from '@repo/permissions';
 import {
   assertKeyInWorkspace,
   buildKey,

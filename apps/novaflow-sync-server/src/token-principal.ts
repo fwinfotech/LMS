@@ -1,7 +1,7 @@
 import type { Pool } from '@repo/novaflow-database';
+import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
 import { type ResolvedShare, resolveShareRow } from '@repo/sharing';
 import { PgShareRepository } from '@repo/sharing/pg';
-import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
 
 /**
  * 055 T015 — resolve a share token into a principal-DISTINCT identity (FR-012/FR-030).

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { type Action, can, MIN_ROLE, type Role } from '@repo/permissions';
 import { ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import { type Action, can, MIN_ROLE, type Role } from '@repo/permissions';
 
 /**
  * API-key primitives (US3, FR-013–FR-019). A key is a non-interactive principal: it carries an

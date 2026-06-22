@@ -1,13 +1,13 @@
 import type { AuditService } from '@repo/audit';
 import { mintApiKey, validateScopes } from '@repo/auth';
 import type { GraphService } from '@repo/graph-core';
-import { canAssignRole, isRole, PolicyService, type Role } from '@repo/permissions';
 import {
   envelope,
   ForbiddenError,
   NotFoundError,
   ValidationFailedError,
 } from '@repo/novaflow-shared-kernel';
+import { canAssignRole, isRole, PolicyService, type Role } from '@repo/permissions';
 import type { FastifyInstance } from 'fastify';
 
 import { policyPrincipal, requirePrincipal } from './guards';

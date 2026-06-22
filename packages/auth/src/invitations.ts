@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import type { Role } from '@repo/permissions';
 import { ConflictError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import type { Role } from '@repo/permissions';
 
 /**
  * Invitation tokens (US4, FR-023/FR-024). An invite binds a workspace + email + role to a single-use

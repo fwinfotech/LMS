@@ -1,6 +1,6 @@
+import { GraphService, PgEdgeRepository, PgNodeRepository } from '@repo/graph-core';
 import type { Pool } from '@repo/novaflow-database';
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from '@repo/novaflow-database/testing';
-import { GraphService, PgEdgeRepository, PgNodeRepository } from '@repo/graph-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { makeContext } from './context';

@@ -1,6 +1,6 @@
 import { AuditService } from '@repo/audit';
-import type { Pool } from '@repo/novaflow-database';
 import { GraphService, NodeTypeRegistry, PgEdgeRepository, PgNodeRepository, SYSTEM_NODE_TYPES } from '@repo/graph-core';
+import type { Pool } from '@repo/novaflow-database';
 
 import { FakeBillingAdapter } from './fake-adapter';
 import { SubscriptionService } from './subscription-service';

@@ -1,7 +1,7 @@
 import type { GraphService } from '@repo/graph-core';
 import type { Channel } from '@repo/notifications';
-import { PolicyService } from '@repo/permissions';
 import { envelope, ForbiddenError, NotFoundError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import { PolicyService } from '@repo/permissions';
 import type { FastifyInstance } from 'fastify';
 
 import { authorize, policyPrincipal, requirePrincipal } from './guards';

@@ -1,5 +1,5 @@
-import { parse } from '@repo/novaql';
 import { ParseError } from '@repo/novaflow-shared-kernel';
+import { parse } from '@repo/novaql';
 
 /** A retention rule (057, FR-027): NovaQL scope query + age threshold + action=tombstone. */
 export interface RetentionRule {

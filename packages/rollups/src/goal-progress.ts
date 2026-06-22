@@ -1,7 +1,7 @@
-import type { Pool } from '@repo/novaflow-database';
 import type { GraphNode } from '@repo/graph-core';
-import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
+import type { Pool } from '@repo/novaflow-database';
 import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
+import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
 
 /**
  * Derived Goal/OKR progress (046 US2, FR-012..FR-017). Goal progress is NOT a stored scalar — it is

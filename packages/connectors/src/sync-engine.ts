@@ -1,6 +1,6 @@
+import type { GraphService } from '@repo/graph-core';
 import type { Pool, Queryable } from '@repo/novaflow-database';
 import { withTransaction } from '@repo/novaflow-database';
-import type { GraphService } from '@repo/graph-core';
 import {
   assertEgressAllowed,
   type EgressPolicy,
@@ -11,6 +11,8 @@ import {
   type ConnectorContext,
   ConnectorCredentialError,
   type ConnectorDefinition,
+  type MappedEdge,
+  type MappedNode,
 } from './definition';
 
 /**
@@ -157,7 +159,7 @@ export class SyncEngine {
     return node.id;
   }
 
-  private withTimeout(ctx: ConnectorContext, def: ConnectorDefinition): Promise<{ nodes: import('./definition').MappedNode[]; edges: import('./definition').MappedEdge[] }> {
+  private withTimeout(ctx: ConnectorContext, def: ConnectorDefinition): Promise<{ nodes: MappedNode[]; edges: MappedEdge[] }> {
     const ms = this.deps.wallClockMs ?? 30_000;
     return Promise.race([
       def.sync(ctx),

@@ -1,8 +1,8 @@
-import type { Pool } from '@repo/novaflow-database';
 import { monteCarloCompletion } from '@repo/forecasting';
 import type { GraphNode } from '@repo/graph-core';
-import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
+import type { Pool } from '@repo/novaflow-database';
 import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
+import { makeContext, NovaqlExecutor, type QueryContext } from '@repo/novaql';
 
 /**
  * Sprint / Iteration roll-ups (046 US4, FR-023..FR-029). Membership is expressed by `Task part_of

@@ -1,5 +1,5 @@
-import type { Pool } from '@repo/novaflow-database';
 import { EdgeTypeRegistry, GraphService, NodeTypeRegistry, PgEdgeRepository, PgNodeRepository, RECOGNIZED_EDGE_TYPES, SYSTEM_NODE_TYPES } from '@repo/graph-core';
+import type { Pool } from '@repo/novaflow-database';
 
 import { SyncEngine, type SyncEngineDeps } from './sync-engine';
 

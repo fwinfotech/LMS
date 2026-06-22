@@ -1,5 +1,6 @@
 import type { AuditService } from '@repo/audit';
 import type { Pool } from '@repo/novaflow-database';
+import { envelope, NotFoundError } from '@repo/novaflow-shared-kernel';
 import {
   type RetentionRule,
   RetentionSweeper,
@@ -8,7 +9,6 @@ import {
   type SweepStore,
   validateRule,
 } from '@repo/retention';
-import { envelope, NotFoundError } from '@repo/novaflow-shared-kernel';
 import type { FastifyInstance } from 'fastify';
 
 import { PgComplianceGraph, pgHoldChecker, resolveScopeNodeIds } from './compliance-pg';

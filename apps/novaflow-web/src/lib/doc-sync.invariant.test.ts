@@ -1,5 +1,5 @@
-import type { DocState, StoredOp } from '@repo/novaflow-api-client';
 import { applyUpdate, captureUpdate, createDoc, encodeState, text as yText, type Update, xml as yXml } from '@repo/crdt/browser';
+import type { DocState, StoredOp } from '@repo/novaflow-api-client';
 import { renderHtml } from '@repo/rich-text';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';

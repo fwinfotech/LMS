@@ -8,8 +8,8 @@ import type {
   SubjectKeyState,
   SubjectKeyStore,
 } from '@repo/compliance';
-import type { Pool } from '@repo/novaflow-database';
 import type { GraphEdge, GraphNode } from '@repo/graph-core';
+import type { Pool } from '@repo/novaflow-database';
 import { makeContext, NovaqlExecutor } from '@repo/novaql';
 
 const toNode = (r: NodeRow): GraphNode => ({

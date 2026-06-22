@@ -2,10 +2,10 @@ import { randomBytes } from 'node:crypto';
 
 import { MONETIZATION_AUDIT_ACTIONS } from '@repo/audit';
 import { buildConnectorDefinition, CONNECTOR_PROVIDERS } from '@repo/connectors';
-import type { Pool } from '@repo/novaflow-database';
 import { parseManifest } from '@repo/marketplace';
-import { type EntitlementGate, PolicyService } from '@repo/permissions';
+import type { Pool } from '@repo/novaflow-database';
 import { envelope, NotFoundError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import { type EntitlementGate, PolicyService } from '@repo/permissions';
 import { WebhookTransport } from '@repo/workflow-engine';
 import type { FastifyInstance } from 'fastify';
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { scopeOf } from './enforce';
 import { OutOfScopeError } from './errors';
 import { type IntakeFormDef, validateAndMapSubmission } from './intake-form';
 import { resolveShareRow } from './resolver';
-import { scopeOf } from './enforce';
 import type { Share } from './share';
 
 /**

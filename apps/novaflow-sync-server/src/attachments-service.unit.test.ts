@@ -1,6 +1,6 @@
 import type { GraphNode } from '@repo/graph-core';
-import { PolicyService, type Principal } from '@repo/permissions';
 import { fixedClock } from '@repo/novaflow-shared-kernel';
+import { PolicyService, type Principal } from '@repo/permissions';
 import { loadStorageConfig, MemoryStorageAdapter } from '@repo/storage';
 import { beforeEach, describe, expect, it } from 'vitest';
 

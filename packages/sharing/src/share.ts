@@ -1,6 +1,6 @@
+import { ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import type { NodeRef, PolicyService, Principal } from '@repo/permissions';
 import { ShareScope } from '@repo/permissions';
-import { ValidationFailedError } from '@repo/novaflow-shared-kernel';
 
 /**
  * The kind of a share (055 FR-001). Each kind opens a DISTINCT trust boundary:

@@ -1,7 +1,7 @@
 import type { AuditService } from '@repo/audit';
 import type { Pool } from '@repo/novaflow-database';
-import { mintScimToken } from '@repo/scim';
 import { envelope, NotFoundError } from '@repo/novaflow-shared-kernel';
+import { mintScimToken } from '@repo/scim';
 import type { FastifyInstance } from 'fastify';
 
 import { authorize, requirePrincipal } from './guards';

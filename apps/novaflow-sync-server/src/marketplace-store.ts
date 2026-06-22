@@ -1,6 +1,6 @@
+import type { Installation, MarketplaceStore, PackageManifest, StoredPackage } from '@repo/marketplace';
 import type { Pool } from '@repo/novaflow-database';
 import { withTransaction } from '@repo/novaflow-database';
-import type { Installation, MarketplaceStore, PackageManifest, StoredPackage } from '@repo/marketplace';
 
 /**
  * 060 — the Postgres adapter for the marketplace {@link MarketplaceStore} port (Art. X). A

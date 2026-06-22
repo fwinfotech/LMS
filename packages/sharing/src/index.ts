@@ -3,8 +3,8 @@
 export {
   applyScope,
   filterEdges,
-  type ScopeSet,
   scopeOf,
+  type ScopeSet,
 } from './enforce';
 export { IntakeClosedError, OutOfScopeError, ShareResolveError, type ShareResolveReason } from './errors';
 export {

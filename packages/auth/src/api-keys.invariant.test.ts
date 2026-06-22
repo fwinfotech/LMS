@@ -1,5 +1,5 @@
-import { type Action, MIN_ROLE, type Role, ROLE_ORDER } from '@repo/permissions';
 import { ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import { type Action, MIN_ROLE, type Role, ROLE_ORDER } from '@repo/permissions';
 import { describe, expect, it } from 'vitest';
 
 import { hashKey, keyCan, mintApiKey, parseApiKey, validateScopes, verifyKey } from './api-keys';

@@ -1,6 +1,6 @@
 import type { GraphNode, GraphService } from '@repo/graph-core';
-import type { SchedulingService } from '@repo/scheduling';
 import { envelope, ValidationFailedError } from '@repo/novaflow-shared-kernel';
+import type { SchedulingService } from '@repo/scheduling';
 import type { FastifyInstance } from 'fastify';
 
 import { authorize, requirePrincipal } from './guards';

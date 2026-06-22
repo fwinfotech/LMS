@@ -14,8 +14,6 @@ import {
   validateCommentBody,
 } from '@repo/collaboration';
 import { captureUpdate, CrdtService, PgOpLogStore, text } from '@repo/crdt';
-import type { Pool, Queryable } from '@repo/novaflow-database';
-import { withTransaction } from '@repo/novaflow-database';
 import {
   type GraphNode,
   GraphService,
@@ -25,8 +23,10 @@ import {
   SYSTEM_NODE_TYPES,
 } from '@repo/graph-core';
 import { type NotificationOutbox,PgNotificationOutbox } from '@repo/notifications';
-import { PolicyService } from '@repo/permissions';
+import type { Pool, Queryable } from '@repo/novaflow-database';
+import { withTransaction } from '@repo/novaflow-database';
 import { envelope, NotFoundError, RateLimitedError, systemClock, uuidv7 } from '@repo/novaflow-shared-kernel';
+import { PolicyService } from '@repo/permissions';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 import { AuditServiceAdapter } from './audit-port';

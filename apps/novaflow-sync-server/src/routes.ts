@@ -13,8 +13,6 @@ import {
 import { ConflictService } from '@repo/conflicts';
 import { PgConflictStore } from '@repo/conflicts-pg';
 import { CrdtService, encodeState, PgOpLogStore, type Update } from '@repo/crdt';
-import type { Pool } from '@repo/novaflow-database';
-import { withTransaction } from '@repo/novaflow-database';
 import { projectThroughput, type ThroughputPeriod } from '@repo/forecasting';
 import {
   EdgeTypeRegistry,
@@ -27,6 +25,9 @@ import {
   SYSTEM_NODE_TYPES,
 } from '@repo/graph-core';
 import { TransportRegistry, UnsupportedChannelTransport } from '@repo/notifications';
+import type { Pool } from '@repo/novaflow-database';
+import { withTransaction } from '@repo/novaflow-database';
+import { envelope, ForbiddenError, NotFoundError, systemClock, UnauthorizedError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import { makeContext, NovaqlExecutor, parse as parseNovaql } from '@repo/novaql';
 import { atLeast, PolicyService, ShareScope } from '@repo/permissions';
 import { PgMembershipRepository } from '@repo/permissions/pg';
@@ -35,7 +36,6 @@ import { PgPresenceStore } from '@repo/presence/pg';
 import { goalProgress, sprintView, workloadBoard } from '@repo/rollups';
 import { SchedulingService } from '@repo/scheduling';
 import { PgSearchAdapter, SearchService } from '@repo/search';
-import { envelope, ForbiddenError, NotFoundError, systemClock, UnauthorizedError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import { loadStorageConfig, MemoryStorageAdapter, S3StorageAdapter, type StoragePort } from '@repo/storage';
 import { TemporalService } from '@repo/temporal';
 import { validateTimeEntry } from '@repo/view-blocks';
@@ -77,8 +77,8 @@ import { registerNotificationRoutes } from './routes-notifications';
 import { registerRetentionRoutes } from './routes-retention';
 import { registerScimRoutes } from './routes-scim';
 import { registerSsoRoutes } from './routes-sso';
-import { registerShareRoutes } from './share-routes';
 import { isSecurityNodeType } from './security-nodes';
+import { registerShareRoutes } from './share-routes';
 
 const b64encode = (u: Uint8Array): string => Buffer.from(u).toString('base64');
 const b64decode = (s: string): Update => new Uint8Array(Buffer.from(s, 'base64'));

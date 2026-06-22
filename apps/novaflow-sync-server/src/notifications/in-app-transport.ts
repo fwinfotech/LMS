@@ -1,5 +1,5 @@
-import type { Pool, Queryable } from '@repo/novaflow-database';
 import type { ChannelTransport, DeliveryOutcome, DeliveryRequest } from '@repo/notifications';
+import type { Pool, Queryable } from '@repo/novaflow-database';
 
 import type { PgNotificationRepository } from './repository';
 

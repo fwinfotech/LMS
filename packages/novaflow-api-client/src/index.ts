@@ -31,6 +31,17 @@ export {
   updatePreferences as updatePreferencesSlice,
 } from './notifications';
 export {
+  clientSender,
+  type FlushResult,
+  type MutationSender,
+  type MutationSpec,
+  OfflineMutationQueue,
+  type OfflineQueueOptions,
+  outcomeForError,
+  type QueuedMutation,
+  type SendOutcome,
+} from './offline-queue';
+export {
   createShare,
   type CreateShareInput,
   getShare,
@@ -42,22 +53,11 @@ export {
   type Share as ShareLink,
   type ShareKind as ShareLinkKind,
   shareReason,
-  type SharesRequest,
   type ShareScopeRef,
+  type SharesRequest,
   submitIntake,
   type SubmitIntakeResult,
 } from './shares';
-export {
-  clientSender,
-  type FlushResult,
-  type MutationSender,
-  type MutationSpec,
-  OfflineMutationQueue,
-  type OfflineQueueOptions,
-  outcomeForError,
-  type QueuedMutation,
-  type SendOutcome,
-} from './offline-queue';
 export { type KeyValueStore, MemoryKeyValueStore } from './storage';
 export { type CreateResult, SyncEngine, type SyncEngineOptions } from './sync-engine';
 export { FetchTransport, type HttpRequest, type HttpResponse, type Transport } from './transport';

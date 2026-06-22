@@ -1,6 +1,6 @@
-import type { Pool, Queryable } from '@repo/novaflow-database';
 import type { GraphService } from '@repo/graph-core';
 import type { Channel, Decision, Importance } from '@repo/notifications';
+import type { Pool, Queryable } from '@repo/novaflow-database';
 
 /**
  * 051 notification repository (T015, Principle X — the only place SQL touches the notification store).
