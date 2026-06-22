@@ -53,7 +53,8 @@
     "@repo/auth": "workspace:*",
     "@repo/permissions": "workspace:*",
     "@repo/novaflow-database": "workspace:*",
-    "@repo/audit": "workspace:*"
+    "@repo/audit": "workspace:*",
+    "@repo/activity": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

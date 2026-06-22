@@ -138,6 +138,9 @@ importers:
       '@node-saml/node-saml':
         specifier: ^5.1.0
         version: 5.1.0(supports-color@10.2.2)
+      '@repo/activity':
+        specifier: workspace:*
+        version: link:../../packages/activity
       '@repo/audit':
         specifier: workspace:*
         version: link:../../packages/audit

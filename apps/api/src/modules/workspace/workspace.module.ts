@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { WorkspaceActivityModule } from './activity/activity.module';
 import { WorkspaceAuditModule } from './audit/audit.module';
 import { ConflictModule } from './conflicts/conflict.module';
 
@@ -11,6 +12,6 @@ import { ConflictModule } from './conflicts/conflict.module';
  * sub-modules under this parent. NovaFlow controllers keep their literal /v1/* paths (VERSION_NEUTRAL).
  */
 @Module({
-  imports: [ConflictModule, WorkspaceAuditModule],
+  imports: [ConflictModule, WorkspaceAuditModule, WorkspaceActivityModule],
 })
 export class WorkspaceModule {}
