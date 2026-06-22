@@ -10,6 +10,7 @@ import {
   SYSTEM_NODE_TYPES,
 } from '@repo/graph-core';
 import type { Pool } from '@repo/novaflow-database';
+import { NovaqlExecutor } from '@repo/novaql';
 
 import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
 import {
@@ -19,6 +20,7 @@ import {
   GRAPH_SERVICE,
   NODE_TYPE_REGISTRY,
   NOVAFLOW_POOL,
+  NOVAQL_EXECUTOR,
 } from '../workspace.tokens';
 
 /**
@@ -55,7 +57,8 @@ import {
       inject: [NOVAFLOW_POOL, EDGE_REPO, NODE_TYPE_REGISTRY, EDGE_TYPE_REGISTRY],
     },
     { provide: AUTHZ_SERVICE, useFactory: (edges: PgEdgeRepository) => new AuthzService(edges), inject: [EDGE_REPO] },
+    { provide: NOVAQL_EXECUTOR, useFactory: (pool: Pool) => new NovaqlExecutor(pool), inject: [NOVAFLOW_POOL] },
   ],
-  exports: [GRAPH_SERVICE, AUTHZ_SERVICE, NODE_TYPE_REGISTRY, EDGE_TYPE_REGISTRY, EDGE_REPO],
+  exports: [GRAPH_SERVICE, AUTHZ_SERVICE, NODE_TYPE_REGISTRY, EDGE_TYPE_REGISTRY, EDGE_REPO, NOVAQL_EXECUTOR],
 })
 export class WorkspaceGraphModule {}

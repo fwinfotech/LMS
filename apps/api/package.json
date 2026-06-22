@@ -57,7 +57,8 @@
     "@repo/activity": "workspace:*",
     "@repo/graph-core": "workspace:*",
     "@repo/authz": "workspace:*",
-    "@repo/view-blocks": "workspace:*"
+    "@repo/view-blocks": "workspace:*",
+    "@repo/novaql": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

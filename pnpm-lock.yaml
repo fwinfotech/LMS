@@ -177,6 +177,9 @@ importers:
       '@repo/novaflow-shared-kernel':
         specifier: workspace:*
         version: link:../../packages/novaflow-shared-kernel
+      '@repo/novaql':
+        specifier: workspace:*
+        version: link:../../packages/novaql
       '@repo/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions

@@ -13,3 +13,4 @@ export const EDGE_TYPE_REGISTRY = Symbol('EDGE_TYPE_REGISTRY');
 export const EDGE_REPO = Symbol('EDGE_REPO');
 export const GRAPH_SERVICE = Symbol('GRAPH_SERVICE');
 export const AUTHZ_SERVICE = Symbol('AUTHZ_SERVICE');
+export const NOVAQL_EXECUTOR = Symbol('NOVAQL_EXECUTOR');
