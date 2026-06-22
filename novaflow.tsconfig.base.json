@@ -20,6 +20,6 @@
     "sourceMap": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
-    "types": []
+    "types": ["node"]
   }
 }

@@ -2,7 +2,7 @@ import { AuditService } from '@repo/audit';
 import type { Pool } from '@repo/novaflow-database';
 import { applyMigrations, createTestPool, hasTestDb, resetDatabase } from '@repo/novaflow-database/testing';
 import { GraphService, NodeTypeRegistry, PgEdgeRepository, PgNodeRepository, SYSTEM_NODE_TYPES } from '@repo/graph-core';
-import { signPayload, verifySignature, WebhookTransport, WorkerSandboxHost } from '@repo/workflow-engine';
+import { signPayload, verifySignature, WebhookTransport, WorkerSandboxHost, type HostFetcher } from '@repo/workflow-engine';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadConfig } from './config';
@@ -33,7 +33,7 @@ describe.skipIf(!hasTestDb)('INVARIANT webhook-delivery-exactly-once (SC-008)', 
     return new GraphService({ nodes: new PgNodeRepository(pool), edges: new PgEdgeRepository(pool), nodeTypes });
   };
 
-  const makeDispatcher = (fetcher: ReturnType<typeof vi.fn>, threshold = 2) => {
+  const makeDispatcher = (fetcher: HostFetcher, threshold = 2) => {
     const graph = makeGraph();
     const sandbox = new WorkerSandboxHost({ fetcher, resolver: async () => ['93.184.216.34'] });
     const transport = new WebhookTransport({ sandbox });
