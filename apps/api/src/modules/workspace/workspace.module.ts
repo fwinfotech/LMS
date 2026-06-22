@@ -4,6 +4,7 @@ import { WorkspaceActivityModule } from './activity/activity.module';
 import { WorkspaceAnalyticsModule } from './analytics/workspace-analytics.module';
 import { WorkspaceAuditModule } from './audit/audit.module';
 import { ConflictModule } from './conflicts/conflict.module';
+import { WorkspaceDiscoveryModule } from './discovery/workspace-discovery.module';
 import { WorkspaceDocModule } from './docs/workspace-doc.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
@@ -24,6 +25,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceDocModule,
     WorkspacePresenceModule,
     WorkspaceAnalyticsModule,
+    WorkspaceDiscoveryModule,
   ],
 })
 export class WorkspaceModule {}

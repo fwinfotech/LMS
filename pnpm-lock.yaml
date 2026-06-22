@@ -141,6 +141,9 @@ importers:
       '@repo/activity':
         specifier: workspace:*
         version: link:../../packages/activity
+      '@repo/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@repo/audit':
         specifier: workspace:*
         version: link:../../packages/audit
@@ -165,6 +168,9 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/forecasting':
+        specifier: workspace:*
+        version: link:../../packages/forecasting
       '@repo/graph-core':
         specifier: workspace:*
         version: link:../../packages/graph-core
@@ -189,9 +195,15 @@ importers:
       '@repo/presence':
         specifier: workspace:*
         version: link:../../packages/presence
+      '@repo/rollups':
+        specifier: workspace:*
+        version: link:../../packages/rollups
       '@repo/scheduling':
         specifier: workspace:*
         version: link:../../packages/scheduling
+      '@repo/search':
+        specifier: workspace:*
+        version: link:../../packages/search
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel

@@ -28,7 +28,10 @@ export function authorize(p: Principal, action: Action): void {
   sharedPolicy.assertCan(policyPrincipal(p), action);
 }
 
-/** Per-row read enforcement for the NovaQL surface (045 T006): the principal sees only readable nodes. */
-export function canReadNode(p: Principal, node: { id: string; workspaceId: string; ownerId: string | null }): boolean {
+/** Per-row read enforcement (045 T006 / 044 search): the principal sees only readable nodes. */
+export function canReadNode(
+  p: Principal,
+  node: { id: string; workspaceId: string; ownerId?: string | null },
+): boolean {
   return sharedPolicy.canReadNode(policyPrincipal(p), node);
 }

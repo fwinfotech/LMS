@@ -62,7 +62,11 @@
     "@repo/crdt": "workspace:*",
     "@repo/temporal": "workspace:*",
     "@repo/presence": "workspace:*",
-    "@repo/scheduling": "workspace:*"
+    "@repo/scheduling": "workspace:*",
+    "@repo/rollups": "workspace:*",
+    "@repo/analytics": "workspace:*",
+    "@repo/forecasting": "workspace:*",
+    "@repo/search": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",
