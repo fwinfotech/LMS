@@ -53,3 +53,4 @@ packages/conferencing-db/src/generated/
 **/android/.cxx/
 **/android/local.properties
 *.keystore
+.port-blueprint.json

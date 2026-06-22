@@ -17,3 +17,6 @@ export const NOVAQL_EXECUTOR = Symbol('NOVAQL_EXECUTOR');
 export const OPLOG_STORE = Symbol('OPLOG_STORE');
 export const CRDT_SERVICE = Symbol('CRDT_SERVICE');
 export const TEMPORAL_SERVICE = Symbol('TEMPORAL_SERVICE');
+export const PRESENCE_STORE = Symbol('PRESENCE_STORE');
+export const PRESENCE_LIMITER = Symbol('PRESENCE_LIMITER');
+export const PRESENCE_WINDOW_MS = Symbol('PRESENCE_WINDOW_MS');

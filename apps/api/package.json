@@ -60,7 +60,8 @@
     "@repo/view-blocks": "workspace:*",
     "@repo/novaql": "workspace:*",
     "@repo/crdt": "workspace:*",
-    "@repo/temporal": "workspace:*"
+    "@repo/temporal": "workspace:*",
+    "@repo/presence": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

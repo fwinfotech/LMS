@@ -5,6 +5,7 @@ import { WorkspaceAuditModule } from './audit/audit.module';
 import { ConflictModule } from './conflicts/conflict.module';
 import { WorkspaceDocModule } from './docs/workspace-doc.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
+import { WorkspacePresenceModule } from './presence/workspace-presence.module';
 
 /**
  * Parent module for the ported NovaFlow workspace domain (Task 6). One namespaced family inside
@@ -14,6 +15,13 @@ import { WorkspaceNodeModule } from './graph/workspace-node.module';
  * sub-modules under this parent. NovaFlow controllers keep their literal /v1/* paths (VERSION_NEUTRAL).
  */
 @Module({
-  imports: [ConflictModule, WorkspaceAuditModule, WorkspaceActivityModule, WorkspaceNodeModule, WorkspaceDocModule],
+  imports: [
+    ConflictModule,
+    WorkspaceAuditModule,
+    WorkspaceActivityModule,
+    WorkspaceNodeModule,
+    WorkspaceDocModule,
+    WorkspacePresenceModule,
+  ],
 })
 export class WorkspaceModule {}
