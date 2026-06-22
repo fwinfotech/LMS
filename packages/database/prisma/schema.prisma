@@ -6,6 +6,10 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // Consolidation (NF-M7): NovaFlow's graph store lives in its own `novaflow` Postgres schema so its
+  // raw SQL keeps its table names (accounts/sessions/audit_log) without colliding with `public`
+  // (Lumen + VideoMeet). Lumen/VM models are @@schema("public"); NovaFlow models @@schema("novaflow").
+  schemas  = ["public", "novaflow"]
 }
 
 /// Organization / tenant — the isolation boundary (Art. IV). Owned by feature 006.
@@ -29,6 +33,7 @@ model Tenant {
 
   @@index([deletedAt])
   @@map("tenants")
+  @@schema("public")
 }
 
 /// Department / sub-unit within one organization (Art. IV). Optional nested parent.
@@ -47,6 +52,7 @@ model Department {
 
   @@index([tenantId, parentId])
   @@map("departments")
+  @@schema("public")
 }
 
 /// An organization-configurable policy value, bounded by a platform-defined catalog (Art. IV).
@@ -62,6 +68,7 @@ model OrganizationPolicySetting {
 
   @@unique([tenantId, key])
   @@map("organization_policy_setting")
+  @@schema("public")
 }
 
 /// Append-only audit trail (Art. II/IX). UPDATE/DELETE blocked by triggers in migrations-extra. Hash-chaining owned by 025.
@@ -81,6 +88,7 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([resource, resourceId])
   @@map("audit_log")
+  @@schema("public")
 }
 
 /// Append-only consent ledger (Art. VI). UPDATE/DELETE blocked by triggers. Withdrawal = a new record. Full model owned by 009.
@@ -98,6 +106,7 @@ model ConsentRecord {
 
   @@index([tenantId, subjectId, purpose, createdAt])
   @@map("consent_record")
+  @@schema("public")
 }
 
 /// Configurable catalogue of consent-gated purposes (Art. VI, FR-013). Owned by 009.
@@ -116,6 +125,7 @@ model ConsentPurpose {
 
   @@unique([tenantId, key])
   @@map("consent_purpose")
+  @@schema("public")
 }
 
 /// Data-subject export request (Art. VI, FR-007). Fulfilled off the request path (003). Owned by 009.
@@ -134,6 +144,7 @@ model DataExportRequest {
   @@index([tenantId, subjectId])
   @@index([status])
   @@map("data_export_request")
+  @@schema("public")
 }
 
 /// Data-subject erasure request (Art. VI, FR-008). Crypto-shred + pseudonymize; audit/consent preserved.
@@ -152,6 +163,7 @@ model ErasureRequest {
   @@unique([tenantId, subjectId]) // erasure is once-per-subject; closes the read-then-create race
   @@index([status])
   @@map("erasure_request")
+  @@schema("public")
 }
 
 /// Legal/litigation hold on a subject (037, FR-010/016). Blocks erasure until explicitly lifted by an
@@ -169,6 +181,7 @@ model LegalHold {
 
   @@index([tenantId, subjectId])
   @@map("legal_hold")
+  @@schema("public")
 }
 
 /// Explicit platform-operator authority for the recovery console (053, Art. V). Distinct from and
@@ -185,6 +198,7 @@ model PlatformOperatorGrant {
   @@unique([tenantId, accountId]) // at most one row per account; revoke flips revokedAt
   @@index([tenantId, revokedAt])
   @@map("platform_operator_grant")
+  @@schema("public")
 }
 
 /// Terminal resolution for a parked entry that cannot be replayed (053, FR-013/015). Retained, never
@@ -203,6 +217,7 @@ model RecoveryResolution {
   @@unique([tenantId, sourceKind, sourceId]) // one terminal resolution per parked row
   @@index([tenantId, sourceKind])
   @@map("recovery_resolution")
+  @@schema("public")
 }
 
 /// Stable pseudonym an erased subject's retained audit/consent references resolve to (037, FR-009).
@@ -217,6 +232,7 @@ model ErasedSubjectReference {
 
   @@unique([tenantId, subjectId])
   @@map("erased_subject_reference")
+  @@schema("public")
 }
 
 /// Per-subject data-encryption key registry (Art. VI). Destroying the key renders ciphertext
@@ -231,6 +247,7 @@ model CryptoShredKey {
 
   @@unique([tenantId, subjectId])
   @@map("crypto_shred_key")
+  @@schema("public")
 }
 
 /// Self-managed member profile + preferences (010). 1:1 with an Account. Avatar is a URL until media (013).
@@ -255,6 +272,7 @@ model UserProfile {
 
   @@index([tenantId])
   @@map("user_profile")
+  @@schema("public")
 }
 
 /// Pending invitation to join an organization with a role (010). State: pending|accepted|expired|revoked.
@@ -274,6 +292,7 @@ model Invitation {
   @@index([tenantId, email])
   @@index([tenantId, status])
   @@map("invitation")
+  @@schema("public")
 }
 
 /// Verified guardian↔minor relationship (036). Cleartext linkage lives ONLY here; the consent ledger
@@ -295,6 +314,7 @@ model GuardianLink {
   @@index([tenantId, guardianAccountId])
   @@index([tenantId, minorAccountId])
   @@map("guardian_link")
+  @@schema("public")
 }
 
 /// Single-use, expiring verified-contact challenge to a guardian (036). Token stored hashed, never
@@ -313,6 +333,7 @@ model GuardianVerificationChallenge {
 
   @@index([tenantId, guardianAccountId, minorAccountId])
   @@map("guardian_verification_challenge")
+  @@schema("public")
 }
 
 /// Account / identity (Art. V). One per (tenant, email). Credential + role folded in for 008 scope.
@@ -338,6 +359,7 @@ model Account {
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("accounts")
+  @@schema("public")
 }
 
 /// Authenticated session with refresh-token rotation + reuse-detection by family (Art. V).
@@ -359,6 +381,7 @@ model Session {
   @@index([tenantId, accountId])
   @@index([familyId])
   @@map("sessions")
+  @@schema("public")
 }
 
 /// Single-use, expiring email-verification or password-reset challenge (token stored hashed, Art. V).
@@ -376,6 +399,7 @@ model VerificationChallenge {
 
   @@index([tenantId, accountId, type])
   @@map("verification_challenge")
+  @@schema("public")
 }
 
 /// Transactional outbox (Art. XIV). Written in the same tx as the state change; relayed by 003's dispatcher.
@@ -399,6 +423,7 @@ model OutboxEvent {
   @@index([status, availableAt])
   @@index([tenantId, aggregateId])
   @@map("outbox_event")
+  @@schema("public")
 }
 
 /// Inbox/dedup for at-least-once -> effectively-once handling (Art. VII).
@@ -411,6 +436,7 @@ model ProcessedMessage {
 
   @@unique([messageId, handler])
   @@map("processed_message")
+  @@schema("public")
 }
 
 /// A stored media asset (013). Lifecycle: pending → scanning → available | quarantined | deleted.
@@ -434,6 +460,7 @@ model MediaAsset {
   @@unique([tenantId, intentKey])
   @@index([tenantId, ownerId])
   @@map("media_asset")
+  @@schema("public")
 }
 
 /// A learner's enrollment in a course (015, Art. II/IV). Exactly one per (tenant, course, learner).
@@ -450,6 +477,7 @@ model Enrollment {
   @@index([tenantId, learnerId])
   @@index([tenantId, courseId])
   @@map("enrollment")
+  @@schema("public")
 }
 
 /// A learner's completion of a lesson (016). Idempotent per (tenant, learner, lesson). Drives progress.
@@ -464,6 +492,7 @@ model LessonCompletion {
   @@unique([tenantId, learnerId, lessonId])
   @@index([tenantId, learnerId, courseId])
   @@map("lesson_completion")
+  @@schema("public")
 }
 
 /// A learner's first completion of a course (034) — the one-time latch. Set when 016 progress first
@@ -479,6 +508,7 @@ model CourseCompletion {
   @@unique([tenantId, learnerId, courseId])
   @@index([tenantId, learnerId])
   @@map("course_completion")
+  @@schema("public")
 }
 
 /// An assessment/quiz within a course (017). Authoring + attempt rules; submissions owned by 018.
@@ -506,6 +536,7 @@ model Assessment {
 
   @@index([tenantId, courseId])
   @@map("assessment")
+  @@schema("public")
 }
 
 /// A question within an assessment (017). options/correctAnswers as JSON; answers stripped for learners.
@@ -531,6 +562,7 @@ model Question {
   @@index([assessmentId, position])
   @@index([tenantId, bankItemId])
   @@map("question")
+  @@schema("public")
 }
 
 // ─── 044 Question Bank & Rubric Grading ──────────────────────────────────────────────────────────────
@@ -553,6 +585,7 @@ model BankItem {
   @@index([tenantId, authorId])
   @@index([tags], type: Gin)
   @@map("bank_item")
+  @@schema("public")
 }
 
 /// One immutable revision of a bank item's content (044). Editing an item appends a new version (FR-004).
@@ -573,6 +606,7 @@ model BankItemVersion {
   @@unique([bankItemId, versionNumber])
   @@index([tenantId, bankItemId])
   @@map("bank_item_version")
+  @@schema("public")
 }
 
 /// A named selection source for an assessment section (044): a tag predicate or an explicit item set.
@@ -591,6 +625,7 @@ model Pool {
 
   @@index([tenantId, authorId])
   @@map("pool")
+  @@schema("public")
 }
 
 /// Explicit membership of a BankItem in a Pool (044, explicit-set pools).
@@ -605,6 +640,7 @@ model PoolItem {
   @@unique([poolId, bankItemId])
   @@index([tenantId, poolId])
   @@map("pool_item")
+  @@schema("public")
 }
 
 /// A reusable grid of criteria × levels, attachable to an assessment or question (044, FR-012).
@@ -621,6 +657,7 @@ model Rubric {
 
   @@index([tenantId, authorId])
   @@map("rubric")
+  @@schema("public")
 }
 
 model RubricCriterion {
@@ -636,6 +673,7 @@ model RubricCriterion {
 
   @@index([rubricId, position])
   @@map("rubric_criterion")
+  @@schema("public")
 }
 
 model RubricLevel {
@@ -650,6 +688,7 @@ model RubricLevel {
 
   @@index([criterionId, position])
   @@map("rubric_level")
+  @@schema("public")
 }
 
 /// The grader's per-submission rubric result (044). The score itself is written to Submission; this
@@ -667,6 +706,7 @@ model RubricAssessment {
   @@unique([tenantId, submissionId, rubricId])
   @@index([tenantId, submissionId])
   @@map("rubric_assessment")
+  @@schema("public")
 }
 
 model RubricCriterionScore {
@@ -681,6 +721,7 @@ model RubricCriterionScore {
 
   @@unique([rubricAssessmentId, criterionId])
   @@map("rubric_criterion_score")
+  @@schema("public")
 }
 
 /// The pool draw bound to one submission attempt — sampled once and fixed (044, FR-007, INV-4).
@@ -695,6 +736,7 @@ model AttemptSelection {
   @@unique([tenantId, submissionId, poolId])
   @@index([tenantId, submissionId])
   @@map("attempt_selection")
+  @@schema("public")
 }
 
 /// A learner's submission for an assessment attempt (018). Grade fields filled by 019. Captured once.
@@ -719,6 +761,7 @@ model Submission {
   @@index([tenantId, assessmentId])
   @@index([tenantId, learnerId])
   @@map("submission")
+  @@schema("public")
 }
 
 /// A verifiable course-completion certificate (020). Issued only on completion; one per learner+course.
@@ -736,6 +779,7 @@ model Certificate {
   @@unique([tenantId, courseId, learnerId])
   @@index([tenantId, learnerId])
   @@map("certificate")
+  @@schema("public")
 }
 
 /// An in-app notification for a recipient (021). Email/push channels + outbox fan-out are follow-ups.
@@ -752,6 +796,7 @@ model Notification {
 
   @@index([tenantId, recipientId, readAt])
   @@map("notification")
+  @@schema("public")
 }
 
 /// 033 — per-recipient opt-out for OPTIONAL categories on a contact channel (in-app always on; the
@@ -768,6 +813,7 @@ model NotificationPreference {
 
   @@unique([tenantId, recipientId, category, channel])
   @@map("notification_preference")
+  @@schema("public")
 }
 
 /// 033 — localized title/body pattern per category × locale × channel (tenant_id NULL = platform default).
@@ -782,6 +828,7 @@ model NotificationTemplate {
 
   @@unique([tenantId, category, locale, channel])
   @@map("notification_template")
+  @@schema("public")
 }
 
 /// 033 — per-channel delivery attempt with a status machine + bounded retry. The unique
@@ -808,6 +855,7 @@ model DeliveryAttempt {
   @@index([tenantId, status, channel])
   @@index([tenantId, providerMessageId])
   @@map("delivery_attempt")
+  @@schema("public")
 }
 
 /// 033 — suppression of hard-bounced / complained contact addresses. `address` is personal data; covered
@@ -822,6 +870,7 @@ model SuppressionEntry {
 
   @@unique([tenantId, channel, address])
   @@map("suppression_entry")
+  @@schema("public")
 }
 
 /// 033 — pre-scheduled 24h/1h reminder derived from an assessment due date. The schedule row + `firedAt`
@@ -840,6 +889,7 @@ model ReminderSchedule {
   @@unique([tenantId, recipientId, assessmentId, leadTime])
   @@index([tenantId, firedAt, fireAt])
   @@map("reminder_schedule")
+  @@schema("public")
 }
 
 /// A discussion thread (or announcement) within a course (022). Course- + tenant-scoped.
@@ -856,6 +906,7 @@ model DiscussionThread {
 
   @@index([tenantId, courseId])
   @@map("discussion_thread")
+  @@schema("public")
 }
 
 /// A post within a discussion thread (022); EXTENDED by 049 with reply nesting, edit + moderation state.
@@ -880,6 +931,7 @@ model DiscussionPost {
   @@index([threadId])
   @@index([tenantId, threadId, parentPostId, createdAt]) // 049 — paged tree read
   @@map("discussion_post")
+  @@schema("public")
 }
 
 /// 049 — per-org discussion policy (nesting cap, DM scope, edit window). One row per org; defaults apply absent.
@@ -891,6 +943,7 @@ model DiscussionSettings {
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("discussion_settings")
+  @@schema("public")
 }
 
 /// 049 — a private one-to-one conversation between two members of one org.
@@ -905,6 +958,7 @@ model DirectConversation {
 
   @@unique([tenantId, participantKey])
   @@map("direct_conversation")
+  @@schema("public")
 }
 
 /// 049 — one member's membership of a conversation + private read state.
@@ -920,6 +974,7 @@ model ConversationParticipant {
   @@unique([tenantId, conversationId, memberId])
   @@index([tenantId, memberId, archivedAt])
   @@map("conversation_participant")
+  @@schema("public")
 }
 
 /// 049 — a single direct message within a conversation.
@@ -937,6 +992,7 @@ model DirectMessage {
 
   @@index([tenantId, conversationId, createdAt])
   @@map("direct_message")
+  @@schema("public")
 }
 
 /// 049 — append-only moderation history (hide/remove/restore); original content retained on the target.
@@ -952,6 +1008,7 @@ model ModerationAction {
 
   @@index([tenantId, targetType, targetId, createdAt])
   @@map("moderation_action")
+  @@schema("public")
 }
 
 /// 049 — a member's abuse report; one per (reporter, item) to prevent inflation.
@@ -969,6 +1026,7 @@ model AbuseReport {
   @@unique([tenantId, reporterId, targetType, targetId]) // INV-9 dedup
   @@index([tenantId, status, targetType, targetId]) // moderator queue
   @@map("abuse_report")
+  @@schema("public")
 }
 
 /// Idempotent gamification award (024). One per (learner, source event); drives points + badges.
@@ -985,6 +1043,7 @@ model GamificationAward {
   @@unique([tenantId, learnerId, sourceType, sourceId])
   @@index([tenantId, learnerId])
   @@map("gamification_award")
+  @@schema("public")
 }
 
 /// Scheduler bookkeeping for singleton ticks + missed-tick detection (Art. VII).
@@ -997,6 +1056,7 @@ model SchedulerRun {
 
   @@unique([jobName, scheduledFor])
   @@map("scheduler_run")
+  @@schema("public")
 }
 
 /// Course shell + draft→published lifecycle (011, Art. II). Lessons/content owned by 012.
@@ -1022,6 +1082,7 @@ model Course {
   @@index([tenantId, ownerId])
   @@index([tenantId, lifecycleState])
   @@map("course")
+  @@schema("public")
 }
 
 /// A lesson within a curriculum section (012). The "module" is the 011 CurriculumSection.
@@ -1046,6 +1107,7 @@ model Lesson {
   @@index([tenantId, courseId])
   @@index([sectionId, position])
   @@map("lesson")
+  @@schema("public")
 }
 
 /// An ordered content block within a lesson (012). text/embed are inline; video/file reference 013 assets.
@@ -1065,6 +1127,7 @@ model ContentBlock {
 
   @@index([lessonId, position])
   @@map("content_block")
+  @@schema("public")
 }
 
 /// Ordered curriculum section within a course (011). Content blocks/lessons land in 012.
@@ -1082,6 +1145,7 @@ model CurriculumSection {
 
   @@index([courseId])
   @@map("curriculum_section")
+  @@schema("public")
 }
 
 /// Inbound webhook receipt (028). One row per (source, externalId) gives idempotent, replay-safe
@@ -1096,6 +1160,7 @@ model InboundWebhookEvent {
 
   @@unique([source, externalId])
   @@map("inbound_webhook_event")
+  @@schema("public")
 }
 
 /// A registered outbound webhook subscription (028). We hold `secret` to HMAC-sign deliveries; the
@@ -1114,6 +1179,7 @@ model WebhookEndpoint {
 
   @@index([tenantId, active])
   @@map("webhook_endpoint")
+  @@schema("public")
 }
 
 /// An outbound delivery attempt record (028). Durable queue with retry/backoff/DLQ — the worker picks
@@ -1136,6 +1202,7 @@ model WebhookDelivery {
 
   @@index([status, nextAttemptAt])
   @@map("webhook_delivery")
+  @@schema("public")
 }
 
 /// A managed API key (028). Only the SHA-256 hash is stored; the plaintext is shown once at creation.
@@ -1153,6 +1220,7 @@ model ApiKey {
 
   @@index([tenantId])
   @@map("api_key")
+  @@schema("public")
 }
 
 /// A paid product gating a course (029). An active product makes the course paywalled; absence = free
@@ -1168,6 +1236,7 @@ model BillingProduct {
 
   @@unique([tenantId, courseId])
   @@map("billing_product")
+  @@schema("public")
 }
 
 /// A subscription plan (029). Covers all courses or an explicit set of course ids.
@@ -1187,6 +1256,7 @@ model BillingPlan {
 
   @@index([tenantId, active])
   @@map("billing_plan")
+  @@schema("public")
 }
 
 /// An account's subscription to a plan (029, lifecycle extended by 042). Entitlement is live while
@@ -1216,6 +1286,7 @@ model BillingSubscription {
   // 042: the renewal/lapse due-row sweep claims by (tenant, status, period end).
   @@index([tenantId, status, currentPeriodEnd])
   @@map("billing_subscription")
+  @@schema("public")
 }
 
 /// A bill for a course purchase or a subscription period (029). Becomes `paid` only via a settled
@@ -1247,6 +1318,7 @@ model BillingInvoice {
   // 042: at most one renewal invoice per (subscription, period) — the renewal sweep is at-most-once (INV-R4).
   @@unique([tenantId, subscriptionId, periodIndex])
   @@map("billing_invoice")
+  @@schema("public")
 }
 
 /// A money movement against an invoice (029). Exactly-once: a given (tenant, idempotency_key) settles
@@ -1268,6 +1340,7 @@ model BillingPayment {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, invoiceId])
   @@map("billing_payment")
+  @@schema("public")
 }
 
 /// A money movement returning value against a prior settled `BillingPayment` (042, FR-001/004). Immutable
@@ -1295,6 +1368,7 @@ model Refund {
   @@unique([tenantId, refundIntentKey]) // INV-R1 EXACTLY-ONCE per intent
   @@index([tenantId, paymentId]) // PaymentRefundSummary read + cumulative-clamp
   @@map("refund")
+  @@schema("public")
 }
 
 /// The bounded retry cycle that follows a failed subscription payment (042, FR-006). One in-flight
@@ -1317,6 +1391,7 @@ model SubscriptionDunning {
   @@unique([tenantId, subscriptionId, status]) // one in-flight cycle per subscription per status
   @@index([tenantId, status, nextRetryAt]) // the due-retry FOR UPDATE SKIP LOCKED claim
   @@map("subscription_dunning")
+  @@schema("public")
 }
 
 /// Per-organization money-lifecycle settings (042, FR-006/009/010). Mutable; one row per org; created
@@ -1334,6 +1409,7 @@ model BillingConfig {
   updatedAt                DateTime @updatedAt @map("updated_at")
 
   @@map("billing_config")
+  @@schema("public")
 }
 
 /// An account's explicit, revocable entitlement to a paid course (039). One per (tenant, account, course,
@@ -1354,6 +1430,7 @@ model Entitlement {
   @@unique([tenantId, accountId, courseId, sourceKind, sourceRef])
   @@index([tenantId, accountId, courseId, state])
   @@map("entitlement")
+  @@schema("public")
 }
 
 /// An organization seat assigned to a learner (039, P4 thin slice). Backs a `seat` entitlement while
@@ -1370,6 +1447,7 @@ model SeatGrant {
 
   @@index([tenantId, accountId, courseId])
   @@map("seat_grant")
+  @@schema("public")
 }
 
 // ── 041 coupons & B2B seat licensing ──────────────────────────────────────────────────────────────
@@ -1405,6 +1483,7 @@ model Coupon {
   @@unique([tenantId, code])
   @@index([tenantId, active])
   @@map("coupon")
+  @@schema("public")
 }
 
 /// The append-only fact that a learner applied a coupon to a settled purchase (041, FR-004). Written once
@@ -1423,6 +1502,7 @@ model CouponRedemption {
   @@unique([tenantId, invoiceId])
   @@index([tenantId, couponId, learnerId])
   @@map("coupon_redemption")
+  @@schema("public")
 }
 
 /// A quantity of seats an org bought against a paid course (041, FR-006). total = assigned + available;
@@ -1442,6 +1522,7 @@ model SeatPool {
 
   @@index([tenantId, courseId])
   @@map("seat_pool")
+  @@schema("public")
 }
 
 /// The link giving one learner a seat from a pool (041, FR-007/010). `assigned` confers paid access;
@@ -1463,6 +1544,7 @@ model SeatAssignment {
   @@index([tenantId, poolId, learnerId])
   @@index([tenantId, courseId, learnerId, status])
   @@map("seat_assignment")
+  @@schema("public")
 }
 
 /// A time-boxed grant of temporary access to a paid course for one learner (041, FR-011/012). Access is
@@ -1483,6 +1565,7 @@ model Trial {
   @@index([tenantId, courseId, learnerId, status])
   @@index([status, expiresAt])
   @@map("trial")
+  @@schema("public")
 }
 
 // ── 038 GST tax & compliant invoicing ─────────────────────────────────────────────────────────────
@@ -1507,6 +1590,7 @@ model SellerTaxProfile {
   deletedAt           DateTime? @map("deleted_at")
 
   @@map("seller_tax_profile")
+  @@schema("public")
 }
 
 /// The GST rate, HSN/SAC classification, and price-mode for a sold course (038). Per (tenant, course);
@@ -1524,6 +1608,7 @@ model ProductTaxRule {
 
   @@unique([tenantId, courseId])
   @@map("product_tax_rule")
+  @@schema("public")
 }
 
 /// The finalized, immutable tax document for one settled BillingInvoice (038). Also models a Bill of
@@ -1562,6 +1647,7 @@ model GstTaxInvoice {
   @@unique([tenantId, number]) // INV-4 gap-free unique numbering
   @@index([tenantId, subscriberId])
   @@map("gst_tax_invoice")
+  @@schema("public")
 }
 
 /// A line of a tax invoice with its snapshotted classification + per-line tax (038). Modeled as many for
@@ -1584,6 +1670,7 @@ model GstTaxInvoiceLine {
 
   @@index([tenantId, invoiceId])
   @@map("gst_tax_invoice_line")
+  @@schema("public")
 }
 
 /// The tax-reversing document raised on refund (038). References the original GstTaxInvoice; own CRN series.
@@ -1612,6 +1699,7 @@ model GstCreditNote {
   @@unique([tenantId, number])
   @@index([tenantId, taxInvoiceId])
   @@map("gst_credit_note")
+  @@schema("public")
 }
 
 /// A named, per-organization, FY-bounded gap-free counter (038). One row per (tenant, docType, FY); the
@@ -1627,6 +1715,7 @@ model InvoiceNumberSeries {
 
   @@unique([tenantId, docType, financialYear]) // INV-4 / INV-5
   @@map("invoice_number_series")
+  @@schema("public")
 }
 
 /// Buyer-supplied GSTIN + place-of-supply for an open 029 invoice, captured before finalization (038,
@@ -1643,6 +1732,7 @@ model GstBuyerDetails {
 
   @@unique([tenantId, billingInvoiceId])
   @@map("gst_buyer_details")
+  @@schema("public")
 }
 
 /// A learner's star rating + optional review of an enrolled course (048). One per (tenant, course, learner).
@@ -1662,6 +1752,7 @@ model CourseReview {
   @@unique([tenantId, courseId, learnerId])
   @@index([tenantId, courseId, state, deletedAt])
   @@map("course_review")
+  @@schema("public")
 }
 
 /// A member's flag that a review is objectionable (048), surfaced to moderators.
@@ -1675,6 +1766,7 @@ model ReviewReport {
 
   @@index([tenantId, reviewId])
   @@map("review_report")
+  @@schema("public")
 }
 
 /// The single moderator (owning instructor / org-admin) response attached to a review (048).
@@ -1689,6 +1781,7 @@ model ReviewResponse {
 
   @@unique([reviewId])
   @@map("review_response")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -1714,6 +1807,7 @@ model IdentityProviderConfig {
 
   @@index([tenantId])
   @@map("identity_provider_config")
+  @@schema("public")
 }
 
 /// The binding between one member's account and one external identity at a provider (040 FR-005/006).
@@ -1728,6 +1822,7 @@ model FederatedIdentityLink {
   @@unique([tenantId, providerId, externalSubject])
   @@index([tenantId, accountId])
   @@map("federated_identity_link")
+  @@schema("public")
 }
 
 /// A member's authenticator-app second factor; one per member. TOTP seed sealed (040 FR-008/017).
@@ -1742,6 +1837,7 @@ model MfaEnrollment {
 
   @@unique([tenantId, accountId])
   @@map("mfa_enrollment")
+  @@schema("public")
 }
 
 /// A single-use backup code issued at second-factor enrollment; stored hashed (040 FR-010/017).
@@ -1755,6 +1851,7 @@ model RecoveryCode {
 
   @@index([tenantId, accountId, generationId])
   @@map("recovery_code")
+  @@schema("public")
 }
 
 /// A short-lived, single-use record protecting one in-flight federated sign-in against CSRF/replay and
@@ -1773,6 +1870,7 @@ model FederationFlow {
 
   @@index([tenantId, providerId])
   @@map("federation_flow")
+  @@schema("public")
 }
 
 // ─── 045 academic-integrity (proctoring + originality) ───────────────────────
@@ -1794,6 +1892,7 @@ model IntegrityPolicy {
 
   @@unique([tenantId, assessmentId])
   @@map("integrity_policy")
+  @@schema("public")
 }
 
 /// The trace of how one monitored attempt was taken (045 FR-005/007). 1:1 with a handed-in attempt, one org.
@@ -1813,6 +1912,7 @@ model AttemptMonitoringRecord {
   @@unique([tenantId, submissionId])
   @@index([tenantId, assessmentId, learnerId])
   @@map("attempt_monitoring_record")
+  @@schema("public")
 }
 
 /// The single combined integrity view attached to one 018 submission (045 FR-004/011). One per submission.
@@ -1835,6 +1935,7 @@ model IntegrityReport {
   @@unique([tenantId, submissionId])
   @@index([tenantId, assessmentId])
   @@map("integrity_report")
+  @@schema("public")
 }
 
 /// The outcome of checking one answer (typed or file) for similarity (045 FR-002/006). One per checked answer.
@@ -1854,6 +1955,7 @@ model OriginalityResult {
   @@unique([tenantId, submissionId, answerRef])
   @@index([tenantId, reportId])
   @@map("originality_result")
+  @@schema("public")
 }
 
 /// A single human-readable irregularity derived from monitoring signals (045 FR-005). Attached to a report.
@@ -1870,6 +1972,7 @@ model AnomalyFlag {
 
   @@index([tenantId, reportId])
   @@map("anomaly_flag")
+  @@schema("public")
 }
 
 /// 047 — the searchable, denormalized representation of a published course (the "index" document). Holds
@@ -1902,6 +2005,7 @@ model SearchDocument {
   @@index([tenantId, category])
   @@index([tenantId, priceBand])
   @@map("search_document")
+  @@schema("public")
 }
 
 /// 047 — durable, idempotent index-update ledger drained by the search-indexer worker (Art. VII). One row
@@ -1924,6 +2028,7 @@ model SearchIndexUpdate {
   @@index([status, availableAt])
   @@index([tenantId, courseId])
   @@map("search_index_update")
+  @@schema("public")
 }
 
 /// 047 — outbox catch-up cursor for the single-owner index-update subscriber (one row per scope).
@@ -1933,6 +2038,7 @@ model SearchIndexCursor {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("search_index_cursor")
+  @@schema("public")
 }
 
 // ─── 043 live-class-sessions (synchronous virtual classrooms) ───────────────────────────────────────
@@ -1969,6 +2075,7 @@ model LiveSession {
   @@index([tenantId, providerMeetingId])
   @@index([tenantId, state, startAt])
   @@map("live_session")
+  @@schema("public")
 }
 
 /// 043 — one participant's presence in one session; derived from verified provider signals.
@@ -1987,6 +2094,7 @@ model AttendanceRecord {
   @@unique([tenantId, sessionId, participantId])
   @@index([tenantId, sessionId])
   @@map("attendance_record")
+  @@schema("public")
 }
 
 /// 043 — post-session playback reference; created on the recording-ready signal.
@@ -2004,6 +2112,7 @@ model Recording {
   @@unique([tenantId, sessionId, providerAssetId])
   @@index([tenantId, sessionId])
   @@map("recording")
+  @@schema("public")
 }
 
 /// 043 — the single active conferencing provider + recording policy + window/reminder config per org.
@@ -2018,6 +2127,7 @@ model OrgConferencingSetting {
   updatedAt           DateTime @updatedAt @map("updated_at")
 
   @@map("org_conferencing_setting")
+  @@schema("public")
 }
 
 /// 043 — at-most-once dedup ledger for verified inbound provider signals (mirrors 028's InboundWebhookEvent).
@@ -2032,6 +2142,7 @@ model LiveProviderSignal {
   @@unique([source, externalId])
   @@index([tenantId, eventType])
   @@map("live_provider_signal")
+  @@schema("public")
 }
 
 // ─── 051 Learning Paths & Programs (higher-order curriculum) ───────────────────────────────────────────
@@ -2051,6 +2162,7 @@ model Program {
 
   @@index([tenantId, lifecycleState])
   @@map("program")
+  @@schema("public")
 }
 
 /// 051 — the inclusion of one published course in a program at an ordered position (required by default).
@@ -2066,6 +2178,7 @@ model ProgramMember {
   @@unique([tenantId, programId, position])
   @@index([tenantId, courseId]) // powers the CourseCompleted → affected-programs fan-out
   @@map("program_member")
+  @@schema("public")
 }
 
 /// 051 — a cross-course prerequisite edge over members: courseId requires requiresCourseId be completed.
@@ -2079,6 +2192,7 @@ model ProgramPrerequisite {
   @@unique([tenantId, programId, courseId, requiresCourseId])
   @@index([tenantId, programId])
   @@map("program_prerequisite")
+  @@schema("public")
 }
 
 /// 051 — a named capability the program confers (mapped to member courses via ProgramCompetencyCourse).
@@ -2090,6 +2204,7 @@ model ProgramCompetency {
 
   @@index([tenantId, programId])
   @@map("program_competency")
+  @@schema("public")
 }
 
 /// 051 — maps a competency to a member course that confers it (composite PK).
@@ -2101,6 +2216,7 @@ model ProgramCompetencyCourse {
   @@id([competencyId, courseId])
   @@index([tenantId, courseId])
   @@map("program_competency_course")
+  @@schema("public")
 }
 
 /// 051 — a learner's active membership in a program (at most one active per tenant/program/learner).
@@ -2115,6 +2231,7 @@ model ProgramEnrollment {
   @@unique([tenantId, programId, learnerId])
   @@index([tenantId, learnerId])
   @@map("program_enrollment")
+  @@schema("public")
 }
 
 /// 051 — the spanning program-completion credential (mirrors 020 Certificate). Permanent (FR-018): never
@@ -2130,6 +2247,7 @@ model ProgramCredential {
   @@unique([tenantId, programId, learnerId])
   @@index([tenantId, learnerId])
   @@map("program_credential")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -2146,6 +2264,7 @@ enum PackageStandard {
   scorm_12
   scorm_2004
   xapi
+  @@schema("public")
 }
 
 /// An imported SCORM/xAPI package belonging to one org, mapped onto one lesson (052, FR-001/002).
@@ -2169,6 +2288,7 @@ model ContentPackage {
   @@index([tenantId, courseId])
   @@index([tenantId, lessonId])
   @@map("content_package")
+  @@schema("public")
 }
 
 /// A single learner's run (attempt) of an imported package — the persisted run-time data model (FR-006).
@@ -2192,6 +2312,7 @@ model PackageSession {
   @@unique([tenantId, learnerId, lessonId, attemptNumber])
   @@index([tenantId, packageId])
   @@map("package_session")
+  @@schema("public")
 }
 
 /// A recorded xAPI statement in the per-org learning record store (052, FR-007). Insert-only.
@@ -2206,6 +2327,7 @@ model LearningRecord {
 
   @@index([tenantId, packageSessionId])
   @@map("learning_record")
+  @@schema("public")
 }
 
 /// An LTI 1.3 tool an org may launch (admin-registered, 052 FR-010). Consumer role only.
@@ -2225,6 +2347,7 @@ model ExternalToolRegistration {
 
   @@unique([tenantId, issuer, clientId])
   @@map("external_tool_registration")
+  @@schema("public")
 }
 
 /// A registered tool placed into a lesson with an optional deep-linked resource (052, FR-011/012).
@@ -2242,6 +2365,7 @@ model ToolPlacement {
 
   @@index([tenantId, lessonId])
   @@map("tool_placement")
+  @@schema("public")
 }
 
 /// A record of a learner launching a placed tool; carries replay protection (052, FR-011/014).
@@ -2258,6 +2382,7 @@ model ToolLaunch {
   @@unique([tenantId, nonce])
   @@index([tenantId, placementId, learnerId])
   @@map("tool_launch")
+  @@schema("public")
 }
 
 /// Binds one gradable activity (package | tool) to exactly one gradebook item (052, FR-016, fail-closed).
@@ -2273,6 +2398,7 @@ model GradableBinding {
 
   @@unique([tenantId, activityType, activityId])
   @@map("gradable_binding")
+  @@schema("public")
 }
 
 /// A score reported for one attempt, written back once to one gradebook item (052, FR-009/013, exactly-once).
@@ -2288,6 +2414,7 @@ model ScoreLine {
 
   @@unique([tenantId, attemptId, gradebookItemId])
   @@map("score_line")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -2301,6 +2428,7 @@ model ScoreLine {
 enum HelpArticleStatus {
   draft
   published
+  @@schema("public")
 }
 
 enum TicketCategory {
@@ -2309,6 +2437,7 @@ enum TicketCategory {
   content
   technical
   other
+  @@schema("public")
 }
 
 enum TicketStatus {
@@ -2317,17 +2446,20 @@ enum TicketStatus {
   pending
   resolved
   closed
+  @@schema("public")
 }
 
 enum TicketAuthorRole {
   requester
   staff
+  @@schema("public")
 }
 
 enum FeedbackKind {
   suggestion
   praise
   complaint
+  @@schema("public")
 }
 
 /// A named grouping that organizes help articles for browsing (054, FR-001/002). Content, NON_PII.
@@ -2344,6 +2476,7 @@ model HelpCategory {
   @@unique([tenantId, slug])
   @@index([tenantId, sortOrder])
   @@map("help_category")
+  @@schema("public")
 }
 
 /// An authored piece of guidance; readers see only the published version (054, FR-001). Content, NON_PII.
@@ -2364,6 +2497,7 @@ model HelpArticle {
   @@index([tenantId, categoryId, status])
   @@index([tenantId, status, sortOrder])
   @@map("help_article")
+  @@schema("public")
 }
 
 /// The localized title/body of an article for one locale (054, FR-003). Content, NON_PII.
@@ -2380,6 +2514,7 @@ model HelpArticleTranslation {
   @@unique([articleId, locale])
   @@index([tenantId, locale])
   @@map("help_article_translation")
+  @@schema("public")
 }
 
 /// A curated, ordered question/answer pair surfaced prominently (054, FR-004). Content, NON_PII.
@@ -2397,6 +2532,7 @@ model FaqEntry {
 
   @@index([tenantId, locale, published, sortOrder])
   @@map("faq_entry")
+  @@schema("public")
 }
 
 /// A request for help raised by one person within one org (054, FR-005/006/008). PII (free-text subject/description).
@@ -2419,6 +2555,7 @@ model SupportTicket {
   @@index([tenantId, status, lastActivityAt])
   @@index([tenantId, assigneeId, status])
   @@map("support_ticket")
+  @@schema("public")
 }
 
 /// A single immutable message on a ticket's thread, chronological (054, FR-006/009). PII (free-text body).
@@ -2433,6 +2570,7 @@ model TicketReply {
 
   @@index([tenantId, ticketId, createdAt])
   @@map("ticket_reply")
+  @@schema("public")
 }
 
 /// One row per (tenant, learner) holding onboarding dismissal; step done-state is computed on read (054, FR-011).
@@ -2446,6 +2584,7 @@ model OnboardingState {
 
   @@unique([tenantId, learnerId])
   @@map("onboarding_state")
+  @@schema("public")
 }
 
 /// A fire-and-forget feedback item, read-only list, no assignee/status/SLA (054, FR-012/018). PII (free-text message).
@@ -2460,6 +2599,7 @@ model FeedbackItem {
   @@index([tenantId, createdAt])
   @@index([tenantId, kind, createdAt])
   @@map("feedback_item")
+  @@schema("public")
 }
 
 
@@ -2476,6 +2616,7 @@ model FeedbackItem {
 model ServiceHealth {
   id        String   @id @default(uuid())
   checkedAt DateTime @default(now())
+  @@schema("public")
 }
 
 // =============================================================================
@@ -2490,11 +2631,13 @@ enum OrgRole {
   ASSISTANT
   PARTICIPANT // "Participant/Client"
   AUDITOR // strictly read-only (FR-014)
+  @@schema("public")
 }
 
 enum MembershipStatus {
   ACTIVE
   REVOKED
+  @@schema("public")
 }
 
 enum InvitationStatus {
@@ -2503,24 +2646,28 @@ enum InvitationStatus {
   EXPIRED
   REVOKED
   SUPERSEDED
+  @@schema("public")
 }
 
 enum VerificationPurpose {
   EMAIL_VERIFY
   PASSWORD_RESET
   EMAIL_CHANGE
+  @@schema("public")
 }
 
 enum MfaState {
   DISABLED
   PENDING // secret provisioned, awaiting confirmation code (research R4)
   ENABLED
+  @@schema("public")
 }
 
 enum AuditActorType {
   ACCOUNT
   GUEST
   SYSTEM
+  @@schema("public")
 }
 
 /// Account — account-owned; exists independently of any org (spec Key Entities)
@@ -2549,6 +2696,7 @@ model VmAccount {
   acceptedInvitations VmInvitation[]        @relation("InvitationAcceptor")
 
   @@map("vm_account")
+  @@schema("public")
 }
 
 /// Session — account-owned (FR-005, research R7)
@@ -2569,6 +2717,7 @@ model VmSession {
   @@index([absoluteExpiresAt]) // sweeper scan (research R12)
 
   @@map("vm_session")
+  @@schema("public")
 }
 
 /// VerificationToken — account-owned (FR-001/FR-004/email change)
@@ -2585,6 +2734,7 @@ model VerificationToken {
   account VmAccount @relation(fields: [accountId], references: [id])
 
   @@index([accountId, purpose])
+  @@schema("public")
 }
 
 /// MfaRecoveryCode — account-owned (FR-030)
@@ -2599,6 +2749,7 @@ model MfaRecoveryCode {
 
   @@unique([accountId, codeHash])
   @@index([accountId])
+  @@schema("public")
 }
 
 /// TermsAcceptance — account-owned; append-only (FR-041, Article VIII)
@@ -2611,6 +2762,7 @@ model TermsAcceptance {
   account VmAccount @relation(fields: [accountId], references: [id])
 
   @@index([accountId])
+  @@schema("public")
 }
 
 /// Organization — the tenant boundary (FR-007, FR-010)
@@ -2848,6 +3000,7 @@ model Organization {
   cogsDailyFacts               CogsDailyFact[]
   dunningSchedules             DunningSchedule[]
   couponRedemptions            VmCouponRedemption[]
+  @@schema("public")
 }
 
 /// Membership — account↔org with role + status (FR-008/FR-012, research R2)
@@ -2868,6 +3021,7 @@ model Membership {
 
   @@index([organizationId, status])
   @@index([accountId, status])
+  @@schema("public")
 }
 
 /// Invitation (FR-018..FR-023)
@@ -2897,6 +3051,7 @@ model VmInvitation {
   @@index([status, expiresAt]) // expiry sweeper (research R12)
 
   @@map("vm_invitation")
+  @@schema("public")
 }
 
 /// OrganizationDomain (FR-024..FR-026)
@@ -2911,6 +3066,7 @@ model OrganizationDomain {
 
   @@unique([organizationId, domain])
   @@index([organizationId])
+  @@schema("public")
 }
 
 /// GuestJoinAuthorization — placeholder meeting context (research R3)
@@ -2927,6 +3083,7 @@ model GuestJoinAuthorization {
   guests       GuestIdentity[]
 
   @@index([organizationId, meetingRef])
+  @@schema("public")
 }
 
 /// GuestIdentity — attribution anchor (FR-034..FR-039)
@@ -2948,6 +3105,7 @@ model GuestIdentity {
 
   @@index([organizationId, meetingRef])
   @@index([joinAuthorizationId])
+  @@schema("public")
 }
 
 /// AuditEvent — recording interface until feature 009's backbone (FR-040, research R10)
@@ -2986,6 +3144,7 @@ model AuditEvent {
   @@index([organizationId, sequence]) // per-chain ordered re-walk + timeline tiebreak
   @@index([actorAccountId])
   @@index([targetType, targetId])
+  @@schema("public")
 }
 
 /// Feature 009 — the tail of each append-only audit chain, for O(1) lookup of
@@ -3005,6 +3164,7 @@ model AuditChainHead {
   lastHash String
 
   updatedAt DateTime @updatedAt
+  @@schema("public")
 }
 
 // =============================================================================
@@ -3016,6 +3176,7 @@ enum MeetingType {
   INSTANT
   SCHEDULED
   RECURRING
+  @@schema("public")
 }
 
 enum MeetingStatus {
@@ -3023,6 +3184,7 @@ enum MeetingStatus {
   STARTED
   ENDED
   CANCELLED
+  @@schema("public")
 }
 
 enum OccurrenceStatus {
@@ -3031,17 +3193,20 @@ enum OccurrenceStatus {
   ENDED
   CANCELLED
   SKIPPED // single-occurrence skip exception (FR-014)
+  @@schema("public")
 }
 
 enum JoinLinkRole {
   HOST // confers host privileges (FR-017)
   PARTICIPANT // low-friction, never host controls (FR-017)
+  @@schema("public")
 }
 
 enum RecurrenceFreq {
   DAILY
   WEEKLY
   MONTHLY
+  @@schema("public")
 }
 
 enum ReminderState {
@@ -3049,10 +3214,12 @@ enum ReminderState {
   FIRED
   CANCELLED
   SKIPPED // due time already past at config, or occurrence passed (FR-037)
+  @@schema("public")
 }
 
 enum ReminderChannel {
   EMAIL // SMS later (feature 016); channel intent only — delivery is 016
+  @@schema("public")
 }
 
 /// Meeting — session definition; unit of audit & access control (FR-005, FR-006)
@@ -3095,6 +3262,7 @@ model Meeting {
   @@index([organizationId, status])
   @@index([organizationId, hostAccountId, status]) // HOST own-scope queries (R5)
   @@index([organizationId, createdAt(sort: Desc)])
+  @@schema("public")
 }
 
 /// RecurrenceRule — RFC 5545 pattern for a recurring meeting (FR-011, R1/C1)
@@ -3117,6 +3285,7 @@ model RecurrenceRule {
 
   @@index([organizationId])
   @@index([materializedTo]) // sweeper scan for horizon extension (R6)
+  @@schema("public")
 }
 
 /// MeetingOccurrence — a single materialized instance (FR-003, FR-012, R2)
@@ -3146,6 +3315,7 @@ model MeetingOccurrence {
   @@index([organizationId, startsAt])
   @@index([meetingId, sequence])
   @@index([status, startsAt]) // lifecycle sweeps
+  @@schema("public")
 }
 
 /// JoinLink — role-scoped, time-bounded, revocable join means (FR-017..FR-023, R3/C2)
@@ -3181,6 +3351,7 @@ model JoinLink {
   @@index([organizationId, meetingId])
   @@index([occurrenceId])
   @@index([boundInviteeId])
+  @@schema("public")
 }
 
 /// ReminderScheduleEntry — server-authoritative reminder truth (FR-035..FR-038, R9/C9)
@@ -3205,6 +3376,7 @@ model ReminderScheduleEntry {
   @@unique([occurrenceId, offsetMinutes, channel]) // one reminder per offset/channel/occurrence (idempotent, SC-009)
   @@index([state, dueAt]) // sweeper claim: due PENDING rows (R9)
   @@index([organizationId, meetingId])
+  @@schema("public")
 }
 
 /// MeetingDelegation — Assistant-schedules-for-Host grant (FR-027, R5/C5)
@@ -3222,6 +3394,7 @@ model MeetingDelegation {
   @@unique([organizationId, hostAccountId, assistantAccountId]) // one live grant per (host, assistant)
   @@index([organizationId, assistantAccountId])
   @@index([organizationId, hostAccountId])
+  @@schema("public")
 }
 
 // =============================================================================
@@ -3234,6 +3407,7 @@ enum LobbyArrivalState {
   DENIED // refused; needs a fresh explicit approval to return (FR-008/FR-009)
   LEFT // abandoned the waiting room or swept idle (FR-005, R12)
   EJECTED // feature 027 — host/assistant removed this arrival from the meeting (FR-003). NON-LIVE: never auto-readmitted; a fresh arrival is a new WAITING row a host may re-admit, but a LOCKED room refuses (ROOM_LOCKED).
+  @@schema("public")
 }
 
 enum LobbyAdmissionKind {
@@ -3241,6 +3415,7 @@ enum LobbyAdmissionKind {
   MANUAL_ASSISTANT // a granted assistant admitted on the host's behalf (FR-019b)
   AUTO_RULE // an auto-admit rule matched (FR-016) — actor is SYSTEM in audit
   READMISSION // previously-admitted reconnect within the window (FR-023, C3)
+  @@schema("public")
 }
 
 enum LobbyDecisionActorType {
@@ -3248,16 +3423,19 @@ enum LobbyDecisionActorType {
   ASSISTANT
   OWNER_ADMIN
   SYSTEM // automatic (rule) admission
+  @@schema("public")
 }
 
 enum InviteStatus {
   INVITED // recognized invitee / org member by role (R4)
   UNKNOWN // valid link-holder, not recognized — and INDETERMINATE→UNKNOWN (FR-018a)
+  @@schema("public")
 }
 
 enum AutoAdmitOutcome {
   ADMIT // matching arrivals admitted automatically (FR-016)
   HOLD // explicit hold/deny condition — wins over ADMIT (FR-018, C1)
+  @@schema("public")
 }
 
 /// LobbyRoom — admission state of a meeting's room (FR-011..FR-015, FR-003).
@@ -3280,6 +3458,7 @@ model LobbyRoom {
   preScreeningGrants PreScreeningGrant[]
 
   @@index([organizationId])
+  @@schema("public")
 }
 
 /// LobbyArrival — one person's request to enter a meeting (FR-001, FR-004..FR-010, FR-023).
@@ -3325,6 +3504,7 @@ model LobbyArrival {
   @@index([lobbyRoomId, arrivedAt]) // FIFO queue render (FR-019)
   @@index([state, lastSeenAt]) // idle sweeper claim (R12)
   @@index([guestIdentityId])
+  @@schema("public")
 }
 
 /// LobbyArrivalFlag — a pre-screening note/flag for the host's attention (US4-AS5).
@@ -3341,6 +3521,7 @@ model LobbyArrivalFlag {
   arrival      LobbyArrival @relation(fields: [arrivalId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, arrivalId])
+  @@schema("public")
 }
 
 /// AutoAdmitRule — role/invite-status auto-admit or hold condition (FR-016..FR-018, C1).
@@ -3361,6 +3542,7 @@ model AutoAdmitRule {
   lobbyRoom    LobbyRoom?   @relation(fields: [lobbyRoomId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, meetingId, enabled])
+  @@schema("public")
 }
 
 /// PreScreeningGrant — lets a specific assistant act on a specific meeting's queue (FR-019b, FR-025a).
@@ -3380,6 +3562,7 @@ model PreScreeningGrant {
   @@unique([meetingId, assistantAccountId]) // one live grant per (meeting, assistant)
   @@index([organizationId, meetingId])
   @@index([organizationId, assistantAccountId])
+  @@schema("public")
 }
 
 // =====================================================================
@@ -3397,6 +3580,7 @@ enum MediaRoomMode {
   PRIVATE // one-to-one
   OBSERVATION // assistants/trainees watch without disrupting
   LOW_BANDWIDTH // audio-first prioritization room-wide
+  @@schema("public")
 }
 
 /// A participant's media connection lifecycle (FR-033). Server-authoritative.
@@ -3405,6 +3589,7 @@ enum MediaConnectionState {
   CONNECTED // live in the room
   RECONNECTING // transient drop; auto-reconnect within the bounded window (FR-017)
   DISCONNECTED // left, or reconnect window elapsed (sets LobbyArrival.droppedAt, R9)
+  @@schema("public")
 }
 
 /// The role scope of a participant's media credential (FR-024, R7). Derived from
@@ -3413,6 +3598,7 @@ enum MediaParticipantRole {
   HOST // host/practitioner — publish + subscribe
   PARTICIPANT // ordinary participant/client — publish + subscribe
   OBSERVER // assistant/trainee — subscribe-only, no disruptive publish (US6-AS3)
+  @@schema("public")
 }
 
 /// MediaSession — the live media room for a meeting/occurrence (Key Entity
@@ -3447,6 +3633,7 @@ model MediaSession {
   @@unique([meetingId, occurrenceId]) // one live session per meeting+occurrence scope (idempotent create)
   @@index([organizationId, meetingId])
   @@index([organizationId, endedAt]) // active-session scans
+  @@schema("public")
 }
 
 /// ParticipantMediaState — one participant's live state in a MediaSession
@@ -3504,6 +3691,7 @@ model ParticipantMediaState {
   @@index([organizationId, mediaSessionId, connectionState]) // roster render + per-session counts (FR-027/FR-028)
   @@index([connectionState, lastSeenAt]) // reconcile sweeper claim (R9/FR-027)
   @@index([guestIdentityId])
+  @@schema("public")
 }
 
 // ============================================================================
@@ -3520,6 +3708,7 @@ enum ScreenSharePermissionMode {
   HOST_ONLY // default-deny baseline: only the host/practitioner may share
   EXPLICIT_GRANT // host-only PLUS named per-participant grants (ScreenShareGrant rows)
   ALL_PARTICIPANTS // any connected participant may share (deliberate, recorded opt-out)
+  @@schema("public")
 }
 
 /// The source a presenter chose at share start (FR-001, US7). Reported by the
@@ -3528,6 +3717,7 @@ enum ScreenShareContentType {
   SCREEN // entire screen
   WINDOW // a single application window
   TAB // a single browser tab
+  @@schema("public")
 }
 
 /// The append-only share lifecycle / audit-feeding event type (FR-029, US7). Open
@@ -3549,6 +3739,7 @@ enum ScreenShareEventType {
   START_DENIED // an unauthorized share-start was blocked (default-deny, FR-005)
   SPOTLIGHT_DENIED // a non-host spotlight attempt was blocked (default-deny, FR-019)
   PERMISSION_DENIED // a non-host permission/request-decision attempt was blocked (default-deny)
+  @@schema("public")
 }
 
 /// ScreenShareState — the per-room screen-sharing context (Key Entity "Share
@@ -3587,6 +3778,7 @@ model ScreenShareState {
   events       ScreenShareEvent[]
 
   @@index([organizationId, mediaSessionId])
+  @@schema("public")
 }
 
 /// ScreenShareGrant — a host-granted standing permission for one participant to
@@ -3615,6 +3807,7 @@ model ScreenShareGrant {
 
   @@unique([screenShareStateId, resolvedIdentityKey]) // one standing grant per identity per room (upsert on re-grant)
   @@index([organizationId, screenShareStateId, revokedAt]) // active-grant lookup at share-start
+  @@schema("public")
 }
 
 /// ScreenShareEvent — the append-only share lifecycle / timeline-feeding record
@@ -3677,6 +3870,7 @@ model ScreenShareEvent {
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([screenShareStateId, eventType, endedAt]) // active-share + pending-request scans
   @@index([screenShareStateId, requestState]) // host pending-request view (FR-010)
+  @@schema("public")
 }
 
 // ============================================================================
@@ -3694,6 +3888,7 @@ model ScreenShareEvent {
 enum ChatAnnounceMode {
   HOST_ONLY // default-deny baseline: only the host may announce
   HOST_AND_ASSISTANT // host + assistants may announce (template/host opt-in)
+  @@schema("public")
 }
 
 /// The scope of a single message (FR-001/FR-005/FR-008). Drives delivery +
@@ -3702,12 +3897,14 @@ enum ChatMessageScope {
   ROOM // ordinary room chat — all connected participants
   ANNOUNCEMENT // host-only broadcast, visually distinct, in history
   PRIVATE // visible only to the parties (ChatMessageRecipient rows)
+  @@schema("public")
 }
 
 /// A message's lifecycle (FR-018). active → tombstoned; never physically deleted.
 enum ChatMessageState {
   ACTIVE // body present, visible per scope
   TOMBSTONED // body + fileRef cleared; row + metadata retained (proves it existed)
+  @@schema("public")
 }
 
 /// Why a message was tombstoned (FR-018/FR-020). Distinguishes retention from
@@ -3717,6 +3914,7 @@ enum ChatDeletionReason {
   MODERATION // a permitted role deleted it (host/assistant/admin)
   SELF // the author deleted their own message (if policy permits)
   ADMIN_HARD // an admin "hard" moderation — STILL tombstones (never erases)
+  @@schema("public")
 }
 
 /// The append-only chat control/record event type (FR-026, US7). Open set: an
@@ -3731,6 +3929,7 @@ enum ChatModerationEventType {
   ANNOUNCE_DENIED // a non-permitted announce attempt (default-deny, FR-006)
   PRIVATE_DENIED // a forbidden private send (default-deny matrix, FR-009)
   DELETE_DENIED // a non-permitted delete attempt (default-deny, FR-020)
+  @@schema("public")
 }
 
 /// ChatChannel — the per-room chat context (1:1 with MediaSession). Created
@@ -3751,6 +3950,7 @@ model ChatChannel {
   moderationEvents ChatModerationEvent[]
 
   @@index([organizationId, meetingId])
+  @@schema("public")
 }
 
 /// ChatPolicy — the room's authoritative chat-control state (1:1 with ChatChannel).
@@ -3781,6 +3981,7 @@ model ChatPolicy {
   pinnedMessage ChatMessage? @relation("ChatPinnedMessage", fields: [pinnedMessageId], references: [id])
 
   @@index([organizationId, chatChannelId])
+  @@schema("public")
 }
 
 /// ChatMessage — one message (the retention/moderation/pin/export unit). A
@@ -3826,6 +4027,7 @@ model ChatMessage {
   @@index([organizationId, meetingId, createdAt]) // per-meeting export/timeline (013)
   @@index([scope, state, retentionDueAt]) // the retention sweeper due-row scan (R3, Article X)
   @@index([chatChannelId, scope, createdAt]) // channel-scoped reads (room vs announcement tab)
+  @@schema("public")
 }
 
 /// ChatMessageRecipient — private-message party scope. Rows are written for the
@@ -3846,6 +4048,7 @@ model ChatMessageRecipient {
 
   @@unique([chatMessageId, recipientResolvedIdentityKey]) // one row per party per message
   @@index([organizationId, recipientResolvedIdentityKey]) // "my private conversations" retrieval (FR-012)
+  @@schema("public")
 }
 
 /// ChatModerationEvent — append-only control/record + retention trail. Written in
@@ -3880,6 +4083,7 @@ model ChatModerationEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session chat timeline (013)
   @@index([organizationId, meetingId, createdAt]) // per-meeting timeline
   @@index([chatChannelId, eventType, createdAt]) // moderation history view
+  @@schema("public")
 }
 
 // ============================================================================
@@ -3896,6 +4100,7 @@ model ChatModerationEvent {
 enum BreakoutSessionStatus {
   OPEN // breakouts are live; participants may be in sub-rooms
   CLOSED // ended (return-all / timer / parent session ended); rooms are closed
+  @@schema("public")
 }
 
 /// A single breakout room's lifecycle (FR-002/FR-009). OPEN until the session
@@ -3903,6 +4108,7 @@ enum BreakoutSessionStatus {
 enum BreakoutRoomStatus {
   OPEN
   CLOSED
+  @@schema("public")
 }
 
 /// The role scope of a breakout membership (FR-016). A normal placed participant,
@@ -3910,6 +4116,7 @@ enum BreakoutRoomStatus {
 enum BreakoutMemberRole {
   MEMBER // an assigned/moved participant (the small group)
   OBSERVER // a host/assistant who explicitly joined the breakout — VISIBLE to members
+  @@schema("public")
 }
 
 /// The append-only breakout lifecycle / timeline-feeding event type (FR-023, US1).
@@ -3929,6 +4136,7 @@ enum BreakoutEventType {
   OBSERVER_JOINED // a host/assistant explicitly (visibly) joined a breakout
   OBSERVER_LEFT // a host/assistant left a breakout (move/return)
   ACTION_DENIED // a non-permitted breakout-control attempt (default-deny)
+  @@schema("public")
 }
 
 /// BreakoutSession — the segmentation state of a parent room (1:1 MediaSession).
@@ -3967,6 +4175,7 @@ model BreakoutSession {
   @@index([organizationId, meetingId])
   @@index([status, timerEndsAt]) // the timer sweeper's due-row claim (Article X)
   @@index([status, closingWarningAt]) // the closing-warning claim
+  @@schema("public")
 }
 
 /// BreakoutRoom — one private media sub-room of the parent. The SFU room name is
@@ -3995,6 +4204,7 @@ model BreakoutRoom {
 
   @@index([organizationId, breakoutSessionId, status])
   @@index([breakoutSessionId, sequence]) // panel render order
+  @@schema("public")
 }
 
 /// BreakoutMembership — the server-authoritative placement (R3). One CURRENT row
@@ -4037,6 +4247,7 @@ model BreakoutMembership {
   @@index([organizationId, breakoutSessionId, roomId]) // a breakout's roster (membership-scoped reads)
   @@index([roomId, role]) // observer-presence + room-roster scans
   @@index([guestIdentityId])
+  @@schema("public")
 }
 
 /// BreakoutEvent — the append-only lifecycle/membership/observation record (R9).
@@ -4080,6 +4291,7 @@ model BreakoutEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session breakout timeline (013)
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([breakoutSessionId, eventType, createdAt]) // lifecycle/membership history view
+  @@schema("public")
 }
 
 // ============================================================================
@@ -4101,6 +4313,7 @@ enum RecordingStatus {
   FINALIZED
   FAILED
   DELETED_BY_RETENTION
+  @@schema("public")
 }
 
 /// Why a recording stopped (FR-005/US1-AS6). Carried on the stop event + record.
@@ -4110,12 +4323,14 @@ enum RecordingStopReason {
   SESSION_ENDED // the meeting/session ended while recording
   EGRESS_FAILED // the media service could not produce/finalize -> FAILED (SC-013)
   SYSTEM // any other system-triggered stop
+  @@schema("public")
 }
 
 /// The capability a signed access URL grants (FR-012/FR-013). Single-recording-scoped.
 enum RecordingAccessCapability {
   VIEW // play back (stream)
   DOWNLOAD // download the media
+  @@schema("public")
 }
 
 /// The append-only recording-access event type (FR-013, US3/US6).
@@ -4124,6 +4339,7 @@ enum RecordingAccessEventType {
   VIEWED // a URL was used to view/stream (FR-013)
   DOWNLOADED // a URL was used to download (FR-013)
   ACCESS_DENIED // a non-permitted access attempt was blocked (default-deny, FR-011/US7)
+  @@schema("public")
 }
 
 /// The append-only recording lifecycle / custody / timeline-feeding event type
@@ -4143,6 +4359,7 @@ enum RecordingLifecycleEventType {
   INTEGRITY_MISMATCH // a re-hash did NOT match - tamper/corruption detected (FR-016)
   START_DENIED // an unauthorized start was blocked (default-deny, FR-001/US7)
   STOP_DENIED // an unauthorized stop was blocked (default-deny, FR-001/US7)
+  @@schema("public")
 }
 
 /// Recording — the captured segment of a session's media. One-to-many with
@@ -4213,6 +4430,7 @@ model VmRecording {
   @@index([mediaSessionId, status]) // active-recording lookup at start/stop (one-active)
 
   @@map("vm_recording")
+  @@schema("public")
 }
 
 /// RecordingAccessGrant — a signed, expiring, role-scoped capability to play back
@@ -4247,6 +4465,7 @@ model RecordingAccessGrant {
 
   @@index([organizationId, recordingId, issuedAt(sort: Desc)]) // a recording's issued grants (US6 access log)
   @@index([expiresAt]) // optional expiry housekeeping
+  @@schema("public")
 }
 
 /// RecordingAccessEvent — the append-only record of a recording ACCESS: the
@@ -4278,6 +4497,7 @@ model RecordingAccessEvent {
 
   @@index([organizationId, recordingId, createdAt]) // the per-recording access log (US6/FR-014)
   @@index([organizationId, meetingId, createdAt]) // per-meeting timeline (013)
+  @@schema("public")
 }
 
 /// RecordingLifecycleEvent — the append-only lifecycle / custody / timeline-
@@ -4315,6 +4535,7 @@ model RecordingLifecycleEvent {
   @@index([organizationId, mediaSessionId, createdAt]) // the session recording timeline (013)
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([recordingId, eventType, createdAt]) // a recording's custody history view (US4/US6)
+  @@schema("public")
 }
 
 // =============================================================================
@@ -4336,6 +4557,7 @@ enum PrivilegeIntervalEventType {
   REDACTION_APPLIED // the redaction port reported the excluded span removed (FR-004)
   REDACTION_FAILED // the redaction port reported a failure (FR-004) — never a silent success
   MARK_DENIED // a non-host mark attempt was refused server-side (default-deny, FR-001)
+  @@schema("public")
 }
 
 /// The sealed-session lifecycle status (US3). A sealed session's recording
@@ -4343,6 +4565,7 @@ enum PrivilegeIntervalEventType {
 enum SealedSessionStatus {
   SEALED // evidence/recording disclosure is gated (default)
   UNSEALED // access restored
+  @@schema("public")
 }
 
 /// The append-only sealed-session access event type (US3/US4/FR-007).
@@ -4351,6 +4574,7 @@ enum SealedSessionAccessEventType {
   UNSEALED // the session was unsealed (host)
   ACCESS_GRANTED // a host/admin read of the sealed session's manifest/state was allowed
   ACCESS_DENIED // a non-permitted read was refused (default-deny, FR-005)
+  @@schema("public")
 }
 
 /// RecordingPrivilegeInterval — a host-marked attorney-client privilege span on a
@@ -4387,6 +4611,7 @@ model RecordingPrivilegeInterval {
   @@index([organizationId, meetingId, startedAt]) // per-meeting timeline (013)
   @@index([mediaSessionId, endedAt]) // the one-open-per-session CAS + resolve-on-end claim
   @@map("recording_privilege_interval")
+  @@schema("public")
 }
 
 /// PrivilegeIntervalEvent — the APPEND-ONLY custody record for every privilege
@@ -4419,6 +4644,7 @@ model PrivilegeIntervalEvent {
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline (013)
   @@index([intervalId, eventType, createdAt]) // an interval's custody history (US4)
   @@map("privilege_interval_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// SealedSession — a sealed / in-camera session construct (US3), 1:1 with the 004
@@ -4449,6 +4675,7 @@ model SealedSession {
   @@index([organizationId, meetingId]) // per-meeting lookup
   @@index([organizationId, status]) // sealed-session scans
   @@map("sealed_session")
+  @@schema("public")
 }
 
 /// SealedSessionAccessEvent — the APPEND-ONLY custody record for every seal/unseal
@@ -4480,6 +4707,7 @@ model SealedSessionAccessEvent {
   @@index([organizationId, sealedSessionId, createdAt]) // the per-session access log (US3)
   @@index([organizationId, meetingId, createdAt]) // per-meeting timeline (013)
   @@map("sealed_session_access_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // ============================================================================
@@ -4501,6 +4729,7 @@ enum CrisisEscalationKind {
   SAFETY_CONCERN
   EMERGENCY_SERVICES_CONTACTED
   SELF_HARM_RISK
+  @@schema("public")
 }
 
 /// Feature 031 — the assessed severity of a crisis escalation (FR-004). PII-free triage label.
@@ -4509,6 +4738,7 @@ enum CrisisSeverity {
   MEDIUM
   HIGH
   CRITICAL
+  @@schema("public")
 }
 
 /// PatientSafetyContext (feature 031) — the per-(meeting, subject) physical location +
@@ -4556,6 +4786,7 @@ model PatientSafetyContext {
   @@unique([meetingId, subjectKey])
   @@index([organizationId, meetingId]) // a meeting's safety contexts (the admin register read)
   @@map("patient_safety_context")
+  @@schema("public")
 }
 
 /// CrisisEvent (feature 031) — the APPEND-ONLY duty-to-warn / safety-escalation evidence a
@@ -4603,6 +4834,7 @@ model CrisisEvent {
   @@index([organizationId, meetingId, createdAt]) // a meeting's crisis register (the admin read)
   @@index([organizationId, createdAt]) // the org-wide crisis register (the admin read)
   @@map("crisis_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -4629,6 +4861,7 @@ enum AiTranscriptionStatus {
   FAILED // the ASR/finalize failed -> never a silent success
   BLOCKED_NO_CONSENT // the AI-consent gate did not allow -> nothing produced (FR-001)
   DELETED_BY_RETENTION // the transcript media was retention-deleted (storageKey nulled)
+  @@schema("public")
 }
 
 /// The append-only AI-transcription lifecycle / custody event type (FR-006/FR-008).
@@ -4642,12 +4875,14 @@ enum AiTranscriptionEventType {
   TRANSCRIPT_ACCESSED // an admin/auditor read the stored transcript/summary (FR-005)
   RETENTION_DELETED // the media was retention-deleted on schedule (FR-006)
   LEGAL_HOLD_SUPPRESSED // a due deletion was suppressed by a legal hold (FR-006)
+  @@schema("public")
 }
 
 /// The summary kind (FR-007). SOAP_NOTE for a THERAPY meeting; GENERIC otherwise.
 enum AiSummaryType {
   GENERIC // a generic meeting-summary draft
   SOAP_NOTE // a tele-therapy SOAP-note draft (THERAPY vertical)
+  @@schema("public")
 }
 
 /// The summary lifecycle (FR-007). BLOCKED_NO_CONSENT = AI consent was withdrawn
@@ -4657,6 +4892,7 @@ enum AiSummaryStatus {
   FINALIZED // the encrypted summary blob stored (contentHash set)
   FAILED // the summarization/finalize failed
   BLOCKED_NO_CONSENT // AI consent withdrawn after the transcript -> refused (FR-007)
+  @@schema("public")
 }
 
 /// AiTranscriptionSession (feature 033) — the MUTABLE control-plane record of an AI
@@ -4706,6 +4942,7 @@ model AiTranscriptionSession {
   @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin transcription library
   @@index([organizationId, mediaSessionId]) // per-session lookup at start/stop
   @@index([status, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
+  @@schema("public")
 }
 
 /// AiTranscriptionEvent (feature 033) — the APPEND-ONLY lifecycle / custody / access
@@ -4740,6 +4977,7 @@ model AiTranscriptionEvent {
   @@index([organizationId, meetingId, createdAt]) // the per-meeting timeline
   @@index([transcriptionSessionId, eventType, createdAt]) // a session's custody history (the admin read)
   @@map("ai_transcription_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// AiSummary (feature 033) — the MUTABLE post-session AI summary / SOAP-note draft over a
@@ -4772,6 +5010,7 @@ model AiSummary {
   // One summary per (transcript, type) — generation is idempotent (FR-007).
   @@unique([transcriptionSessionId, summaryType])
   @@index([organizationId, meetingId, createdAt(sort: Desc)]) // the admin summary library
+  @@schema("public")
 }
 
 // =============================================================================
@@ -4796,6 +5035,7 @@ enum ClinicalRecordType {
   SCREENING // a scored instrument administration (PHQ-9 / GAD-7) — structuredScore set
   SOAP_NOTE // a per-session SOAP / progress note (free-text S/O/A/P body)
   TREATMENT_PLAN // a treatment plan (free-text narrative body)
+  @@schema("public")
 }
 
 /// The clinical record's lifecycle (FR-004/FR-009). ACTIVE = a current version exists +
@@ -4805,6 +5045,7 @@ enum ClinicalRecordStatus {
   DRAFT // created, awaiting its first version (transient)
   ACTIVE // a current version exists (the steady state)
   RETENTION_DELETED // the version blobs were retention-deleted (evidence retained, FR-009)
+  @@schema("public")
 }
 
 /// The append-only clinical access-event type (FR-006). Records the body custody trail.
@@ -4817,6 +5058,7 @@ enum ClinicalAccessEventType {
   DIAGNOSIS_CODED // validated ICD-10 codes were attached to the current version (FR-007)
   RETENTION_DELETED // a version blob was retention-deleted on schedule (FR-009)
   LEGAL_HOLD_SUPPRESSED // a due deletion was suppressed by a legal hold (FR-009)
+  @@schema("public")
 }
 
 /// ClinicalRecord (feature 035) — the MUTABLE control-plane record of one clinical
@@ -4868,6 +5110,7 @@ model ClinicalRecord {
   @@index([organizationId, meetingId]) // a session's records
   @@index([status, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
   @@map("clinical_record")
+  @@schema("public")
 }
 
 /// ClinicalNoteVersion (feature 035) — the APPEND-ONLY versioned body of a clinical record
@@ -4918,6 +5161,7 @@ model ClinicalNoteVersion {
   @@unique([recordId, versionSequence])
   @@index([organizationId, recordId, versionSequence]) // a record's chain (the admin read)
   @@map("clinical_note_version") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// ClinicalAccessEvent (feature 035) — the APPEND-ONLY clinical custody / access / retention
@@ -4951,6 +5195,7 @@ model ClinicalAccessEvent {
   @@index([organizationId, recordId, createdAt]) // a record's custody history (the admin read)
   @@index([organizationId, createdAt]) // the org-wide clinical access trail
   @@map("clinical_access_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -4968,6 +5213,7 @@ enum FileLifecycleState {
   ACTIVE // current version scan-PASSED — openable per grants
   QUARANTINED // a version's scan FAILED — never served (FR-008)
   EXPIRED_DELETED // retention/expiry swept — blobs removed, not openable (FR-020)
+  @@schema("public")
 }
 
 /// The malware-scan gate state of ONE version (FR-006/FR-007/FR-008).
@@ -4975,18 +5221,21 @@ enum FileScanStatus {
   PENDING // not accessible to ANYONE incl. grant-holders (FR-007)
   PASSED // accessible per the grant model (US6)
   FAILED // quarantined — never served, overrides any grant (FR-008)
+  @@schema("public")
 }
 
 /// The capability a grant / signed access URL confers (FR-010/FR-012).
 enum FileAccessCapability {
   VIEW // preview/stream only
   DOWNLOAD // download (the bytes leave the system)
+  @@schema("public")
 }
 
 /// Whether a grant targets a ROLE or a specific USER/guest (FR-010).
 enum FileGrantSubjectType {
   ROLE // e.g. "all HOSTs on this meeting"
   USER // a specific account or guest identity
+  @@schema("public")
 }
 
 /// The append-only file-access event type (FR-024/FR-025). OPEN enum: a V2
@@ -5004,12 +5253,14 @@ enum FileAccessEventType {
   ACCESS_DENIED // a non-permitted/expired/quarantined/cross access was blocked
   INTEGRITY_MISMATCH // a served version's bytes failed the integrity check
   UPLOAD_REJECTED // a type/size-violating upload was refused
+  @@schema("public")
 }
 
 /// Why a file's blob was deleted (FR-020/FR-023).
 enum FileDeletionReason {
   RETENTION_EXPIRY // passed retention boundary (value via the 014 seam)
   FILE_EXPIRY // passed the file's own expiresAt (safe default)
+  @@schema("public")
 }
 
 /// A meeting-linked, organization-scoped document. The unit grants attach to and
@@ -5056,6 +5307,7 @@ model File {
   @@index([organizationId, lifecycleState]) // active/quarantined filtering
   @@index([lifecycleState, retentionDueAt]) // the retention sweeper's due-row claim (Article X)
   @@index([lifecycleState, expiresAt]) // expiry-driven sweep (Article X)
+  @@schema("public")
 }
 
 /// One IMMUTABLE revision of a File. Its own stored blob (encrypt-at-rest,
@@ -5099,6 +5351,7 @@ model FileVersion {
   @@unique([fileId, versionSequence]) // one row per file version (FR-017)
   @@index([organizationId, fileId, versionSequence(sort: Desc)]) // version history view (FR-017/US4)
   @@index([scanStatus]) // pending-scan housekeeping (FR-007)
+  @@schema("public")
 }
 
 /// An authorization for a ROLE or a specific USER/guest to access a File, carrying
@@ -5135,6 +5388,7 @@ model FileAccessGrant {
   @@unique([fileId, subjectType, subjectRole, subjectAccountId, subjectGuestId, capability])
   @@index([organizationId, fileId]) // a file's grants (access decision + access log)
   @@index([organizationId, subjectAccountId]) // a user's grants (per-user resolution)
+  @@schema("public")
 }
 
 /// A signed, scoped, single-use, expiring upload target — the durable basis the
@@ -5168,6 +5422,7 @@ model FileUploadAuthorization {
 
   @@index([organizationId, meetingId, issuedAt(sort: Desc)]) // a meeting's issued authorizations
   @@index([expiresAt]) // expiry housekeeping
+  @@schema("public")
 }
 
 /// The APPEND-ONLY record of a single file interaction — the full file.* trail.
@@ -5200,6 +5455,7 @@ model FileAccessEvent {
 
   @@index([organizationId, fileId, createdAt]) // the per-file access log (US6/FR-014)
   @@index([organizationId, meetingId, createdAt]) // the per-session timeline + evidence-pack fileAccess (013/009)
+  @@schema("public")
 }
 
 // =============================================================================
@@ -5215,12 +5471,14 @@ enum TemplateVertical {
   THERAPY
   EDUCATION
   FITNESS
+  @@schema("public")
 }
 
 /// Feature 011 — template lifecycle. ARCHIVED = unselectable; snapshots survive.
 enum TemplateStatus {
   ACTIVE
   ARCHIVED
+  @@schema("public")
 }
 
 /// Feature 012 — the consent decision recorded immutably for one (subject, version).
@@ -5229,6 +5487,7 @@ enum ConsentDecision {
   ACCEPT
   DECLINE
   WITHDRAW
+  @@schema("public")
 }
 
 /// Feature 012 — the logical policy lifecycle. RETIRED = no longer required for new
@@ -5236,6 +5495,7 @@ enum ConsentDecision {
 enum ConsentPolicyStatus {
   ACTIVE
   RETIRED
+  @@schema("public")
 }
 
 /// Feature 011 — the recognized required-step types (FR-014). An unrecognized
@@ -5252,6 +5512,7 @@ enum RequiredStepType {
   // crisis-safety capture (the consent/identity required-step precedent).
   LOCATION
   EMERGENCY_CONTACT
+  @@schema("public")
 }
 
 /// Feature 011 — per-meeting required-step satisfaction state (FR-015/FR-016).
@@ -5259,6 +5520,7 @@ enum RequiredStepStatus {
   PENDING
   SATISFIED
   BLOCKED
+  @@schema("public")
 }
 
 /// MeetingTemplate — an org-level, vertical-typed, named bundle of session
@@ -5296,6 +5558,7 @@ model MeetingTemplate {
   @@unique([organizationId, vertical, name])
   @@index([organizationId, status]) // the org catalog list (active first)
   @@index([organizationId, vertical, status]) // per-vertical resolution
+  @@schema("public")
 }
 
 /// MeetingRequiredStep — the per-meeting satisfaction state of one required step
@@ -5332,6 +5595,7 @@ model MeetingRequiredStep {
   @@unique([meetingId, stepType])
   @@index([organizationId, meetingId]) // a meeting's required-step states (the gate read)
   @@index([meetingId, status]) // unsatisfied-step lookup at a gate
+  @@schema("public")
 }
 
 /// ConsentPolicy (feature 012) — an org-level, vertical/role-scoped, named consent
@@ -5368,6 +5632,7 @@ model ConsentPolicy {
   @@unique([organizationId, key])
   @@index([organizationId, status]) // the org policy catalog (active first)
   @@index([organizationId, vertical, status]) // per-vertical resolution at the gate
+  @@schema("public")
 }
 
 /// ConsentPolicyVersion (feature 012) — a specific, IMMUTABLE published version of a
@@ -5404,6 +5669,7 @@ model ConsentPolicyVersion {
   @@unique([policyId, version])
   @@index([organizationId, policyId, effectiveFrom]) // currently-effective lookup (the gate)
   @@index([policyId, version]) // version-pinned record joins + auditor "which version"
+  @@schema("public")
 }
 
 /// ConsentRecord (feature 012) — the IMMUTABLE record of a single consent DECISION
@@ -5470,6 +5736,7 @@ model VmConsentRecord {
   @@index([organizationId, meetingId, createdAt])
 
   @@map("vm_consent_record")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -5493,6 +5760,7 @@ enum ConsentAgeBand {
   AGE_13_17
   ADULT
   UNKNOWN
+  @@schema("public")
 }
 
 /// Feature 023 — the verification step of a guardian ceremony (FR-004). PENDING = started, not
@@ -5502,6 +5770,7 @@ enum GuardianVerificationStatus {
   PENDING
   VERIFIED
   REJECTED
+  @@schema("public")
 }
 
 /// SubjectAgeProfile (feature 023) — the org's declared age band for one consent subject per
@@ -5534,6 +5803,7 @@ model SubjectAgeProfile {
   @@unique([organizationId, subjectKey])
   @@index([organizationId, isMinor]) // the gate's minor-status lookup
   @@map("subject_age_profile")
+  @@schema("public")
 }
 
 /// GuardianConsentVerification (feature 023) — the verifiable parental-consent ceremony for a
@@ -5580,6 +5850,7 @@ model GuardianConsentVerification {
   // The gate's hot path: a VERIFIED verification for (org, subject, version).
   @@index([organizationId, subjectKey, policyVersionId, status])
   @@map("guardian_consent_verification")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -5603,6 +5874,7 @@ enum IdentityVerificationStatus {
   PENDING
   VERIFIED
   REJECTED
+  @@schema("public")
 }
 
 /// IdentityVerification (feature 029) — the append-only, state-guarded identity-proofing record
@@ -5645,6 +5917,7 @@ model IdentityVerification {
   // The gate's hot path: hasVerified(org, meeting, subject) → a VERIFIED row lookup.
   @@index([organizationId, meetingId, subjectKey, status])
   @@map("identity_verification")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -5667,6 +5940,7 @@ enum AttendanceVerdict {
   PRESENT
   PARTIAL
   ABSENT
+  @@schema("public")
 }
 
 /// Feature 013 — a certificate's validity (FR-024/FR-026). ISSUED = genuinely issued and live;
@@ -5674,6 +5948,7 @@ enum AttendanceVerdict {
 enum CertificateStatus {
   ISSUED
   REVOKED
+  @@schema("public")
 }
 
 /// AttendanceSegment (append-only) — one PRESENT interval for one identity in one
@@ -5705,6 +5980,7 @@ model AttendanceSegment {
   @@index([organizationId, mediaSessionId, resolvedIdentityKey]) // per-participant segment scan (derivation)
   @@index([organizationId, meetingId]) // per-meeting/date-range derivation
   @@index([mediaSessionId, endedAt]) // the one OPEN segment per identity (close-guard lookup)
+  @@schema("public")
 }
 
 /// AttendanceRecord — the per-participant derived record (US1/US2/US3). One per
@@ -5774,6 +6050,7 @@ model VmAttendanceRecord {
   @@index([guestIdentityId])
 
   @@map("vm_attendance_record")
+  @@schema("public")
 }
 
 /// Certificate — the verifiable, idempotent completion certificate (US5/US6). Issued
@@ -5828,6 +6105,7 @@ model VmCertificate {
   @@index([subjectGuestId])
 
   @@map("vm_certificate")
+  @@schema("public")
 }
 
 /// AttendanceExport — the audit-of-export trail (US4, C4). A lightweight record of
@@ -5855,6 +6133,7 @@ model AttendanceExport {
 
   @@index([organizationId, createdAt(sort: Desc)]) // the export history
   @@index([organizationId, meetingId])
+  @@schema("public")
 }
 
 // ============================================================================
@@ -5877,6 +6156,7 @@ enum RetentionDataClass {
   ATTENDANCE
   AUDIT_LOG
   NOTIFICATION_LOG
+  @@schema("public")
 }
 
 /// How a retention value is expressed (FR-009). DAYS = a bounded window; RETAIN = keep
@@ -5884,6 +6164,7 @@ enum RetentionDataClass {
 enum RetentionMode {
   DAYS
   RETAIN
+  @@schema("public")
 }
 
 /// What a legal hold is scoped to (FR-012). SESSION covers a meeting/session's chat +
@@ -5891,12 +6172,14 @@ enum RetentionMode {
 enum LegalHoldScopeType {
   SESSION
   FILE
+  @@schema("public")
 }
 
 /// A legal hold's lifecycle (FR-014). ACTIVE suppresses deletion; LIFTED resumes retention.
 enum LegalHoldStatus {
   ACTIVE
   LIFTED
+  @@schema("public")
 }
 
 /// OrgMeetingDefaults — the org's default meeting settings a new meeting INHERITS when
@@ -5923,6 +6206,7 @@ model OrgMeetingDefaults {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
+  @@schema("public")
 }
 
 /// RetentionPolicy — the org's retention value for one data class. One row per
@@ -5946,6 +6230,7 @@ model RetentionPolicy {
 
   @@unique([organizationId, dataClass]) // one policy per class per org (deterministic; last-write-wins, FR-031)
   @@index([organizationId])
+  @@schema("public")
 }
 
 /// LegalHold — the state that SUPPRESSES retention deletion for held data, with
@@ -5978,6 +6263,7 @@ model VmLegalHold {
   @@index([organizationId, scopeType, scopeId])
 
   @@map("vm_legal_hold")
+  @@schema("public")
 }
 
 // =============================================================================
@@ -5994,18 +6280,21 @@ enum SubscriptionStatus {
   PAST_DUE
   CANCELLED
   LAPSED
+  @@schema("public")
 }
 
 /// Billing interval for a plan / period (MVP: MONTH; YEAR allowed).
 enum BillingInterval {
   MONTH
   YEAR
+  @@schema("public")
 }
 
 /// A seat grant's nature (FR-009). PERMANENT = base/paid block; TEMPORARY = seasonal.
 enum SeatGrantType {
   PERMANENT
   TEMPORARY
+  @@schema("public")
 }
 
 /// A seat grant's lifecycle (FR-009). ACTIVE counts; EXPIRED = server-driven; REVOKED = owner.
@@ -6013,12 +6302,14 @@ enum SeatGrantStatus {
   ACTIVE
   EXPIRED
   REVOKED
+  @@schema("public")
 }
 
 /// A subscription's add-on enablement (FR-011).
 enum AddOnStatus {
   ENABLED
   DISABLED
+  @@schema("public")
 }
 
 /// Invoice state (FR-022). An ISSUED invoice never changes (append-only trigger).
@@ -6027,6 +6318,7 @@ enum InvoiceStatus {
   ISSUED
   PAID
   VOID
+  @@schema("public")
 }
 
 /// The processor-agnostic applied-event kind (FR-021).
@@ -6035,6 +6327,7 @@ enum PaymentEventType {
   PAYMENT_FAILED
   SUBSCRIPTION_UPDATED
   SUBSCRIPTION_CANCELLED
+  @@schema("public")
 }
 
 /// Feature 040 — the metered cost driver a MeteredUsage / CogsDailyFact / CostRate row
@@ -6045,6 +6338,7 @@ enum UsageMeter {
   SFU_PARTICIPANT_MINUTES
   RECORDING_GB_STORED
   AI_TRANSCRIPTION_TOKENS
+  @@schema("public")
 }
 
 /// Feature 040 — a dunning schedule's lifecycle (FR-006). RETRYING = a failed payment opened a
@@ -6054,6 +6348,7 @@ enum DunningStatus {
   RETRYING
   RECOVERED
   EXHAUSTED
+  @@schema("public")
 }
 
 /// Feature 040 — a coupon's discount kind (FR-007). PERCENT = a percentage off the subtotal
@@ -6061,6 +6356,7 @@ enum DunningStatus {
 enum DiscountType {
   PERCENT
   FIXED
+  @@schema("public")
 }
 
 /// Plan — a catalog entry defining a tier's ENTITLEMENTS (FR-001). Platform-level
@@ -6095,6 +6391,7 @@ model Plan {
   subscriptions Subscription[]
 
   @@index([isActive])
+  @@schema("public")
 }
 
 /// AddOn — a catalog entry for an enable-able package that EXTENDS entitlements (FR-011).
@@ -6115,6 +6412,7 @@ model AddOn {
   subscriptionAddOns SubscriptionAddOn[]
 
   @@index([isActive])
+  @@schema("public")
 }
 
 /// Subscription — an organization's commercial state (FR-002..FR-006). One row per org.
@@ -6150,6 +6448,7 @@ model Subscription {
   @@index([status, trialEndsAt])
   @@index([status, currentPeriodEnd])
   @@index([organizationId])
+  @@schema("public")
 }
 
 /// SeatGrant — a block of seats granted to a subscription (FR-008..FR-010).
@@ -6181,6 +6480,7 @@ model VmSeatGrant {
   @@index([subscriptionId, status])
 
   @@map("vm_seat_grant")
+  @@schema("public")
 }
 
 /// SubscriptionAddOn — an org's enablement of a catalog AddOn (FR-011).
@@ -6206,6 +6506,7 @@ model SubscriptionAddOn {
 
   @@unique([subscriptionId, addOnId, status])
   @@index([organizationId, status])
+  @@schema("public")
 }
 
 /// Invoice — an IMMUTABLE record of a billing event (FR-022, FR-023). ISSUED invoices
@@ -6264,6 +6565,7 @@ model Invoice {
 
   @@unique([organizationId, invoiceNumber]) // feature 024 — per-supplier gap-free series
   @@index([organizationId, issuedAt])
+  @@schema("public")
 }
 
 /// InvoiceLineItem — one billed line on an invoice (plan / seat block / add-on).
@@ -6287,6 +6589,7 @@ model InvoiceLineItem {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
+  @@schema("public")
 }
 
 /// BillingGstProfile — per-org GST identity + place-of-supply config (feature 024). MUTABLE
@@ -6309,6 +6612,7 @@ model BillingGstProfile {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("billing_gst_profile")
+  @@schema("public")
 }
 
 /// InvoiceSequence — the transactional gap-free counter (feature 024). One row per
@@ -6329,6 +6633,7 @@ model InvoiceSequence {
 
   @@unique([organizationId, series, financialYear])
   @@map("invoice_sequence")
+  @@schema("public")
 }
 
 /// CreditNote — a post-issue commercial adjustment against an IMMUTABLE invoice (feature 024).
@@ -6373,6 +6678,7 @@ model CreditNote {
   @@index([organizationId, issuedAt])
   @@index([invoiceId])
   @@map("credit_note")
+  @@schema("public")
 }
 
 /// CreditNoteLineItem — one credited line on a credit note (feature 024). APPEND-ONLY (DB
@@ -6395,6 +6701,7 @@ model CreditNoteLineItem {
 
   @@index([creditNoteId])
   @@map("credit_note_line_item")
+  @@schema("public")
 }
 
 /// InvoiceIrn — the e-invoice IRN (Invoice Reference Number) stamped onto an invoice by the
@@ -6419,6 +6726,7 @@ model InvoiceIrn {
 
   @@index([organizationId])
   @@map("invoice_irn")
+  @@schema("public")
 }
 
 /// PaymentMethodRef — a TOKEN/REFERENCE to a payment instrument (FR-018). NEVER raw card data.
@@ -6441,6 +6749,7 @@ model PaymentMethodRef {
 
   @@index([organizationId])
   @@index([subscriptionId, isDefault])
+  @@schema("public")
 }
 
 /// ProcessedWebhookEvent — the EXACTLY-ONCE ledger (FR-019). A unique (processor, eventId)
@@ -6462,6 +6771,7 @@ model ProcessedWebhookEvent {
 
   @@unique([processor, eventId])
   @@index([organizationId])
+  @@schema("public")
 }
 
 // ============================================================================
@@ -6477,6 +6787,7 @@ enum NotificationChannel {
   SMS // Feature 025 — first-class (no-live-send dev/stub; India DLT compliance is a follow-up before any LIVE send)
   PUSH // V2 — designed-for
   WHATSAPP // Feature 025 — first-class (no-live-send dev/stub; WhatsApp Business template registration is a follow-up)
+  @@schema("public")
 }
 
 /// The enumerated notification kinds this feature delivers. Reminder STATES
@@ -6501,6 +6812,7 @@ enum NotificationKind {
   // (never comm-preference-suppressed): a breach notice must always be delivered.
   BREACH_BOARD_NOTICE
   BREACH_PRINCIPAL_NOTICE
+  @@schema("public")
 }
 
 /// The lifecycle of one delivery-log row. RENDERED is the NO-LIVE-SEND
@@ -6515,6 +6827,7 @@ enum NotificationDeliveryStatus {
   DELIVERED
   BOUNCED
   FAILED
+  @@schema("public")
 }
 
 /// NotificationTemplate (feature 016) — an org-owned, tenant-scoped override of a
@@ -6545,6 +6858,7 @@ model VmNotificationTemplate {
   @@index([organizationId, kind]) // admin list + render lookup
 
   @@map("vm_notification_template")
+  @@schema("public")
 }
 
 /// NotificationLog (feature 016) — the exactly-once delivery ledger + evidence trail.
@@ -6597,6 +6911,7 @@ model NotificationLog {
   @@index([organizationId, kind, createdAt]) // admin log list (newest first, filter by kind)
   @@index([organizationId, status]) // filter by status (bounced/suppressed views)
   @@index([providerMessageId]) // webhook match by provider id (O(1))
+  @@schema("public")
 }
 
 // =============================================================================
@@ -6646,6 +6961,7 @@ model RecipientContact {
 
   @@unique([organizationId, resolvedIdentityKey]) // one contact per subject per org (idempotent upsert)
   @@index([organizationId]) // admin list
+  @@schema("public")
 }
 
 /// OrgChannelPolicy (feature 025, MUTABLE) — the per-org, server-authoritative map of
@@ -6666,6 +6982,7 @@ model OrgChannelPolicy {
   updatedAt          DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@schema("public")
 }
 
 // =============================================================================
@@ -6681,12 +6998,14 @@ enum BrandStarterTheme {
   FIRM // LEGAL vertical
   SCHOOL // EDUCATION vertical
   STUDIO // FITNESS vertical
+  @@schema("public")
 }
 
 /// Feature 017 — brand asset role.
 enum BrandAssetKind {
   LOGO
   BACKGROUND
+  @@schema("public")
 }
 
 /// BrandingSettings — the single per-org branding record (FR-001). The applied
@@ -6709,6 +7028,7 @@ model BrandingSettings {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   logo         BrandAsset?  @relation("BrandingLogo", fields: [logoAssetId], references: [id])
+  @@schema("public")
 }
 
 /// BrandAsset — an uploaded brand asset (logo + future imagery) (FR-003). Bytes
@@ -6728,6 +7048,7 @@ model BrandAsset {
   brandingLogos BrandingSettings[] @relation("BrandingLogo")
 
   @@index([organizationId])
+  @@schema("public")
 }
 
 // =============================================================================
@@ -6768,6 +7089,7 @@ model AnalyticsDailyFact {
   @@unique([organizationId, metricKey, bucketDate, dimensionKey, scopeKey]) // refresh idempotency key
   @@index([organizationId, scopeKey, metricKey, bucketDate]) // primary range/scope read path
   @@index([organizationId, bucketDate]) // date-range scans across metrics
+  @@schema("public")
 }
 
 /// AnalyticsRefreshRun — the server-authoritative refresh ledger (FR-018..FR-020).
@@ -6789,6 +7111,7 @@ model AnalyticsRefreshRun {
   facts AnalyticsDailyFact[]
 
   @@index([status, startedAt]) // claim/health scans + latest-success lookup
+  @@schema("public")
 }
 
 /// AnalyticsExport — the audit-of-export trail (FR-015..FR-017, the AttendanceExport
@@ -6813,6 +7136,7 @@ model AnalyticsExport {
   organization Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, createdAt(sort: Desc)]) // the export history
+  @@schema("public")
 }
 
 // =============================================================================
@@ -6825,6 +7149,7 @@ model AnalyticsExport {
 enum MachineCredentialKind {
   API_KEY
   OAUTH_CLIENT
+  @@schema("public")
 }
 
 /// Machine-credential lifecycle (FR-006/FR-009). ACTIVE authorizes; ROTATED = a prior
@@ -6835,12 +7160,14 @@ enum MachineCredentialStatus {
   ROTATED
   REVOKED
   EXPIRED
+  @@schema("public")
 }
 
 /// Webhook subscription state (FR-011). ENABLED delivers; DISABLED is paused.
 enum WebhookSubscriptionStatus {
   ENABLED
   DISABLED
+  @@schema("public")
 }
 
 /// A single delivery's lifecycle (FR-015). PENDING → RETRYING → DELIVERED | FAILED.
@@ -6849,18 +7176,21 @@ enum WebhookDeliveryStatus {
   RETRYING
   DELIVERED
   FAILED
+  @@schema("public")
 }
 
 /// External calendar provider (C3). All connectivity is mock/no-live tonight (R3).
 enum CalendarProvider {
   GOOGLE
   MICROSOFT
+  @@schema("public")
 }
 
 /// Calendar connection state (FR-021). CONNECTED reconciles; DISCONNECTED stops sync.
 enum CalendarConnectionStatus {
   CONNECTED
   DISCONNECTED
+  @@schema("public")
 }
 
 /// A meeting↔external-entry mapping state (R3/R8). SYNCED = mirror current; PENDING =
@@ -6869,24 +7199,28 @@ enum CalendarMappingState {
   PENDING
   SYNCED
   REMOVED
+  @@schema("public")
 }
 
 /// Connector kind for the same-port-pattern stubs (FR-022, V2 for live).
 enum ConnectorKind {
   CRM
   FILE_STORAGE
+  @@schema("public")
 }
 
 /// Connector state (stub tonight).
 enum ConnectorStatus {
   CONNECTED
   DISCONNECTED
+  @@schema("public")
 }
 
 /// Inbound-event source for the exactly-once ledger (R9).
 enum InboundEventSource {
   CALENDAR
   CONNECTOR
+  @@schema("public")
 }
 
 /// MachineCredential — API key / OAuth client (FR-006…FR-010; US1, US4). The secret is
@@ -6913,6 +7247,7 @@ model MachineCredential {
 
   @@index([organizationId, status])
   @@index([organizationId, kind])
+  @@schema("public")
 }
 
 /// WebhookSubscription — org-registered subscription (FR-011, FR-012; US2). The signing
@@ -6933,6 +7268,7 @@ model WebhookSubscription {
   deliveries   VmWebhookDelivery[]
 
   @@index([organizationId, status])
+  @@schema("public")
 }
 
 /// WebhookDelivery — signed, retried, replayable (FR-013…FR-017; US2). The payload carries
@@ -6965,6 +7301,7 @@ model VmWebhookDelivery {
   @@index([organizationId, createdAt(sort: Desc)]) // org-scoped log view (FR-017)
 
   @@map("vm_webhook_delivery")
+  @@schema("public")
 }
 
 /// WebhookDeliveryAttempt — one per delivery attempt (the per-attempt log, FR-015).
@@ -6979,6 +7316,7 @@ model WebhookDeliveryAttempt {
   delivery VmWebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
 
   @@index([deliveryId, attemptNumber])
+  @@schema("public")
 }
 
 /// CalendarConnection — the 002 seam, mock/no-live (FR-018…FR-021; US3). One CONNECTED
@@ -6999,6 +7337,7 @@ model CalendarConnection {
   mappings     CalendarSyncMapping[]
 
   @@index([organizationId, provider, status])
+  @@schema("public")
 }
 
 /// CalendarSyncMapping — meeting↔external-entry mapping (R3/R8). One mapping per
@@ -7020,6 +7359,7 @@ model CalendarSyncMapping {
 
   @@unique([connectionId, meetingId]) // the reconcile upsert key (R3)
   @@index([organizationId, state])
+  @@schema("public")
 }
 
 /// Connector — CRM / file-storage same-port stubs (FR-022; V2 for live). Establishes the
@@ -7038,6 +7378,7 @@ model Connector {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, kind, status])
+  @@schema("public")
 }
 
 /// ProcessedInboundEvent — exactly-once inbound ledger (FR-023; US5). Mirrors billing's
@@ -7053,6 +7394,7 @@ model ProcessedInboundEvent {
 
   @@unique([source, externalEventId])
   @@index([organizationId])
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7066,6 +7408,7 @@ enum ErasureStatus {
   EXECUTED
   PARTIAL
   NOOP
+  @@schema("public")
 }
 
 enum ErasureDomain {
@@ -7075,6 +7418,7 @@ enum ErasureDomain {
   RECORDING
   FILE
   ATTENDANCE
+  @@schema("public")
 }
 
 enum ErasureItemAction {
@@ -7083,6 +7427,7 @@ enum ErasureItemAction {
   DELETED
   NONE
   FAILED
+  @@schema("public")
 }
 
 model ErasureExecution {
@@ -7105,6 +7450,7 @@ model ErasureExecution {
   @@unique([organizationId, requestId]) // idempotency (Article XII)
   @@index([organizationId, subjectKey])
   @@map("erasure_execution")
+  @@schema("public")
 }
 
 model ErasureItem {
@@ -7120,6 +7466,7 @@ model ErasureItem {
 
   @@index([executionId])
   @@map("erasure_item")
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7139,6 +7486,7 @@ enum RightsRequestType {
   CORRECTION
   ERASURE
   WITHDRAWAL
+  @@schema("public")
 }
 
 enum RightsRequestStatus {
@@ -7146,6 +7494,7 @@ enum RightsRequestStatus {
   IDENTITY_VERIFIED
   FULFILLED
   REJECTED
+  @@schema("public")
 }
 
 model DataPrincipalRightsRequest {
@@ -7179,6 +7528,7 @@ model DataPrincipalRightsRequest {
   @@index([status, dueAt])
   @@index([organizationId, createdAt(sort: Desc)])
   @@map("data_principal_rights_request")
+  @@schema("public")
 }
 
 model DataPrincipalRightsTransition {
@@ -7199,6 +7549,7 @@ model DataPrincipalRightsTransition {
   @@index([requestId])
   @@index([organizationId, createdAt])
   @@map("data_principal_rights_transition")
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7221,6 +7572,7 @@ enum BreachIncidentStatus {
   NOTIFYING
   NOTIFIED
   CLOSED
+  @@schema("public")
 }
 
 enum BreachSeverity {
@@ -7228,23 +7580,27 @@ enum BreachSeverity {
   MEDIUM
   HIGH
   CRITICAL
+  @@schema("public")
 }
 
 enum BreachAudience {
   BOARD
   PRINCIPAL
+  @@schema("public")
 }
 
 enum BreachRecipientKind {
   BOARD
   ACCOUNT
   GUEST
+  @@schema("public")
 }
 
 enum BreachNotificationStatus {
   RECORDED
   DEDUPED
   SUPPRESSED
+  @@schema("public")
 }
 
 model BreachIncident {
@@ -7274,6 +7630,7 @@ model BreachIncident {
   @@unique([organizationId, reference])
   @@index([organizationId, status, createdAt])
   @@map("breach_incident")
+  @@schema("public")
 }
 
 model BreachNotification {
@@ -7296,6 +7653,7 @@ model BreachNotification {
 
   @@index([organizationId, incidentId])
   @@map("breach_notification")
+  @@schema("public")
 }
 
 // ============================================================================
@@ -7326,6 +7684,7 @@ enum LegalAgreementType {
   PRIVACY
   DPA
   OTHER
+  @@schema("public")
 }
 
 /// Feature 026 — the lifecycle status of a logical agreement (FR-006). ACTIVE =
@@ -7334,6 +7693,7 @@ enum LegalAgreementType {
 enum LegalAgreementStatus {
   ACTIVE
   RETIRED
+  @@schema("public")
 }
 
 /// LegalAgreement (feature 026) — a logical, org-scoped, typed legal agreement
@@ -7367,6 +7727,7 @@ model LegalAgreement {
   @@unique([organizationId, key])
   @@index([organizationId, status]) // the org agreement catalog (active first)
   @@index([organizationId, agreementType, status]) // per-type resolution (Trust Center)
+  @@schema("public")
 }
 
 /// LegalAgreementVersion (feature 026) — a specific, IMMUTABLE published version
@@ -7401,6 +7762,7 @@ model LegalAgreementVersion {
   @@unique([agreementId, version])
   @@index([organizationId, agreementId, effectiveFrom]) // currently-effective lookup
   @@index([agreementId, version]) // version-pinned acceptance joins + auditor "which version"
+  @@schema("public")
 }
 
 /// LegalAgreementAcceptance (feature 026) — the IMMUTABLE record of an
@@ -7438,6 +7800,7 @@ model LegalAgreementAcceptance {
   @@index([organizationId, agreementId, acceptedAt(sort: Desc)])
   @@index([organizationId, agreementVersionId, acceptedAt(sort: Desc)])
   @@map("legal_agreement_acceptance") // MUST match the 009 trigger's unquoted identifier
+  @@schema("public")
 }
 
 // ============================================================================
@@ -7458,6 +7821,7 @@ enum AbuseReportCategory {
   SELF_HARM
   SPAM
   OTHER
+  @@schema("public")
 }
 
 /// The staff review lifecycle of one report (FR-005). The report ROW stays
@@ -7468,6 +7832,7 @@ enum AbuseReportState {
   REVIEWING // staff is reviewing
   RESOLVED // staff confirmed + resolved
   DISMISSED // staff dismissed (not actionable)
+  @@schema("public")
 }
 
 /// AbuseReport — one participant's report of abuse (FR-005). APPEND-ONLY evidence:
@@ -7513,6 +7878,7 @@ model VmAbuseReport {
   @@index([organizationId, reportState])
 
   @@map("vm_abuse_report")
+  @@schema("public")
 }
 
 /// AbuseReportEvent — the APPEND-ONLY review-state history of a report (FR-005).
@@ -7539,6 +7905,7 @@ model AbuseReportEvent {
 
   @@index([organizationId, abuseReportId, createdAt])
   @@map("abuse_report_event") // MUST match the 009 trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// The hand-raise lifecycle (FR-004). RAISED → ACKNOWLEDGED | LOWERED | DISMISSED.
@@ -7549,6 +7916,7 @@ enum HandRaiseState {
   ACKNOWLEDGED // the host/assistant acknowledged it (still in the queue history)
   LOWERED // the raiser lowered their own hand
   DISMISSED // the host/assistant dismissed it
+  @@schema("public")
 }
 
 /// HandRaiseRequest — one participant's request-to-speak (FR-004). MUTABLE
@@ -7591,6 +7959,7 @@ model HandRaiseRequest {
   @@index([organizationId, meetingId, state, raisedAt]) // host FIFO queue render
   @@index([mediaSessionId, state, raisedAt])
   @@map("hand_raise_request")
+  @@schema("public")
 }
 
 /// HandRaiseEvent — the APPEND-ONLY audit trail of the hand-raise lifecycle
@@ -7616,6 +7985,7 @@ model HandRaiseEvent {
 
   @@index([organizationId, handRaiseRequestId, createdAt])
   @@map("hand_raise_event") // MUST match the 009 trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7647,6 +8017,7 @@ model MeetingPasscode {
 
   @@index([organizationId, meetingId])
   @@map("meeting_passcode")
+  @@schema("public")
 }
 
 /// MeetingInvitee — a named invitee a join link may be BOUND to (FR-003, US2). MUTABLE
@@ -7672,6 +8043,7 @@ model MeetingInvitee {
   @@unique([meetingId, label]) // one invitee per label per meeting
   @@index([organizationId, meetingId])
   @@map("meeting_invitee")
+  @@schema("public")
 }
 
 /// The host-grant kind (FR-005, US4). CO_HOST adds a parallel host; PRIMARY_TRANSFER
@@ -7680,6 +8052,7 @@ model MeetingInvitee {
 enum MeetingHostGrantType {
   CO_HOST
   PRIMARY_TRANSFER
+  @@schema("public")
 }
 
 /// MeetingHostGrant — the APPEND-ONLY ledger of in-call host authority (FR-005/FR-006, US4).
@@ -7715,6 +8088,7 @@ model MeetingHostGrant {
   @@index([organizationId, meetingId, supersededAt]) // active-grant lookup for role resolution
   @@index([organizationId, meetingId, granteeResolvedIdentityKey])
   @@map("meeting_host_grant") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// ProcessedReproof — the APPEND-ONLY idempotency ledger for guest reconnect re-proof
@@ -7739,6 +8113,7 @@ model ProcessedReproof {
   @@unique([joinLinkId, resolvedIdentityKey]) // exactly-once re-proof (idempotent, FR-004)
   @@index([organizationId, joinLinkId])
   @@map("processed_reproof") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7753,11 +8128,13 @@ model ProcessedReproof {
 enum SsoProtocol {
   SAML
   OIDC
+  @@schema("public")
 }
 
 enum SsoConnectionStatus {
   ENABLED
   DISABLED
+  @@schema("public")
 }
 
 /// SsoConnection — an org's domain-bound SSO config (FR-001/FR-002; US3). One ENABLED
@@ -7787,6 +8164,7 @@ model SsoConnection {
   // migrations-extra/append_only.sql + the migration tail (Prisma cannot express it).
 
   @@index([organizationId, status])
+  @@schema("public")
 }
 
 /// SsoGroupRoleMapping — a per-connection IdP-group → 6-role mapping (FR-003). The mapped
@@ -7807,6 +8185,7 @@ model SsoGroupRoleMapping {
 
   @@unique([ssoConnectionId, idpGroup]) // idempotent set (a duplicate insert → P2002 → update)
   @@index([organizationId, ssoConnectionId])
+  @@schema("public")
 }
 
 /// ScimUser — the SCIM-provisioned user record, keyed by the IdP's stable externalId
@@ -7832,6 +8211,7 @@ model ScimUser {
   @@unique([ssoConnectionId, externalId]) // SCIM idempotency natural key (FR-005)
   @@index([organizationId, ssoConnectionId])
   @@index([accountId])
+  @@schema("public")
 }
 
 /// SsoLoginEvent — APPEND-ONLY per-login evidence (FR-008). Records the FACTS of a JIT login
@@ -7853,6 +8233,7 @@ model SsoLoginEvent {
   @@index([organizationId, ssoConnectionId, occurredAt])
   @@index([accountId])
   @@map("sso_login_event") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -7875,6 +8256,7 @@ enum BookablePageStatus {
   DRAFT
   PUBLISHED
   UNPUBLISHED
+  @@schema("public")
 }
 
 enum AvailabilitySlotStatus {
@@ -7882,6 +8264,7 @@ enum AvailabilitySlotStatus {
   HELD
   BOOKED
   CANCELLED
+  @@schema("public")
 }
 
 enum BookingStatus {
@@ -7890,18 +8273,21 @@ enum BookingStatus {
   CANCELLED
   NO_SHOW
   WAITLISTED
+  @@schema("public")
 }
 
 enum WaitlistEntryStatus {
   ACTIVE
   PROMOTED
   CANCELLED
+  @@schema("public")
 }
 
 enum BookingPaymentKind {
   BOOKING_FEE
   NO_SHOW_FEE
   LATE_CANCEL_FEE
+  @@schema("public")
 }
 
 enum BookingPaymentStatus {
@@ -7909,6 +8295,7 @@ enum BookingPaymentStatus {
   PAID
   FAILED
   REFUNDED
+  @@schema("public")
 }
 
 /// BookablePage — a practitioner's public scheduling page (FR-001/FR-003).
@@ -7940,6 +8327,7 @@ model BookablePage {
   @@index([organizationId, status])
   @@index([organizationId, practitionerAccountId])
   @@map("bookable_page")
+  @@schema("public")
 }
 
 /// AvailabilitySlot — a bookable time on a page (FR-001). @@unique([page, startsAt]) blocks
@@ -7962,6 +8350,7 @@ model AvailabilitySlot {
   @@index([organizationId, bookablePageId, status])
   @@index([organizationId, startsAt])
   @@map("availability_slot")
+  @@schema("public")
 }
 
 /// Booking — a client's reservation of a slot. slotId @unique is the EXACTLY-ONCE
@@ -7994,6 +8383,7 @@ model Booking {
   @@index([organizationId, status])
   @@index([organizationId, bookablePageId, status])
   @@map("booking")
+  @@schema("public")
 }
 
 /// WaitlistEntry — FIFO overflow capture per slot. @@unique([slotId, position]) enforces
@@ -8017,6 +8407,7 @@ model WaitlistEntry {
   @@unique([slotId, position])
   @@index([organizationId, slotId, status, position])
   @@map("waitlist_entry")
+  @@schema("public")
 }
 
 /// BookingPayment — the SEPARATE client→practitioner collection ledger (FR-007). NEVER the
@@ -8043,6 +8434,7 @@ model BookingPayment {
   @@index([organizationId, bookingId])
   @@index([processorOrderRef])
   @@map("booking_payment")
+  @@schema("public")
 }
 
 /// ProcessedBookingWebhookEvent — the SEPARATE, APPEND-ONLY exactly-once ledger for inbound
@@ -8066,6 +8458,7 @@ model ProcessedBookingWebhookEvent {
   @@unique([processor, eventId])
   @@index([organizationId, appliedAt])
   @@map("processed_booking_webhook_event")
+  @@schema("public")
 }
 
 // =============================================================================
@@ -8084,6 +8477,7 @@ model ProcessedBookingWebhookEvent {
 enum MatterStatus {
   OPEN
   CLOSED
+  @@schema("public")
 }
 
 /// What a MatterLink points at (FR-002). The polymorphic target is {linkType, targetId};
@@ -8095,6 +8489,7 @@ enum MatterLinkTargetType {
   FILE
   MEDIA_SESSION
   SEALED_SESSION
+  @@schema("public")
 }
 
 /// The kind of source an Exhibit was introduced from (FR-004). The source's integrity hash
@@ -8102,6 +8497,7 @@ enum MatterLinkTargetType {
 enum ExhibitSourceType {
   RECORDING
   FILE
+  @@schema("public")
 }
 
 /// Matter (feature 036) — the org-scoped tele-law CASE aggregate (US1). MUTABLE: a title /
@@ -8143,6 +8539,7 @@ model Matter {
   @@unique([organizationId, referenceNumber]) // the reference is unique per org (gap-free, FR-001)
   @@index([organizationId, status, createdAt(sort: Desc)]) // the matters catalog (US1)
   @@map("matter")
+  @@schema("public")
 }
 
 /// MatterSequence (feature 036) — the gap-free per-(org, year) reference counter (the 024
@@ -8162,6 +8559,7 @@ model MatterSequence {
 
   @@unique([organizationId, year])
   @@map("matter_sequence")
+  @@schema("public")
 }
 
 /// MatterLink (feature 036) — a polymorphic link from a Matter to a meeting/recording/file/
@@ -8189,6 +8587,7 @@ model MatterLink {
   @@index([organizationId, matterId, createdAt]) // a matter's evidentiary set (US1)
   @@index([organizationId, linkType, targetId]) // reverse lookup (which matters reference a target)
   @@map("matter_link")
+  @@schema("public")
 }
 
 /// Exhibit (feature 036) — a per-matter exhibit introduction with a server-authoritative,
@@ -8226,6 +8625,7 @@ model Exhibit {
   @@unique([matterId, exhibitNumber]) // gap-free + unique per matter — the sequence race guard (FR-003)
   @@index([organizationId, matterId, exhibitNumber]) // a matter's exhibit list, ordered (US2)
   @@map("matter_exhibit") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// RecordingCertification (feature 036) — a §65B "true & accurate electronic record"
@@ -8259,6 +8659,7 @@ model RecordingCertification {
 
   @@index([organizationId, matterId, createdAt]) // a matter's certifications (US3)
   @@map("recording_certification") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // ============================================================================
@@ -8279,6 +8680,7 @@ enum CourseStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+  @@schema("public")
 }
 
 /// A Cohort's lifecycle (US2/US4). OPEN (enrollment + sessions) → COMPLETED (the completion was
@@ -8286,6 +8688,7 @@ enum CourseStatus {
 enum CohortStatus {
   OPEN
   COMPLETED
+  @@schema("public")
 }
 
 /// A learner's enrollment state in a cohort (US3). ENROLLED (counts against capacity) →
@@ -8295,6 +8698,7 @@ enum EnrollmentStatus {
   ENROLLED
   WAITLISTED
   WITHDRAWN
+  @@schema("public")
 }
 
 /// A CohortCompletion's derived outcome (US4/FR-004). PASSED (the attendance completion rule was
@@ -8303,6 +8707,7 @@ enum EnrollmentStatus {
 enum CompletionOutcome {
   PASSED
   FAILED
+  @@schema("public")
 }
 
 /// Course (feature 037) — the org-scoped, reusable EDUCATION curriculum shell (US1). MUTABLE: a
@@ -8348,6 +8753,7 @@ model VmCourse {
   @@unique([organizationId, slug]) // slug unique per org (create idempotent, FR-001-shaped)
   @@index([organizationId, status, createdAt(sort: Desc)]) // the courses catalog (US1)
   @@map("vm_course")
+  @@schema("public")
 }
 
 /// Cohort (feature 037) — a scheduled RUN of a course owned by a HOST/instructor (US2). MUTABLE: a
@@ -8397,6 +8803,7 @@ model Cohort {
   @@index([organizationId, courseId, createdAt(sort: Desc)]) // a course's cohorts
   @@index([organizationId, instructorAccountId, status]) // the HOST own-scope roster (US2/US3)
   @@map("cohort")
+  @@schema("public")
 }
 
 /// CohortSession (feature 037) — links a cohort to a 002 Meeting (each cohort session IS a
@@ -8424,6 +8831,7 @@ model CohortSession {
   @@unique([cohortId, meetingId]) // one session row per (cohort, meeting) — add is idempotent (FR-010)
   @@index([organizationId, cohortId, sequence]) // a cohort's sessions, ordered (US2)
   @@map("cohort_session")
+  @@schema("public")
 }
 
 /// Enrollment (feature 037) — a learner in a cohort (US3). MUTABLE: the status lifecycle + the
@@ -8467,6 +8875,7 @@ model VmEnrollment {
   @@index([organizationId, cohortId, status, waitlistPosition]) // the FIFO waitlist head (US3)
   @@index([accountId])
   @@map("vm_enrollment")
+  @@schema("public")
 }
 
 /// CohortCompletion (feature 037) — the APPEND-ONLY, attendance-DERIVED completion record for one
@@ -8524,6 +8933,7 @@ model CohortCompletion {
   @@unique([cohortId, resolvedIdentityKey]) // one completion per (cohort, learner) — idempotent (FR-006)
   @@index([organizationId, cohortId, outcome]) // a cohort's completions by outcome (US4)
   @@map("cohort_completion") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -8540,6 +8950,7 @@ model CohortCompletion {
 enum PollKind {
   POLL // an opinion poll — no correct answer
   QUIZ // a quiz — PollOption.isCorrect is revealed only on CLOSED (FR-004)
+  @@schema("public")
 }
 
 /// A poll's lifecycle (FR-003). DRAFT → OPEN → CLOSED. A vote is accepted only
@@ -8548,6 +8959,7 @@ enum PollState {
   DRAFT // created but not yet open for voting
   OPEN // accepting votes (FR-003)
   CLOSED // closed — results + (for a quiz) correct answers revealed (FR-004)
+  @@schema("public")
 }
 
 /// A Q&A question's lifecycle (FR-005). OPEN → ANSWERED | DISMISSED via per-row CAS.
@@ -8555,6 +8967,7 @@ enum QaQuestionState {
   OPEN // asked; awaiting a host answer
   ANSWERED // the host answered it
   DISMISSED // the host dismissed it
+  @@schema("public")
 }
 
 /// The fixed reaction vocabulary (FR-006). Reactions are ephemeral + rate-limited;
@@ -8566,6 +8979,7 @@ enum ReactionKind {
   LAUGH
   SURPRISED
   CONFUSED
+  @@schema("public")
 }
 
 /// Poll — one host-authored poll/quiz on a live session (US1, FR-001/FR-003).
@@ -8602,6 +9016,7 @@ model Poll {
   @@index([organizationId, meetingId, state, createdAt]) // room render — current polls
   @@index([mediaSessionId, state, createdAt])
   @@map("poll")
+  @@schema("public")
 }
 
 /// PollOption — one selectable option of a Poll (FR-001/FR-004). MUTABLE only via
@@ -8626,6 +9041,7 @@ model PollOption {
   @@unique([pollId, ordinal]) // stable, gap-checked ordering per poll
   @@index([organizationId, pollId, ordinal])
   @@map("poll_option")
+  @@schema("public")
 }
 
 /// PollVote — one identity's vote on a poll (US1, FR-002). APPEND-ONLY ledger: a
@@ -8657,6 +9073,7 @@ model PollVote {
   @@index([organizationId, pollId])
   @@index([organizationId, pollOptionId]) // per-option tally
   @@map("poll_vote") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// QaQuestion — one participant's Q&A question (US2, FR-005). MUTABLE lifecycle
@@ -8698,6 +9115,7 @@ model QaQuestion {
   @@index([organizationId, meetingId, state, upvoteCount(sort: Desc)]) // room render — top questions
   @@index([mediaSessionId, state, createdAt])
   @@map("qa_question")
+  @@schema("public")
 }
 
 /// QaUpvote — one identity's upvote on a Q&A question (US2, FR-005). APPEND-ONLY
@@ -8724,6 +9142,7 @@ model QaUpvote {
   @@unique([qaQuestionId, voterResolvedIdentityKey]) // ONE upvote per identity per question (FR-005)
   @@index([organizationId, qaQuestionId])
   @@map("qa_upvote") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// ReactionWindow — a per-(session, reaction, window) AGGREGATE of ephemeral
@@ -8752,6 +9171,7 @@ model ReactionWindow {
   @@unique([mediaSessionId, reaction, windowStartedAt]) // one aggregate row per window+reaction (FR-006)
   @@index([organizationId, meetingId, windowStartedAt])
   @@map("reaction_window")
+  @@schema("public")
 }
 
 // =============================================================================
@@ -8766,6 +9186,7 @@ enum InteropExportKind {
   FHIR_BUNDLE
   LEGAL_DMS
   LMS_GRADE_PASSBACK
+  @@schema("public")
 }
 
 /// The export-job lifecycle (US1). PENDING (requested, not yet produced) →
@@ -8775,6 +9196,7 @@ enum InteropExportStatus {
   PENDING
   COMPLETED
   FAILED
+  @@schema("public")
 }
 
 /// The data-import kind (US2). CLIENT_ROSTER (therapy clients → org members via the
@@ -8784,6 +9206,7 @@ enum InteropImportKind {
   CLIENT_ROSTER
   STUDENT_ROSTER
   GUEST_LIST
+  @@schema("public")
 }
 
 /// The import-job lifecycle (US2). PENDING (created) → DRY_RUN (validated row-by-row,
@@ -8795,6 +9218,7 @@ enum InteropImportStatus {
   DRY_RUN
   APPLIED
   FAILED
+  @@schema("public")
 }
 
 /// The per-row import outcome (US2, FR-007/FR-008). VALID / INVALID are the DRY-RUN
@@ -8806,6 +9230,7 @@ enum InteropRowOutcome {
   INVALID
   APPLIED
   SKIPPED
+  @@schema("public")
 }
 
 /// InteropExportJob — a tenant-scoped vertical-export request + its result (US1,
@@ -8840,6 +9265,7 @@ model InteropExportJob {
   @@index([organizationId, kind, createdAt(sort: Desc)])
   @@index([organizationId, status])
   @@map("interop_export_job")
+  @@schema("public")
 }
 
 /// InteropImportJob — a tenant-scoped CSV import + its summary counts (US2,
@@ -8881,6 +9307,7 @@ model InteropImportJob {
   @@index([organizationId, kind, createdAt(sort: Desc)])
   @@index([organizationId, status])
   @@map("interop_import_job")
+  @@schema("public")
 }
 
 /// InteropImportRow — the APPEND-ONLY per-row import-outcome ledger (US2, FR-010/FR-012).
@@ -8908,6 +9335,7 @@ model InteropImportRow {
   @@unique([jobId, rowIndex]) // ONE outcome row per CSV row (idempotent re-apply overwrites are forbidden by the trigger)
   @@index([organizationId, jobId, rowIndex])
   @@map("interop_import_row") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 // =============================================================================
@@ -8950,6 +9378,7 @@ model MeteredUsage {
   @@unique([organizationId, meter, periodKey, sourceRef]) // the idempotency key (FR-003) — re-run no-ops via P2002
   @@index([organizationId, meter, periodKey])
   @@map("metered_usage") // MUST match the append-only trigger's unquoted identifier
+  @@schema("public")
 }
 
 /// CogsDailyFact — the DERIVED per-(org, day, meter) cost-of-goods-sold read-model (FR-005). A
@@ -8981,6 +9410,7 @@ model CogsDailyFact {
   @@unique([organizationId, bucketDate, meter]) // the idempotency key (FR-005) — re-run overwrites the SAME row
   @@index([organizationId, bucketDate])
   @@map("cogs_daily_fact")
+  @@schema("public")
 }
 
 /// DunningSchedule — the SERVER-AUTHORITATIVE failed-payment retry schedule (FR-006). One OPEN
@@ -9018,6 +9448,7 @@ model DunningSchedule {
   @@index([status, nextAttemptAt]) // the sweeper's due-row claim (Article X)
   @@index([organizationId, status])
   @@map("dunning_schedule")
+  @@schema("public")
 }
 
 /// Coupon — a PLATFORM-LEVEL discount catalog entry (FR-007). NOT org-scoped (the Plan/AddOn
@@ -9046,6 +9477,7 @@ model VmCoupon {
 
   @@index([isActive])
   @@map("vm_coupon")
+  @@schema("public")
 }
 
 /// CouponRedemption — the APPEND-ONLY per-(org, coupon) redemption ledger (FR-007). The
@@ -9070,6 +9502,7 @@ model VmCouponRedemption {
   @@index([organizationId, code])
 
   @@map("vm_coupon_redemption")
+  @@schema("public")
 }
 
 /// CostRate — the PLATFORM-LEVEL per-meter unit-cost catalog (FR-005). NOT org-scoped (the
@@ -9091,4 +9524,541 @@ model CostRate {
   updatedAt DateTime @updatedAt
 
   @@map("cost_rate")
+  @@schema("public")
+}
+
+// ============================================================================================
+// NovaFlow graph store (consolidation NF-M7). All in @@schema("novaflow"); Nf-prefixed model names
+// @@map to NovaFlow's original table names so its raw SQL is unchanged (search_path=novaflow,public).
+// Prisma declares columns + PKs + SIMPLE indexes/uniques only. The graph-specific bits — GIN on
+// properties, partial/functional indexes, the title_tsv GENERATED column, FK constraints, the
+// append-only triggers, and the shares.kind CHECK — live in migrations-extra/novaflow.sql (applied
+// after `db push`, schema-qualified to novaflow), exactly as Lumen's append_only.sql does for public.
+// ============================================================================================
+
+model NfWorkspace {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  properties Json      @default("{}")
+  created    DateTime  @default(now()) @db.Timestamptz(6)
+  updated    DateTime  @default(now()) @db.Timestamptz(6)
+  deleted    DateTime? @db.Timestamptz(6)
+
+  @@map("workspaces")
+  @@schema("novaflow")
+}
+
+model NfAccount {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String
+  displayName       String    @default("") @map("display_name")
+  created           DateTime  @default(now()) @db.Timestamptz(6)
+  updated           DateTime  @default(now()) @db.Timestamptz(6)
+  deleted           DateTime? @db.Timestamptz(6)
+  credentialDigest  String?   @map("credential_digest")
+  credentialUpdated DateTime? @map("credential_updated") @db.Timestamptz(6)
+
+  @@map("accounts")
+  @@schema("novaflow")
+}
+
+model NfWorkspaceMember {
+  workspaceId String   @map("workspace_id") @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  role        String   @default("member")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([workspaceId, accountId])
+  @@map("workspace_members")
+  @@schema("novaflow")
+}
+
+model NfNode {
+  id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String                  @map("workspace_id") @db.Uuid
+  type        String
+  properties  Json                    @default("{}")
+  created     DateTime                @default(now()) @db.Timestamptz(6)
+  updated     DateTime                @default(now()) @db.Timestamptz(6)
+  deleted     DateTime?               @db.Timestamptz(6)
+  createdBy   String?                 @map("created_by")
+  titleTsv    Unsupported("tsvector")? @map("title_tsv")
+
+  @@index([workspaceId, type], map: "nodes_workspace_type_idx")
+  @@map("nodes")
+  @@schema("novaflow")
+}
+
+model NfEdge {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  fromId      String    @map("from_id") @db.Uuid
+  toId        String    @map("to_id") @db.Uuid
+  type        String
+  properties  Json      @default("{}")
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+  deleted     DateTime? @db.Timestamptz(6)
+
+  @@map("edges")
+  @@schema("novaflow")
+}
+
+model NfCrdtOp {
+  serverSeq   BigInt   @id @default(autoincrement()) @map("server_seq")
+  workspaceId String   @map("workspace_id") @db.Uuid
+  docId       String   @map("doc_id") @db.Uuid
+  op          Bytes
+  lamport     BigInt
+  clientId    String   @map("client_id")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([docId, serverSeq], map: "crdt_ops_doc_idx")
+  @@index([workspaceId, docId, serverSeq], map: "crdt_ops_ws_idx")
+  @@map("crdt_ops")
+  @@schema("novaflow")
+}
+
+model NfCrdtSnapshot {
+  docId   String   @map("doc_id") @db.Uuid
+  version BigInt
+  state   Bytes
+  created DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([docId, version])
+  @@map("crdt_snapshots")
+  @@schema("novaflow")
+}
+
+model NfAuditLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seq         BigInt   @unique @default(autoincrement())
+  workspaceId String   @map("workspace_id") @db.Uuid
+  actorId     String?  @map("actor_id")
+  action      String
+  target      String?
+  payload     Json     @default("{}")
+  prevHash    String?  @map("prev_hash")
+  hash        String
+  ip          String?
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId, seq], map: "audit_log_ws_idx")
+  @@index([workspaceId, action, actorId, seq], map: "audit_log_ws_action_actor_idx")
+  @@map("audit_log")
+  @@schema("novaflow")
+}
+
+model NfIdempotencyKey {
+  workspaceId String   @map("workspace_id")
+  key         String
+  status      Int      @default(0)
+  response    Json     @default("{}")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([workspaceId, key])
+  @@map("idempotency_keys")
+  @@schema("novaflow")
+}
+
+model NfSession {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  tokenDigest String   @map("token_digest")
+  expires     DateTime @db.Timestamptz(6)
+  revoked     Boolean  @default(false)
+  created     DateTime @default(now()) @db.Timestamptz(6)
+  lastSeen    DateTime @default(now()) @map("last_seen") @db.Timestamptz(6)
+
+  @@index([tokenDigest], map: "sessions_token_digest_idx")
+  @@index([accountId], map: "sessions_account_idx")
+  @@map("sessions")
+  @@schema("novaflow")
+}
+
+model NfAuthAttempt {
+  subject     String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  attempts    Int      @default(0)
+
+  @@map("auth_attempts")
+  @@schema("novaflow")
+}
+
+model NfConflictCard {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  nodeId      String   @map("node_id") @db.Uuid
+  field       String
+  candidates  Json
+  owner       String
+  status      String
+  created     DateTime @default(now()) @db.Timestamptz(6)
+  resolution  Json?
+
+  @@index([workspaceId, status, created], map: "conflict_cards_ws_status_idx")
+  @@map("conflict_cards")
+  @@schema("novaflow")
+}
+
+model NfPresence {
+  workspaceId String   @map("workspace_id") @db.Uuid
+  nodeId      String   @map("node_id") @db.Uuid
+  accountId   String   @map("account_id") @db.Uuid
+  lastSeen    DateTime @map("last_seen") @db.Timestamptz(6)
+
+  @@id([workspaceId, nodeId, accountId])
+  @@index([nodeId, lastSeen], map: "presence_node_last_seen_idx")
+  @@map("presence")
+  @@schema("novaflow")
+}
+
+model NfStorageConfig {
+  workspaceId String  @id @map("workspace_id") @db.Uuid
+  bucket      String
+  prefix      String
+  endpoint    String?
+  region      String?
+  maxFileSize BigInt? @map("max_file_size")
+
+  @@map("storage_config")
+  @@schema("novaflow")
+}
+
+model NfViewShare {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  viewId      String    @map("view_id") @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  token       String    @unique(map: "view_shares_token_key")
+  createdBy   String?   @map("created_by")
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("view_shares")
+  @@schema("novaflow")
+}
+
+model NfNotificationOutbox {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  recipientId String    @map("recipient_id")
+  actorId     String?   @map("actor_id")
+  targetId    String    @map("target_id")
+  reason      String
+  dedupKey    String    @map("dedup_key")
+  payload     Json      @default("{}")
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(6)
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, dedupKey], map: "notification_outbox_dedup_key")
+  @@map("notification_outbox")
+  @@schema("novaflow")
+}
+
+model NfCollabRateLimit {
+  subject     String
+  surface     String
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  count       Int      @default(0)
+
+  @@id([subject, surface])
+  @@map("collab_rate_limits")
+  @@schema("novaflow")
+}
+
+model NfProviderEvent {
+  provider        String
+  providerEventId String   @map("provider_event_id")
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  appliedAt       DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+
+  @@id([provider, providerEventId])
+  @@index([workspaceId], map: "provider_events_ws_idx")
+  @@map("provider_events")
+  @@schema("novaflow")
+}
+
+model NfUsageRecord {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  metric         String
+  quantity       BigInt   @default(1)
+  period         String
+  idempotencyKey String   @map("idempotency_key")
+  source         String   @default("")
+  created        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, idempotencyKey], map: "usage_records_idem_key")
+  @@index([workspaceId, period, metric], map: "usage_records_period_idx")
+  @@map("usage_records")
+  @@schema("novaflow")
+}
+
+model NfWebhookDelivery {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  endpointId     String    @map("endpoint_id") @db.Uuid
+  logicalEventId String    @map("logical_event_id")
+  idempotencyKey String    @map("idempotency_key")
+  attempt        Int       @default(0)
+  status         String    @default("pending")
+  responseCode   Int?      @map("response_code")
+  nextRetry      DateTime? @map("next_retry") @db.Timestamptz(6)
+  created        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([endpointId, logicalEventId], map: "webhook_deliveries_logical_key")
+  @@index([workspaceId, endpointId, created], map: "webhook_deliveries_endpoint_idx")
+  @@map("webhook_deliveries")
+  @@schema("novaflow")
+}
+
+model NfExternalObjectMapping {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  connectorId String   @map("connector_id") @db.Uuid
+  externalId  String   @map("external_id")
+  nodeId      String   @map("node_id") @db.Uuid
+  lastSeen    DateTime @default(now()) @map("last_seen") @db.Timestamptz(6)
+
+  @@unique([workspaceId, connectorId, externalId], map: "external_object_mappings_key")
+  @@index([workspaceId, connectorId], map: "external_object_mappings_connector_idx")
+  @@map("external_object_mappings")
+  @@schema("novaflow")
+}
+
+model NfPackageBlob {
+  packageId   String   @id @map("package_id") @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  bytes       Bytes
+  signature   String
+  publicKey   String   @map("public_key")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("package_blobs")
+  @@schema("novaflow")
+}
+
+model NfPackageInstallGrant {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  installationId String   @map("installation_id") @db.Uuid
+  domain         String
+  created        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId, installationId], map: "package_install_grants_install_idx")
+  @@map("package_install_grants")
+  @@schema("novaflow")
+}
+
+model NfNotificationPreference {
+  workspaceId      String   @map("workspace_id") @db.Uuid
+  accountId        String   @map("account_id")
+  quietStartHour   Int?     @map("quiet_start_hour")
+  quietEndHour     Int?     @map("quiet_end_hour")
+  digestHour       Int?     @map("digest_hour")
+  urgentBypass     Boolean  @default(true) @map("urgent_bypass")
+  categoryChannels Json     @default("{}") @map("category_channels")
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([workspaceId, accountId])
+  @@map("notification_preferences")
+  @@schema("novaflow")
+}
+
+model NfNotificationDelivery {
+  notificationId String   @map("notification_id") @db.Uuid
+  channel        String
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  status         String   @default("pending")
+  attemptCount   Int      @default(0) @map("attempt_count")
+  lastError      String?  @map("last_error")
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([notificationId, channel])
+  @@index([workspaceId], map: "notification_deliveries_ws_idx")
+  @@map("notification_deliveries")
+  @@schema("novaflow")
+}
+
+model NfSsoConnection {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  slug        String
+  kind        String
+  config      Json     @default("{}")
+  secretEnc   String?  @map("secret_enc")
+  jitEnabled  Boolean  @default(false) @map("jit_enabled")
+  defaultRole String   @default("member") @map("default_role")
+  enforced    Boolean  @default(false)
+  status      String   @default("enabled")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+  updated     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, slug], map: "sso_connections_slug_key")
+  @@index([workspaceId], map: "sso_connections_ws_idx")
+  @@map("sso_connections")
+  @@schema("novaflow")
+}
+
+model NfFederatedIdentity {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  accountId    String   @map("account_id") @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  issuer       String
+  subject      String
+  created      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, issuer, subject], map: "federated_identities_key")
+  @@index([workspaceId, accountId], map: "federated_identities_account_idx")
+  @@map("federated_identities")
+  @@schema("novaflow")
+}
+
+model NfSsoAssertionReplay {
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  connectionId String   @map("connection_id") @db.Uuid
+  assertionId  String   @map("assertion_id")
+  expires      DateTime @db.Timestamptz(6)
+  created      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([workspaceId, connectionId, assertionId])
+  @@index([expires], map: "sso_assertion_replay_expires_idx")
+  @@map("sso_assertion_replay")
+  @@schema("novaflow")
+}
+
+model NfScimConnection {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String    @default("")
+  tokenDigest String    @map("token_digest")
+  defaultRole String    @default("member") @map("default_role")
+  status      String    @default("enabled")
+  lastSync    DateTime? @map("last_sync") @db.Timestamptz(6)
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+  updated     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tokenDigest], map: "scim_connections_token_idx")
+  @@index([workspaceId], map: "scim_connections_ws_idx")
+  @@map("scim_connections")
+  @@schema("novaflow")
+}
+
+model NfSubjectKey {
+  workspaceId String    @map("workspace_id") @db.Uuid
+  subjectId   String    @map("subject_id")
+  wrappedKey  String?   @map("wrapped_key")
+  shredded    Boolean   @default(false)
+  shreddedAt  DateTime? @map("shredded_at") @db.Timestamptz(6)
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([workspaceId, subjectId])
+  @@map("subject_keys")
+  @@schema("novaflow")
+}
+
+model NfDsarJob {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  subjectId   String   @map("subject_id")
+  requestedBy String   @map("requested_by")
+  status      String   @default("completed")
+  manifest    Json     @default("{}")
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId, subjectId], map: "dsar_jobs_ws_subject_idx")
+  @@map("dsar_jobs")
+  @@schema("novaflow")
+}
+
+model NfErasureJob {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  subjectId   String   @map("subject_id")
+  requestedBy String   @map("requested_by")
+  status      String   @default("completed")
+  pseudonym   String
+  reason      String?
+  created     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([workspaceId, subjectId], map: "erasure_jobs_subject_key")
+  @@map("erasure_jobs")
+  @@schema("novaflow")
+}
+
+model NfRetentionRule {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String    @default("")
+  scopeQuery  String    @map("scope_query")
+  ageSeconds  BigInt    @map("age_seconds")
+  action      String    @default("tombstone")
+  status      String    @default("enabled")
+  lastRun     DateTime? @map("last_run") @db.Timestamptz(6)
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId, status], map: "retention_rules_ws_idx")
+  @@map("retention_rules")
+  @@schema("novaflow")
+}
+
+model NfLegalHold {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String    @default("")
+  scopeQuery  String?   @map("scope_query")
+  subjectId   String?   @map("subject_id")
+  reason      String    @default("")
+  placedBy    String    @map("placed_by")
+  status      String    @default("active")
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+  releasedAt  DateTime? @map("released_at") @db.Timestamptz(6)
+
+  @@index([workspaceId, status], map: "legal_holds_ws_status_idx")
+  @@map("legal_holds")
+  @@schema("novaflow")
+}
+
+model NfShare {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  kind        String
+  token       String    @unique(map: "shares_token_key")
+  createdBy   String?   @map("created_by") @db.Uuid
+  scope       Json      @default("{}")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  created     DateTime  @default(now()) @db.Timestamptz(6)
+  updated     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([workspaceId, kind], map: "shares_ws_kind_idx")
+  @@map("shares")
+  @@schema("novaflow")
+}
+
+model NfIntakeForm {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  shareId     String?  @map("share_id") @db.Uuid
+  targetType  String   @map("target_type")
+  fieldMap    Json     @default("{}") @map("field_map")
+  workflowId  String?  @map("workflow_id") @db.Uuid
+  published   Boolean  @default(false)
+  created     DateTime @default(now()) @db.Timestamptz(6)
+  updated     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([shareId], map: "intake_forms_share_idx")
+  @@map("intake_forms")
+  @@schema("novaflow")
+}
+
+model NfShareResolveAttempt {
+  workspaceId String?  @map("workspace_id") @db.Uuid
+  source      String
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  count       Int      @default(0)
+
+  @@id([source, windowStart])
+  @@map("share_resolve_attempts")
+  @@schema("novaflow")
 }

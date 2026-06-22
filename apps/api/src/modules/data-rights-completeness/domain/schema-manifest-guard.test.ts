@@ -314,6 +314,26 @@ const NON_PII_TABLES: ReadonlySet<string> = new Set([
   'vm_coupon_redemption', 'vm_course', 'vm_enrollment', 'vm_invitation', 'vm_legal_hold',
   'vm_notification_template', 'vm_recording', 'vm_seat_grant', 'vm_session',
   'vm_webhook_delivery', 'waitlist_entry',
+  // ============================================================================
+  // NovaFlow graph store — declared into the SEPARATE `novaflow` Postgres schema on consolidation
+  // NF-M7 (Nf* Prisma models @@map to these table names). NovaFlow is a separate product governed by
+  // its OWN data-rights pipeline (per-subject crypto-shred via subject_keys + erasure_jobs/dsar_jobs,
+  // pseudonym-on-read over its append-only audit_log), NOT by Lumen's PERSONAL_DATA_STORES manifest —
+  // the same "separate product, separate rights pipeline" decision as VideoMeet above. Classified
+  // KNOWN-NON-PII (from Lumen's manifest's perspective) so the fail-closed guard stays green.
+  // NOTE: novaflow.{accounts,sessions,audit_log} share a table NAME with Lumen's `public` manifest
+  // entries (this guard is name-based — runtime DMMF does not expose @@schema), so they are already
+  // "classified" via MANIFEST_TABLES; notification_preferences is shared with Lumen's NON_PII above.
+  // Both schemas' rows stay distinct at the DB level (public.* vs novaflow.*).
+  // ============================================================================
+  'workspaces', 'workspace_members', 'nodes', 'edges', 'crdt_ops', 'crdt_snapshots',
+  'idempotency_keys', 'auth_attempts', 'conflict_cards', 'presence', 'collab_rate_limits',
+  'notification_outbox', 'notification_deliveries', 'notification_preferences',
+  'storage_config', 'view_shares',
+  'provider_events', 'usage_records', 'webhook_deliveries', 'external_object_mappings',
+  'package_blobs', 'package_install_grants', 'sso_connections', 'federated_identities',
+  'sso_assertion_replay', 'scim_connections', 'subject_keys', 'dsar_jobs', 'erasure_jobs',
+  'retention_rules', 'legal_holds', 'shares', 'intake_forms', 'share_resolve_attempts',
 ]);
 
 const tableName = (model: { name: string; dbName: string | null }): string =>

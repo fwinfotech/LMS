@@ -10,16 +10,19 @@ async function main(): Promise<void> {
     throw new Error('DATABASE_URL is required to apply migrations-extra');
   }
   const here = dirname(new URL(import.meta.url).pathname);
-  const sql = readFileSync(
-    join(here, '..', 'prisma', 'migrations-extra', 'append_only.sql'),
-    'utf8',
-  );
+  // Applied in order. append_only.sql = Lumen/VideoMeet (public); novaflow.sql = NovaFlow graph store
+  // (novaflow schema: append-only triggers, GIN/partial/functional indexes, title_tsv generated column,
+  // shares.kind CHECK). Both idempotent — re-runnable after every `db push`.
+  const files = ['append_only.sql', 'novaflow.sql'];
 
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
-    await client.query(sql);
-    process.stdout.write('Applied migrations-extra/append_only.sql\n');
+    for (const file of files) {
+      const sql = readFileSync(join(here, '..', 'prisma', 'migrations-extra', file), 'utf8');
+      await client.query(sql);
+      process.stdout.write(`Applied migrations-extra/${file}\n`);
+    }
   } finally {
     await client.end();
   }
