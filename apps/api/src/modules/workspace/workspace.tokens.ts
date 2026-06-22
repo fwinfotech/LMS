@@ -20,3 +20,4 @@ export const TEMPORAL_SERVICE = Symbol('TEMPORAL_SERVICE');
 export const PRESENCE_STORE = Symbol('PRESENCE_STORE');
 export const PRESENCE_LIMITER = Symbol('PRESENCE_LIMITER');
 export const PRESENCE_WINDOW_MS = Symbol('PRESENCE_WINDOW_MS');
+export const SCHEDULING_SERVICE = Symbol('SCHEDULING_SERVICE');

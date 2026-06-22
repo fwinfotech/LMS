@@ -189,6 +189,9 @@ importers:
       '@repo/presence':
         specifier: workspace:*
         version: link:../../packages/presence
+      '@repo/scheduling':
+        specifier: workspace:*
+        version: link:../../packages/scheduling
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
