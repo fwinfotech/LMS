@@ -4,6 +4,10 @@ packages:
 # Single ioredis across bullmq + adapters (avoids cross-version type clashes).
 overrides:
   ioredis: ^5.11.0
+  # Consolidation (NF): the repo otherwise resolved BOTH @types/node 24 and 25, which made vite@7 a
+  # dual type identity — react()'s Plugin (vite@7+node24) was not assignable to vitest/config's
+  # PluginOption (vite@7+node25) in novaflow-web/vite.config.ts. Pin one @types/node so vite is one type.
+  '@types/node': ^24.13.2
 # Consolidation (M1): @hookform/resolvers (conferencing-{web,admin,mobile}) imports `zod/v3` and
 # `zod/v4/core` but declares zod as NEITHER a dep NOR a peer. Under this workspace's hoisted linker
 # the repo holds two zod majors (Lumen apps/api -> zod@3; conferencing -> zod@4), so the resolvers
