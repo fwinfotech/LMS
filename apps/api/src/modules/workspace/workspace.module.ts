@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { WorkspaceActivityModule } from './activity/activity.module';
 import { WorkspaceAnalyticsModule } from './analytics/workspace-analytics.module';
+import { WorkspaceApiKeysModule } from './api-keys/workspace-api-keys.module';
 import { WorkspaceAuditModule } from './audit/audit.module';
 import { WorkspaceAuthModule } from './auth/workspace-auth.module';
 import { ConflictModule } from './conflicts/conflict.module';
@@ -32,6 +33,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceExportModule,
     WorkspaceAuthModule,
     WorkspaceMembersModule,
+    WorkspaceApiKeysModule,
   ],
 })
 export class WorkspaceModule {}
