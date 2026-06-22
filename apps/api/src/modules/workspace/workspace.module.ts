@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { WorkspaceActivityModule } from './activity/activity.module';
 import { WorkspaceAuditModule } from './audit/audit.module';
 import { ConflictModule } from './conflicts/conflict.module';
+import { WorkspaceNodeModule } from './graph/workspace-node.module';
 
 /**
  * Parent module for the ported NovaFlow workspace domain (Task 6). One namespaced family inside
@@ -12,6 +13,6 @@ import { ConflictModule } from './conflicts/conflict.module';
  * sub-modules under this parent. NovaFlow controllers keep their literal /v1/* paths (VERSION_NEUTRAL).
  */
 @Module({
-  imports: [ConflictModule, WorkspaceAuditModule, WorkspaceActivityModule],
+  imports: [ConflictModule, WorkspaceAuditModule, WorkspaceActivityModule, WorkspaceNodeModule],
 })
 export class WorkspaceModule {}

@@ -147,6 +147,9 @@ importers:
       '@repo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@repo/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
       '@repo/conferencing-domain':
         specifier: workspace:*
         version: link:../../packages/conferencing-domain
@@ -159,6 +162,9 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/graph-core':
+        specifier: workspace:*
+        version: link:../../packages/graph-core
       '@repo/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -177,6 +183,9 @@ importers:
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@repo/view-blocks':
+        specifier: workspace:*
+        version: link:../../packages/view-blocks
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1

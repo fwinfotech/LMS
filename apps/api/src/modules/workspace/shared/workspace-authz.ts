@@ -11,7 +11,7 @@ import type { Principal } from './principal';
  */
 const sharedPolicy = new PolicyService();
 
-function policyPrincipal(p: Principal): PolicyPrincipal {
+export function policyPrincipal(p: Principal): PolicyPrincipal {
   return { accountId: p.accountId, workspaceId: p.workspaceId, role: p.role };
 }
 

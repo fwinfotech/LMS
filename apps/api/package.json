@@ -54,7 +54,10 @@
     "@repo/permissions": "workspace:*",
     "@repo/novaflow-database": "workspace:*",
     "@repo/audit": "workspace:*",
-    "@repo/activity": "workspace:*"
+    "@repo/activity": "workspace:*",
+    "@repo/graph-core": "workspace:*",
+    "@repo/authz": "workspace:*",
+    "@repo/view-blocks": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",
