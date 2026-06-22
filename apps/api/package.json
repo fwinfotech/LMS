@@ -52,7 +52,8 @@
     "@repo/novaflow-shared-kernel": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/permissions": "workspace:*",
-    "@repo/novaflow-database": "workspace:*"
+    "@repo/novaflow-database": "workspace:*",
+    "@repo/audit": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

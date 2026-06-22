@@ -3,9 +3,7 @@ import { ConflictService } from '@repo/conflicts';
 import { PgConflictStore } from '@repo/conflicts-pg';
 import type { Pool } from '@repo/novaflow-database';
 
-import { WorkspaceDbModule } from '../shared/workspace-db.module';
-import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
-import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
+import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
 import { CONFLICT_SERVICE, NOVAFLOW_POOL } from '../workspace.tokens';
 import { ConflictController } from './conflict.controller';
 
@@ -16,11 +14,9 @@ import { ConflictController } from './conflict.controller';
  * pattern (resolution audit is covered by NovaFlow's own audit tests).
  */
 @Module({
-  imports: [WorkspaceDbModule],
+  imports: [WorkspaceSharedModule],
   controllers: [ConflictController],
   providers: [
-    WorkspacePrincipalGuard,
-    WorkspaceExceptionFilter,
     {
       provide: CONFLICT_SERVICE,
       useFactory: (pool: Pool) =>
