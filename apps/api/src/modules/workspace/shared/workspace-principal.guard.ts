@@ -38,3 +38,36 @@ export class WorkspacePrincipalGuard implements CanActivate {
     return true;
   }
 }
+
+/**
+ * SOFT principal guard for routes that serve ANONYMOUS callers (register/login/refresh). Mirrors the
+ * Fastify global `onRequest` resolve hook: it resolves the principal if present and sets it on the
+ * request, but NEVER throws on absence. Handlers that need identity (logout/me) call
+ * {@link requirePrincipal} in-handler to enforce a 401 — exactly as the Fastify `requirePrincipal(req)` did.
+ */
+@Injectable()
+export class WorkspaceOptionalPrincipalGuard implements CanActivate {
+  constructor(
+    @Inject(NOVAFLOW_POOL) private readonly pool: Pool,
+    @Inject(WORKSPACE_SESSIONS) private readonly sessions: SessionStore,
+    @Inject(WORKSPACE_MEMBERSHIPS) private readonly memberships: MembershipRepository,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest<WithWorkspacePrincipal>();
+    req.principal =
+      (await resolvePrincipal(req, {
+        pool: this.pool,
+        sessions: this.sessions,
+        memberships: this.memberships,
+        devHeaders: devHeadersEnabled(),
+      })) ?? undefined;
+    return true;
+  }
+}
+
+/** Enforce a resolved principal in-handler (soft-guarded routes); a 401 on absence (mapped by the filter). */
+export function requirePrincipal(p: Principal | undefined): Principal {
+  if (!p) throw new UnauthorizedError('Authentication required');
+  return p;
+}
