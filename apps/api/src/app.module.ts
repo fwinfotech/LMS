@@ -48,6 +48,7 @@ import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { SupportModule } from './modules/support/support.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { buildPinoOptions } from './observability/logger.config';
 
 @Module({
@@ -106,6 +107,10 @@ import { buildPinoOptions } from './observability/logger.config';
     // All conferencing controllers are namespaced under `conferencing/`; VideoMeet's authz
     // guards run only for those routes (see ConferencingModule).
     ConferencingModule,
+    // Task 6 / M9 consolidation — NovaFlow workspace domain ported to NestJS (proof slice: conflicts).
+    // Controllers keep their literal /v1/* paths (VERSION_NEUTRAL); the workspace principal guard +
+    // exception filter are scoped to these controllers only, on the M8 search_path pool.
+    WorkspaceModule,
   ],
 })
 export class AppModule {}

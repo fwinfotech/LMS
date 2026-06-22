@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+
+import { ConflictModule } from './conflicts/conflict.module';
+
+/**
+ * Parent module for the ported NovaFlow workspace domain (Task 6). One namespaced family inside
+ * apps/api so the port reuses Lumen's global NestJS infrastructure instead of a second app. M9 lands
+ * the shared plumbing (WorkspaceDbModule + principal guard + envelope passthrough + exception filter)
+ * and the first proving feature (ConflictModule). M10/M11 add the remaining route groups as sibling
+ * sub-modules under this parent. NovaFlow controllers keep their literal /v1/* paths (VERSION_NEUTRAL).
+ */
+@Module({
+  imports: [ConflictModule],
+})
+export class WorkspaceModule {}
