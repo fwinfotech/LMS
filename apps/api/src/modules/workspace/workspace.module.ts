@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { WorkspaceActivityModule } from './activity/activity.module';
+import { WorkspaceAdminModule } from './admin/workspace-admin.module';
 import { WorkspaceAnalyticsModule } from './analytics/workspace-analytics.module';
 import { WorkspaceApiKeysModule } from './api-keys/workspace-api-keys.module';
 import { WorkspaceAttachmentsModule } from './attachments/workspace-attachments.module';
@@ -42,6 +43,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceNotificationsModule,
     WorkspaceAttachmentsModule,
     WorkspaceCollaborationModule,
+    WorkspaceAdminModule,
   ],
 })
 export class WorkspaceModule {}
