@@ -12,6 +12,7 @@ import { WorkspaceDocModule } from './docs/workspace-doc.module';
 import { WorkspaceExportModule } from './export/workspace-export.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
 import { WorkspaceMembersModule } from './members/workspace-members.module';
+import { WorkspaceNotificationsModule } from './notifications/workspace-notifications.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
 
 /**
@@ -36,6 +37,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceMembersModule,
     WorkspaceApiKeysModule,
     WorkspaceDashboardsModule,
+    WorkspaceNotificationsModule,
   ],
 })
 export class WorkspaceModule {}

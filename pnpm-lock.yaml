@@ -180,6 +180,9 @@ importers:
       '@repo/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@repo/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@repo/novaflow-database':
         specifier: workspace:*
         version: link:../../packages/novaflow-database
