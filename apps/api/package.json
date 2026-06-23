@@ -68,7 +68,8 @@
     "@repo/forecasting": "workspace:*",
     "@repo/search": "workspace:*",
     "@repo/reporting": "workspace:*",
-    "@repo/notifications": "workspace:*"
+    "@repo/notifications": "workspace:*",
+    "@repo/storage": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

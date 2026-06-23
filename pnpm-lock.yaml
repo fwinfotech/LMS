@@ -213,6 +213,9 @@ importers:
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@repo/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@repo/temporal':
         specifier: workspace:*
         version: link:../../packages/temporal
