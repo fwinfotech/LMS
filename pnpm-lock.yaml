@@ -219,6 +219,9 @@ importers:
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      '@repo/sso':
+        specifier: workspace:*
+        version: link:../../packages/sso
       '@repo/storage':
         specifier: workspace:*
         version: link:../../packages/storage

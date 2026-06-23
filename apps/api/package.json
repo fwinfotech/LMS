@@ -71,7 +71,8 @@
     "@repo/notifications": "workspace:*",
     "@repo/storage": "workspace:*",
     "@repo/collaboration": "workspace:*",
-    "@repo/scim": "workspace:*"
+    "@repo/scim": "workspace:*",
+    "@repo/sso": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

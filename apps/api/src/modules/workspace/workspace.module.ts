@@ -17,6 +17,7 @@ import { WorkspaceNodeModule } from './graph/workspace-node.module';
 import { WorkspaceMembersModule } from './members/workspace-members.module';
 import { WorkspaceNotificationsModule } from './notifications/workspace-notifications.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
+import { WorkspaceSsoModule } from './sso/workspace-sso.module';
 
 /**
  * Parent module for the ported NovaFlow workspace domain (Task 6). One namespaced family inside
@@ -44,6 +45,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceAttachmentsModule,
     WorkspaceCollaborationModule,
     WorkspaceAdminModule,
+    WorkspaceSsoModule,
   ],
 })
 export class WorkspaceModule {}
