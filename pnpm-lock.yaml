@@ -153,6 +153,9 @@ importers:
       '@repo/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@repo/collaboration':
+        specifier: workspace:*
+        version: link:../../packages/collaboration
       '@repo/conferencing-domain':
         specifier: workspace:*
         version: link:../../packages/conferencing-domain

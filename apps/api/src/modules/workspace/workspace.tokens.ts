@@ -29,3 +29,5 @@ export const NOTIFICATION_SERVICE = Symbol('NOTIFICATION_SERVICE');
 export const STORAGE_CONFIG = Symbol('STORAGE_CONFIG');
 export const STORAGE_PORT = Symbol('STORAGE_PORT');
 export const ATTACHMENTS_SERVICE = Symbol('ATTACHMENTS_SERVICE');
+export const OUTBOX_PORT = Symbol('OUTBOX_PORT');
+export const COLLAB_RATE_LIMITER = Symbol('COLLAB_RATE_LIMITER');

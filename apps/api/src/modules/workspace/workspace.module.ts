@@ -6,6 +6,7 @@ import { WorkspaceApiKeysModule } from './api-keys/workspace-api-keys.module';
 import { WorkspaceAttachmentsModule } from './attachments/workspace-attachments.module';
 import { WorkspaceAuditModule } from './audit/audit.module';
 import { WorkspaceAuthModule } from './auth/workspace-auth.module';
+import { WorkspaceCollaborationModule } from './collaboration/workspace-collaboration.module';
 import { ConflictModule } from './conflicts/conflict.module';
 import { WorkspaceDashboardsModule } from './dashboards/workspace-dashboards.module';
 import { WorkspaceDiscoveryModule } from './discovery/workspace-discovery.module';
@@ -40,6 +41,7 @@ import { WorkspacePresenceModule } from './presence/workspace-presence.module';
     WorkspaceDashboardsModule,
     WorkspaceNotificationsModule,
     WorkspaceAttachmentsModule,
+    WorkspaceCollaborationModule,
   ],
 })
 export class WorkspaceModule {}
