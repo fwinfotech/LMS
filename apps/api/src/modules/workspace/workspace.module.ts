@@ -17,6 +17,7 @@ import { WorkspaceNodeModule } from './graph/workspace-node.module';
 import { WorkspaceMembersModule } from './members/workspace-members.module';
 import { WorkspaceNotificationsModule } from './notifications/workspace-notifications.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
+import { WorkspaceScimModule } from './scim/workspace-scim.module';
 import { WorkspaceSsoModule } from './sso/workspace-sso.module';
 
 /**
@@ -46,6 +47,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
     WorkspaceCollaborationModule,
     WorkspaceAdminModule,
     WorkspaceSsoModule,
+    WorkspaceScimModule,
   ],
 })
 export class WorkspaceModule {}
