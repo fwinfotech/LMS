@@ -14,6 +14,7 @@ import { WorkspaceDiscoveryModule } from './discovery/workspace-discovery.module
 import { WorkspaceDocModule } from './docs/workspace-doc.module';
 import { WorkspaceExportModule } from './export/workspace-export.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
+import { WorkspaceLegalHoldModule } from './legal-hold/workspace-legal-hold.module';
 import { WorkspaceMembersModule } from './members/workspace-members.module';
 import { WorkspaceNotificationsModule } from './notifications/workspace-notifications.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
@@ -48,6 +49,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
     WorkspaceAdminModule,
     WorkspaceSsoModule,
     WorkspaceScimModule,
+    WorkspaceLegalHoldModule,
   ],
 })
 export class WorkspaceModule {}
