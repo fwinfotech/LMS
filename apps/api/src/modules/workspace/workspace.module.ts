@@ -20,6 +20,7 @@ import { WorkspaceLegalHoldModule } from './legal-hold/workspace-legal-hold.modu
 import { WorkspaceMembersModule } from './members/workspace-members.module';
 import { WorkspaceNotificationsModule } from './notifications/workspace-notifications.module';
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
+import { WorkspaceRetentionModule } from './retention/workspace-retention.module';
 import { WorkspaceScimModule } from './scim/workspace-scim.module';
 import { WorkspaceSsoModule } from './sso/workspace-sso.module';
 
@@ -54,6 +55,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
     WorkspaceLegalHoldModule,
     WorkspaceDsarModule,
     WorkspaceErasureModule,
+    WorkspaceRetentionModule,
   ],
 })
 export class WorkspaceModule {}

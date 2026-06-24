@@ -207,6 +207,9 @@ importers:
       '@repo/reporting':
         specifier: workspace:*
         version: link:../../packages/reporting
+      '@repo/retention':
+        specifier: workspace:*
+        version: link:../../packages/retention
       '@repo/rollups':
         specifier: workspace:*
         version: link:../../packages/rollups
