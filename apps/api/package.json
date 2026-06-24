@@ -76,7 +76,10 @@
     "@repo/compliance": "workspace:*",
     "@repo/retention": "workspace:*",
     "@repo/sharing": "workspace:*",
-    "@repo/workflow-engine": "workspace:*"
+    "@repo/workflow-engine": "workspace:*",
+    "@repo/billing": "workspace:*",
+    "@repo/connectors": "workspace:*",
+    "@repo/marketplace": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0",

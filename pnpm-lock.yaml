@@ -153,6 +153,9 @@ importers:
       '@repo/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@repo/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@repo/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
@@ -168,6 +171,9 @@ importers:
       '@repo/conflicts-pg':
         specifier: workspace:*
         version: link:../../packages/conflicts-pg
+      '@repo/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@repo/crdt':
         specifier: workspace:*
         version: link:../../packages/crdt
@@ -186,6 +192,9 @@ importers:
       '@repo/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@repo/marketplace':
+        specifier: workspace:*
+        version: link:../../packages/marketplace
       '@repo/notifications':
         specifier: workspace:*
         version: link:../../packages/notifications
