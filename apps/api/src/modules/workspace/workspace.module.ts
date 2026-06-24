@@ -13,6 +13,7 @@ import { WorkspaceDashboardsModule } from './dashboards/workspace-dashboards.mod
 import { WorkspaceDiscoveryModule } from './discovery/workspace-discovery.module';
 import { WorkspaceDocModule } from './docs/workspace-doc.module';
 import { WorkspaceDsarModule } from './dsar/workspace-dsar.module';
+import { WorkspaceErasureModule } from './erasure/workspace-erasure.module';
 import { WorkspaceExportModule } from './export/workspace-export.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
 import { WorkspaceLegalHoldModule } from './legal-hold/workspace-legal-hold.module';
@@ -52,6 +53,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
     WorkspaceScimModule,
     WorkspaceLegalHoldModule,
     WorkspaceDsarModule,
+    WorkspaceErasureModule,
   ],
 })
 export class WorkspaceModule {}
