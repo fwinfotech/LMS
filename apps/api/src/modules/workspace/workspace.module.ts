@@ -22,6 +22,7 @@ import { WorkspaceNotificationsModule } from './notifications/workspace-notifica
 import { WorkspacePresenceModule } from './presence/workspace-presence.module';
 import { WorkspaceRetentionModule } from './retention/workspace-retention.module';
 import { WorkspaceScimModule } from './scim/workspace-scim.module';
+import { WorkspaceShareModule } from './share/workspace-share.module';
 import { WorkspaceSsoModule } from './sso/workspace-sso.module';
 
 /**
@@ -56,6 +57,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
     WorkspaceDsarModule,
     WorkspaceErasureModule,
     WorkspaceRetentionModule,
+    WorkspaceShareModule,
   ],
 })
 export class WorkspaceModule {}
