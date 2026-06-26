@@ -2,6 +2,7 @@ import { type INestApplication, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { createPool, type Pool } from '@repo/novaflow-database';
 import { mintScimToken } from '@repo/scim';
+import { json } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -25,6 +26,7 @@ describe.skipIf(!hasTestDb)('workspace SCIM controller (NestJS port, 057 US2)', 
     process.env.AUTH_DEV_HEADERS = '1';
     const moduleRef = await Test.createTestingModule({ imports: [WorkspaceModule] }).compile();
     app = moduleRef.createNestApplication();
+    app.use(json({ type: ['application/json', 'application/scim+json'] })); // mirror main.ts: parse the SCIM media type too (FR-043)
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     await app.init();
     pool = createPool(process.env.TEST_DATABASE_URL!);
@@ -75,6 +77,19 @@ describe.skipIf(!hasTestDb)('workspace SCIM controller (NestJS port, 057 US2)', 
     const after = await request(server()).get('/v1/scim/v2/Users/ext-alice').set(bearer(token));
     expect(after.status).toBe(200);
     expect(after.body.active).toBe(false);
+  });
+
+  // FR-043: a real IdP sends the SCIM media type, not application/json. The bootstrap registers a parser
+  // for it; without that the body arrives unparsed and the create fails missing userName.
+  it('accepts the application/scim+json media type: create User over scim+json is parsed -> 201', async () => {
+    const { token } = await newConn();
+    const created = await request(server())
+      .post('/v1/scim/v2/Users')
+      .set(bearer(token))
+      .set('Content-Type', 'application/scim+json')
+      .send(JSON.stringify(user('ext-ct')));
+    expect(created.status).toBe(201);
+    expect(created.body.userName).toBe('ext-ct@x.test');
   });
 
   it('Group provisioning: create 201 -> get 200 -> delete 204', async () => {
