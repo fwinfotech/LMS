@@ -13,12 +13,13 @@ import {
   VERSION_NEUTRAL,
 } from '@nestjs/common';
 import { type Pool,withTransaction } from '@repo/novaflow-database';
-import { envelope, NotFoundError } from '@repo/novaflow-shared-kernel';
+import { envelope, NotFoundError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import { mintScimToken } from '@repo/scim';
 
 import type { AuditPort } from '../shared/audit-port';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
+import { optEnum, rejectUnknownKeys } from '../shared/validate';
 import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
@@ -97,6 +98,15 @@ export class AdminController {
   ) {
     this.assertWorkspace(workspaceId, p.workspaceId);
     authorize(p, 'sso:manage');
+    // Match the Fastify body schema: only enforced/jitEnabled (boolean) + status (enum), no extra keys.
+    rejectUnknownKeys(body, ['enforced', 'jitEnabled', 'status']);
+    if (body?.enforced !== undefined && typeof body.enforced !== 'boolean') {
+      throw new ValidationFailedError('enforced must be a boolean', { field: 'enforced' });
+    }
+    if (body?.jitEnabled !== undefined && typeof body.jitEnabled !== 'boolean') {
+      throw new ValidationFailedError('jitEnabled must be a boolean', { field: 'jitEnabled' });
+    }
+    optEnum(body?.status, 'status', ['enabled', 'disabled'] as const);
     const patch = body ?? {};
     await withTransaction(this.pool, async (client) => {
       const { rowCount } = await client.query(

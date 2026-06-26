@@ -24,6 +24,7 @@ import type { SearchService } from '@repo/search';
 import { isSecurityNodeType } from '../graph/security-nodes';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
+import { optEnum, optInt } from '../shared/validate';
 import { authorize, canReadNode, policyPrincipal } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
@@ -76,6 +77,8 @@ export class DiscoveryController {
     if (Number.isNaN(lim) || Number.isNaN(off)) {
       throw new ValidationFailedError('limit and offset must be integers', {});
     }
+    optInt(lim, 'limit', { min: 1, max: 100 });
+    optInt(off, 'offset', { min: 0 });
     const principal = policyPrincipal(p);
     const result = await this.search.search(
       { workspaceId: p.workspaceId, term, limit: lim ?? 20, offset: off ?? 0 },
@@ -138,6 +141,8 @@ export class DiscoveryController {
     authorize(p, 'analytics:read');
     const win = toInt(window);
     if (Number.isNaN(win)) throw new ValidationFailedError('window must be an integer', {});
+    optInt(win, 'window', { min: 1, max: 365 });
+    optEnum(period, 'period', ['day', 'week'] as const);
     const tasks = await this.graph.query(p.workspaceId, { type: 'Task' });
     const events = tasks
       .filter((t) => t.properties['status'] === 'done')
@@ -157,6 +162,7 @@ export class DiscoveryController {
     authorize(p, 'node:read');
     const at = toInt(atRiskThreshold);
     if (Number.isNaN(at)) throw new ValidationFailedError('atRiskThreshold must be an integer', {});
+    optInt(at, 'atRiskThreshold', { min: 0 });
     try {
       return envelope(await this.scheduling.schedule(p.workspaceId, at !== undefined ? { atRiskThreshold: at } : {}));
     } catch (err) {
@@ -168,7 +174,7 @@ export class DiscoveryController {
   @HttpCode(200)
   async whatIf(@CurrentPrincipal() p: Principal, @Body() body: { taskId?: string; duration?: number }) {
     authorize(p, 'node:read');
-    if (!body || typeof body.taskId !== 'string' || typeof body.duration !== 'number' || body.duration < 0) {
+    if (!body || typeof body.taskId !== 'string' || body.taskId.length < 1 || typeof body.duration !== 'number' || body.duration < 0) {
       throw new ValidationFailedError('taskId and a non-negative duration are required', {});
     }
     try {

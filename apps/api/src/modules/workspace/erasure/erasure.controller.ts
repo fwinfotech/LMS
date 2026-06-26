@@ -8,6 +8,7 @@ import type { Response } from 'express';
 import { PgComplianceAudit, PgComplianceGraph, pgHoldChecker, PgSubjectKeyStore } from '../compliance/compliance-pg';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
+import { rejectUnknownKeys } from '../shared/validate';
 import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
@@ -43,6 +44,7 @@ export class ErasureController {
   ) {
     this.assertWorkspace(workspaceId, p.workspaceId);
     authorize(p, 'data:erase');
+    rejectUnknownKeys(body, ['subjectId', 'confirm']); // Fastify schema: additionalProperties: false
     if (!body?.subjectId) throw new ValidationFailedError('A subjectId is required', { field: 'subjectId' });
     // Explicit confirmation distinguishes erasure from a recoverable action (FR-026).
     if (body.confirm !== true) {

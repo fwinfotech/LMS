@@ -8,6 +8,7 @@ import type { SchedulingService } from '@repo/scheduling';
 import { nodeToBoardRow } from '../analytics/board-row';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
+import { optInt, optStringArray, optStringLength } from '../shared/validate';
 import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
@@ -133,6 +134,10 @@ export class ExportController {
     if (format !== 'csv' && format !== 'pdf') {
       throw new ValidationFailedError('A valid export format (csv|pdf) is required', { field: 'format' });
     }
+    optStringLength(body?.widgetId, 'widgetId', { minLength: 1 });
+    optStringArray(body?.selection, 'selection', { maxItems: 5000, itemMinLength: 1 });
+    optInt(body?.rowCap, 'rowCap', { min: 0 });
+    optInt(body?.elementCap, 'elementCap', { min: 0 });
     const node = await this.loadDashboard(p.workspaceId, id);
     const title = typeof node.properties?.['title'] === 'string' ? (node.properties['title'] as string) : 'dashboard';
 
@@ -183,6 +188,9 @@ export class ExportController {
     if (!['forecast', 'cycle-time', 'cpm', 'board'].includes(metric)) {
       throw new ValidationFailedError(`Unknown analytic metric ${metric}`, { metric });
     }
+    optStringArray(body?.selection, 'selection', { maxItems: 5000, itemMinLength: 1 });
+    optInt(body?.rowCap, 'rowCap', { min: 0 });
+    optInt(body?.elementCap, 'elementCap', { min: 0 });
     const selection = body.selection && body.selection.length > 0 ? new Set(body.selection) : null;
     const spec: WidgetSpec = { id: metric, kind: metric, sourceRef: metric, isSavedView: false };
     const section = await this.sectionForWidget(spec, { workspaceId: p.workspaceId, selection });

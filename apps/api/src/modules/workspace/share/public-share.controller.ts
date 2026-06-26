@@ -5,6 +5,7 @@ import { type IntakeFormDef, OutOfScopeError, parseFormDef, scopeOf, validateAnd
 import { WorkflowRunner } from '@repo/workflow-engine';
 
 import type { AuditPort } from '../shared/audit-port';
+import { rejectUnknownKeys } from '../shared/validate';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { AUDIT_PORT, NOVAFLOW_POOL } from '../workspace.tokens';
 import { nodeWire, ShareContext } from './share-context';
@@ -39,6 +40,11 @@ export class PublicShareController {
   @Post('v1/intake/:token')
   @HttpCode(201)
   async intake(@Param('token') token: string, @Body() body: { fields?: Record<string, unknown> }, @Ip() ip: string) {
+    // Fastify validated the body before the handler: `fields` (an object) is required and is the only key.
+    rejectUnknownKeys(body, ['fields']);
+    if (body?.fields === undefined || typeof body.fields !== 'object' || body.fields === null || Array.isArray(body.fields)) {
+      throw new ValidationFailedError('A fields object is required', { field: 'fields' });
+    }
     // Durable per-source rate limit (FR-021): excess submissions 429 with ZERO node creation, BEFORE resolve.
     const count = await this.ctx.attempts.increment(`intake:${ip}:${token}`, INTAKE_WINDOW_MS, this.ctx.clock.now().getTime());
     if (count > INTAKE_MAX_PER_WINDOW) throw new RateLimitedError('Too many submissions, slow down', { reason: 'RATE_LIMITED', max: INTAKE_MAX_PER_WINDOW });

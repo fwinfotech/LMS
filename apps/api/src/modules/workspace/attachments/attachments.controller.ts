@@ -42,6 +42,13 @@ export class AttachmentsController {
     if (!body?.targetId || !body.filename || !body.contentType) {
       throw new ValidationFailedError('targetId, filename and contentType are required', {});
     }
+    // Match the Fastify schema bounds (filename ≤1024, contentType ≤255) the metadata is persisted under.
+    if (body.filename.length > 1024) {
+      throw new ValidationFailedError('filename must be at most 1024 characters', { field: 'filename' });
+    }
+    if (body.contentType.length > 255) {
+      throw new ValidationFailedError('contentType must be at most 255 characters', { field: 'contentType' });
+    }
     if (!Number.isInteger(body.declaredSize) || (body.declaredSize as number) < 1) {
       throw new ValidationFailedError('declaredSize must be a positive integer', { field: 'declaredSize' });
     }

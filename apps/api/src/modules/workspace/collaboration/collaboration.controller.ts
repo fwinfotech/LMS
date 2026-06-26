@@ -259,6 +259,7 @@ export class CollaborationController {
   // --- US1 comments ---
 
   @Post('v1/nodes/:id/comments')
+  @HttpCode(201)
   async createComment(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Body() body: { body?: string; parentId?: string }, @Ip() ip: string) {
     authorize(p, 'node:create');
     await this.enforceRateLimit(`${p.accountId}:${p.workspaceId}`, 'comment');
@@ -371,6 +372,7 @@ export class CollaborationController {
   // --- US3 followers ---
 
   @Post('v1/nodes/:id/follow')
+  @HttpCode(201)
   async follow(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Ip() ip: string) {
     authorize(p, 'edge:create');
     const target = await this.graph.getNode(p.workspaceId, id);
@@ -427,6 +429,7 @@ export class CollaborationController {
   // --- US4 reactions ---
 
   @Post('v1/nodes/:id/reactions')
+  @HttpCode(201)
   async addReaction(@CurrentPrincipal() p: Principal, @Param('id') id: string, @Body() body: { emoji?: string }, @Ip() ip: string) {
     authorize(p, 'edge:create');
     const emoji = body?.emoji;

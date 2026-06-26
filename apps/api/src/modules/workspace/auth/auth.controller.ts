@@ -94,8 +94,13 @@ export class AuthController {
   async login(@Body() body: { email?: string; secret?: string }, @Ip() ip: string, @Headers('x-forwarded-for') xff?: string) {
     const email = body?.email;
     const secret = body?.secret;
-    if (typeof email !== 'string' || typeof secret !== 'string') {
-      throw new ValidationFailedError('email and secret are required', {});
+    // Match the Fastify login schema (email 3–320, secret 8–1024) so a malformed credential is a typed 422,
+    // not a 401 from the credential check — without leaking whether the account exists.
+    if (typeof email !== 'string' || email.length < 3 || email.length > 320) {
+      throw new ValidationFailedError('A valid email is required', { field: 'email' });
+    }
+    if (typeof secret !== 'string' || secret.length < 8 || secret.length > 1024) {
+      throw new ValidationFailedError('A secret of 8–1024 characters is required', { field: 'secret' });
     }
     const clientIp = this.clientIp(xff, ip);
     const subject = `login:${email.toLowerCase()}|${clientIp}`;

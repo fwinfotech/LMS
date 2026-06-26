@@ -5,6 +5,7 @@ import type { SchedulingService } from '@repo/scheduling';
 
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
+import { optInt, optStringArray, optStringLength } from '../shared/validate';
 import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
@@ -31,6 +32,8 @@ export class AnalyticsController {
   @HttpCode(200)
   async cpm(@CurrentPrincipal() p: Principal, @Body() body: { atRiskThreshold?: number; selection?: string[] }) {
     authorize(p, 'analytics:read');
+    optInt(body?.atRiskThreshold, 'atRiskThreshold', { min: 0 });
+    optStringArray(body?.selection, 'selection', { maxItems: 5000, itemMinLength: 1 });
     try {
       const result = await this.scheduling.schedule(
         p.workspaceId,
@@ -55,6 +58,8 @@ export class AnalyticsController {
   @HttpCode(200)
   async board(@CurrentPrincipal() p: Principal, @Body() body: { collection?: string; selection?: string[] }) {
     authorize(p, 'analytics:read');
+    optStringLength(body?.collection, 'collection', { minLength: 1, maxLength: 128 });
+    optStringArray(body?.selection, 'selection', { maxItems: 5000, itemMinLength: 1 });
     const nodes = await this.graph.query(p.workspaceId, { type: body?.collection ?? 'Task' });
     let rows = nodes.map(nodeToBoardRow);
     let scoped = false;
