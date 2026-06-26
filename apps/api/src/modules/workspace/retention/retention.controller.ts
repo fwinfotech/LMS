@@ -2,77 +2,16 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, UseFilter
 import type { AuditService } from '@repo/audit';
 import type { Pool } from '@repo/novaflow-database';
 import { envelope, NotFoundError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
-import {
-  type RetentionRule,
-  RetentionSweeper,
-  type SweepAuditSink,
-  type SweepCandidate,
-  type SweepStore,
-  validateRule,
-} from '@repo/retention';
+import { RetentionSweeper, validateRule } from '@repo/retention';
 
-import { PgComplianceGraph, pgHoldChecker, resolveScopeNodeIds } from '../compliance/compliance-pg';
+import { pgHoldChecker } from '../compliance/compliance-pg';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
 import { authorize } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
 import { NOVAFLOW_AUDIT_SERVICE, NOVAFLOW_POOL } from '../workspace.tokens';
-
-/** Pg-backed SweepStore bound to one workspace: resolves a rule's scope + ages each candidate. */
-class PgSweepStore implements SweepStore {
-  constructor(
-    readonly workspaceId: string,
-    private readonly pool: Pool,
-  ) {}
-
-  async candidates(rule: RetentionRule): Promise<SweepCandidate[]> {
-    const ids = await resolveScopeNodeIds(this.pool, this.workspaceId, rule.scopeQuery);
-    if (ids.length === 0) return [];
-    const { rows } = await this.pool.query<{ id: string; age_seconds: string; deleted: string | null }>(
-      `SELECT id, EXTRACT(EPOCH FROM (now() - created))::bigint AS age_seconds, deleted
-       FROM nodes WHERE workspace_id = $1 AND id = ANY($2)`,
-      [this.workspaceId, ids],
-    );
-    return rows.map((r) => ({ id: r.id, ageSeconds: Number(r.age_seconds), alreadyTombstoned: r.deleted !== null }));
-  }
-
-  async tombstone(nodeId: string): Promise<void> {
-    await new PgComplianceGraph(this.pool).tombstoneNode(this.workspaceId, nodeId);
-  }
-}
-
-function sweepAudit(audit: AuditService, workspaceId: string, actorId: string | null): SweepAuditSink {
-  return {
-    record: async (event) => {
-      await audit.append({
-        workspaceId,
-        actorId,
-        action: event.action,
-        target: event.target,
-        ...(event.payload ? { payload: event.payload } : {}),
-      });
-    },
-  };
-}
-
-interface RuleRow {
-  id: string;
-  name: string;
-  scope_query: string;
-  age_seconds: string;
-  action: string;
-  status: string;
-}
-const mapRule = (workspaceId: string, r: RuleRow): RetentionRule => ({
-  id: r.id,
-  workspaceId,
-  name: r.name,
-  scopeQuery: r.scope_query,
-  ageSeconds: Number(r.age_seconds),
-  action: 'tombstone',
-  status: r.status === 'disabled' ? 'disabled' : 'enabled',
-});
+import { mapRule, PgSweepStore, type RuleRow, sweepAudit } from './retention-sweep';
 
 /**
  * Retention rule + sweep routes (057 US5), ported from `routes-retention.ts`. Rule create validates the

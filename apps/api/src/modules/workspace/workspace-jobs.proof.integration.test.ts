@@ -5,14 +5,16 @@ import { uuidv7 } from '@repo/novaflow-shared-kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AttachmentReaper } from './attachments/attachment-reaper.service';
+import { NotificationDeliveryWorker } from './notifications/notification-delivery.service';
 import { PresenceSweeper } from './presence/presence-sweeper.service';
+import { RetentionSweeperJob } from './retention/retention-sweeper.service';
 import { WorkspaceModule } from './workspace.module';
 
 /**
  * Task 6 cutover — the ported NovaFlow background housekeeping jobs as env-guarded NestJS providers in
  * apps/api (replacing the Fastify sync-server's setInterval timers). The interval only runs when
  * WORKSPACE_JOBS_ENABLED=1; here we drive each runOnce() directly and assert the durable effect + the
- * boundary (a not-yet-due row is left untouched). Retention + notification delivery are proven separately.
+ * boundary (a not-yet-due row is left untouched).
  */
 const hasTestDb = !!process.env.TEST_DATABASE_URL;
 
@@ -30,7 +32,11 @@ describe.skipIf(!hasTestDb)('workspace background jobs (NestJS port: presence sw
     pool = createPool(process.env.TEST_DATABASE_URL!);
   });
   beforeEach(() =>
-    pool.query('TRUNCATE presence, nodes, edges, audit_log, workspaces RESTART IDENTITY CASCADE').then(() => undefined),
+    pool
+      .query(
+        'TRUNCATE presence, nodes, edges, audit_log, retention_rules, legal_holds, workspace_members, notification_deliveries, workspaces RESTART IDENTITY CASCADE',
+      )
+      .then(() => undefined),
   );
   afterAll(async () => {
     await app.close();
@@ -103,5 +109,60 @@ describe.skipIf(!hasTestDb)('workspace background jobs (NestJS port: presence sw
     );
     expect(await app.get(AttachmentReaper).reapOnce()).toBeGreaterThanOrEqual(1);
     expect(await app.get(AttachmentReaper).reapOnce()).toBe(0); // nothing left pending
+  });
+
+  it('retention sweep tombstones over-age in-scope nodes across workspaces', async () => {
+    const ws = await newWs();
+    const node = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO nodes(workspace_id, type, created_by, created) VALUES ($1,'Task',$2, now() - interval '1 day') RETURNING id`,
+        [ws, uuidv7()],
+      )
+    ).rows[0]!.id;
+    // An enabled rule scoping all tasks older than 1s — the durable cross-workspace runner picks it up.
+    await pool.query(
+      `INSERT INTO retention_rules(workspace_id, name, scope_query, age_seconds, action, status)
+       VALUES ($1,'old tasks','tasks()',1,'tombstone','enabled')`,
+      [ws],
+    );
+
+    const result = await app.get(RetentionSweeperJob).sweepOnce();
+    expect(result.rulesRun).toBeGreaterThanOrEqual(1);
+    expect(result.swept).toBeGreaterThanOrEqual(1);
+    const deleted = (await pool.query<{ deleted: string | null }>(`SELECT deleted FROM nodes WHERE id=$1`, [node])).rows[0]!.deleted;
+    expect(deleted).not.toBeNull(); // tombstoned
+  });
+
+  it('notification delivery worker marks a due in_app notification sent (member-gated, exactly-once)', async () => {
+    const ws = await newWs();
+    const recipient = uuidv7();
+    await pool.query(`INSERT INTO workspace_members(workspace_id, account_id, role) VALUES ($1,$2,'member')`, [ws, recipient]);
+    const notif = (
+      await pool.query<{ id: string }>(`INSERT INTO nodes(workspace_id, type, properties) VALUES ($1,'notification',$2) RETURNING id`, [
+        ws,
+        JSON.stringify({
+          recipientId: recipient,
+          status: 'pending',
+          action: 'deliver',
+          channel: 'in_app',
+          kind: 'mention',
+          importance: 'normal',
+          summary: 'hi',
+          scheduledFor: new Date(Date.now() - 1000).toISOString(),
+        }),
+      ])
+    ).rows[0]!.id;
+
+    const result = await app.get(NotificationDeliveryWorker).deliverOnce();
+    expect(result.delivered).toBeGreaterThanOrEqual(1);
+    const status = (await pool.query<{ s: string }>(`SELECT properties->>'status' AS s FROM nodes WHERE id=$1`, [notif])).rows[0]!.s;
+    expect(status).toBe('sent'); // in_app transport flips the inbox node visible
+    const ledger = (
+      await pool.query<{ status: string }>(`SELECT status FROM notification_deliveries WHERE notification_id=$1 AND channel='in_app'`, [notif])
+    ).rows[0]!;
+    expect(ledger.status).toBe('sent'); // exactly-once delivery ledger row
+
+    // A second pass is a no-op — the node is no longer 'pending', so nothing is due (no double-send).
+    expect((await app.get(NotificationDeliveryWorker).deliverOnce()).delivered).toBe(0);
   });
 });

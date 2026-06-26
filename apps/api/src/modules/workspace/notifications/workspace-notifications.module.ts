@@ -9,6 +9,7 @@ import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
 import { AUDIT_PORT, GRAPH_SERVICE, NOTIFICATION_REPO, NOTIFICATION_SERVICE, NOVAFLOW_POOL } from '../workspace.tokens';
 import { PgNotificationRepository } from './notification.repository';
 import { NotificationService } from './notification.service';
+import { NotificationDeliveryWorker } from './notification-delivery.service';
 import { NotificationsController } from './notifications.controller';
 
 /**
@@ -39,6 +40,7 @@ import { NotificationsController } from './notifications.controller';
         }),
       inject: [NOVAFLOW_POOL, NOTIFICATION_REPO, AUDIT_PORT],
     },
+    NotificationDeliveryWorker,
   ],
 })
 export class WorkspaceNotificationsModule {}
