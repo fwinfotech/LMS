@@ -14,7 +14,8 @@ import { type Clock, ParseError, RateLimitedError, systemClock, ValidationFailed
 import { makeContext, NovaqlExecutor } from '@repo/novaql';
 import { PolicyService } from '@repo/permissions';
 import { applyScope, filterEdges, type ResolvedShare, scopeOf } from '@repo/sharing';
-// @ts-expect-error -- subpath export resolved at runtime (apps/api moduleResolution: node)
+// `./pg` subpath types resolved via a tsconfig `paths` mapping to source (apps/api uses classic
+// moduleResolution 'node', which ignores exports maps at compile time); Node resolves it at runtime.
 import { PgIntakeFormRepository, PgShareAttemptCounter, PgShareRepository } from '@repo/sharing/pg';
 
 import { NOVAFLOW_POOL } from '../workspace.tokens';

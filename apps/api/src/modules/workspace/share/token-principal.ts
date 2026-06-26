@@ -1,7 +1,8 @@
 import type { Pool } from '@repo/novaflow-database';
 import { type Clock, systemClock } from '@repo/novaflow-shared-kernel';
 import { type ResolvedShare, resolveShareRow } from '@repo/sharing';
-// @ts-expect-error -- subpath export resolved at runtime (apps/api moduleResolution: node)
+// `./pg` subpath types resolved via a tsconfig `paths` mapping to source (apps/api uses classic
+// moduleResolution 'node', which ignores exports maps at compile time); Node resolves it at runtime.
 import { PgShareRepository } from '@repo/sharing/pg';
 
 /**

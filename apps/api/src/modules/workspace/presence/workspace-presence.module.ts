@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import type { Pool } from '@repo/novaflow-database';
 import { DEFAULT_EXPIRY_WINDOW_MS } from '@repo/presence';
-// @ts-expect-error -- subpath export resolved at runtime (apps/api moduleResolution: node)
+// `./pg` subpath types resolved via a tsconfig `paths` mapping to source (apps/api uses classic
+// moduleResolution 'node', which ignores exports maps at compile time); Node resolves it at runtime.
 import { PgPresenceStore } from '@repo/presence/pg';
 
 import { WorkspaceGraphModule } from '../graph/workspace-graph.module';

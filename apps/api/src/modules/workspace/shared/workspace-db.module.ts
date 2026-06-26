@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { PgSessionStore } from '@repo/auth';
 import { createPool, type Pool } from '@repo/novaflow-database';
-// (NF port reconciliation) @repo/permissions exposes PgMembershipRepository ONLY via its `./pg` exports
-// subpath. apps/api's tsconfig uses moduleResolution 'node' (classic), which doesn't read package
-// `exports` maps at compile time — though Node DOES resolve it at runtime. Reconciled when apps/api moves
-// to nodenext/bundler resolution (a port-wide follow-up); until then the value import is runtime-correct.
-// @ts-expect-error -- subpath types unresolved under moduleResolution 'node' (runtime resolves it)
+// @repo/permissions exposes PgMembershipRepository via its `./pg` subpath. apps/api uses classic
+// moduleResolution 'node' (which ignores package `exports` maps at compile time), so the subpath type is
+// resolved by an explicit tsconfig `paths` mapping to source (mirroring `@repo/database/testing`); Node
+// resolves the same subpath via the exports map at runtime.
 import { PgMembershipRepository } from '@repo/permissions/pg';
 
 import { NOVAFLOW_POOL, WORKSPACE_MEMBERSHIPS, WORKSPACE_SESSIONS } from '../workspace.tokens';

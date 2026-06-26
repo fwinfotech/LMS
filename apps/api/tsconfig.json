@@ -13,7 +13,10 @@
     "outDir": "dist",
     "baseUrl": ".",
     "paths": {
-      "@repo/database/testing": ["../../packages/database/src/testing/index.ts"]
+      "@repo/database/testing": ["../../packages/database/src/testing/index.ts"],
+      "@repo/permissions/pg": ["../../packages/permissions/dist/pg-membership-repo.d.ts"],
+      "@repo/presence/pg": ["../../packages/presence/dist/pg-presence-store.d.ts"],
+      "@repo/sharing/pg": ["../../packages/sharing/dist/pg.d.ts"]
     }
   },
   "include": ["src", "scripts"]
