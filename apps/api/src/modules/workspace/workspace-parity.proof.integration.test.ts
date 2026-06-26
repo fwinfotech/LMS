@@ -117,4 +117,17 @@ describe.skipIf(!hasTestDb)('workspace route-parity regression (validation + sta
     const unknown = await request(s()).post(`/v1/intake/${uuidv7()}`).send({ notfields: 1 });
     expect(unknown.status).toBe(422);
   });
+
+  it('share embed is plan-gated via the monetization ENTITLEMENT_GATE: denied when unentitled, allowed once subscribed', async () => {
+    const ws = await newWs();
+    // No subscription → no `marketplace` entitlement → embed is ENTITLEMENT_DENIED (403), matching Fastify.
+    const denied = await request(s()).post('/v1/shares').set(h(ws)).send({ kind: 'embed', query: 'tasks()' });
+    expect(denied.status).toBe(403);
+    expect(code(denied)).toBe('ENTITLEMENT_DENIED');
+    // Subscribe to a plan that grants the marketplace flag → embed creation is now allowed (201).
+    expect((await request(s()).post('/v1/billing/subscribe').set(h(ws)).send({ planTier: 'enterprise', seats: 5 })).status).toBe(201);
+    const allowed = await request(s()).post('/v1/shares').set(h(ws)).send({ kind: 'embed', query: 'tasks()' });
+    expect(allowed.status).toBe(201);
+    expect(allowed.body.data.kind).toBe('embed');
+  });
 });

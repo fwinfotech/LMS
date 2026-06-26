@@ -22,15 +22,21 @@ import type { Principal } from '../shared/principal';
 import { policyPrincipal } from '../shared/workspace-authz';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { WorkspacePrincipalGuard } from '../shared/workspace-principal.guard';
-import { AUDIT_PORT, NOVAFLOW_POOL } from '../workspace.tokens';
+import { AUDIT_PORT, ENTITLEMENT_GATE, NOVAFLOW_POOL } from '../workspace.tokens';
 import { ShareContext } from './share-context';
+
+/** Narrow entitlement-flag port (the monetization EntitlementService, hasFlag only) for the embed gate. */
+interface EntitlementGate {
+  hasFlag(workspaceId: string, flag: 'marketplace'): Promise<boolean>;
+}
 
 /**
  * Authed share CRUD (055), ported from `share-routes.ts`. Create a public_read | guest | intake | embed
  * share with a leak-proof node scope built EXCLUSIVELY via ShareScope.forShare (a node the sharer cannot
- * read is silently dropped; an empty effective scope is a typed 422). Embeds are plan-gated — without an
- * entitlement service wired they are denied (PLAN_REQUIRED). List/get/revoke gated at member; revoke is
- * owner-or-admin. The PUBLIC token routes live in PublicShareController.
+ * read is silently dropped; an empty effective scope is a typed 422). Embeds are plan-gated (FR-026) via
+ * the monetization ENTITLEMENT_GATE — allowed only when the workspace has the `marketplace` entitlement,
+ * else ENTITLEMENT_DENIED (PLAN_REQUIRED). List/get/revoke gated at member; revoke is owner-or-admin. The
+ * PUBLIC token routes live in PublicShareController.
  */
 @Controller({ version: VERSION_NEUTRAL })
 @UseGuards(WorkspacePrincipalGuard)
@@ -40,6 +46,7 @@ export class ShareController {
     @Inject(NOVAFLOW_POOL) private readonly pool: Pool,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
     @Inject(ShareContext) private readonly ctx: ShareContext,
+    @Inject(ENTITLEMENT_GATE) private readonly entitlements: EntitlementGate,
   ) {}
 
   @Post('v1/shares')
@@ -52,8 +59,9 @@ export class ShareController {
     if (!isShareKind(body?.kind ?? '')) throw new ValidationFailedError('Invalid share kind', { kind: body?.kind });
     const kind = body.kind as 'public_read' | 'guest' | 'intake' | 'embed';
 
-    // Embeds are plan-gated (FR-026): no entitlement service wired -> denied.
-    if (kind === 'embed') {
+    // Embeds are plan-gated (FR-026): allowed only when the workspace carries the `marketplace` entitlement
+    // (mirrors the Fastify gate), else ENTITLEMENT_DENIED (PLAN_REQUIRED) before anything is created.
+    if (kind === 'embed' && !(await this.entitlements.hasFlag(p.workspaceId, 'marketplace'))) {
       throw new EntitlementDeniedError('Your plan does not include public embeds', { entitlement: 'public_embeds', reason: 'PLAN_REQUIRED' });
     }
 

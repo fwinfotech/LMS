@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
-import { MONETIZATION_CONFIG, MONETIZATION_CONTEXT } from '../workspace.tokens';
+import { ENTITLEMENT_GATE, MONETIZATION_CONFIG, MONETIZATION_CONTEXT } from '../workspace.tokens';
 import { BillingWebhookController } from './billing-webhook.controller';
 import { MonetizationController } from './monetization.controller';
 import { DEFAULT_MONETIZATION_CONFIG } from './monetization-config';
@@ -19,6 +19,10 @@ import { MonetizationContext } from './monetization-context';
   providers: [
     { provide: MONETIZATION_CONFIG, useValue: DEFAULT_MONETIZATION_CONFIG },
     { provide: MONETIZATION_CONTEXT, useClass: MonetizationContext },
+    // Narrow entitlement-flag gate for the share module's embed plan-gate (FR-026) — the same
+    // EntitlementService the monetization routes use, exposed as a minimal port (hasFlag only).
+    { provide: ENTITLEMENT_GATE, useFactory: (ctx: MonetizationContext) => ctx.entitlements, inject: [MONETIZATION_CONTEXT] },
   ],
+  exports: [ENTITLEMENT_GATE],
 })
 export class WorkspaceMonetizationModule {}

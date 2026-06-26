@@ -37,3 +37,5 @@ export const COMPLIANCE_MASTER_SECRET = Symbol('COMPLIANCE_MASTER_SECRET');
 export const SHARE_CONTEXT = Symbol('SHARE_CONTEXT');
 export const MONETIZATION_CONFIG = Symbol('MONETIZATION_CONFIG');
 export const MONETIZATION_CONTEXT = Symbol('MONETIZATION_CONTEXT');
+/** Narrow entitlement-flag gate exposed by the monetization module for the share module's embed gate (FR-026). */
+export const ENTITLEMENT_GATE = Symbol('ENTITLEMENT_GATE');
