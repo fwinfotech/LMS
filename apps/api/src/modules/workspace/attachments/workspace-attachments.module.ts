@@ -18,6 +18,7 @@ import {
   STORAGE_CONFIG,
   STORAGE_PORT,
 } from '../workspace.tokens';
+import { AttachmentReaper } from './attachment-reaper.service';
 import { AttachmentsController } from './attachments.controller';
 import { AttachmentsService } from './attachments.service';
 
@@ -25,12 +26,13 @@ import { AttachmentsService } from './attachments.service';
  * Attachments module (Task 6 / M11, blueprint group 10): the five attachment routes over the ported
  * AttachmentsService. New providers: STORAGE_CONFIG (env-only, FR-018), STORAGE_PORT (a MemoryStorageAdapter
  * in tests / when unconfigured, else S3), ATTACHMENTS_SERVICE. Reuses GRAPH_SERVICE/AUDIT_PORT/POLICY_SERVICE.
- * The pending-upload reaper (FR-017) is a background job → belongs in apps/worker over STORAGE_CONFIG.
+ * The pending-upload reaper (FR-017) runs as the env-guarded AttachmentReaper over STORAGE_CONFIG.
  */
 @Module({
   imports: [WorkspaceSharedModule, WorkspaceGraphModule, WorkspaceAuditModule],
   controllers: [AttachmentsController],
   providers: [
+    AttachmentReaper,
     { provide: STORAGE_CONFIG, useFactory: () => loadStorageConfig() },
     {
       provide: STORAGE_PORT,
