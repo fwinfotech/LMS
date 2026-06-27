@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { getClient, Prisma } from '@repo/database';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '@repo/shared-kernel';
 
+import { AuthService } from '../../auth/application/auth.service';
 import type { Principal } from '../../auth/application/policy.service';
 import { ProviderResolverRegistry } from './provider-resolver.registry';
 
@@ -23,10 +24,37 @@ const isLinkableProduct = (p: string): p is LinkableProduct => (LINKABLE_PRODUCT
  */
 @Injectable()
 export class ProductAccountLinkService {
-  constructor(private readonly registry: ProviderResolverRegistry) {}
+  // `auth` is optional only so the linking-focused unit tests can construct the service without the full
+  // auth graph; production DI always injects it (AuthModule exports AuthService, IdentityModule imports it).
+  constructor(
+    private readonly registry: ProviderResolverRegistry,
+    private readonly auth?: AuthService,
+  ) {}
 
   private db() {
     return getClient('primary');
+  }
+
+  /**
+   * 090 (identity unification): the cross-product provisioning seam. Given a product account being created
+   * (provider + providerAccountId) with a verified email in a tenant, ensure a canonical LMS `Account`
+   * exists (find-or-create, tenant-scoped) and LINK the product account to it — so a product account can
+   * never exist WITHOUT a same-tenant LMS link (the drift-prevention the unified-identity model needs).
+   * Idempotent and NO-HIJACK (it reuses `link()`); the LMS account is reused when one already exists for
+   * that tenant+email. Provisioning paths (conferencing/workspace signup/SCIM/SSO/invite) call this after
+   * creating their product account.
+   */
+  async ensureLinkedProductAccount(params: {
+    tenantId: string;
+    email: string;
+    provider: LinkableProduct;
+    providerAccountId: string;
+  }): Promise<{ lmsAccountId: string }> {
+    if (!this.auth) throw new Error('ensureLinkedProductAccount requires AuthService');
+    const lmsAccountId = await this.auth.provisionAccount(params.tenantId, params.email);
+    // role is irrelevant to linking (it's resolved per-product from membership), so a placeholder is fine.
+    await this.link({ accountId: lmsAccountId, tenantId: params.tenantId, role: 'learner' }, params.provider, params.providerAccountId);
+    return { lmsAccountId };
   }
 
   /** Link the caller's account to one of their accounts in another product. */
