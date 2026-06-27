@@ -443,3 +443,478 @@ export const useRespondToReview = (courseId: string) => {
     onSuccess: () => invalidateReviews(qc, courseId),
   });
 };
+
+// --- Multi-course programs / learning paths (051) ---
+//
+// The 051 backend exposes the learner-facing program surface: enroll (POST /programs/{id}/enroll),
+// read own composed progress (GET /programs/{id}/progress), the latched program-completion credentials
+// (GET /me/program-credentials), and public credential verification. A paginated program catalog/detail
+// read-model is deferred in 051 (owned by the catalog feature consuming `ProgramPublished`); until it
+// ships, the UI composes the learner's programs from the enrolment/progress/credential endpoints that
+// do exist. These view shapes mirror the service contracts (`ProgramView`, `ProgramProgress`) verbatim.
+
+/** A program member course in program order, with its required flag (051 ProgramView.members). */
+export interface ProgramMemberView {
+  courseId: string;
+  position: number;
+  required: boolean;
+}
+/** A published program with its ordered member set (051 ProgramView). */
+export interface ProgramView {
+  id: string;
+  title: string;
+  description: string;
+  lifecycleState: string;
+  ownerId: string;
+  publishedAt: string | null;
+  members: ProgramMemberView[];
+}
+/** A learner's program enrolment (051 ProgramEnrollmentView). */
+export interface ProgramEnrollmentView {
+  id: string;
+  programId: string;
+  status: string;
+  enrolledAt: string;
+}
+/**
+ * The learner's composed program standing (051 ProgramProgress). `percentage` never exceeds 100 and
+ * reflects the *current* required member set; `nextCourseId` is the lowest-position member that is
+ * unlocked (all prerequisites met) but not yet complete, or `null` when none remain.
+ */
+export interface ProgramProgressView {
+  percentage: number;
+  completedRequired: number;
+  totalRequired: number;
+  nextCourseId: string | null;
+  earnedCompetencyIds: string[];
+}
+/** An issued, latched program-completion credential (051 GET /me/program-credentials). */
+export interface ProgramCredentialView {
+  id: string;
+  programId: string;
+  serial: string;
+  issuedAt: string;
+}
+
+/**
+ * The learner's earned program credentials, issued-desc (051 GET /me/program-credentials). This is the
+ * only authenticated learner read that lists programs by id, so it anchors the "my programs" surface.
+ */
+export const useMyProgramCredentials = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['program-credentials', session?.accountId],
+    queryFn: () => json<ProgramCredentialView[]>(apiFetch, '/v1/me/program-credentials'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * The learner's composed standing in one program (051 GET /programs/{id}/progress). Requires an active
+ * enrolment server-side (403 otherwise); retries are suppressed so a not-enrolled program surfaces its
+ * empty/enroll state immediately rather than after retry back-off.
+ */
+export const useProgramProgress = (programId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['program-progress', programId],
+    queryFn: () => json<ProgramProgressView>(apiFetch, `/v1/programs/${programId}/progress`),
+    enabled: programId.length > 0,
+    retry: false,
+  });
+};
+
+/**
+ * Enroll the learner in a program (051 POST /programs/{id}/enroll). Idempotent server-side — re-enrolling
+ * returns the same active enrolment. On success, lazily-granted member access and the learner's standing
+ * may change, so the program's progress is invalidated to recompose on read.
+ */
+export const useEnrollProgram = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (programId: string) =>
+      json<ProgramEnrollmentView>(apiFetch, `/v1/programs/${programId}/enroll`, post()),
+    onSuccess: (enrollment) => {
+      void qc.invalidateQueries({ queryKey: ['program-progress', enrollment.programId] });
+    },
+  });
+};
+
+// --- Help center, support tickets, onboarding & feedback (054) ---
+//
+// These hooks surface the 054 member-facing backend (apps/api/src/modules/support). Every route is
+// signed-in-members-only behind JwtAuthGuard (FR-015); the help reads return only published content in
+// the resolved locale with `en` fallback, tickets are strictly requester-scoped (a member sees only
+// their OWN — FR-006/SC-003), the onboarding checklist's done-state is DERIVED server-side from already-
+// recorded signals (the client cannot mark a step done — INV-5). View shapes mirror the service
+// contracts (`HelpSearchResult`, `HelpArticleView`, `MyTicketRow`, `TicketRecord`, `OnboardingChecklist`).
+
+/** A help-center category row, tenant-scoped + ordered (054 GET /help/categories). */
+export interface HelpCategory {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+/** A search/list hit — locale-resolved + published-filtered server-side (054 GET /help/articles). */
+export interface HelpSearchResult {
+  articleId: string;
+  slug: string;
+  categoryId: string;
+  title: string;
+  snippet: string;
+  locale: 'en' | 'hi';
+}
+/** A fully-read published article in the resolved locale (054 GET /help/articles/{idOrSlug}). */
+export interface HelpArticleView {
+  id: string;
+  slug: string;
+  categoryId: string;
+  title: string;
+  body: string;
+  locale: 'en' | 'hi';
+}
+/** One curated, ordered FAQ entry in the resolved locale (054 GET /help/faqs). */
+export interface FaqView {
+  id: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+}
+
+/** Tenant-scoped help categories for the browse rail (054). */
+export const useHelpCategories = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['help-categories', session?.accountId],
+    queryFn: () => json<HelpCategory[]>(apiFetch, '/v1/help/categories'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Keyword + category help-article search (054 GET /help/articles). An empty `q` lists; the server caps
+ * page size. Cache-keyed on the full param set; previous page kept while the next loads.
+ */
+export const useHelpArticles = (q: string, categoryId?: string) => {
+  const { apiFetch, session } = useAuth();
+  const sp = new URLSearchParams();
+  if (q.trim().length > 0) sp.set('q', q.trim());
+  if (categoryId !== undefined && categoryId.length > 0) sp.set('categoryId', categoryId);
+  const qs = sp.toString();
+  return useQuery({
+    queryKey: ['help-articles', q.trim(), categoryId ?? ''],
+    queryFn: () =>
+      json<HelpSearchResult[]>(apiFetch, `/v1/help/articles${qs.length > 0 ? `?${qs}` : ''}`),
+    enabled: session !== null,
+    placeholderData: (prev) => prev,
+  });
+};
+
+/** Read one published article by id or slug (054 GET /help/articles/{idOrSlug}); 404 → not found. */
+export const useHelpArticle = (idOrSlug: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['help-article', idOrSlug],
+    queryFn: () =>
+      json<HelpArticleView>(apiFetch, `/v1/help/articles/${encodeURIComponent(idOrSlug)}`),
+    enabled: idOrSlug.length > 0,
+    retry: false,
+  });
+};
+
+/** Curated, ordered FAQ entries in the resolved locale (054 GET /help/faqs). */
+export const useFaqs = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['help-faqs', session?.accountId],
+    queryFn: () => json<FaqView[]>(apiFetch, '/v1/help/faqs'),
+    enabled: session !== null,
+  });
+};
+
+export const TICKET_CATEGORIES = ['account', 'billing', 'content', 'technical', 'other'] as const;
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+export type TicketStatus = 'new' | 'open' | 'pending' | 'resolved' | 'closed';
+
+/** A row in the requester's "my tickets" list (054 GET /support/tickets/mine — MyTicketRow). */
+export interface MyTicketRow {
+  id: string;
+  subject: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  lastActivityAt: string;
+}
+/** The full ticket record (054 — TicketRecord). */
+export interface TicketRecord {
+  id: string;
+  tenantId: string;
+  requesterId: string;
+  subject: string;
+  description: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  assigneeId: string | null;
+  openedAt: string;
+  lastActivityAt: string;
+}
+/** One reply in a ticket thread — requester or staff authored (054 — TicketReplyRecord). */
+export interface TicketReply {
+  id: string;
+  tenantId: string;
+  ticketId: string;
+  authorId: string;
+  authorRole: 'requester' | 'staff';
+  body: string;
+  createdAt: string;
+}
+/** A ticket + its chronological reply thread (054 GET /support/tickets/{id}). */
+export interface TicketThread {
+  ticket: TicketRecord;
+  replies: TicketReply[];
+}
+export interface OpenTicketInput {
+  subject: string;
+  description: string;
+  category: TicketCategory;
+}
+
+/**
+ * The requester's OWN tickets only — never another member's or org's (054 GET /support/tickets/mine,
+ * FR-006/SC-003). Optional status filter; cache-keyed per (account, status).
+ */
+export const useMyTickets = (status?: TicketStatus) => {
+  const { apiFetch, session } = useAuth();
+  const qs = status !== undefined ? `?status=${status}` : '';
+  return useQuery({
+    queryKey: ['my-tickets', session?.accountId, status ?? ''],
+    queryFn: () => json<MyTicketRow[]>(apiFetch, `/v1/support/tickets/mine${qs}`),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Read one ticket thread the member owns (054 GET /support/tickets/{id}). A member may read only a
+ * ticket they opened (403 otherwise); retries suppressed so a forbidden/not-found surfaces immediately.
+ */
+export const useTicketThread = (ticketId: string) => {
+  const { apiFetch } = useAuth();
+  return useQuery({
+    queryKey: ['ticket-thread', ticketId],
+    queryFn: () => json<TicketThread>(apiFetch, `/v1/support/tickets/${ticketId}`),
+    enabled: ticketId.length > 0,
+    retry: false,
+  });
+};
+
+/** Open a new ticket owned by the requester (054 POST /support/tickets). Invalidates the mine list. */
+export const useOpenTicket = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OpenTicketInput) =>
+      json<TicketRecord>(apiFetch, '/v1/support/tickets', post(input)),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['my-tickets'] });
+    },
+  });
+};
+
+/**
+ * Reply on a ticket the member owns (054 POST /support/tickets/{id}/replies). A requester reply on a
+ * resolved ticket re-opens it server-side, so both the thread and the mine list are invalidated.
+ */
+export const useReplyToTicket = (ticketId: string) => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      json<TicketReply>(apiFetch, `/v1/support/tickets/${ticketId}/replies`, post({ body })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['ticket-thread', ticketId] });
+      void qc.invalidateQueries({ queryKey: ['my-tickets'] });
+    },
+  });
+};
+
+/** One onboarding step with its server-derived completion flag (054 — OnboardingStep). */
+export interface OnboardingStep {
+  key: 'complete_profile' | 'enroll_in_course' | 'start_first_lesson';
+  done: boolean;
+}
+/** The computed-on-read onboarding checklist (054 GET /onboarding/checklist — OnboardingChecklist). */
+export interface OnboardingChecklist {
+  steps: OnboardingStep[];
+  complete: boolean;
+  dismissed: boolean;
+}
+
+/** The fixed-default onboarding checklist, done-state derived server-side (054 GET /onboarding/checklist). */
+export const useOnboardingChecklist = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['onboarding-checklist', session?.accountId],
+    queryFn: () => json<OnboardingChecklist>(apiFetch, '/v1/onboarding/checklist'),
+    enabled: session !== null,
+  });
+};
+
+/** Dismiss the onboarding checklist — allowed only once complete (054 POST /onboarding/checklist/dismiss). */
+export const useDismissOnboarding = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch('/v1/onboarding/checklist/dismiss', post()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['onboarding-checklist'] });
+    },
+  });
+};
+
+export const FEEDBACK_KINDS = ['suggestion', 'praise', 'complaint'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+/** Fire-and-forget feedback submission for any signed-in member (054 POST /feedback). */
+export const useSubmitFeedback = () => {
+  const { apiFetch } = useAuth();
+  return useMutation({
+    mutationFn: (input: { kind: FeedbackKind; message: string }) =>
+      json<{ id: string; kind: FeedbackKind; createdAt: string }>(
+        apiFetch,
+        '/v1/feedback',
+        post(input),
+      ),
+  });
+};
+
+// --- In-app notification center + preferences (021 + 033) ---
+//
+// These hooks surface the member-facing notifications backend. The recipient is always the authenticated
+// principal — every route is owner+tenant scoped server-side with NO recipient path/query param (Art.
+// IV/V), so there is nothing to pass. The 021 center: list (newest-first, capped at 100), unread count,
+// mark-one-read, mark-all-read; mark-read is a 204 no-op for a foreign/already-read id. The 033
+// preferences: a per-category × per-contact-channel matrix where REQUIRED categories are always-on and
+// non-mutable (the PUT returns 409 on a required-category mutation, so the UI must never attempt one).
+// View shapes mirror the service contracts (`listMine` rows, `unreadCount`, `getMatrix` PreferenceMatrixRow).
+
+/** One in-app notification, newest-first (021 GET /v1/notifications). */
+export interface NotificationView {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
+/** The four always-on required categories (033 REQUIRED_CATEGORIES — non-mutable, INV-3). */
+export const REQUIRED_NOTIFICATION_CATEGORIES = [
+  'security_account',
+  'certificates_grades',
+  'enrollment_deadlines',
+  'announcements',
+] as const;
+/** The optional, mutable categories (033 OPTIONAL_CATEGORIES). */
+export const OPTIONAL_NOTIFICATION_CATEGORIES = ['badges', 'social', 'promotional'] as const;
+export type NotificationCategory =
+  | (typeof REQUIRED_NOTIFICATION_CATEGORIES)[number]
+  | (typeof OPTIONAL_NOTIFICATION_CATEGORIES)[number];
+/** The mutable contact channels the preferences PUT accepts — in_app is always-on (033 CONTACT_CHANNELS). */
+export const NOTIFICATION_CHANNELS = ['email', 'push'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/** One cell of the preference matrix (033 GET /v1/notifications/preferences — PreferenceMatrixRow). */
+export interface PreferenceMatrixRow {
+  category: NotificationCategory;
+  channel: NotificationChannel;
+  enabled: boolean;
+  required: boolean;
+}
+/** A single optional pair to mute/unmute (033 PUT — required pairs are rejected with 409). */
+export interface PreferenceUpdate {
+  category: NotificationCategory;
+  channel: NotificationChannel;
+  enabled: boolean;
+}
+
+const NOTIFICATIONS_KEY = ['notifications'] as const;
+const UNREAD_COUNT_KEY = ['notifications', 'unread-count'] as const;
+const PREFERENCES_KEY = ['notification-preferences'] as const;
+
+/** The recipient's notifications, newest-first (021 GET /v1/notifications). `unreadOnly` filters server-side. */
+export const useNotifications = (unreadOnly = false) => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...NOTIFICATIONS_KEY, session?.accountId, unreadOnly] as const,
+    queryFn: () =>
+      json<NotificationView[]>(apiFetch, `/v1/notifications${unreadOnly ? '?unread=true' : ''}`),
+    enabled: session !== null,
+  });
+};
+
+/** The recipient's unread count for the bell badge (021 GET /v1/notifications/unread-count). */
+export const useUnreadCount = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...UNREAD_COUNT_KEY, session?.accountId] as const,
+    queryFn: () => json<{ count: number }>(apiFetch, '/v1/notifications/unread-count'),
+    enabled: session !== null,
+  });
+};
+
+/** Invalidate both the list and the unread-count after any read mutation (021). */
+const invalidateNotifications = (qc: ReturnType<typeof useQueryClient>): void => {
+  void qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+  void qc.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
+};
+
+/**
+ * Mark one notification read (021 POST /v1/notifications/:id/read — 204). Owner-scoped + idempotent
+ * server-side; a foreign/already-read id is a silent no-op. Invalidates the list + unread count.
+ */
+export const useMarkNotificationRead = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/v1/notifications/${id}/read`, post()),
+    onSuccess: () => invalidateNotifications(qc),
+  });
+};
+
+/** Mark every unread notification read in one action (021 POST /v1/notifications/read-all — 204). */
+export const useMarkAllNotificationsRead = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch('/v1/notifications/read-all', post()),
+    onSuccess: () => invalidateNotifications(qc),
+  });
+};
+
+/** The recipient's preference matrix (033 GET /v1/notifications/preferences). */
+export const useNotificationPreferences = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: [...PREFERENCES_KEY, session?.accountId] as const,
+    queryFn: () =>
+      json<{ items: PreferenceMatrixRow[] }>(apiFetch, '/v1/notifications/preferences'),
+    enabled: session !== null,
+  });
+};
+
+/**
+ * Mute/unmute OPTIONAL category × contact-channel pairs (033 PUT /v1/notifications/preferences — 204).
+ * The caller must never include a required category (the server returns 409); invalidates the matrix.
+ */
+export const useUpdateNotificationPreferences = () => {
+  const { apiFetch } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (items: PreferenceUpdate[]) =>
+      apiFetch('/v1/notifications/preferences', put({ items })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: PREFERENCES_KEY });
+    },
+  });
+};
