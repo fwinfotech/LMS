@@ -14,6 +14,7 @@ import { isConferencingRoute } from '../../common/is-conferencing-route';
 import type { ActorRequest } from '../../common/request-actor';
 import { CORRELATION_ID_HEADER } from '../../correlation-id.middleware';
 import { PRISMA } from '../../database/database.module';
+import { resolveLmsConferencingActor } from '../lms-bridge';
 import { SessionService } from '../session.service';
 import { TokenService } from '../token.service';
 
@@ -56,37 +57,48 @@ export class AuthGuard implements CanActivate {
     if (typeof header !== 'string' || !header.startsWith('Bearer ')) {
       throw unauthorized();
     }
+    const token = header.slice(7);
+    const correlationHeader = request.headers[CORRELATION_ID_HEADER];
+    const correlationId = typeof correlationHeader === 'string' ? correlationHeader : '';
 
-    const payload = await this.tokens.verifyAccessToken(header.slice(7));
-    if (payload === null) throw unauthorized();
-
-    // DB authority: session must still be live and the account present.
-    const session = await this.prisma.vmSession.findUnique({
-      where: { id: payload.sid },
-      include: {
-        account: {
-          include: {
-            memberships: {
-              where: { status: 'ACTIVE' },
-              include: { organization: true },
+    const payload = await this.tokens.verifyAccessToken(token);
+    if (payload !== null) {
+      // DB authority: session must still be live and the account present.
+      const session = await this.prisma.vmSession.findUnique({
+        where: { id: payload.sid },
+        include: {
+          account: {
+            include: {
+              memberships: {
+                where: { status: 'ACTIVE' },
+                include: { organization: true },
+              },
             },
           },
         },
-      },
-    });
-    if (session === null || session.accountId !== payload.sub || !this.sessions.isActive(session)) {
-      throw unauthorized();
+      });
+      if (session === null || session.accountId !== payload.sub || !this.sessions.isActive(session)) {
+        throw unauthorized();
+      }
+
+      const { memberships, ...account } = session.account;
+      request.actor = {
+        accountId: account.id,
+        sessionId: session.id,
+        account,
+        membership: memberships[0] ?? null,
+        correlationId,
+      };
+      return true;
     }
 
-    const correlationHeader = request.headers[CORRELATION_ID_HEADER];
-    const { memberships, ...account } = session.account;
-    request.actor = {
-      accountId: account.id,
-      sessionId: session.id,
-      account,
-      membership: memberships[0] ?? null,
-      correlationId: typeof correlationHeader === 'string' ? correlationHeader : '',
-    };
-    return true;
+    // 075 LMS unified-login bridge: the token isn't a VideoMeet session token — try it as an LMS access
+    // token + a `conferencing` identity link. Additive; the org role still comes from the DB membership.
+    const lmsActor = await resolveLmsConferencingActor(token, this.prisma, correlationId);
+    if (lmsActor !== null) {
+      request.actor = lmsActor;
+      return true;
+    }
+    throw unauthorized();
   }
 }
