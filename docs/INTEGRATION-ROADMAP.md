@@ -54,7 +54,11 @@ invariant, full gate, merge `--no-ff`). **[safe]** = additive + gate-verifiable,
 - ▶ `C4` unified "my activity" read model (courses + meetings + workspace tasks) — needs A + B.
 
 **Phase 4 — Frontend unification (workstream D + E-clients/tokens) — scope = everything**
-- ▶ `D1` merge the 3 API clients → one `@repo/api-client` (subpaths) from the combined OpenAPI (B4).
+> Detailed, build-ready increment plan (D1–D10, from a 4-reader code assessment): **`docs/FRONTEND-FOLDIN-PLAN.md`**.
+> Key calls: keep the existing API clients short-term (defer the merge); mount folded screens under nested
+> `/meetings/*` + `/workspace/*` routes reusing apps/web's providers; `080` (shell IA) ✅ done; the best
+> first real fold is `D3` (VideoMeet account-settings), gated on `D1` (the auth/query provider bridge).
+- ▶ `D1` merge the 3 API clients → one `@repo/api-client` (subpaths) from the combined OpenAPI (B4) — DEFERRED per the fold-in plan; not a fold blocker.
 - ▶ `D2` merge `design-tokens` + `i18n` families.
 - ▶ `D3` `apps/web` AppShell: **Learn / Meetings / Workspace** nav (NovaFlow first-class, entitlement-gated);
   fold `conferencing-web` + `novaflow-web` in; delete them. **[large]**
