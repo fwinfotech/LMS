@@ -352,13 +352,39 @@ model Account {
   updatedAt         DateTime  @updatedAt @map("updated_at")
   deletedAt         DateTime? @map("deleted_at")
 
-  sessions   Session[]
-  challenges VerificationChallenge[]
-  profile    UserProfile?
+  sessions     Session[]
+  challenges   VerificationChallenge[]
+  profile      UserProfile?
+  productLinks ProductAccountLink[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("accounts")
+  @@schema("public")
+}
+
+/// Cross-PRODUCT identity link (integration workstream A). Records that a canonical Lumen `Account` is
+/// the same human as a per-product account in another merged product — `conferencing` (VideoMeet
+/// `VmAccount`) or `workspace` (NovaFlow `accounts`). Additive federation: existing per-product accounts
+/// are NOT migrated or destroyed; this is the join that lets one login resolve identity across products.
+/// Distinct from `FederatedIdentityLink` (external SSO/IdP). The two `@@unique`s encode the safety
+/// invariants: a product account links to at most one canonical account (no-hijack), and a canonical
+/// account links at most one account per product.
+model ProductAccountLink {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  accountId         String   @map("account_id") @db.Uuid
+  provider          String // conferencing | workspace
+  providerAccountId String   @map("provider_account_id")
+  linkedAt          DateTime @default(now()) @map("linked_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([tenantId, accountId, provider])
+  @@index([tenantId, accountId])
+  @@map("product_account_link")
   @@schema("public")
 }
 

@@ -28,6 +28,7 @@ import { GradingModule } from './modules/grading/grading.module';
 import { GstModule } from './modules/gst/gst.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
+import { IdentityModule } from './modules/identity/identity.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { IntegrityModule } from './modules/integrity/integrity.module';
 import { LegalHoldModule } from './modules/legal-hold/legal-hold.module';
@@ -64,6 +65,7 @@ import { buildPinoOptions } from './observability/logger.config';
     I18nModule,
     TenancyModule,
     AuthModule,
+    IdentityModule,
     ConsentModule,
     LegalHoldModule,
     DataRightsCompletenessModule,

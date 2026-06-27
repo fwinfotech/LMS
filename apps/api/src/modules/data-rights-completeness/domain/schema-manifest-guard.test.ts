@@ -30,6 +30,10 @@ const MANIFEST_TABLES: Readonly<Record<string, StoreKey>> = {
   accounts: 'user_profile',
   user_profile: 'user_profile',
   sessions: 'user_profile',
+  // cross-product identity link (integration workstream A) — account-scoped, like `sessions`: a FK to a
+  // person's account (CASCADE-deletes with it) + the product-account id. Holds NO email/name of its own
+  // (verified at link time, never stored), so it carries no PII beyond the account anchor it lives under.
+  product_account_link: 'user_profile',
   verification_challenge: 'user_profile', // password-reset/email-verify, FK to a person's account
   data_export_request: 'user_profile', // cleartext export snapshot — scrubbed by ExportArtifactEraser
   erasure_request: 'user_profile', // the subject's erasure request lifecycle (subject_id) — under the anchor
