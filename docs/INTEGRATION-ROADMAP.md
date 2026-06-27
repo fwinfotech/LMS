@@ -5,6 +5,70 @@
 > and Fastify retirement landed on `main`. Grounded in a 6-dimension code assessment plus direct
 > verification of the live-sessions/courses wiring and the parallel-package usage.
 
+## Locked decisions (2026-06-27) — these drive the plan below
+
+1. **Account linking = auto-link same-email** (with a one-time "we found your other account" confirmation).
+   The email is verified on both sides; linking is additive + idempotent + no-hijack (already enforced).
+2. **Live-class video = the in-house VideoMeet/LiveKit stack.** Wire the LMS `live-sessions`
+   `ConferencingProviderPort` to the already-merged `conferencing` module — **unify the two parallel video
+   stacks into one**, no external vendor. (Zoom/Meet/BBB explicitly declined.)
+3. **NovaFlow = a first-class "Workspace" nav section** in the unified shell (Learn / Meetings / Workspace),
+   entitlement-gated. Not embedded-only, not a separate app.
+4. **Scope = everything, including mobile.** Web + admin + the bare-RN mobile app all fold into one each.
+
+**Identity architecture choice (follows from #1):** we keep the **additive link model** — the LMS `Account`
+is the credential authority; a user logs in through LMS auth and the token carries linked-product scopes;
+the VideoMeet/NovaFlow backends come to trust that token. This delivers "one login across products"
+WITHOUT the destructive cross-DB account migration (old workstream A4/A5) — so A4/A5 are **dropped** unless
+a concrete need for a single physical account row appears. This removes the scariest irreversible step.
+
+## Completion plan (sequenced; ✅ done, ▶ next, ⛔ checkpoint-with-human)
+
+Each item is a `NNN-slug` feature run through the standard loop (schema→…→presentation, ≥1 safety
+invariant, full gate, merge `--no-ff`). **[safe]** = additive + gate-verifiable, driven autonomously;
+**⛔** = high-stakes auth cutover / irreversible / riskiest, done with you in the loop at that moment.
+
+**Phase 1 — Identity → single login (workstream A)**
+- ✅ `071` link foundation + ✅ `072` NovaFlow provider (both products linkable; 6 invariants green).
+- ▶ `073` auto-link on LMS login: detect same-email VmAccount/novaflow account and link it (idempotent
+  side-effect of a successful login). **[safe]** — invariant: a failed/locked login links nothing.
+- ▶ `074` unified token: the access token additively carries `links:{conferencing?,workspace?}` + product
+  scopes when links exist. **[safe]** — invariant: the token only carries an email-matched, existing link.
+- ⛔ `075` cross-product guard cutover: make the conferencing + workspace backends accept the LMS-issued
+  unified token (one `Principal`). **High-stakes auth posture — done with you.** (This is workstream B2.)
+
+**Phase 2 — API coherence (workstream B + E-kernels)**
+- ▶ `B1` one response envelope + one global exception filter across all three surfaces. **[safe-ish]**
+- ⛔ `B2` = `075` above (unified guard).
+- ▶ `B3` converge the two error taxonomies (`@repo/shared-kernel` ↔ `@repo/novaflow-shared-kernel`), then
+  merge the kernels (workstream E). **[medium — gate-verified]**
+- ▶ `B4` one combined OpenAPI emit (feeds D1).
+
+**Phase 3 — Cross-product features (workstream C) — provider decided = in-house LiveKit**
+- ▶ `C1` replace the stub `HostedConferencingAdapter` with an adapter over the in-house conferencing
+  (LiveKit) module — createMeeting/join/recording. Invariant: idempotent provisioning + webhook
+  exactly-once. **[substantial but decided]**
+- ▶ `C2` course roster → live-session attendees (from `Enrollment`). Invariant: no attendee who isn't
+  enrolled. **[safe]**
+- ▶ `C3` NovaFlow board surfaced in a course/discussion (needs Phase 1 + a shared view component).
+- ▶ `C4` unified "my activity" read model (courses + meetings + workspace tasks) — needs A + B.
+
+**Phase 4 — Frontend unification (workstream D + E-clients/tokens) — scope = everything**
+- ▶ `D1` merge the 3 API clients → one `@repo/api-client` (subpaths) from the combined OpenAPI (B4).
+- ▶ `D2` merge `design-tokens` + `i18n` families.
+- ▶ `D3` `apps/web` AppShell: **Learn / Meetings / Workspace** nav (NovaFlow first-class, entitlement-gated);
+  fold `conferencing-web` + `novaflow-web` in; delete them. **[large]**
+- ▶ `D4` fold `conferencing-admin` into `apps/admin`. **[medium]**
+- ⛔ `D5` mobile: align React Native versions, fold `conferencing-mobile` + `novaflow-mobile` into
+  `apps/mobile` (Learn/Meetings/Workspace tabs). **Riskiest (RN version skew) — staged + checkpointed.**
+
+**Phase 5 — Ops (workstream F)**
+- ▶ `F2` Dockerfiles (api + worker) + unified `docker-compose` (postgres w/ both schemas + redis) +
+  `DEPLOYMENT.md`/`ENV.md`. **[writeable autonomously, but NOT Docker-verifiable here → ship as draft + flag]**
+
+**Order:** A(finish) → B1/B3/B4 → ⛔B2/`075` → C1/C2 ∥ D1/D2 → D3/D4 → ⛔D5; F2 before launch.
+**The two moments I'll stop and do WITH you:** `075`/B2 (the auth-token cutover) and D5 (the RN mobile merge).
+
 ## Where we are (don't redo)
 
 The **backend is merged and green**, and it is *more* wired than a names-only scan suggests:
