@@ -2,7 +2,7 @@ import { SidebarNavItem, VisuallyHidden } from '@repo/ui-web';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 
-import { useUnreadCount } from '../lib/api-hooks';
+import { useProductAccess, useUnreadCount } from '../lib/api-hooks';
 import { useAuth } from '../lib/auth';
 import {
   AwardIcon,
@@ -95,8 +95,11 @@ export const Nav = (): ReactNode => {
     ...(isStaff ? [{ to: '/teach', label: 'Teach', icon: <ClipboardCheckIcon /> }] : []),
   ];
 
-  const meetingsOn = featureOn(import.meta.env.VITE_FEATURE_MEETINGS);
-  const workspaceOn = featureOn(import.meta.env.VITE_FEATURE_WORKSPACE);
+  // A pillar shows when the user is LINKED to that product (the real entitlement signal, 082) OR the build
+  // flag forces it on (a dev/preview override). Real per-org entitlement folds into /identity/access at 075.
+  const { data: access } = useProductAccess();
+  const meetingsOn = access?.conferencing === true || featureOn(import.meta.env.VITE_FEATURE_MEETINGS);
+  const workspaceOn = access?.workspace === true || featureOn(import.meta.env.VITE_FEATURE_WORKSPACE);
 
   return (
     <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

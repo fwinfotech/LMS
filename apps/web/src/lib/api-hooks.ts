@@ -863,6 +863,22 @@ export const useUnreadCount = () => {
   });
 };
 
+/** Which merged products the signed-in user can access (derived from their identity links, 071-082). */
+export interface ProductAccess {
+  conferencing: boolean;
+  workspace: boolean;
+}
+
+/** Gates the shell's Meetings/Workspace pillars on a real signal (the user's links) — see nav.tsx. */
+export const useProductAccess = () => {
+  const { apiFetch, session } = useAuth();
+  return useQuery({
+    queryKey: ['identity-access', session?.accountId] as const,
+    queryFn: () => json<ProductAccess>(apiFetch, '/v1/identity/access'),
+    enabled: session !== null,
+  });
+};
+
 /** Invalidate both the list and the unread-count after any read mutation (021). */
 const invalidateNotifications = (qc: ReturnType<typeof useQueryClient>): void => {
   void qc.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
