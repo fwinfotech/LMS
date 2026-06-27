@@ -8,6 +8,7 @@ import { Certificates } from './features/certificates';
 import { CourseView } from './features/course';
 import { Dashboard } from './features/dashboard';
 import { Login } from './features/login';
+import { Meetings } from './features/meetings/Meetings';
 import { NotificationCenter } from './features/notifications/NotificationCenter';
 import { NotificationPreferences } from './features/notifications/NotificationPreferences';
 import { ProgramDetail } from './features/programs/ProgramDetail';
@@ -17,6 +18,7 @@ import { HelpCenter } from './features/support/HelpCenter';
 import { SupportTickets } from './features/support/SupportTickets';
 import { TicketThread } from './features/support/TicketThread';
 import { Teach } from './features/teach';
+import { Workspace } from './features/workspace/Workspace';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -42,6 +44,8 @@ export const router = createBrowserRouter([
           { path: 'courses/:courseId', element: <CourseView /> },
           { path: 'assessments/:assessmentId', element: <Assessment /> },
           { path: 'teach', element: <Teach /> },
+          { path: 'meetings', element: <Meetings /> },
+          { path: 'workspace', element: <Workspace /> },
         ],
       },
     ],
