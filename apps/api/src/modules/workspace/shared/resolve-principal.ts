@@ -229,13 +229,15 @@ export function devHeadersEnabled(): boolean {
 }
 
 /**
- * 075 cutover switch — whether the native (session/SSO) HUMAN-auth fallback is active for the workspace
- * surface. Default ON (backward compatible); set `AUTH_WORKSPACE_NATIVE_FALLBACK=0` to retire it so the
- * LMS bridge (084) becomes the only human auth path. Scope: this gates ONLY the native session + SSO
- * resolver. It does NOT gate the `nfk_` api-key path (a machine credential with no LMS successor), SCIM
- * (a separate guard), or dev-headers (gated by `devHeadersEnabled()`). Never set this to `0` in
- * production before the cutover prerequisites are met — see docs/AUTH-CUTOVER-RUNBOOK.md.
+ * 075/095 cutover switch — whether the native (session/SSO) HUMAN-auth fallback is active for the workspace
+ * surface. 095 flipped the DEFAULT: OFF in production (the LMS token is the only human auth — the cutover)
+ * but ON in dev/test (so the suite + local dev keep working), mirroring `devHeadersEnabled()`. Explicit
+ * `AUTH_WORKSPACE_NATIVE_FALLBACK=1` forces it ON (the reversible escape hatch — e.g. before frontends are
+ * folded); `=0` forces it OFF anywhere. Scope: gates ONLY the native session + SSO resolver — NOT the
+ * `nfk_` api-key (a machine credential), SCIM (a separate guard), or dev-headers. See AUTH-CUTOVER-RUNBOOK.md.
  */
 export function workspaceNativeFallbackEnabled(): boolean {
-  return process.env.AUTH_WORKSPACE_NATIVE_FALLBACK !== '0';
+  if (process.env.AUTH_WORKSPACE_NATIVE_FALLBACK === '1') return true;
+  if (process.env.AUTH_WORKSPACE_NATIVE_FALLBACK === '0') return false;
+  return process.env.NODE_ENV !== 'production';
 }

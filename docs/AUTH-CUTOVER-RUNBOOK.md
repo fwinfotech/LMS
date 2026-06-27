@@ -12,9 +12,20 @@ turning that switch off in production — which must **not** happen until the pr
 > validated by an 8-agent investigation (4 readers + synthesis + 3 adversarial skeptics); every claim below
 > is grounded in code. See the run summary in `integration-roadmap-status` memory.
 
-## The mechanism (shipped in 086)
+## ⚡ 095 update — the default is now flipped
 
-Two independent env flags, **default ON** (`!= '0'` means on, so unset = native enabled = backward compatible):
+As of feature **095** (pre-release, the user-approved "Default LMS-only, keep code" cutover), the native
+fallback now **defaults OFF in production** (the LMS token is the only human auth for the product surfaces)
+and **ON in dev/test** (so the suite + local dev keep working) — exactly the `devHeadersEnabled()` pattern.
+Native login/signup code + endpoints are **kept** (dormant), so the cutover is reversible by one env var.
+The escape hatch: set `AUTH_<PRODUCT>_NATIVE_FALLBACK=1` in production to re-enable native auth (e.g. until
+the product frontends are folded to send the LMS token). `=0` forces it off anywhere. The prerequisites
+below still gate a *clean* production rollout — until the frontends send the LMS token, set the flag to `1`.
+
+## The mechanism (shipped in 086, default flipped in 095)
+
+Two independent env flags. Resolution order: explicit `=1` → on; explicit `=0` → off; otherwise OFF in
+production, ON in dev/test.
 
 | Flag | Surface | When `=0` |
 |------|---------|-----------|
