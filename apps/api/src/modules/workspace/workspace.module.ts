@@ -16,6 +16,7 @@ import { WorkspaceDsarModule } from './dsar/workspace-dsar.module';
 import { WorkspaceErasureModule } from './erasure/workspace-erasure.module';
 import { WorkspaceExportModule } from './export/workspace-export.module';
 import { WorkspaceNodeModule } from './graph/workspace-node.module';
+import { WorkspaceIdentityLinkModule } from './identity/workspace-identity-link.module';
 import { WorkspaceLegalHoldModule } from './legal-hold/workspace-legal-hold.module';
 import { WorkspaceMembersModule } from './members/workspace-members.module';
 import { WorkspaceMonetizationModule } from './monetization/workspace-monetization.module';
@@ -35,6 +36,7 @@ import { WorkspaceSsoModule } from './sso/workspace-sso.module';
  */
 @Module({
   imports: [
+    WorkspaceIdentityLinkModule,
     ConflictModule,
     WorkspaceAuditModule,
     WorkspaceActivityModule,

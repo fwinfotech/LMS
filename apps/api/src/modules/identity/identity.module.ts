@@ -2,8 +2,8 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { ProductAccountLinkService } from './application/product-account-link.service';
-import { ProviderResolverRegistry } from './application/provider-resolver.registry';
 import { IdentityController } from './presentation/identity.controller';
+import { ProviderRegistryModule } from './provider-registry.module';
 
 /**
  * Identity module (integration workstream A) — the cross-product account-linking seam. Owns the
@@ -12,10 +12,10 @@ import { IdentityController } from './presentation/identity.controller';
  * existing auth/identity behavior changes; this only adds the `product_account_link` join + its routes.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, ProviderRegistryModule],
   controllers: [IdentityController],
-  providers: [ProviderResolverRegistry, ProductAccountLinkService],
-  exports: [ProviderResolverRegistry, ProductAccountLinkService],
+  providers: [ProductAccountLinkService],
+  exports: [ProductAccountLinkService, ProviderRegistryModule],
 })
 export class IdentityModule implements OnModuleInit {
   constructor(private readonly links: ProductAccountLinkService) {}
