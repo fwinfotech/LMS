@@ -82,6 +82,30 @@ export class AuthService {
     this.signInGate = gate;
   }
 
+  /**
+   * 088 (identity unification): an optional post-sign-in hook registered at startup by the identity module
+   * (no dependency cycle — auth must NOT import identity; identity imports auth and registers here, exactly
+   * like `signInGate`). Invoked after a session is granted to auto-link the account to any same-email,
+   * same-tenant product accounts (NovaFlow/VideoMeet). It runs on real sign-ins only (password login + the
+   * `issueSessionForAccount` path used by MFA/SSO/federation), NOT on token refresh.
+   */
+  private postLoginHook: ((principal: Principal) => Promise<unknown>) | null = null;
+
+  setPostLoginHook(hook: (principal: Principal) => Promise<unknown>): void {
+    this.postLoginHook = hook;
+  }
+
+  /** Run the post-login hook if registered. NON-BLOCKING: a hook failure is swallowed so auto-linking can
+   * never block authentication (a sign-in must succeed even if linking the product accounts fails). */
+  private async runPostLogin(principal: Principal): Promise<void> {
+    if (!this.postLoginHook) return;
+    try {
+      await this.postLoginHook(principal);
+    } catch {
+      /* best-effort: auto-link must never block sign-in */
+    }
+  }
+
   async register(tenantId: string, email: string, password: string): Promise<RegisterResult> {
     const emailVo = EmailAddress.create(email);
     assertPasswordStrength(password);
@@ -191,6 +215,7 @@ export class AuthService {
       actorId: account.snapshot().id,
       occurredAt: now,
     });
+    await this.runPostLogin({ accountId: account.snapshot().id, tenantId, role: account.snapshot().role });
     return this.issueTokens(account, sessionId, familyId, jti);
   }
 
@@ -425,6 +450,7 @@ export class AuthService {
       metadata: { via },
       occurredAt: now,
     });
+    await this.runPostLogin({ accountId, tenantId, role: account.snapshot().role });
     return this.issueTokens(account, sessionId, familyId, jti);
   }
 
