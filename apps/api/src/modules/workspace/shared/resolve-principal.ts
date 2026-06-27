@@ -8,6 +8,7 @@ import {
 } from '@repo/auth';
 import type { Pool } from '@repo/novaflow-database';
 import { type Action, isRole, type MembershipRepository, type Role } from '@repo/permissions';
+import jwt from 'jsonwebtoken';
 type HeaderRequest = { headers: Record<string, string | string[] | undefined> };
 
 import type { Principal } from './principal';
@@ -136,6 +137,47 @@ async function resolveSession(token: string, req: HeaderRequest, deps: ResolvePr
   return resolved ? toPrincipal(resolved) : null;
 }
 
+/**
+ * Verify an LMS-issued access token (the unified-login bridge, integration workstream 075). Uses the
+ * shared JWT_ACCESS_SECRET directly — NOT AuthModule — so this seam stays importable by the standalone
+ * workspace test harness (the cross-module coupling lesson from 072). Fail-closed: any bad/expired token
+ * → null. Note it returns NO `role`: the LMS token's role claim must never reach workspace authz.
+ */
+function verifyLmsAccessToken(token: string): { accountId: string; tenantId: string } | null {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) return null;
+  try {
+    const d = jwt.verify(token, secret) as jwt.JwtPayload;
+    if (!d.sub || !d.tenantId) return null;
+    return { accountId: String(d.sub), tenantId: String(d.tenantId) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 075 LMS unified-login bridge: an LMS access token + a `workspace` identity link (071-073) + a workspace
+ * membership resolves a workspace principal. The role is the MEMBERSHIP role only — the LMS token's role
+ * is never read (no cross-product escalation). No link, or no membership in the selected workspace,
+ * resolves no principal (uniform 401). Additive: a workspace session bearer fails LMS verification and is
+ * already handled by the session path above.
+ */
+async function resolveLmsToken(token: string, req: HeaderRequest, deps: ResolvePrincipalDeps): Promise<Principal | null> {
+  const lms = verifyLmsAccessToken(token);
+  if (!lms) return null;
+  const { rows } = await deps.pool.query<{ provider_account_id: string }>(
+    `SELECT provider_account_id FROM public.product_account_link
+     WHERE account_id = $1 AND tenant_id = $2 AND provider = 'workspace' LIMIT 1`,
+    [lms.accountId, lms.tenantId],
+  );
+  const workspaceAccountId = rows[0]?.provider_account_id;
+  if (!workspaceAccountId) return null; // the LMS account isn't linked to a NovaFlow account
+  const workspaceId = readWorkspaceSelector(req);
+  if (!workspaceId) return null;
+  const resolved = await resolveSessionPrincipal(workspaceAccountId, workspaceId, deps.memberships);
+  return resolved ? toPrincipal(resolved) : null; // role from workspace_members, never the LMS token
+}
+
 function resolveDevHeader(req: HeaderRequest): Principal | null {
   const account = req.headers['x-account-id'];
   const workspace = req.headers['x-workspace-id'];
@@ -173,6 +215,14 @@ export async function resolvePrincipal(
   // 057: optional additive SSO credential resolver (the named swap point). Role from membership only.
   if (deps.ssoResolver) {
     const principal = await deps.ssoResolver(req, deps);
+    if (principal) return principal;
+  }
+
+  // 075: LMS unified-login bridge. A valid LMS access token + a workspace link + membership resolves a
+  // workspace principal (membership role only). Additive — a workspace session bearer fails LMS verify
+  // and was already handled by the session path; a non-LMS/expired token simply yields no principal here.
+  if (bearer) {
+    const principal = await resolveLmsToken(bearer, req, deps);
     if (principal) return principal;
   }
 
