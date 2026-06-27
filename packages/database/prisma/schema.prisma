@@ -30,6 +30,8 @@ model Tenant {
 
   departments Department[]
   policies    OrganizationPolicySetting[]
+  // 089 (identity unification): VideoMeet organizations bound to this LMS tenant (tenant-scoped identity).
+  organizations Organization[]
 
   @@index([deletedAt])
   @@map("tenants")
@@ -2798,6 +2800,7 @@ model Organization {
   invitationValidityDays Int      @default(7) // FR-020: app-validated 1–30
   defaultTimezone        String   @default("Asia/Kolkata") // feature 002 (R12/FR-010): default tz for new meetings
   createdByAccountId     String
+  tenantId               String?  @map("tenant_id") @db.Uuid // 089: the LMS tenant this org belongs to (tenant-scoped identity)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -3026,6 +3029,11 @@ model Organization {
   cogsDailyFacts               CogsDailyFact[]
   dunningSchedules             DunningSchedule[]
   couponRedemptions            VmCouponRedemption[]
+  // 089 (identity unification): the LMS tenant this organization belongs to. Nullable + additive;
+  // populated by tenant-aware provisioning (090). FK-enforced so an org binds to at most one tenant.
+  tenant                       Tenant?                  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
   @@schema("public")
 }
 
