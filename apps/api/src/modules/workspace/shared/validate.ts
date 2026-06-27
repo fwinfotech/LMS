@@ -3,8 +3,8 @@ import { ValidationFailedError } from '@repo/novaflow-shared-kernel';
 /**
  * Lightweight request-shape assertions for the ported NovaFlow controllers (Task 6 cutover parity).
  *
- * The Fastify sync-server validated every route body/query against a JSON Schema; an `err.validation`
- * became a 422 VALIDATION_FAILED (see apps/novaflow-sync-server/src/errors.ts). The NestJS controllers take
+ * The retired Fastify sync-server validated every route body/query against a JSON Schema; an
+ * `err.validation` became a 422 VALIDATION_FAILED. The NestJS controllers take
  * plain `@Body()`/`@Query()` shapes (no DTO class), so those bounds were not enforced — input Fastify
  * rejected was silently accepted. These helpers restore that boundary, throwing the SAME typed
  * ValidationFailedError (→ 422) the WorkspaceExceptionFilter renders. `opt*` helpers no-op on `undefined`

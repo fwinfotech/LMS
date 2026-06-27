@@ -7,7 +7,7 @@
  * so Meilisearch/pgvector can be added later behind the same port. We assert it statically by
  * scanning the source for forbidden deep-path import specifiers.
  *
- * NOTE: the sync-server composition root (routes.ts) DOES instantiate the one production adapter
+ * NOTE: the NestJS composition root (the discovery module) DOES instantiate the one production adapter
  * (`PgSearchAdapter`), but it imports it from the package BARREL (`@repo/search`), not from a
  * deep `@repo/search/.../pg-adapter` path — that is the allowed single wiring point. The check
  * below forbids deep-path adapter imports, which is what would couple a layer to a concrete adapter.
@@ -61,8 +61,10 @@ function offendingImports(source: string): string[] {
 }
 
 describe('INVARIANT port-isolation', () => {
-  it('routes.ts imports only the @repo/search barrel, never a concrete adapter path', () => {
-    const path = join(REPO_ROOT, 'apps/novaflow-sync-server/src/routes.ts');
+  it('the NestJS search composition root imports only the @repo/search barrel, never a concrete adapter path', () => {
+    // The single production wiring point: the discovery module instantiates PgSearchAdapter from the
+    // @repo/search barrel (it replaced the retired Fastify sync-server's routes.ts as the composition root).
+    const path = join(REPO_ROOT, 'apps/api/src/modules/workspace/discovery/workspace-discovery.module.ts');
     const src = readIfExists(path);
     expect(src, `expected ${path} to exist`).not.toBeNull();
     expect(offendingImports(src!)).toEqual([]);

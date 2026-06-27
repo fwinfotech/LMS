@@ -1,5 +1,5 @@
 /**
- * Wire types mirroring the sync-server REST/CRDT API (apps/novaflow-sync-server/src/routes.ts).
+ * Wire types mirroring the workspace REST/CRDT API (the NestJS port in apps/api/src/modules/workspace).
  * Kept independent of the server packages so the client builds standalone for web + RN.
  */
 
