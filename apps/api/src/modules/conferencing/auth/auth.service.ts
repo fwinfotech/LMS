@@ -12,6 +12,7 @@ import { type PublicAccountDto, toPublicAccount } from '../common/dto/views.dto'
 import { API_ENV, type ApiEnv } from '../config/env';
 import { PRISMA } from '../database/database.module';
 import { EMAIL_PORT, type EmailPort } from '../email/email.port';
+import { ConferencingAccountLinker } from '../identity/conferencing-account-linker';
 import { RecoveryCodesService } from '../mfa/recovery-codes.service';
 import { SecretCipher } from '../mfa/secret-cipher';
 import { validateTotpCode } from '../mfa/totp';
@@ -45,6 +46,7 @@ export class AuthService {
     private readonly audit: AuditRecorder,
     private readonly cipher: SecretCipher,
     private readonly recoveryCodes: RecoveryCodesService,
+    private readonly linker: ConferencingAccountLinker,
   ) {}
 
   // --- shared helpers ---------------------------------------------------------
@@ -211,6 +213,8 @@ export class AuthService {
     });
 
     void this.email.sendVerification(email, { token: rawToken });
+    // 091: ensure a same-tenant canonical LMS account + link (best-effort; never blocks signup).
+    await this.linker.link({ email, accountId: account.id });
     return toPublicAccount(account);
   }
 

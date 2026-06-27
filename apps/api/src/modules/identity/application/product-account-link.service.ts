@@ -4,6 +4,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } f
 
 import { AuthService } from '../../auth/application/auth.service';
 import type { Principal } from '../../auth/application/policy.service';
+import { BOOTSTRAP_TENANT_ID, BOOTSTRAP_TENANT_SLUG } from '../product-provisioner.registry';
 import { ProviderResolverRegistry } from './provider-resolver.registry';
 
 /** The merged products a Lumen account can be linked to. `conferencing` = VideoMeet, `workspace` = NovaFlow. */
@@ -55,6 +56,19 @@ export class ProductAccountLinkService {
     // role is irrelevant to linking (it's resolved per-product from membership), so a placeholder is fine.
     await this.link({ accountId: lmsAccountId, tenantId: params.tenantId, role: 'learner' }, params.provider, params.providerAccountId);
     return { lmsAccountId };
+  }
+
+  /**
+   * 091: find-or-create the deterministic bootstrap tenant (the fallback when a product account has no
+   * resolved LMS tenant). Idempotent upsert so the binding is a real Tenant row, not a dangling id.
+   */
+  async ensureBootstrapTenant(): Promise<string> {
+    await this.db().tenant.upsert({
+      where: { id: BOOTSTRAP_TENANT_ID },
+      create: { id: BOOTSTRAP_TENANT_ID, slug: BOOTSTRAP_TENANT_SLUG, name: 'Bootstrap Tenant' },
+      update: {},
+    });
+    return BOOTSTRAP_TENANT_ID;
   }
 
   /** Link the caller's account to one of their accounts in another product. */

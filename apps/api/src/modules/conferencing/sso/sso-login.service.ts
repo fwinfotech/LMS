@@ -13,6 +13,7 @@ import { AppException } from '../common/app.exception';
 import { toPublicAccount } from '../common/dto/views.dto';
 import { API_ENV, type ApiEnv } from '../config/env';
 import { PRISMA } from '../database/database.module';
+import { ConferencingAccountLinker } from '../identity/conferencing-account-linker';
 import { DomainRestrictionService } from '../organizations/domain-restriction.service';
 import {
   IDENTITY_PROVIDER_PORT,
@@ -46,6 +47,7 @@ export class SsoLoginService {
     private readonly tokens: TokenService,
     private readonly domains: DomainRestrictionService,
     private readonly audit: AuditRecorder,
+    private readonly linker: ConferencingAccountLinker,
   ) {}
 
   private domainOf(email: string): string | null {
@@ -287,6 +289,9 @@ export class SsoLoginService {
     if (result.denied !== null) {
       return this.denied(cid, result.denied, conn.organizationId, conn.id);
     }
+
+    // 091: ensure a same-tenant canonical LMS account + link for the SSO-provisioned account (best-effort).
+    await this.linker.link({ email: result.account.email, accountId: result.account.id, organizationId: conn.organizationId });
 
     const accessToken = await this.tokens.signAccessToken({
       sub: result.account.id,
