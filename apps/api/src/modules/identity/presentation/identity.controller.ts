@@ -42,6 +42,15 @@ export class IdentityController {
     return this.links.list(p);
   }
 
+  /**
+   * Which merged products the caller can access (derived from their links). The unified shell calls this
+   * to gate the Meetings/Workspace pillars on a real signal instead of build-time feature flags.
+   */
+  @Get('access')
+  access(@CurrentUser() p: Principal) {
+    return this.links.accessibleProducts(p);
+  }
+
   @Delete('links/:provider')
   @HttpCode(204)
   async remove(@CurrentUser() p: Principal, @Param('provider') provider: string): Promise<void> {

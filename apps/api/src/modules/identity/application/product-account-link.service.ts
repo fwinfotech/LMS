@@ -87,6 +87,29 @@ export class ProductAccountLinkService {
   }
 
   /**
+   * Which merged products the caller can currently access, derived from their links (the entitlement
+   * signal the unified shell uses to gate the Meetings/Workspace pillars — replacing the dev-only feature
+   * flags). Tenant + account scoped via list(); a product is accessible iff the caller has a link to it.
+   * (When the unified guard cutover lands, this is also where real per-org product entitlement folds in.)
+   */
+  async accessibleProducts(principal: Principal): Promise<Record<LinkableProduct, boolean>> {
+    const linked = new Set((await this.list(principal)).map((l) => l.provider));
+    return { conferencing: linked.has('conferencing'), workspace: linked.has('workspace') };
+  }
+
+  /**
+   * Resolve the caller's linked product account id for one product (or null if unlinked). The core the
+   * cross-product guard cutover (075) will use to map an LMS principal to a product principal.
+   */
+  async resolveLinkedAccount(principal: Principal, provider: LinkableProduct): Promise<string | null> {
+    const link = await this.db().productAccountLink.findFirst({
+      where: { tenantId: principal.tenantId, accountId: principal.accountId, provider },
+      select: { providerAccountId: true },
+    });
+    return link?.providerAccountId ?? null;
+  }
+
+  /**
    * Auto-link the caller to every product where an account with their verified email exists (the chosen
    * UX — best-effort, low-friction). A product with no same-email account, or one already linked to a
    * DIFFERENT Lumen account, is skipped (never hijacked). Idempotent: a link the caller already has is

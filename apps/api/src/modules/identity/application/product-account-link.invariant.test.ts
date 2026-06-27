@@ -101,6 +101,20 @@ describe.skipIf(!hasTestDb)('INVARIANT product-account-link', () => {
     expect(await db.productAccountLink.count()).toBe(1);
   });
 
+  it('ACCESS-PER-ACCOUNT: another account\'s product link (even same email, other tenant) grants the caller no access', async () => {
+    const dup = email();
+    const t1 = await seedTenant(slug('acc1'));
+    const a1 = await seedAccount(t1.id, dup);
+    const vm = await seedVm(dup);
+    await svc.link(principal(a1.id, t1.id), 'conferencing', vm.id); // a1 is linked
+
+    const t2 = await seedTenant(slug('acc2'));
+    const a2 = await seedAccount(t2.id, dup); // same email, different tenant, NOT linked
+    const p2 = principal(a2.id, t2.id);
+    expect(await svc.accessibleProducts(p2)).toEqual({ conferencing: false, workspace: false });
+    expect(await svc.resolveLinkedAccount(p2, 'conferencing')).toBeNull();
+  });
+
   it('AUTO-LINK NO-HIJACK: a product account already linked to one Lumen account is skipped for another (same email)', async () => {
     const dup = email();
     const t1 = await seedTenant(slug('ah1'));

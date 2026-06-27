@@ -64,6 +64,21 @@ describe.skipIf(!hasTestDb)('ProductAccountLinkService (integration, workstream 
     expect(res.skipped).toContain('conferencing');
   });
 
+  it('accessibleProducts + resolveLinkedAccount reflect the caller\'s links', async () => {
+    const e = email();
+    const t = await seedTenant(`acc-${randomUUID()}`);
+    const acct = await seedAccount(t.id, e);
+    const vm = await seedVm(e);
+    const p = principal(acct.id, t.id);
+
+    expect(await svc.accessibleProducts(p)).toEqual({ conferencing: false, workspace: false });
+    expect(await svc.resolveLinkedAccount(p, 'conferencing')).toBeNull();
+
+    await svc.link(p, 'conferencing', vm.id);
+    expect(await svc.accessibleProducts(p)).toEqual({ conferencing: true, workspace: false });
+    expect(await svc.resolveLinkedAccount(p, 'conferencing')).toBe(vm.id);
+  });
+
   it('a known but not-yet-wired product (workspace) is a typed validation error, never a 500', async () => {
     const t = await seedTenant(`beta-${randomUUID()}`);
     const acct = await seedAccount(t.id, email());
