@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import type { SessionStore } from '@repo/auth';
+import { mintApiKey, type SessionStore } from '@repo/auth';
 import { createPool, type Pool } from '@repo/novaflow-database';
 import { PgMembershipRepository } from '@repo/permissions/pg';
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { resolvePrincipal } from './resolve-principal';
+import { resolvePrincipal, workspaceNativeFallbackEnabled } from './resolve-principal';
 
 /**
  * Safety invariants for the 075 LMS unified-login bridge: a user who logged in through LMS can reach the
@@ -90,5 +90,57 @@ describe.skipIf(!hasDb)('INVARIANT lms-bridge-auth (075 workspace)', () => {
     const s = await seed({ link: true, member: true });
     const forged = jwt.sign({ tenantId: s.tenantId, role: 'org_owner' }, 'wrong-secret', { subject: s.lmsAccountId, expiresIn: '15m' });
     expect(await resolvePrincipal(req(forged, s.workspaceId), deps)).toBeNull();
+  });
+
+  // --- 086 cutover flag (AUTH_WORKSPACE_NATIVE_FALLBACK) -----------------------------------------------
+  const depsWith = (sessions: SessionStore) => ({ pool, sessions, memberships: new PgMembershipRepository(pool), devHeaders: false });
+  const sessionStub = (token: string, accountId: string): SessionStore =>
+    ({ verify: async (t: string) => (t === token ? { accountId } : null) }) as unknown as SessionStore;
+
+  it('workspaceNativeFallbackEnabled(): default ON; only "0" disables', () => {
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
+    expect(workspaceNativeFallbackEnabled()).toBe(true);
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', 'anything');
+    expect(workspaceNativeFallbackEnabled()).toBe(true);
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '0');
+    expect(workspaceNativeFallbackEnabled()).toBe(false);
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
+  });
+
+  it('CUTOVER default (flag ON): a native workspace session resolves a principal', async () => {
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
+    const s = await seed({ link: false, member: true, memberRole: 'member' });
+    const p = await resolvePrincipal(req('native-tok', s.workspaceId), depsWith(sessionStub('native-tok', s.novaAccountId)));
+    expect(p).not.toBeNull();
+    expect(p!.accountId).toBe(s.novaAccountId);
+    expect(p!.role).toBe('member');
+  });
+
+  it('CUTOVER (flag=0): native session is RETIRED (no principal); the LMS bridge still resolves', async () => {
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '0');
+    const s = await seed({ link: true, member: true, memberRole: 'member' });
+    const deps2 = depsWith(sessionStub('native-tok', s.novaAccountId));
+    // a would-be-valid native session bearer no longer resolves
+    expect(await resolvePrincipal(req('native-tok', s.workspaceId), deps2)).toBeNull();
+    // the LMS token (+link+membership) is unaffected by the flag
+    const p = await resolvePrincipal(req(signLms(s.lmsAccountId, s.tenantId, 'org_owner'), s.workspaceId), deps2);
+    expect(p).not.toBeNull();
+    expect(p!.role).toBe('member');
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
+  });
+
+  it('CARVE-OUT (flag=0): an nfk_ api-key still authenticates — machine credential, NOT gated by the flag', async () => {
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '0');
+    const key = mintApiKey();
+    const wsId = (await pool.query<{ id: string }>(`INSERT INTO novaflow.workspaces(name) VALUES('K') RETURNING id`)).rows[0]!.id;
+    await pool.query(`INSERT INTO novaflow.nodes(workspace_id, type, properties) VALUES ($1,'ApiKey',$2::jsonb)`, [
+      wsId,
+      JSON.stringify({ prefix: key.prefix, digest: key.digest, role: 'member', scopes: [], accountId: randomUUID() }),
+    ]);
+    const p = await resolvePrincipal({ headers: { authorization: `Bearer ${key.plaintext}` } }, depsWith(noSessions));
+    expect(p).not.toBeNull();
+    expect(p!.workspaceId).toBe(wsId);
+    expect(p!.role).toBe('member');
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
   });
 });

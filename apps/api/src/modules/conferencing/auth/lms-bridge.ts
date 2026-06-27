@@ -41,3 +41,15 @@ export async function resolveLmsConferencingActor(
     correlationId,
   };
 }
+
+/**
+ * 075 cutover switch — whether the native VideoMeet session-auth fallback is active for the conferencing
+ * surface. Default ON (backward compatible); set `AUTH_CONFERENCING_NATIVE_FALLBACK=0` to retire it so the
+ * LMS bridge (085) becomes the only human auth path. Scope: this gates ONLY the native vmSession path in
+ * the AuthGuard. It does NOT gate the `vmk_`/OAuth machine credentials (resolved by the earlier
+ * MachineAuthGuard) or SCIM. Never set this to `0` in production before the cutover prerequisites are met
+ * — see docs/AUTH-CUTOVER-RUNBOOK.md.
+ */
+export function conferencingNativeFallbackEnabled(): boolean {
+  return process.env.AUTH_CONFERENCING_NATIVE_FALLBACK !== '0';
+}

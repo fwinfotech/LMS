@@ -4,7 +4,7 @@ import { createTestClient, hasTestDb, resetDatabase } from '@repo/database/testi
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resolveLmsConferencingActor } from './lms-bridge';
+import { conferencingNativeFallbackEnabled, resolveLmsConferencingActor } from './lms-bridge';
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 
@@ -70,5 +70,22 @@ describe.skipIf(!hasTestDb)('INVARIANT conferencing-lms-bridge (075)', () => {
     const actor = await resolveLmsConferencingActor(signLms(s.lmsAccountId, s.tenantId), db, 'cid');
     expect(actor).not.toBeNull();
     expect(actor!.membership).toBeNull();
+  });
+
+  it('TENANT-ISOLATED: an LMS token whose tenant does not match the link resolves no actor', async () => {
+    const s = await seed({ link: true, member: true, role: 'PARTICIPANT' });
+    const otherTenant = randomUUID();
+    const token = jwt.sign({ tenantId: otherTenant, role: 'instructor' }, SECRET, { subject: s.lmsAccountId, expiresIn: '15m' });
+    expect(await resolveLmsConferencingActor(token, db, 'cid')).toBeNull();
+  });
+
+  it('conferencingNativeFallbackEnabled(): default ON; only "0" disables', () => {
+    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '1');
+    expect(conferencingNativeFallbackEnabled()).toBe(true);
+    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', 'anything');
+    expect(conferencingNativeFallbackEnabled()).toBe(true);
+    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '0');
+    expect(conferencingNativeFallbackEnabled()).toBe(false);
+    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '1');
   });
 });
