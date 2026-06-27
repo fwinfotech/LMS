@@ -8,9 +8,9 @@ import {
 } from '@repo/auth';
 import type { Pool } from '@repo/novaflow-database';
 import { type Action, isRole, type MembershipRepository, type Role } from '@repo/permissions';
-import jwt from 'jsonwebtoken';
 type HeaderRequest = { headers: Record<string, string | string[] | undefined> };
 
+import { verifyLmsAccessToken } from '../../identity/lms-access-token';
 import type { Principal } from './principal';
 
 /**
@@ -135,24 +135,6 @@ async function resolveSession(token: string, req: HeaderRequest, deps: ResolvePr
   if (!workspaceId) return null; // a session without an active workspace selector resolves no principal
   const resolved = await resolveSessionPrincipal(session.accountId, workspaceId, deps.memberships);
   return resolved ? toPrincipal(resolved) : null;
-}
-
-/**
- * Verify an LMS-issued access token (the unified-login bridge, integration workstream 075). Uses the
- * shared JWT_ACCESS_SECRET directly — NOT AuthModule — so this seam stays importable by the standalone
- * workspace test harness (the cross-module coupling lesson from 072). Fail-closed: any bad/expired token
- * → null. Note it returns NO `role`: the LMS token's role claim must never reach workspace authz.
- */
-function verifyLmsAccessToken(token: string): { accountId: string; tenantId: string } | null {
-  const secret = process.env.JWT_ACCESS_SECRET;
-  if (!secret) return null;
-  try {
-    const d = jwt.verify(token, secret) as jwt.JwtPayload;
-    if (!d.sub || !d.tenantId) return null;
-    return { accountId: String(d.sub), tenantId: String(d.tenantId) };
-  } catch {
-    return null;
-  }
 }
 
 /**
