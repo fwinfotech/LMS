@@ -7,6 +7,7 @@ import { SsoScimEvents } from '../audit/sso-scim-events';
 import { SessionService } from '../auth/session.service';
 import { AppException } from '../common/app.exception';
 import { PRISMA } from '../database/database.module';
+import { ConferencingAccountLinker } from '../identity/conferencing-account-linker';
 import {
   activeFromPatch,
   emailFromScimUser,
@@ -35,6 +36,7 @@ export class ScimProvisioningService {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly sessions: SessionService,
     private readonly audit: AuditRecorder,
+    private readonly linker: ConferencingAccountLinker,
   ) {}
 
   private toScimView(u: ScimUser): Record<string, unknown> {
@@ -150,6 +152,10 @@ export class ScimProvisioningService {
         );
         return scimUser;
       });
+      // 091: ensure a same-tenant canonical LMS account + link for the provisioned account (best-effort).
+      if (created.accountId !== null) {
+        await this.linker.link({ email, accountId: created.accountId, organizationId: connection.organizationId });
+      }
       return { status: 201, body: this.toScimView(created) };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

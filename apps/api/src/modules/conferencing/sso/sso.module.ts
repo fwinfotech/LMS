@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { DatabaseModule } from '../database/database.module';
+import { ConferencingIdentityModule } from '../identity/conferencing-identity.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { IDENTITY_PROVIDER_PORT } from './identity-provider.port';
@@ -24,7 +25,7 @@ import { SsoLoginService } from './sso-login.service';
  * @OrgScoped admin config, @Public JIT login (the /auth/signin contract), @Public SCIM 2.0.
  */
 @Module({
-  imports: [DatabaseModule, AuditModule, AuthModule, RbacModule, OrganizationsModule],
+  imports: [DatabaseModule, AuditModule, AuthModule, RbacModule, OrganizationsModule, ConferencingIdentityModule],
   controllers: [SsoConfigController, SsoCallbackController, ScimController],
   providers: [
     SsoConnectionsService,

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ConferencingIdentityModule } from '../identity/conferencing-identity.module';
 import { MfaModule } from '../mfa/mfa.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -18,7 +19,7 @@ import { TokenService } from './token.service';
  * AuthGuard, and the session sweeper (T105).
  */
 @Module({
-  imports: [MfaModule],
+  imports: [MfaModule, ConferencingIdentityModule],
   controllers: [AuthController],
   providers: [
     AuthService,
