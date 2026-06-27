@@ -1,5 +1,12 @@
 # NovaFlow
 
+> **⚠️ ARCHIVED — historical design docs for the original standalone NovaFlow product.** NovaFlow has
+> been merged into the Lumen LMS monorepo. The Fastify `apps/sync-server` described below was
+> **retired** (2026-06-27); its entire route surface now runs as the NestJS **`workspace` module** in
+> `apps/api/src/modules/workspace` (one app, one gate). The `apps/sync-server` paths and the
+> `docker-compose.yml` here no longer build. Kept for design/PRD reference only — see
+> [`docs/INTEGRATION-ROADMAP.md`](../INTEGRATION-ROADMAP.md) for the live architecture and what remains.
+
 Open-core, real-time, **graph-native** task & project management. Every entity — task, doc, goal,
 person, dependency — is a node in one connected graph. Teams edit live, work offline, compose their own
 views, and automate deterministically.

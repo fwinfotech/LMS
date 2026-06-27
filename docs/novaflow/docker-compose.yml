@@ -1,3 +1,8 @@
+# ⚠️ ARCHIVED / NON-FUNCTIONAL — the NovaFlow Fastify sync-server was retired (2026-06-27) and merged
+# into the Lumen NestJS app. The `sync-server` service below builds apps/sync-server/Dockerfile, which
+# no longer exists. The live runtime is apps/api (workspace module). See docs/INTEGRATION-ROADMAP.md
+# (workstream F) for the planned unified deployment artifacts. Kept for historical reference only.
+#
 # Reproducible local/self-host stack: Postgres + the NovaFlow sync-server (FR-022/FR-023).
 #
 #   docker compose up --build
