@@ -186,18 +186,23 @@ export async function resolvePrincipal(
     return resolveApiKey(bearer, deps);
   }
 
-  // Session path: bearer token or session cookie. SSO sign-in mints a standard session here, so an
-  // SSO-authenticated request resolves through THIS path — no parallel auth path in routes (FR-003).
-  const sessionToken = bearer ?? readSessionCookie(req);
-  if (sessionToken) {
-    const principal = await resolveSession(sessionToken, req, deps);
-    if (principal) return principal;
-  }
+  // Native human-auth fallback (session + SSO) — gated by the 075 cutover flag (default ON). When
+  // AUTH_WORKSPACE_NATIVE_FALLBACK=0 these are RETIRED and only the LMS bridge below resolves a human
+  // principal. The nfk_ api-key path above (machine credential) is intentionally OUTSIDE this gate.
+  if (workspaceNativeFallbackEnabled()) {
+    // Session path: bearer token or session cookie. SSO sign-in mints a standard session here, so an
+    // SSO-authenticated request resolves through THIS path — no parallel auth path in routes (FR-003).
+    const sessionToken = bearer ?? readSessionCookie(req);
+    if (sessionToken) {
+      const principal = await resolveSession(sessionToken, req, deps);
+      if (principal) return principal;
+    }
 
-  // 057: optional additive SSO credential resolver (the named swap point). Role from membership only.
-  if (deps.ssoResolver) {
-    const principal = await deps.ssoResolver(req, deps);
-    if (principal) return principal;
+    // 057: optional additive SSO credential resolver (the named swap point). Role from membership only.
+    if (deps.ssoResolver) {
+      const principal = await deps.ssoResolver(req, deps);
+      if (principal) return principal;
+    }
   }
 
   // 075: LMS unified-login bridge. A valid LMS access token + a workspace link + membership resolves a
@@ -221,4 +226,16 @@ export function devHeadersEnabled(): boolean {
   if (process.env.AUTH_DEV_HEADERS === '1') return true;
   if (process.env.AUTH_DEV_HEADERS === '0') return false;
   return process.env.NODE_ENV !== 'production';
+}
+
+/**
+ * 075 cutover switch — whether the native (session/SSO) HUMAN-auth fallback is active for the workspace
+ * surface. Default ON (backward compatible); set `AUTH_WORKSPACE_NATIVE_FALLBACK=0` to retire it so the
+ * LMS bridge (084) becomes the only human auth path. Scope: this gates ONLY the native session + SSO
+ * resolver. It does NOT gate the `nfk_` api-key path (a machine credential with no LMS successor), SCIM
+ * (a separate guard), or dev-headers (gated by `devHeadersEnabled()`). Never set this to `0` in
+ * production before the cutover prerequisites are met — see docs/AUTH-CUTOVER-RUNBOOK.md.
+ */
+export function workspaceNativeFallbackEnabled(): boolean {
+  return process.env.AUTH_WORKSPACE_NATIVE_FALLBACK !== '0';
 }
