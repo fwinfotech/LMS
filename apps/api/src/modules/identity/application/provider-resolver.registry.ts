@@ -5,8 +5,15 @@ export interface ProviderAccount {
   email: string;
 }
 
-/** Resolve a product-account id to its account (or null if it doesn't exist / is erased). */
-export type ProviderAccountResolver = (providerAccountId: string) => Promise<ProviderAccount | null>;
+/**
+ * Resolve a product's accounts both ways: `byId` (for an explicit link — proves the email of a given
+ * product account) and `byEmail` (for auto-link — finds the product account that shares the caller's
+ * verified email, or null). Both are case-insensitive on email and exclude erased accounts.
+ */
+export interface ProviderAccountResolver {
+  byId(providerAccountId: string): Promise<ProviderAccount | null>;
+  byEmail(email: string): Promise<{ id: string } | null>;
+}
 
 /**
  * Cross-module seam for identity linking (integration workstream A). Each merged product registers a

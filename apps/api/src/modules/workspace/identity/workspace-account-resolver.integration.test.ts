@@ -39,13 +39,15 @@ describe.skipIf(!hasTestDb)('workspace (NovaFlow) account resolver + linking (wo
   const principal = (accountId: string, tenantId: string): Principal => ({ accountId, tenantId, role: 'learner' });
   const email = () => `${randomUUID()}@x.io`;
 
-  it('resolves a NovaFlow account email by id; null for missing or non-uuid ids (never a 500)', async () => {
+  it('resolves a NovaFlow account by id and by email; null for missing or non-uuid ids (never a 500)', async () => {
     const resolve = createWorkspaceAccountResolver(pool);
     const e = email();
     const id = await seedNova(e);
-    expect(await resolve(id)).toEqual({ email: e });
-    expect(await resolve(randomUUID())).toBeNull(); // valid uuid, no such account
-    expect(await resolve('not-a-uuid')).toBeNull(); // malformed — guarded, no cast error
+    expect(await resolve.byId(id)).toEqual({ email: e });
+    expect(await resolve.byId(randomUUID())).toBeNull(); // valid uuid, no such account
+    expect(await resolve.byId('not-a-uuid')).toBeNull(); // malformed — guarded, no cast error
+    expect(await resolve.byEmail(e.toUpperCase())).toEqual({ id }); // case-insensitive
+    expect(await resolve.byEmail(`${randomUUID()}@x.io`)).toBeNull();
   });
 
   it('links a NovaFlow account to a Lumen account by matching email', async () => {

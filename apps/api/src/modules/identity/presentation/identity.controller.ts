@@ -25,6 +25,18 @@ export class IdentityController {
     return this.links.link(p, dto.provider, dto.providerAccountId);
   }
 
+  /**
+   * Auto-link the caller to every product where an account with their verified email exists (the chosen
+   * low-friction UX). Idempotent + best-effort: a product already linked elsewhere, or with no matching
+   * email, is skipped. The frontend calls this after login and shows a one-time confirmation from the
+   * returned `linked` list.
+   */
+  @Post('auto-link')
+  @HttpCode(200)
+  autoLink(@CurrentUser() p: Principal) {
+    return this.links.autoLinkForCaller(p);
+  }
+
   @Get('links')
   list(@CurrentUser() p: Principal) {
     return this.links.list(p);

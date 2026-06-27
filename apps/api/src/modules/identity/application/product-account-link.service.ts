@@ -48,7 +48,7 @@ export class ProductAccountLinkService {
         { field: 'provider', message: 'no resolver registered for this product' },
       ]);
     }
-    const productAccount = await resolver(providerAccountId);
+    const productAccount = await resolver.byId(providerAccountId);
     if (!productAccount) throw new NotFoundError('Product account not found');
 
     if (productAccount.email.toLowerCase() !== account.email.toLowerCase()) {
@@ -86,6 +86,46 @@ export class ProductAccountLinkService {
     });
   }
 
+  /**
+   * Auto-link the caller to every product where an account with their verified email exists (the chosen
+   * UX — best-effort, low-friction). A product with no same-email account, or one already linked to a
+   * DIFFERENT Lumen account, is skipped (never hijacked). Idempotent: a link the caller already has is
+   * counted as linked, not duplicated. Returns the per-product outcome so the frontend can show its
+   * one-time "we linked your X account" confirmation.
+   */
+  async autoLinkForCaller(principal: Principal): Promise<{ linked: string[]; skipped: string[] }> {
+    const account = await this.db().account.findFirst({
+      where: { id: principal.accountId, tenantId: principal.tenantId, deletedAt: null },
+    });
+    if (!account) throw new NotFoundError('Account not found');
+
+    const linked: string[] = [];
+    const skipped: string[] = [];
+    for (const provider of this.registry.available()) {
+      const resolver = this.registry.get(provider);
+      if (!resolver) {
+        skipped.push(provider);
+        continue;
+      }
+      const found = await resolver.byEmail(account.email);
+      if (!found) {
+        skipped.push(provider); // no account with this email in that product
+        continue;
+      }
+      try {
+        await this.link(principal, provider, found.id);
+        linked.push(provider);
+      } catch (e) {
+        if (e instanceof ConflictError) {
+          skipped.push(provider); // already linked to another Lumen account — never hijack
+          continue;
+        }
+        throw e;
+      }
+    }
+    return { linked, skipped };
+  }
+
   /** Remove the caller's link to a product (account-owned). */
   async unlink(principal: Principal, provider: string) {
     if (!isLinkableProduct(provider)) {
@@ -104,12 +144,15 @@ export class ProductAccountLinkService {
    * the module's onModuleInit. An erased VmAccount (erasedAt set) is treated as not linkable.
    */
   registerBuiltins(): void {
-    this.registry.register('conferencing', async (id: string) => {
-      const vm = await getClient('primary').vmAccount.findFirst({
-        where: { id, erasedAt: null },
-        select: { email: true },
-      });
-      return vm ? { email: vm.email } : null;
+    this.registry.register('conferencing', {
+      byId: async (id) => {
+        const vm = await getClient('primary').vmAccount.findFirst({ where: { id, erasedAt: null }, select: { email: true } });
+        return vm ? { email: vm.email } : null;
+      },
+      byEmail: async (email) => {
+        const vm = await getClient('primary').vmAccount.findFirst({ where: { email: email.toLowerCase(), erasedAt: null }, select: { id: true } });
+        return vm ? { id: vm.id } : null;
+      },
     });
   }
 }

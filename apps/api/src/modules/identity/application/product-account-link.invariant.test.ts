@@ -89,4 +89,32 @@ describe.skipIf(!hasTestDb)('INVARIANT product-account-link', () => {
     expect(mine[0]!.accountId).toBe(a1.id);
     expect(mine[0]!.providerAccountId).toBe(vm1.id);
   });
+
+  it('AUTO-LINK IDEMPOTENT: running auto-link twice produces exactly one link', async () => {
+    const e = email();
+    const t = await seedTenant(slug('ai'));
+    const acct = await seedAccount(t.id, e);
+    await seedVm(e);
+    const p = principal(acct.id, t.id);
+    await svc.autoLinkForCaller(p);
+    await svc.autoLinkForCaller(p);
+    expect(await db.productAccountLink.count()).toBe(1);
+  });
+
+  it('AUTO-LINK NO-HIJACK: a product account already linked to one Lumen account is skipped for another (same email)', async () => {
+    const dup = email();
+    const t1 = await seedTenant(slug('ah1'));
+    const a1 = await seedAccount(t1.id, dup);
+    const t2 = await seedTenant(slug('ah2'));
+    const a2 = await seedAccount(t2.id, dup);
+    const vm = await seedVm(dup);
+
+    await svc.link(principal(a1.id, t1.id), 'conferencing', vm.id); // a1 owns it
+    const res = await svc.autoLinkForCaller(principal(a2.id, t2.id)); // a2 auto-links — must not steal it
+    expect(res.skipped).toContain('conferencing');
+
+    const all = await db.productAccountLink.findMany();
+    expect(all).toHaveLength(1);
+    expect(all[0]!.accountId).toBe(a1.id);
+  });
 });
