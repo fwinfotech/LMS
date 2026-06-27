@@ -97,13 +97,28 @@ describe.skipIf(!hasDb)('INVARIANT lms-bridge-auth (075 workspace)', () => {
   const sessionStub = (token: string, accountId: string): SessionStore =>
     ({ verify: async (t: string) => (t === token ? { accountId } : null) }) as unknown as SessionStore;
 
-  it('workspaceNativeFallbackEnabled(): default ON; only "0" disables', () => {
+  it('CUTOVER (095) workspaceNativeFallbackEnabled(): OFF by default in production, ON in dev/test; explicit wins', () => {
     vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
-    expect(workspaceNativeFallbackEnabled()).toBe(true);
-    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', 'anything');
-    expect(workspaceNativeFallbackEnabled()).toBe(true);
+    expect(workspaceNativeFallbackEnabled()).toBe(true); // explicit on (the reversible escape hatch)
     vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '0');
-    expect(workspaceNativeFallbackEnabled()).toBe(false);
+    expect(workspaceNativeFallbackEnabled()).toBe(false); // explicit off anywhere
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', ''); // unset → NODE_ENV-driven default
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(workspaceNativeFallbackEnabled()).toBe(false); // CUTOVER: LMS-only by default in production
+    vi.stubEnv('NODE_ENV', 'test');
+    expect(workspaceNativeFallbackEnabled()).toBe(true); // dev/test keep native auth (suite stays green)
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
+  });
+
+  it('CUTOVER (095): in production with no flag set, native session is retired but the LMS bridge resolves', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', ''); // unset → production default OFF (LMS-only)
+    const s = await seed({ link: true, member: true, memberRole: 'member' });
+    const deps2 = depsWith(sessionStub('native-tok', s.novaAccountId));
+    expect(await resolvePrincipal(req('native-tok', s.workspaceId), deps2)).toBeNull(); // native retired in prod
+    const p = await resolvePrincipal(req(signLms(s.lmsAccountId, s.tenantId, 'org_owner'), s.workspaceId), deps2);
+    expect(p?.role).toBe('member'); // the LMS token still authenticates
+    vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('AUTH_WORKSPACE_NATIVE_FALLBACK', '1');
   });
 
