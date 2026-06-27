@@ -793,6 +793,10 @@ CREATE TABLE IF NOT EXISTS share_resolve_attempts (
 CREATE INDEX IF NOT EXISTS share_resolve_attempts_window_idx ON share_resolve_attempts (source, window_start);
 `;
 
+// 092 (identity unification): bind a NovaFlow workspace to its LMS tenant (tenant-scoped identity).
+// App-enforced (no cross-schema FK to public.tenants — the raw-pg/CRDT boundary). Nullable + additive.
+const WORKSPACE_TENANT = `ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS tenant_id uuid;`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { name: '0001_init', sql: INIT },
   { name: '0002_append_only', sql: APPEND_ONLY },
@@ -810,4 +814,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '0014_notifications', sql: NOTIFICATIONS },
   { name: '0015_enterprise_compliance', sql: ENTERPRISE_COMPLIANCE },
   { name: '0016_shares', sql: SHARES },
+  { name: '0017_workspace_tenant', sql: WORKSPACE_TENANT },
 ];

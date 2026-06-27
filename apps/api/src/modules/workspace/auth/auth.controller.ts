@@ -15,6 +15,7 @@ import { type AttemptCounter, hashCredential, type SessionStore, verifyCredentia
 import type { Pool } from '@repo/novaflow-database';
 import { ConflictError, envelope, RateLimitedError, UnauthorizedError, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 
+import { WorkspaceAccountLinker } from '../identity/workspace-account-linker';
 import type { AuditPort } from '../shared/audit-port';
 import { CurrentPrincipal } from '../shared/current-principal.decorator';
 import type { Principal } from '../shared/principal';
@@ -52,6 +53,7 @@ export class AuthController {
     @Inject(WORKSPACE_SESSIONS) private readonly sessions: SessionStore,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
     @Inject(WORKSPACE_ATTEMPTS) private readonly attempts: AttemptCounter,
+    @Inject(WorkspaceAccountLinker) private readonly linker: WorkspaceAccountLinker,
   ) {}
 
   private clientIp(xff: string | undefined, ip: string): string {
@@ -86,6 +88,8 @@ export class AuthController {
       [email, body.displayName ?? '', digest],
     );
     const account = rows[0]!;
+    // 092: ensure a same-tenant canonical LMS account + link (best-effort; no workspace → bootstrap tenant).
+    await this.linker.link({ email: account.email, accountId: account.id });
     return envelope({ accountId: account.id, email: account.email });
   }
 
