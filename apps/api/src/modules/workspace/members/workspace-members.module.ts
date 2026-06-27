@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { WorkspaceAuditModule } from '../audit/audit.module';
 import { WorkspaceGraphModule } from '../graph/workspace-graph.module';
+import { WorkspaceProvisioningModule } from '../identity/workspace-provisioning.module';
 import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
 import { InviteAcceptController } from './invite-accept.controller';
 import { MembersController } from './members.controller';
@@ -12,7 +13,7 @@ import { MembersController } from './members.controller';
  * new providers.
  */
 @Module({
-  imports: [WorkspaceSharedModule, WorkspaceGraphModule, WorkspaceAuditModule],
+  imports: [WorkspaceSharedModule, WorkspaceGraphModule, WorkspaceAuditModule, WorkspaceProvisioningModule],
   controllers: [MembersController, InviteAcceptController],
 })
 export class WorkspaceMembersModule {}
