@@ -1,4 +1,18 @@
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig } from 'vitest/config';
+
+// Frontend fold-in (D1): apps/web tests import the conferencing/novaflow fold-in barrels through bare
+// specifiers (typed by ambient shims). The inline `unit` project runs under THIS root config, so the
+// alias must resolve here too (apps/web/vite.config.ts carries the same alias for dev/build).
+const fold = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
+
+// NOTE: a root-level `resolve.alias` is NOT inherited by inline `test.projects` — each project gets
+// its own config — so the fold-in aliases must be set ON each inline project that may import a barrel.
+const foldAlias = {
+  'conferencing-foldin': fold('./apps/conferencing-web/src/foldin.tsx'),
+  'workspace-foldin': fold('./apps/novaflow-web/src/foldin.tsx'),
+};
 
 // Repo-wide test projects. Per-package suites are picked up by the globs below.
 // - unit:       fast, pure tests (domain rules, use-cases, utilities)
@@ -28,6 +42,7 @@ export default defineConfig({
   test: {
     projects: [
       {
+        resolve: { alias: foldAlias },
         test: {
           name: 'unit',
           include: ['packages/**/*.test.{ts,tsx}', 'apps/**/*.test.{ts,tsx}'],
@@ -40,6 +55,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: foldAlias },
         test: {
           name: 'integration',
           include: ['packages/**/*.integration.test.ts', 'apps/**/*.integration.test.ts'],
@@ -47,6 +63,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: foldAlias },
         test: {
           name: 'invariants',
           include: ['packages/**/*.invariant.test.ts', 'apps/**/*.invariant.test.ts'],

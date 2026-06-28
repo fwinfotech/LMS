@@ -4,6 +4,11 @@ packages:
 # Single ioredis across bullmq + adapters (avoids cross-version type clashes).
 overrides:
   ioredis: ^5.11.0
+  # Frontend fold-in (D1): apps/web mounts conferencing screens (which pin `react-router` 7.17.0)
+  # under its own router. Two react-router copies = two RouterContext identities → folded screens'
+  # useNavigate/useParams/Link read a different context and break. Pin ONE react-router so the folded
+  # screens share apps/web's router (apps/web's react-router-dom 7.18.0 carries react-router 7.18.0).
+  react-router: 7.18.0
   # Consolidation (NF): the repo otherwise resolved BOTH @types/node 24 and 25, which made vite@7 a
   # dual type identity — react()'s Plugin (vite@7+node24) was not assignable to vitest/config's
   # PluginOption (vite@7+node25) in novaflow-web/vite.config.ts. Pin one @types/node so vite is one type.
