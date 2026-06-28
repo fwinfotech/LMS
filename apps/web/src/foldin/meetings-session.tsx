@@ -1,4 +1,9 @@
-import { LobbyHostConsolePage, SessionPrejoinPage, WaitingPage } from 'conferencing-screens';
+import {
+  LobbyHostConsolePage,
+  SessionPrejoinPage,
+  SessionRoomPage,
+  WaitingPage,
+} from 'conferencing-screens';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
@@ -14,6 +19,8 @@ export const MeetingsSession = (): ReactNode => (
   <BrowserRouter basename="/meetings">
     <Routes>
       <Route path="session/:meetingId/prejoin" element={<SessionPrejoinPage />} />
+      {/* D7 — the live room (more-specific prejoin above ranks first). */}
+      <Route path="session/:meetingId" element={<SessionRoomPage />} />
       <Route path="lobby/waiting" element={<WaitingPage />} />
       <Route path="meetings/:meetingId/lobby" element={<LobbyHostConsolePage />} />
     </Routes>
