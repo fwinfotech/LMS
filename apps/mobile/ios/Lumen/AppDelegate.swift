@@ -22,9 +22,14 @@ class AppDelegate: RCTAppDelegate {
 
   override func bundleURL() -> URL? {
 #if DEBUG
-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+    // Metro runs on 8082 for this project: port 8081 is permanently occupied on this machine by another
+    // local project's Metro (user `sudeep`'s gotyou-mobile). Pin the dev packager host to :8082 so the
+    // app loads from THIS project's Metro (start it with `pnpm --filter @repo/mobile start`, which also
+    // defaults to 8082). Debug-only; release uses the embedded jsbundle.
+    RCTBundleURLProvider.sharedSettings().jsLocation = "localhost:8082"
+    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
 #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
 #endif
   }
 }
