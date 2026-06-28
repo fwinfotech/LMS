@@ -1,12 +1,12 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { MeetingsFold } from 'conferencing-mobile-foldin';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
 import { HomeScreen } from './screens/home';
+import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
@@ -65,7 +65,7 @@ export const RootNavigator = () => (
       component={LearnStackNavigator}
       options={{ tabBarIcon: tabIcon('📚') }}
     />
-    <Tab.Screen name="Meetings" component={MeetingsFold} options={{ tabBarIcon: tabIcon('🎥') }} />
+    <Tab.Screen name="Meetings" component={MeetingsTab} options={{ tabBarIcon: tabIcon('🎥') }} />
     <Tab.Screen
       name="Workspace"
       component={WorkspaceMyDayScreen}
