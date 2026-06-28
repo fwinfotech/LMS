@@ -13,3 +13,7 @@ export { PasswordPage } from './pages/account/password';
 export { PrivacyPage } from './pages/account/privacy';
 export { ProfilePage } from './pages/account/profile';
 export { SessionsPage } from './pages/account/sessions';
+
+// D4 — public guest entry (no auth): join-by-token + invitation accept.
+export { InviteAcceptPage } from './pages/invite/accept';
+export { JoinPage } from './pages/join';

@@ -13,4 +13,8 @@ declare module 'conferencing-screens' {
   export const SessionsPage: ComponentType;
   export const MfaPage: ComponentType;
   export const PrivacyPage: ComponentType;
+
+  // D4 — public guest pages.
+  export const JoinPage: ComponentType;
+  export const InviteAcceptPage: ComponentType;
 }

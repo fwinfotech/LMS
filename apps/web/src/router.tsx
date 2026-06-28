@@ -21,6 +21,7 @@ import { Teach } from './features/teach';
 import { Workspace } from './features/workspace/Workspace';
 import { ConferencingBridge } from './foldin/conferencing-bridge';
 import { MeetingsAccount } from './foldin/meetings-account';
+import { MeetingsPublic } from './foldin/meetings-public';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -29,6 +30,9 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: 'login', element: <Login /> },
+      // Public (guest) meetings entry points — folded OUTSIDE RequireAuth so guests can reach them (D4).
+      { path: 'meetings/join/*', element: <MeetingsPublic /> },
+      { path: 'meetings/invite/*', element: <MeetingsPublic /> },
       {
         element: <RequireAuth />,
         children: [
