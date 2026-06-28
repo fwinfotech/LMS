@@ -22,6 +22,7 @@ export const Meetings = (): ReactNode => {
         aria-label="Meetings sections"
         style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
       >
+        <Link to="/meetings/meetings">Meetings &amp; scheduling →</Link>
         <Link to="/meetings/account/profile">Account settings →</Link>
       </nav>
       {url ? <a href={url}>Open the standalone Meetings app ↗</a> : null}

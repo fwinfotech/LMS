@@ -22,6 +22,7 @@ import { Workspace } from './features/workspace/Workspace';
 import { ConferencingBridge } from './foldin/conferencing-bridge';
 import { MeetingsAccount } from './foldin/meetings-account';
 import { MeetingsPublic } from './foldin/meetings-public';
+import { MeetingsScheduler } from './foldin/meetings-scheduler';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'meetings', element: <Meetings /> },
               { path: 'meetings/account/*', element: <MeetingsAccount /> },
+              { path: 'meetings/meetings/*', element: <MeetingsScheduler /> },
             ],
           },
           { path: 'workspace', element: <Workspace /> },

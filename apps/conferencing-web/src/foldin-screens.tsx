@@ -17,3 +17,8 @@ export { SessionsPage } from './pages/account/sessions';
 // D4 — public guest entry (no auth): join-by-token + invitation accept.
 export { InviteAcceptPage } from './pages/invite/accept';
 export { JoinPage } from './pages/join';
+
+// D5 — scheduler (authed CRUD, no realtime): meetings list / create / detail.
+export { MeetingsListPage } from './pages/meetings';
+export { MeetingCreatePage } from './pages/meetings/create';
+export { MeetingDetailPage } from './pages/meetings/detail';
