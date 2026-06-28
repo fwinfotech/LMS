@@ -23,6 +23,7 @@ import { ConferencingBridge } from './foldin/conferencing-bridge';
 import { MeetingsAccount } from './foldin/meetings-account';
 import { MeetingsPublic } from './foldin/meetings-public';
 import { MeetingsScheduler } from './foldin/meetings-scheduler';
+import { MeetingsSession } from './foldin/meetings-session';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -59,6 +60,10 @@ export const router = createBrowserRouter([
               { path: 'meetings', element: <Meetings /> },
               { path: 'meetings/account/*', element: <MeetingsAccount /> },
               { path: 'meetings/meetings/*', element: <MeetingsScheduler /> },
+              // D6 pre-room lobby (more-specific than the scheduler splat for the host console).
+              { path: 'meetings/meetings/:meetingId/lobby', element: <MeetingsSession /> },
+              { path: 'meetings/session/*', element: <MeetingsSession /> },
+              { path: 'meetings/lobby/*', element: <MeetingsSession /> },
             ],
           },
           { path: 'workspace', element: <Workspace /> },

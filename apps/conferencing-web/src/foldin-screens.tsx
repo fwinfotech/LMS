@@ -22,3 +22,8 @@ export { JoinPage } from './pages/join';
 export { MeetingsListPage } from './pages/meetings';
 export { MeetingCreatePage } from './pages/meetings/create';
 export { MeetingDetailPage } from './pages/meetings/detail';
+
+// D6 — pre-room lobby (Socket.IO roster, no media): prejoin / waiting / host console.
+export { LobbyHostConsolePage } from './pages/lobby/host-console';
+export { WaitingPage } from './pages/lobby/waiting';
+export { SessionPrejoinPage } from './pages/session/prejoin';
