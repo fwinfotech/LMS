@@ -11,6 +11,7 @@ const fold = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url
 // its own config — so the fold-in aliases must be set ON each inline project that may import a barrel.
 const foldAlias = {
   'conferencing-foldin': fold('./apps/conferencing-web/src/foldin.tsx'),
+  'conferencing-screens': fold('./apps/conferencing-web/src/foldin-screens.tsx'),
   'workspace-foldin': fold('./apps/novaflow-web/src/foldin.tsx'),
 };
 

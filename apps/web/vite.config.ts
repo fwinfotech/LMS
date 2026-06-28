@@ -19,6 +19,7 @@ export default defineConfig({
   resolve: {
     alias: {
       'conferencing-foldin': fold('../conferencing-web/src/foldin.tsx'),
+      'conferencing-screens': fold('../conferencing-web/src/foldin-screens.tsx'),
       'workspace-foldin': fold('../novaflow-web/src/foldin.tsx'),
     },
   },

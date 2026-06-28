@@ -19,6 +19,8 @@ import { SupportTickets } from './features/support/SupportTickets';
 import { TicketThread } from './features/support/TicketThread';
 import { Teach } from './features/teach';
 import { Workspace } from './features/workspace/Workspace';
+import { ConferencingBridge } from './foldin/conferencing-bridge';
+import { MeetingsAccount } from './foldin/meetings-account';
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -44,7 +46,15 @@ export const router = createBrowserRouter([
           { path: 'courses/:courseId', element: <CourseView /> },
           { path: 'assessments/:assessmentId', element: <Assessment /> },
           { path: 'teach', element: <Teach /> },
-          { path: 'meetings', element: <Meetings /> },
+          {
+            // Meetings pillar (VideoMeet) folded under the conferencing bridge (D1): the bridge keeps
+            // the conferencing session in sync with the LMS principal + provides conferencing i18n.
+            element: <ConferencingBridge />,
+            children: [
+              { path: 'meetings', element: <Meetings /> },
+              { path: 'meetings/account/*', element: <MeetingsAccount /> },
+            ],
+          },
           { path: 'workspace', element: <Workspace /> },
         ],
       },
