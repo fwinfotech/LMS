@@ -1,9 +1,13 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { ReactNode } from 'react';
+import { Text } from 'react-native';
 
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
 import { HomeScreen } from './screens/home';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
+import { MeetingsScreen, WorkspaceScreen } from './screens/pillar-screens';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -12,12 +16,20 @@ export type RootStackParamList = {
   OfflineDownloads: undefined;
 };
 
+export type RootTabParamList = {
+  Learn: undefined;
+  Meetings: undefined;
+  Workspace: undefined;
+};
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<RootTabParamList>();
 
 /** Route wrapper: the screen takes only a theme prop; navigation props are unused here. */
 const OfflineDownloadsScreenRoute = () => <OfflineDownloadsScreen theme="light" />;
 
-export const RootNavigator = () => (
+/** Learn pillar — the LMS learner surfaces (the app's original native-stack). */
+const LearnStackNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: true }}>
     <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Lumen' }} />
     <Stack.Screen name="Course" component={CourseScreen} />
@@ -32,4 +44,35 @@ export const RootNavigator = () => (
       options={{ title: 'Downloads' }}
     />
   </Stack.Navigator>
+);
+
+/** Emoji tab icon (no extra native icon dependency). */
+const tabIcon =
+  (glyph: string) =>
+  ({ color }: { color: string }): ReactNode => <Text style={{ color, fontSize: 18 }}>{glyph}</Text>;
+
+/**
+ * Unified Lumen mobile shell (mobile fold M2): the three product pillars as bottom tabs — Learn (the
+ * LMS learner app), Meetings (VideoMeet), and Workspace (NovaFlow) — mirroring apps/web's
+ * Learn/Meetings/Workspace IA. Now that React Native is unified at 0.86 (M1), the Meetings/Workspace
+ * tabs fold in their real surfaces next (M3/M4); today they render informative pillar landings.
+ */
+export const RootNavigator = () => (
+  <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Screen
+      name="Learn"
+      component={LearnStackNavigator}
+      options={{ tabBarIcon: tabIcon('📚') }}
+    />
+    <Tab.Screen
+      name="Meetings"
+      component={MeetingsScreen}
+      options={{ headerShown: true, tabBarIcon: tabIcon('🎥') }}
+    />
+    <Tab.Screen
+      name="Workspace"
+      component={WorkspaceScreen}
+      options={{ headerShown: true, tabBarIcon: tabIcon('🗂️') }}
+    />
+  </Tab.Navigator>
 );
