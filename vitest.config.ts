@@ -13,6 +13,7 @@ const foldAlias = {
   'conferencing-foldin': fold('./apps/conferencing-web/src/foldin.tsx'),
   'conferencing-screens': fold('./apps/conferencing-web/src/foldin-screens.tsx'),
   'workspace-foldin': fold('./apps/novaflow-web/src/foldin.tsx'),
+  'workspace-screens': fold('./apps/novaflow-web/src/foldin-screens.tsx'),
 };
 
 // Repo-wide test projects. Per-package suites are picked up by the globs below.
