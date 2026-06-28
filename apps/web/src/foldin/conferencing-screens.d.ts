@@ -17,4 +17,9 @@ declare module 'conferencing-screens' {
   // D4 — public guest pages.
   export const JoinPage: ComponentType;
   export const InviteAcceptPage: ComponentType;
+
+  // D5 — scheduler pages.
+  export const MeetingsListPage: ComponentType;
+  export const MeetingCreatePage: ComponentType;
+  export const MeetingDetailPage: ComponentType;
 }
