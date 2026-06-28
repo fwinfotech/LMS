@@ -10,7 +10,11 @@
 const envApiUrl: unknown = typeof process !== 'undefined' ? process.env['API_URL'] : undefined;
 
 export const apiBaseUrl: string =
-  typeof envApiUrl === 'string' && envApiUrl !== '' ? envApiUrl : 'http://localhost:3000';
+  typeof envApiUrl === 'string' && envApiUrl !== ''
+    ? envApiUrl
+    : // Unified Lumen API: conferencing is served under /v1/conferencing/* (URI versioning applies /v1).
+      // The folded Meetings tab + bridge resolve /me, /auth/*, /meetings against this base.
+      'http://localhost:3000/v1/conferencing';
 
 /** Locale-aware timestamp rendering (audit/session/expiry surfaces). */
 export function formatDateTime(iso: string, locale: string): string {
