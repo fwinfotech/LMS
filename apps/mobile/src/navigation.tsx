@@ -8,7 +8,7 @@ import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
 import { HomeScreen } from './screens/home';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
-import { WorkspaceScreen } from './screens/pillar-screens';
+import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -68,7 +68,7 @@ export const RootNavigator = () => (
     <Tab.Screen name="Meetings" component={MeetingsFold} options={{ tabBarIcon: tabIcon('🎥') }} />
     <Tab.Screen
       name="Workspace"
-      component={WorkspaceScreen}
+      component={WorkspaceMyDayScreen}
       options={{ headerShown: true, tabBarIcon: tabIcon('🗂️') }}
     />
   </Tab.Navigator>

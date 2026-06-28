@@ -16,6 +16,7 @@
     "@repo/conferencing-mobile": "workspace:*",
     "@repo/design-tokens": "workspace:*",
     "@repo/ui-native": "workspace:*",
+    "@repo/view-blocks": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
     "react": "19.2.7",
     "react-native": "0.86.0",
