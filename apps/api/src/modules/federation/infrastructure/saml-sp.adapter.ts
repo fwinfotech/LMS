@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { SAML, ValidateInResponseTo } from '@node-saml/node-saml';
+// @node-saml/node-saml is CJS-only; default-import + destructure under the ESM build.
+import nodeSamlPkg from '@node-saml/node-saml';
 import { z } from 'zod';
 
 import { FederationFailedError } from '../domain/errors';
 import { FederatedAssertion } from '../domain/federated-assertion';
 import type { SamlPort, SamlProviderSettings } from '../domain/ports';
+
+const { SAML, ValidateInResponseTo } = nodeSamlPkg;
+// `SAML` is used as both a value (`new SAML`) and a type (`: SAML`); recreate the instance type.
+type SAML = InstanceType<typeof SAML>;
 
 /**
  * SAML 2.0 Service-Provider adapter (040 FR-003/004) on `@node-saml/node-saml`. SP-INITIATED only:

@@ -2,10 +2,11 @@
   "name": "@repo/api",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "ts-node src/main.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "start": "node --import ./tools/esm-register.mjs dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "openapi:emit": "ts-node scripts/emit-openapi.ts",

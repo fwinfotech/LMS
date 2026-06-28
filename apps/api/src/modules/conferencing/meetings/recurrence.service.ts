@@ -1,14 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import type { Frequency, RRule as RRuleType, Weekday } from 'rrule';
-import { RRule } from 'rrule';
+import rrulePkg from 'rrule';
 
 import { AppException } from '../common/app.exception';
 
-// `rrule` ships a CJS module whose value exports (RRule, …) are named exports;
-// under apps/api's CommonJS + esModuleInterop a direct named import is correct
-// (the prior default-import form was ESM/NodeNext-specific). `import type` keeps
-// the (erased) type references separate.
+// `rrule` is CJS-only (no ESM `import` export); under apps/api's ESM build, default-import the module
+// and destructure the value exports — Node's cjs-module-lexer can't statically detect rrule's named
+// exports. The `import type` above keeps the (erased) type references separate.
+const { RRule } = rrulePkg;
 
 /**
  * T036 — recurrence expansion (R1/R2). RFC 5545 RRULE via `rrule`, expanded
