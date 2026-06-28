@@ -1,3 +1,4 @@
+import { type ComponentType } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 
 import { AppShell } from './app';
@@ -19,12 +20,33 @@ import { SupportTickets } from './features/support/SupportTickets';
 import { TicketThread } from './features/support/TicketThread';
 import { Teach } from './features/teach';
 import { ConferencingBridge } from './foldin/conferencing-bridge';
-import { MeetingsAccount } from './foldin/meetings-account';
-import { MeetingsPublic } from './foldin/meetings-public';
-import { MeetingsScheduler } from './foldin/meetings-scheduler';
-import { MeetingsSession } from './foldin/meetings-session';
-import { WorkspaceApp } from './foldin/workspace-app';
 import { WorkspaceBridge } from './foldin/workspace-bridge';
+
+// Code-splitting (fold-in follow-up): the folded sub-apps pull heavy deps (conferencing screens; the
+// whole NovaFlow shell — tiptap/yjs/dnd). Lazy-load them into their own chunks so they stay OUT of the
+// main bundle and load only when a Meetings/Workspace route is visited. The bridges (ConferencingBridge
+// / WorkspaceBridge) and RequireAuth stay EAGER — they are light and load-bearing for the auth boundary
+// (the AUTH-GATED-FOLD invariants assert the eager bridge/guard ancestors).
+const lazyComponent =
+  (load: () => Promise<ComponentType>) => async (): Promise<{ Component: ComponentType }> => ({
+    Component: await load(),
+  });
+
+const meetingsAccount = lazyComponent(() =>
+  import('./foldin/meetings-account').then((m) => m.MeetingsAccount),
+);
+const meetingsPublic = lazyComponent(() =>
+  import('./foldin/meetings-public').then((m) => m.MeetingsPublic),
+);
+const meetingsScheduler = lazyComponent(() =>
+  import('./foldin/meetings-scheduler').then((m) => m.MeetingsScheduler),
+);
+const meetingsSession = lazyComponent(() =>
+  import('./foldin/meetings-session').then((m) => m.MeetingsSession),
+);
+const workspaceApp = lazyComponent(() =>
+  import('./foldin/workspace-app').then((m) => m.WorkspaceApp),
+);
 
 // React Router v7 data router (Art. XIX). Authenticated learner/teacher surfaces live under the shell.
 export const router = createBrowserRouter([
@@ -34,8 +56,8 @@ export const router = createBrowserRouter([
     children: [
       { path: 'login', element: <Login /> },
       // Public (guest) meetings entry points — folded OUTSIDE RequireAuth so guests can reach them (D4).
-      { path: 'meetings/join/*', element: <MeetingsPublic /> },
-      { path: 'meetings/invite/*', element: <MeetingsPublic /> },
+      { path: 'meetings/join/*', lazy: meetingsPublic },
+      { path: 'meetings/invite/*', lazy: meetingsPublic },
       {
         element: <RequireAuth />,
         children: [
@@ -59,19 +81,19 @@ export const router = createBrowserRouter([
             element: <ConferencingBridge />,
             children: [
               { path: 'meetings', element: <Meetings /> },
-              { path: 'meetings/account/*', element: <MeetingsAccount /> },
-              { path: 'meetings/meetings/*', element: <MeetingsScheduler /> },
+              { path: 'meetings/account/*', lazy: meetingsAccount },
+              { path: 'meetings/meetings/*', lazy: meetingsScheduler },
               // D6 pre-room lobby (more-specific than the scheduler splat for the host console).
-              { path: 'meetings/meetings/:meetingId/lobby', element: <MeetingsSession /> },
-              { path: 'meetings/session/*', element: <MeetingsSession /> },
-              { path: 'meetings/lobby/*', element: <MeetingsSession /> },
+              { path: 'meetings/meetings/:meetingId/lobby', lazy: meetingsSession },
+              { path: 'meetings/session/*', lazy: meetingsSession },
+              { path: 'meetings/lobby/*', lazy: meetingsSession },
             ],
           },
           {
             // Workspace pillar (NovaFlow) folded under the workspace bridge (D1/D8): the bridge seeds
             // the NovaFlow runtime from the LMS principal; the whole NovaFlow AppShell mounts below.
             element: <WorkspaceBridge />,
-            children: [{ path: 'workspace/*', element: <WorkspaceApp /> }],
+            children: [{ path: 'workspace/*', lazy: workspaceApp }],
           },
         ],
       },
