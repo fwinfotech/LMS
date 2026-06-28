@@ -27,4 +27,7 @@ declare module 'conferencing-screens' {
   export const SessionPrejoinPage: ComponentType;
   export const WaitingPage: ComponentType;
   export const LobbyHostConsolePage: ComponentType;
+
+  // D7 — the live room.
+  export const SessionRoomPage: ComponentType;
 }
