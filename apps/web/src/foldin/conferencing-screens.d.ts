@@ -22,4 +22,9 @@ declare module 'conferencing-screens' {
   export const MeetingsListPage: ComponentType;
   export const MeetingCreatePage: ComponentType;
   export const MeetingDetailPage: ComponentType;
+
+  // D6 — pre-room lobby pages.
+  export const SessionPrejoinPage: ComponentType;
+  export const WaitingPage: ComponentType;
+  export const LobbyHostConsolePage: ComponentType;
 }
