@@ -38,6 +38,32 @@ None of that is verifiable in this unattended environment (no native toolchain /
 Shipping a TypeScript-only "fold" that cannot be native-built would be false green — so it is **not**
 done here. M1 below is the human checkpoint the integration roadmap already anticipated.
 
+## VERIFIED on the real iOS toolchain (2026-06-28)
+
+Attempted an actual simulator build to ground this plan (Xcode 26.6, iPhone 17 sim, CocoaPods 1.16.2):
+
+- **The native pipeline works** — `xcodebuild` compiled hundreds of RN pods for `arm64-apple-ios15.1-simulator` (SDK 26.5) without trouble.
+- **The baseline `apps/mobile` (RN 0.78) build FAILS** at the RN codegen "Generate Specs" phase:
+  ```
+  [Codegen] Processing rnscreens
+  [Codegen] Error: Unknown prop type for "accessibilityContainerViewIsModal": "undefined"
+  Command PhaseScriptExecution failed with a nonzero exit code
+  ```
+- **Root cause (the smoking gun for M1):** `apps/mobile` pins `react-native-screens@^4.9.1`, but the
+  monorepo **hoists it to 4.25.2** — conferencing-mobile pins exactly `4.25.2` and the `^4.9.1` range
+  permits it, so pnpm dedupes both apps onto 4.25.2. react-native-screens **4.25.2's component spec is
+  incompatible with RN 0.78's codegen** → the build can't even compile in the workspace.
+- **Therefore the fix is NOT to downgrade screens** (that would break conferencing-mobile, which needs
+  4.25.2 for RN 0.86). The fix is to **upgrade `apps/mobile` to RN 0.86 (= M1)** — which makes screens
+  4.25.2 compatible AND unifies the native version for the fold. This single finding both confirms the
+  M1 direction (upgrade, don't downgrade) and explains why the fold can't be faked at the JS layer: the
+  shared native module is already on the newer version.
+- **Not yet built:** conferencing-mobile (RN 0.86) — recommended as M1's first concrete check (it should
+  be Xcode-26-friendly and is the version to standardize on).
+
+This is iterative human-in-the-loop native work (build → fix native version → rebuild → boot), which is
+why it stays needs-human rather than being forced in an unattended run.
+
 ## Single-copy / skew checklist (mirror the web fold)
 
 - `react` 19.2.7 (conferencing) vs `^19` (mobile) → align to 19.2.7 (fine).
