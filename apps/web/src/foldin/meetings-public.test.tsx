@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('conferencing-foldin', () => ({
   ConferencingI18nProvider: ({ children }: { children: React.ReactNode }) => children,
+  setConferencingApiBaseUrl: () => undefined,
 }));
 vi.mock('conferencing-screens', () => ({
   JoinPage: () => <div>JOIN</div>,
