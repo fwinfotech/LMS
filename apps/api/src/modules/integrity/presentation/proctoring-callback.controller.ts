@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { UnauthorizedError, ValidationFailedError } from '@repo/shared-kernel';
 import { z } from 'zod';
 
+import { Public } from '../../auth/presentation/public.decorator';
 import { IntegrityService } from '../application/integrity.service';
 
 /**
@@ -27,6 +28,7 @@ const callbackSchema = z.object({
  * well-formed, authenticated payload reaches `recordAttemptSignals`.
  */
 @ApiTags('integrity')
+@Public()
 @Controller({ path: 'integrity/proctoring-callback', version: '1' })
 export class ProctoringCallbackController {
   constructor(private readonly integrity: IntegrityService) {}

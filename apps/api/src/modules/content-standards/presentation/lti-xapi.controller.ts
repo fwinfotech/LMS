@@ -14,6 +14,7 @@ import { type Clock, UnauthorizedError } from '@repo/shared-kernel';
 
 import { RateLimit } from '../../../common/ratelimit/rate-limit.decorator';
 import { CLOCK } from '../../../common/tokens';
+import { Public } from '../../auth/presentation/public.decorator';
 import { ContentStandardsService } from '../application/content-standards.service';
 import { LRS_CREDENTIAL_PORT } from '../content-standards.tokens';
 import { LtiLaunchSchema, LtiLoginSchema } from '../domain/external-schemas';
@@ -33,6 +34,7 @@ const bearer = (auth: string | undefined): string => {
  * malformed message is rejected and nothing is written to progress or grades (INV-5).
  */
 @ApiTags('content-standards')
+@Public()
 @Controller({ version: '1' })
 export class LtiXapiController {
   constructor(
