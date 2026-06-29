@@ -28,6 +28,7 @@ vi.mock('conferencing-foldin', () => ({
   },
   bridgeSignOut: () => rec.events.push('conf:out'),
   bridgedAccessToken: () => null,
+  setConferencingApiBaseUrl: () => undefined,
 }));
 
 vi.mock('workspace-foldin', () => ({
