@@ -77,4 +77,16 @@ describe.skipIf(!hasTestDb)('createTenantClient — VideoMeet org isolation', ()
     const accounts = await createTenantClient(db, a.orgId).vmAccount.findMany();
     expect(accounts.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('forbids a NESTED write into a tenant-owned relation (fail-closed, not unscoped)', async () => {
+    const a = await seedOrg('A');
+    // Meeting.occurrences targets MeetingOccurrence (tenant-owned). A nested create would escape org
+    // scoping, so the tenant client refuses it (the guard throws before any DB write — other Meeting
+    // fields are irrelevant).
+    await expect(
+      createTenantClient(db, a.orgId).meeting.create({
+        data: { occurrences: { create: {} } } as never,
+      }),
+    ).rejects.toThrow(TenantIsolationError);
+  });
 });

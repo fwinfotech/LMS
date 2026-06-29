@@ -1,4 +1,4 @@
-import type { PrismaClient } from './generated/client';
+import { Prisma, type PrismaClient } from './generated/client';
 
 /**
  * Models owned by an organization (the tenant boundary). Every query against
@@ -453,12 +453,53 @@ function scopeWhere(
   return { ...(where ?? {}), organizationId };
 }
 
+/**
+ * Per-model relation fields whose TARGET is itself a tenant-owned model — derived from the Prisma DMMF
+ * (the `organization` back-relation is excluded; scopeData handles it). A NESTED write into one of these
+ * through the tenant client would create an org-owned row that scopeData never sees — i.e. UNSCOPED
+ * (review: scopeArgs scopes only the top level). We FORBID such nested writes (fail-closed) rather than
+ * silently leak; the caller must write the child explicitly through the tenant client.
+ */
+const NESTED_TENANT_WRITE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const map = new Map<string, Set<string>>();
+  for (const m of Prisma.dmmf.datamodel.models) {
+    const fields = new Set<string>();
+    for (const f of m.fields) {
+      if (f.kind === 'object' && f.name !== 'organization' && TENANT_OWNED_MODELS.has(f.type)) {
+        fields.add(f.name);
+      }
+    }
+    if (fields.size > 0) map.set(m.name, fields);
+  }
+  return map;
+})();
+
+/** Nested-write operators that CREATE a row (and would thus create an unscoped tenant-owned row). */
+const NESTED_WRITE_OPERATORS = ['create', 'createMany', 'connectOrCreate', 'upsert'] as const;
+
+/** Throw if `data` nests a row-creating write into a tenant-owned relation (it would escape scoping). */
+function assertNoNestedTenantWrite(model: string, operation: string, data: AnyArgs): void {
+  const relationFields = NESTED_TENANT_WRITE_FIELDS.get(model);
+  if (relationFields === undefined) return;
+  for (const field of relationFields) {
+    const value = data[field];
+    if (value === null || typeof value !== 'object') continue;
+    if (NESTED_WRITE_OPERATORS.some((op) => op in (value as AnyArgs))) {
+      throw new TenantIsolationError(
+        model,
+        `${operation} (nested write into tenant-owned relation "${field}")`,
+      );
+    }
+  }
+}
+
 function scopeData(
   model: string,
   operation: string,
   data: AnyArgs,
   organizationId: string,
 ): AnyArgs {
+  assertNoNestedTenantWrite(model, operation, data);
   const explicit = readOrgId(data);
   if (explicit !== undefined && explicit !== organizationId) {
     throw new TenantIsolationError(model, operation);
@@ -482,6 +523,7 @@ function assertUpdateData(
   organizationId: string,
 ): void {
   if (data === undefined) return;
+  assertNoNestedTenantWrite(model, operation, data);
   const raw = data['organizationId'];
   const explicit =
     typeof raw === 'string'
