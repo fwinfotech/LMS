@@ -647,6 +647,9 @@ importers:
       '@react-navigation/native-stack':
         specifier: 7.17.3
         version: 7.17.3(79e25db6b77ea3aa9d5c973eee3b22aa)
+      '@repo/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@repo/conferencing-mobile':
         specifier: workspace:*
         version: link:../conferencing-mobile
