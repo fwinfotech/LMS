@@ -16,6 +16,12 @@ export interface CachePort {
   get<T>(key: string): Promise<T | null>;
   set<T>(key: string, value: T, ttlSeconds: number): Promise<void>;
   del(key: string): Promise<void>;
+  /**
+   * Atomically set the key ONLY if it does not already exist (SET NX), with a TTL. Returns true if this
+   * call created it, false if it was already present. Used as a distributed lock / reservation (e.g. the
+   * idempotency in-flight guard) so a get-then-set race can't let two concurrent callers both proceed.
+   */
+  setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean>;
 }
 
 /** Append-only audit write contract (Art. II/IX). 025 supplies the persistence adapter. */
