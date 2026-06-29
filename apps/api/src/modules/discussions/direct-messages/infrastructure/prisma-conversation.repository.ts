@@ -165,47 +165,53 @@ export class PrismaConversationRepository implements ConversationRepository {
     pos: { createdAt: string; id: string } | null,
     take: number,
   ): Promise<InboxRow[]> {
-    // The member's (non-archived) conversation memberships, paged newest-activity-first by createdAt.
-    const memberships = await db().conversationParticipant.findMany({
-      where: { tenantId, memberId, archivedAt: null },
-      include: { conversation: true },
+    // Review H6 — the inbox page is fetched SET-BASED, not by loading every membership and looping a
+    // per-row "other participant" + "last message" query (the old 1 + 2N fan-out). Two queries total,
+    // regardless of inbox size: (1) the keyset-paginated conversation page with BOTH participants
+    // included (DMs have exactly two — gives the other participant AND the viewer's lastReadAt); (2) one
+    // DISTINCT ON batch for the last message of each conversation on the page.
+    const convos = await db().directConversation.findMany({
+      where: {
+        tenantId,
+        participants: { some: { tenantId, memberId, archivedAt: null } },
+        ...(pos
+          ? {
+              OR: [
+                { createdAt: { lt: new Date(pos.createdAt) } },
+                { createdAt: new Date(pos.createdAt), id: { lt: pos.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take,
+      include: { participants: { select: { memberId: true, lastReadAt: true } } },
     });
-    // Sort by conversation createdAt desc (stable id tie-break) and apply the keyset cursor in memory —
-    // the inbox is bounded per member and this keeps the read free of a raw correlated subquery.
-    const sorted = memberships
-      .map((m) => ({ membership: m, convo: m.conversation }))
-      .sort((a, b) => {
-        const t = b.convo.createdAt.getTime() - a.convo.createdAt.getTime();
-        return t !== 0 ? t : b.convo.id < a.convo.id ? -1 : 1;
-      });
-    const after = pos
-      ? sorted.filter(
-          ({ convo }) =>
-            convo.createdAt.getTime() < new Date(pos.createdAt).getTime() ||
-            (convo.createdAt.getTime() === new Date(pos.createdAt).getTime() && convo.id < pos.id),
-        )
-      : sorted;
-    const slice = after.slice(0, take);
-    const result: InboxRow[] = [];
-    for (const { membership, convo } of slice) {
-      const other = await db().conversationParticipant.findFirst({
-        where: { tenantId, conversationId: convo.id, memberId: { not: memberId } },
-        select: { memberId: true },
-      });
-      const last = await db().directMessage.findFirst({
-        where: { tenantId, conversationId: convo.id, deletedAt: null },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      });
-      result.push({
+    if (convos.length === 0) return [];
+
+    const ids = convos.map((c) => c.id);
+    const lasts = await db().$queryRaw<
+      Array<{ conversation_id: string; body: string; removed_at: Date | null }>
+    >`
+      SELECT DISTINCT ON (conversation_id) conversation_id, body, removed_at
+      FROM direct_message
+      WHERE tenant_id = ${tenantId}::uuid AND conversation_id = ANY(${ids}::uuid[]) AND deleted_at IS NULL
+      ORDER BY conversation_id, created_at DESC, id DESC`;
+    const lastByConvo = new Map(lasts.map((r) => [r.conversation_id, r]));
+
+    return convos.map((convo) => {
+      const mine = convo.participants.find((p) => p.memberId === memberId);
+      const other = convo.participants.find((p) => p.memberId !== memberId);
+      const last = lastByConvo.get(convo.id);
+      return {
         conversationId: convo.id,
         otherParticipantId: other?.memberId ?? '',
-        lastMessage: last ? (last.removedAt ? null : last.body) : null,
+        lastMessage: last ? (last.removed_at ? null : last.body) : null,
         lastMessageAt: convo.lastMessageAt,
-        lastReadAt: membership.lastReadAt,
+        lastReadAt: mine?.lastReadAt ?? null,
         createdAt: convo.createdAt,
-      });
-    }
-    return result;
+      };
+    });
   }
 
   async listMessages(
@@ -261,17 +267,19 @@ export class PrismaConversationRepository implements ConversationRepository {
   }
 
   async unreadCount(tenantId: string, memberId: string): Promise<number> {
-    const memberships = await db().conversationParticipant.findMany({
-      where: { tenantId, memberId, archivedAt: null },
-      include: { conversation: true },
-    });
-    let count = 0;
-    for (const m of memberships) {
-      const lastMsg = m.conversation.lastMessageAt;
-      if (lastMsg != null && (m.lastReadAt == null || lastMsg.getTime() > m.lastReadAt.getTime()))
-        count += 1;
-    }
-    return count;
+    // Review H6 — a single COUNT instead of loading every membership + counting in JS. The unread test
+    // (conversation has activity newer than the viewer's lastReadAt) is a column-to-column comparison
+    // (`dc.last_message_at > cp.last_read_at`) that Prisma's where cannot express, so this is raw SQL.
+    const rows = await db().$queryRaw<Array<{ count: number }>>`
+      SELECT count(*)::int AS count
+      FROM conversation_participant cp
+      JOIN direct_conversation dc ON dc.id = cp.conversation_id
+      WHERE cp.tenant_id = ${tenantId}::uuid
+        AND cp.member_id = ${memberId}::uuid
+        AND cp.archived_at IS NULL
+        AND dc.last_message_at IS NOT NULL
+        AND (cp.last_read_at IS NULL OR dc.last_message_at > cp.last_read_at)`;
+    return rows[0]?.count ?? 0;
   }
 
   async findMessage(tenantId: string, messageId: string): Promise<DirectMessageRow | null> {
