@@ -1,8 +1,13 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
-import { mapCurriculum, mapEnrollments, mapProgress } from './mappers';
+import { mapCourse, mapCurriculum, mapEnrollments, mapProgress } from './mappers';
 import { qk } from './query-keys';
-import type { CourseCurriculum, CourseProgressView, EnrollmentSummary } from './types';
+import type {
+  CourseCurriculum,
+  CourseProgressView,
+  CourseSummary,
+  EnrollmentSummary,
+} from './types';
 import { useApiClient } from './use-api-client';
 
 /**
@@ -18,6 +23,18 @@ export function useEnrollments(): UseQueryResult<EnrollmentSummary[]> {
       const res = await client.GET('/me/enrollments');
       return mapEnrollments(res.data);
     },
+  });
+}
+
+export function useCourse(courseId: string): UseQueryResult<CourseSummary> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.course(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{id}', { params: { path: { id: courseId } } });
+      return mapCourse(res.data);
+    },
+    enabled: courseId.length > 0,
   });
 }
 
