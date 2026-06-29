@@ -4,11 +4,23 @@ import { PrismaClient } from './generated/client';
 
 export type DbMode = 'primary' | 'replica';
 
+/**
+ * Per-process connection-pool ceiling for the pg driver adapter, from `DB_POOL_MAX` (default 10 — the
+ * pg-pool default). The consolidated API opens THREE pools (this LMS client, the conferencing client, and
+ * the NovaFlow pg pool); with N replicas plus the worker fleet they multiply against one Postgres, so the
+ * ceiling must be set explicitly and tuned from one validated env var rather than left at the silent
+ * default (review H5). Sized as `max_connections / replicas / pools`.
+ */
+export const resolvePoolMax = (): number => {
+  const n = Math.trunc(Number(process.env['DB_POOL_MAX']));
+  return Number.isFinite(n) && n > 0 ? n : 10;
+};
+
 let primaryClient: PrismaClient | undefined;
 let replicaClient: PrismaClient | undefined;
 
 const create = (connectionString: string): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  new PrismaClient({ adapter: new PrismaPg({ connectionString, max: resolvePoolMax() }) });
 
 /**
  * Returns a pooled PrismaClient. `replica` routes heavy reporting to DATABASE_REPLICA_URL when set,
@@ -45,6 +57,8 @@ export const disconnectAll = async (): Promise<void> => {
 export interface CreatePrismaClientOptions {
   /** Postgres connection string. Falls back to DATABASE_URL when omitted. */
   connectionString?: string | undefined;
+  /** Pool ceiling. Defaults to {@link resolvePoolMax} (`DB_POOL_MAX`, else 10). */
+  max?: number | undefined;
 }
 
 /**
@@ -60,5 +74,7 @@ export const createPrismaClient = (options: CreatePrismaClientOptions = {}): Pri
   if (connectionString === undefined || connectionString === '') {
     throw new Error('@repo/database: DATABASE_URL is not set and no connectionString was provided');
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString, max: options.max ?? resolvePoolMax() }),
+  });
 };

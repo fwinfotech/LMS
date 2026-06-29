@@ -32,6 +32,10 @@ export const envSchema = z
     SENTRY_DSN: z.string().url().optional(),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     MIN_SUPPORTED_CLIENT_VERSION: z.string().default('1.0.0'),
+    // Per-process pg pool ceiling (review H5). The consolidated API opens THREE pools (LMS, conferencing,
+    // NovaFlow) against one Postgres, multiplied by replicas + the worker fleet — bound it from here.
+    // Read by @repo/database resolvePoolMax() + @repo/novaflow-database; validated/documented here.
+    DB_POOL_MAX: z.coerce.number().int().positive().default(10),
     // Dev defaults so the app boots locally; MUST be overridden in production (Art. V — secrets via env).
     JWT_ACCESS_SECRET: z.string().min(16).default(DEV_SECRET_DEFAULTS.JWT_ACCESS_SECRET),
     JWT_REFRESH_SECRET: z.string().min(16).default(DEV_SECRET_DEFAULTS.JWT_REFRESH_SECRET),
