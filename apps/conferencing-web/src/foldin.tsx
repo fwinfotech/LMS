@@ -16,9 +16,14 @@ import {
   type AuthMembership,
   clearSession,
   getSession,
+  setConferencingApiBaseUrl,
   setSession,
 } from './hooks/use-auth';
 import i18n from './i18n';
+
+// Re-exported so the unified host (apps/web) can point conferencing at <host>/v1/conferencing at startup
+// (review H4) — apps/web consumes this barrel via the 'conferencing-foldin' alias.
+export { setConferencingApiBaseUrl };
 
 /** Wrap folded conferencing screens in the conferencing i18n context (its own react-i18next/i18next). */
 export function ConferencingI18nProvider({ children }: { children: ReactNode }): ReactNode {
@@ -53,11 +58,22 @@ export async function bridgeSignIn(accessToken: string): Promise<boolean> {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
       credentials: 'include',
     });
-  } catch {
+  } catch (e) {
+    // Transport failure (DNS/network/CORS) — a MISCONFIGURATION (e.g. the base URL was never injected),
+    // NOT an unlinked account. Surface it loudly instead of silently degrading to signed-out (review H4).
+    console.error(`conferencing bridge: cannot reach ${apiBaseUrl}/me`, e);
+    clearSession();
+    return false;
+  }
+  if (res.status === 404) {
+    // 404 is the legitimate "no linked conferencing account" signal (the 085 bridge / guard hides /me) —
+    // quietly render SignInRequired.
     clearSession();
     return false;
   }
   if (!res.ok) {
+    // 401/403/5xx etc. are real errors (often a base-URL / proxy misconfig), NOT "unlinked" — surface loudly.
+    console.error(`conferencing bridge: GET ${apiBaseUrl}/me failed with ${res.status}`);
     clearSession();
     return false;
   }
