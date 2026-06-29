@@ -1,0 +1,11 @@
+/**
+ * TanStack Query key registry (slice 205). One namespace per learner data domain so invalidation is
+ * precise (e.g. invalidate ['course', id, 'progress'] after an offline completion replays).
+ */
+export const qk = {
+  enrollments: () => ['enrollments'] as const,
+  course: (courseId: string) => ['course', courseId] as const,
+  courseLearn: (courseId: string) => ['course', courseId, 'learn'] as const,
+  courseProgress: (courseId: string) => ['course', courseId, 'progress'] as const,
+  catalog: (query: string) => ['catalog', query] as const,
+};
