@@ -1,6 +1,7 @@
-import { Global, Module, ValidationPipe } from '@nestjs/common';
+import { Global, Module, type OnApplicationShutdown, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { disconnectAll } from '@repo/database';
 
 import { AppConfigService } from '../config/app-config.service';
 import { validateEnv } from '../config/env.schema';
@@ -45,6 +46,16 @@ import { AUDIT_RECORD, CLOCK, ID_GENERATOR } from './tokens';
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
     { provide: APP_GUARD, useClass: RateLimitGuard },
+    // Disconnect the @repo/database getClient() pool(s) on SIGTERM — enableShutdownHooks() drives Nest
+    // lifecycle hooks, but nothing was closing the LMS singleton, leaking connections on restart (review H5).
+    {
+      provide: 'DATABASE_SHUTDOWN',
+      useValue: {
+        onApplicationShutdown: async (): Promise<void> => {
+          await disconnectAll();
+        },
+      } satisfies OnApplicationShutdown,
+    },
   ],
   exports: [AppConfigService, CLOCK, ID_GENERATOR, AUDIT_RECORD],
 })

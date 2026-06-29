@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { PgSessionStore } from '@repo/auth';
 import { createPool, type Pool } from '@repo/novaflow-database';
 // @repo/permissions exposes PgMembershipRepository via its `./pg` subpath. apps/api uses classic
@@ -31,4 +31,11 @@ import { NOVAFLOW_POOL, WORKSPACE_MEMBERSHIPS, WORKSPACE_SESSIONS } from '../wor
   ],
   exports: [NOVAFLOW_POOL, WORKSPACE_SESSIONS, WORKSPACE_MEMBERSHIPS],
 })
-export class WorkspaceDbModule {}
+export class WorkspaceDbModule implements OnModuleDestroy {
+  constructor(@Inject(NOVAFLOW_POOL) private readonly pool: Pool) {}
+
+  /** Close the workspace pg pool on shutdown so connections aren't leaked on SIGTERM (review H5). */
+  async onModuleDestroy(): Promise<void> {
+    await this.pool.end();
+  }
+}

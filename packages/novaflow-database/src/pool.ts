@@ -11,9 +11,19 @@ export type { Pool, PoolClient } from 'pg';
  */
 export const NOVAFLOW_SEARCH_PATH_OPTION = '-c search_path=novaflow,public';
 
-/** Inject the novaflow search_path startup option unless the caller already set one. */
+/**
+ * Pool ceiling from `DB_POOL_MAX` (default 10). One of the three pools the consolidated API opens against
+ * one Postgres (review H5) — bound it from one env var rather than leaving it at the silent pg default.
+ * Kept in sync with @repo/database `resolvePoolMax` (this package has no dependency on it).
+ */
+const resolvePoolMax = (): number => {
+  const n = Math.trunc(Number(process.env.DB_POOL_MAX));
+  return Number.isFinite(n) && n > 0 ? n : 10;
+};
+
+/** Inject the novaflow search_path startup option + the pool ceiling unless the caller already set them. */
 function withSearchPath(cfg: PoolConfig): PoolConfig {
-  return { options: NOVAFLOW_SEARCH_PATH_OPTION, ...cfg };
+  return { options: NOVAFLOW_SEARCH_PATH_OPTION, max: resolvePoolMax(), ...cfg };
 }
 
 /** Create an isolated pool (used by tests and one-off scripts). */
