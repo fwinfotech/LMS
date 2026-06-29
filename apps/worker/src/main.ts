@@ -90,6 +90,9 @@ const startOutboxRelay = (): (() => Promise<void>) => {
         throw e;
       }
     },
+    // Claim only the event types this relay owns — the recovery relay (data-rights events) shares the same
+    // outbox table, and a relay must never claim + drop another relay's events (review C3).
+    { ownedEventTypes: bus.eventTypes() },
   );
 
   let running = true;

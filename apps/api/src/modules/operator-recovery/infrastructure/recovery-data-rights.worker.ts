@@ -67,6 +67,10 @@ export class RecoveryDataRightsWorker implements OnApplicationBootstrap, OnModul
           throw e;
         }
       },
+      // Claim ONLY the two data-rights events this relay owns. Previously this relay (and the apps/worker
+      // relay) claimed any pending row from the shared outbox_event table and silently dropped foreign-
+      // owned ones — racing away GDPR export/erasure + GST invoice events (review C3).
+      { ownedEventTypes: bus.eventTypes() },
     );
   }
 
