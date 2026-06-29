@@ -49,3 +49,12 @@ export interface CourseProgressView {
   percentage: number;
   completedLessonIds: string[];
 }
+
+export interface CourseSummary {
+  id: string;
+  title: string;
+  description: string;
+  /** 'free' | 'paid'. */
+  accessRequirement: string;
+  lifecycleState: string;
+}

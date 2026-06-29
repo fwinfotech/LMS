@@ -1,6 +1,7 @@
 import type {
   CourseCurriculum,
   CourseProgressView,
+  CourseSummary,
   CurriculumLesson,
   CurriculumSection,
   EnrollmentSummary,
@@ -128,6 +129,36 @@ export function mapProgress(body: unknown): CourseProgressView {
     percentage,
     completedLessonIds: strListFrom(data['completedLessonIds']),
   };
+}
+
+export function mapCourse(body: unknown): CourseSummary {
+  const data = unwrap(body);
+  if (!isRecord(data)) {
+    return { id: '', title: '', description: '', accessRequirement: 'free', lifecycleState: '' };
+  }
+  return {
+    id: str(data['id']),
+    title: str(data['title']),
+    description: str(data['description']),
+    accessRequirement: str(data['accessRequirement'], 'free'),
+    lifecycleState: str(data['lifecycleState']),
+  };
+}
+
+/**
+ * The effective progress shown in the course player: server-recorded completions UNION the completions
+ * still queued offline (032), so a learner sees their progress the instant they finish a lesson — before
+ * the queue replays. De-duped, so a queued completion the server already has is not double-counted.
+ */
+export function mergeProgress(
+  server: CourseProgressView,
+  queuedLessonIds: readonly string[],
+  totalLessons: number,
+): { doneIds: Set<string>; percentage: number } {
+  const doneIds = new Set<string>([...server.completedLessonIds, ...queuedLessonIds]);
+  const total = totalLessons > 0 ? totalLessons : server.total;
+  const percentage = total <= 0 ? 0 : Math.min(100, Math.round((doneIds.size / total) * 100));
+  return { doneIds, percentage };
 }
 
 /** All lessons in a curriculum, flattened across sections in (section, lesson) order. */
