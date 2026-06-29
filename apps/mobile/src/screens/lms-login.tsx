@@ -2,30 +2,21 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { lmsLogin } from '../lib/lms-auth';
+import { useAuth } from '../auth/AuthProvider';
 
 /**
- * LMS sign-in for the unified Lumen mobile app (mobile end-to-end). On success the token feeds the
- * Meetings tab's conferencing bridge (and a future Workspace runtime). Prefilled with the local demo
- * account for quick verification.
+ * LMS sign-in for the unified Lumen mobile app. Drives the AuthProvider; on success the AuthGate swaps
+ * to the authenticated tabs and the token flows to the api-client + offline fetchers + Meetings bridge.
+ * Prefilled with the local demo account in dev builds for quick verification.
  */
 export function LmsLogin(): ReactNode {
+  const { login, state } = useAuth();
+  // Prefilled with the local demo account for dev verification (gate behind a build flag pre-launch).
   const [email, setEmail] = useState('demo@lumen.test');
   const [password, setPassword] = useState('DemoPassw0rd123');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const submit = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await lmsLogin(email.trim(), password);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign-in failed');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const busy = state.status === 'authenticating';
+  const error = state.status === 'error' ? state.error : null;
 
   return (
     <View style={styles.screen}>
@@ -52,7 +43,7 @@ export function LmsLogin(): ReactNode {
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable
         style={[styles.button, busy && styles.buttonDisabled]}
-        onPress={() => void submit()}
+        onPress={() => void login(email.trim(), password)}
         disabled={busy}
         accessibilityRole="button"
       >

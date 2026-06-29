@@ -1,36 +1,76 @@
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AuthProvider, useAuth } from './src/auth/AuthProvider';
+import { learnerIdFromToken } from './src/auth/principal';
+import { wiredCompletionSender, wiredIndexFetcher } from './src/lib/api/offline-fetchers';
 import { queryClient } from './src/lib/query-client';
 import { RootNavigator } from './src/navigation';
 import { OfflineProvider } from './src/offline/use-offline-progress';
 import { DownloadProvider } from './src/providers/DownloadProvider';
+import { LmsLogin } from './src/screens/lms-login';
 
 /**
- * App shell (032 + 050). On device, the production wiring binds the offline stores to real native adapters
- * (Complexity Tracking — these native bindings are documented follow-ups; the pure core is fully tested):
+ * App shell (slice 204). An AuthGate switches between the sign-in screen and the authenticated tabs.
+ * Inside the authenticated subtree the offline + download providers are wired to the LIVE access token
+ * (replacing the old `() => null`) and the learner id is derived from the token's `sub` claim.
  *
- *   import AsyncStorage from '@react-native-async-storage/async-storage';
- *   const store = createAsyncStorageStore(AsyncStorage);           // queue + index survive a restart
- *   const fs = makeRnfsFileSystem();                               // RNFS-backed FileSystemPort
- *   const encrypted = makeKeychainEncryptedStore();                // react-native-keychain at-rest
- *   <OfflineProvider store={store} ... />
- *   <DownloadProvider learnerId={me.id} store={store} fs={fs} ... />
- *
- * SIGN-OUT WIPE (FR-013/INV-7): on sign-out, run `signOutWipe({ flushQueue, wipeDownloads, clearStores })`
- * — best-effort flush 032's queue, then `fs.removeAll(learnerId)` + `encrypted.clearAll()` so nothing
- * learner-identifying remains at rest. The defaults below (in-memory store/fs) keep the app runnable
- * without the native toolchain; `learnerId` is supplied by auth on device.
+ * Native at-rest binding (AsyncStorage queue/index + keychain token store + RNFS files) is a documented
+ * follow-up — the ports are in place and the in-memory defaults keep the app runnable without the
+ * native toolchain. On device:
+ *   <AuthProvider store={createKeyValueTokenStore(keychainStore)}>
+ *   <OfflineProvider store={createAsyncStorageStore(AsyncStorage)} ...>
+ *   <DownloadProvider fs={makeRnfsFileSystem()} store={keychainStore} ...>
  */
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <OfflineProvider>
-      <DownloadProvider learnerId="local-learner">
+
+/** The authenticated app: offline/download providers bound to the session, then the tab navigator. */
+function AuthenticatedApp({
+  getAccessToken,
+  accessToken,
+}: {
+  getAccessToken: () => string | null;
+  accessToken: string;
+}): ReactNode {
+  const learnerId = learnerIdFromToken(accessToken) ?? 'unknown-learner';
+  return (
+    <OfflineProvider sender={wiredCompletionSender(getAccessToken)}>
+      <DownloadProvider learnerId={learnerId} index={wiredIndexFetcher(getAccessToken)}>
         <NavigationContainer>
           <RootNavigator />
         </NavigationContainer>
       </DownloadProvider>
     </OfflineProvider>
+  );
+}
+
+function Splash(): ReactNode {
+  return (
+    <View
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}
+    >
+      <ActivityIndicator />
+      <Text style={{ marginTop: 12, color: '#6b7280' }}>Loading…</Text>
+    </View>
+  );
+}
+
+/** Routes on auth status: splash while restoring, tabs when authenticated, the Login screen otherwise. */
+function AuthGate(): ReactNode {
+  const { state, getAccessToken } = useAuth();
+  if (state.status === 'loading') return <Splash />;
+  if (state.status === 'authenticated' && state.accessToken !== null) {
+    return <AuthenticatedApp getAccessToken={getAccessToken} accessToken={state.accessToken} />;
+  }
+  return <LmsLogin />;
+}
+
+const App = (): ReactNode => (
+  <QueryClientProvider client={queryClient}>
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   </QueryClientProvider>
 );
 
