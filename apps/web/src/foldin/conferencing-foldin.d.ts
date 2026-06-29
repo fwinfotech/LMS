@@ -10,4 +10,5 @@ declare module 'conferencing-foldin' {
   export function bridgeSignIn(accessToken: string): Promise<boolean>;
   export function bridgeSignOut(): void;
   export function bridgedAccessToken(): string | null;
+  export function setConferencingApiBaseUrl(url: string): void;
 }

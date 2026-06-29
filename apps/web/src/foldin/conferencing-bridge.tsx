@@ -1,8 +1,21 @@
-import { bridgeSignIn, bridgeSignOut, ConferencingI18nProvider } from 'conferencing-foldin';
+import {
+  bridgeSignIn,
+  bridgeSignOut,
+  ConferencingI18nProvider,
+  setConferencingApiBaseUrl,
+} from 'conferencing-foldin';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 
 import { useAuth } from '../lib/auth';
+
+// Point the folded conferencing client + bridge at the UNIFIED API: this host's API origin (same as
+// apps/web's own auth uses — VITE_API_URL, else same-origin) plus the `/v1/conferencing` prefix. Without
+// this the fold falls back to conferencing-web's standalone `localhost:3000` default and the only mounted
+// conferencing surface silently renders signed-out in production (review H4). Runs once at module load,
+// before the bridge's first bridgeSignIn.
+const HOST_API_BASE = (import.meta.env['VITE_API_URL'] as string | undefined) ?? '';
+setConferencingApiBaseUrl(`${HOST_API_BASE}/v1/conferencing`);
 
 /**
  * Conferencing fold-in bridge (D1). Drives the conferencing (VideoMeet) app's in-memory session from
