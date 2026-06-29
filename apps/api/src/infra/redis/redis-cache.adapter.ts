@@ -23,4 +23,10 @@ export class RedisCacheAdapter implements CachePort {
   async del(key: string): Promise<void> {
     await this.redis.del(NS + key);
   }
+
+  async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    // SET key value EX ttl NX → 'OK' when this call created it, null when it already existed (atomic).
+    const result = await this.redis.set(NS + key, value, 'EX', ttlSeconds, 'NX');
+    return result === 'OK';
+  }
 }
