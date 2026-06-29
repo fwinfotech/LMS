@@ -17,7 +17,8 @@ export function verifyLmsAccessToken(token: string): LmsAccessClaims | null {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) return null;
   try {
-    const d = jwt.verify(token, secret) as jwt.JwtPayload;
+    // Pin the algorithm allowlist (defense-in-depth) — only the HS256 we sign with is accepted.
+    const d = jwt.verify(token, secret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
     if (!d.sub || !d.tenantId) return null;
     return { accountId: String(d.sub), tenantId: String(d.tenantId) };
   } catch {
