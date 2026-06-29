@@ -30,12 +30,16 @@ export class JwtTokenService implements TokenService {
   }
 
   verifyAccess(token: string): AccessClaims {
-    const d = jwt.verify(token, this.config.jwtAccessSecret) as jwt.JwtPayload;
+    const d = jwt.verify(token, this.config.jwtAccessSecret, {
+      algorithms: ['HS256'],
+    }) as jwt.JwtPayload;
     return { sub: String(d.sub), tenantId: String(d.tenantId), role: String(d.role) };
   }
 
   verifyRefresh(token: string): RefreshPayload {
-    const d = jwt.verify(token, this.config.jwtRefreshSecret) as jwt.JwtPayload;
+    const d = jwt.verify(token, this.config.jwtRefreshSecret, {
+      algorithms: ['HS256'],
+    }) as jwt.JwtPayload;
     return {
       sessionId: String(d.sessionId),
       familyId: String(d.familyId),
@@ -62,7 +66,9 @@ export class JwtTokenService implements TokenService {
   }
 
   verifyMfaChallenge(token: string): MfaChallengePayload {
-    const d = jwt.verify(token, this.config.jwtRefreshSecret) as jwt.JwtPayload;
+    const d = jwt.verify(token, this.config.jwtRefreshSecret, {
+      algorithms: ['HS256'],
+    }) as jwt.JwtPayload;
     if (d.scope !== 'mfa_pending') throw new Error('Not an MFA challenge token');
     const via = d.via === 'federation' ? 'federation' : 'password';
     return {
