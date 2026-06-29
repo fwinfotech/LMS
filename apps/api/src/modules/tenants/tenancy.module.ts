@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AuthModule } from '../auth/auth.module';
 import { TenantService } from './application/tenant.service';
 import {
   PrismaDepartmentRepository,
@@ -10,6 +11,8 @@ import { OrganizationsController } from './presentation/organizations.controller
 import { DEPARTMENT_REPOSITORY, POLICY_REPOSITORY, TENANT_REPOSITORY } from './tenants.tokens';
 
 @Module({
+  // AuthModule provides JwtAuthGuard + PolicyService for the now-authenticated OrganizationsController (C1).
+  imports: [AuthModule],
   controllers: [OrganizationsController],
   providers: [
     TenantService,

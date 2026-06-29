@@ -4,9 +4,11 @@ import type { Redis } from 'ioredis';
 
 import { raw } from '../../common/http/response-envelope.interceptor';
 import { REDIS } from '../../common/tokens';
+import { Public } from '../auth/presentation/public.decorator';
 
 /** Liveness + readiness probes (Art. XIII). `raw()` bypasses the response envelope for probes. */
 @ApiTags('health')
+@Public()
 @Controller()
 export class HealthController {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
