@@ -32,9 +32,10 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 
-# Generated API client artifacts (emitted from OpenAPI; regenerated in CI)
-packages/api-client/openapi.json
-packages/api-client/src/schema.ts
+# API client artifacts. The OpenAPI contract (openapi.json) and the generated typed client
+# (src/schema.ts) are COMMITTED so the mobile build (slice 200) is reproducible from a clean
+# checkout without booting the API. Refresh via: pnpm --filter @repo/api-client generate
+# (after re-emitting openapi.json from the API with apps/api/scripts/emit-openapi.ts).
 
 # Generated Prisma client (regenerated via `db:generate`)
 packages/database/src/generated/
