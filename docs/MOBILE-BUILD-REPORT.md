@@ -85,10 +85,11 @@ immediately).
   (`App.tsx`, Home, Catalog, CourseDetail, Course, Login) are **typecheck-only — QA on a device first**,
   and confirm `@repo/api-client` (consumed as TS source) resolves under Metro.
 - **Native persistence is bound (209) but not runtime-verified.** keychain/AsyncStorage/RNFS are wired
-  through DI ports in `src/native/persistence.ts` and the adapter logic is unit-tested, but it needs
-  `cd ios && pod install` (RN autolinking) + a device/simulator run before it actually persists. The
-  **RNFS adapter** (recursive size/delete, base64 read) especially needs on-device QA; the FS library
-  choice (`react-native-fs`, somewhat unmaintained) may want the maintained fork.
+  through DI ports in `src/native/persistence.ts` and the adapter logic is unit-tested, but it needs a
+  device/simulator run before it actually persists. **`pod install` now succeeds** — slice **216**
+  replaced the unmaintained `react-native-fs@2.20.0` (legacy-only, broke RN-0.86 New-Arch codegen) with
+  the maintained drop-in fork **`@dr.pogodin/react-native-fs@2.39.1`** (pod: `ReactNativeFs`). The RNFS
+  adapter (recursive size/delete, base64 read) still needs on-device QA.
 - **Full sign-out wipe is now wired (210)** via `useSignOut` (offline flush → downloads wipe → clear
   stores → token clear) — but, like all screens, it's typecheck-only and unverified on device.
 - **Deferred / blocked features (flagged, not silently skipped):**
