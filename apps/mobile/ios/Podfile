@@ -5,6 +5,14 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
+# Lumen: RN 0.86 prebuilt React-Core ships a Release-only XCFramework that lacks the Debug Fabric
+# symbols (Sealable::ensureUnsealed, ShadowNode::getDebug*, Props/BaseViewProps/YogaStylableProps RTTI)
+# that source-compiled react-native-screens / react-native-safe-area-context reference in Debug builds
+# -> ld "Undefined symbols for architecture arm64". Build React core + deps from source so the C++ ABI
+# matches. Must be set before prepare_react_native_project! / use_react_native!.
+ENV['RCT_USE_PREBUILT_RNCORE'] ||= '0'
+ENV['RCT_USE_RN_DEP'] ||= '0'
+
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
