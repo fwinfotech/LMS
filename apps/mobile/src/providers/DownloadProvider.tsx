@@ -49,6 +49,8 @@ interface DownloadValue {
   canPlay: (lessonId: string) => boolean;
   /** Look up a single download by lesson id. */
   find: (lessonId: string) => DownloadedLesson | undefined;
+  /** Delete EVERY download for the learner and clear the index (sign-out wipe, slice 210). */
+  wipeAll: () => Promise<number>;
 }
 
 const DownloadContext = createContext<DownloadValue | null>(null);
@@ -176,9 +178,15 @@ export const DownloadProvider = ({
     [downloads],
   );
 
+  const wipeAll = useCallback(async (): Promise<number> => {
+    const reclaimed = await fs.removeAll(learnerId);
+    persist([]);
+    return reclaimed;
+  }, [fs, learnerId, persist]);
+
   const value = useMemo<DownloadValue>(
-    () => ({ downloads, download, remove, retry, revalidate, storage, canPlay, find }),
-    [downloads, download, remove, retry, revalidate, storage, canPlay, find],
+    () => ({ downloads, download, remove, retry, revalidate, storage, canPlay, find, wipeAll }),
+    [downloads, download, remove, retry, revalidate, storage, canPlay, find, wipeAll],
   );
   return <DownloadContext.Provider value={value}>{children}</DownloadContext.Provider>;
 };

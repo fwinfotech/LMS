@@ -10,4 +10,8 @@ export const qk = {
   catalog: (query: string) => ['catalog', query] as const,
   programCredentials: () => ['program-credentials'] as const,
   programProgress: (programId: string) => ['program', programId, 'progress'] as const,
+  profile: () => ['profile'] as const,
+  preferences: () => ['preferences'] as const,
+  sessions: () => ['sessions'] as const,
+  locales: () => ['locales'] as const,
 };
