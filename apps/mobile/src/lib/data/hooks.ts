@@ -6,7 +6,15 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 
-import { mapCatalogPage, mapCourse, mapCurriculum, mapEnrollments, mapProgress } from './mappers';
+import {
+  mapCatalogPage,
+  mapCourse,
+  mapCurriculum,
+  mapEnrollments,
+  mapProgramCredentials,
+  mapProgramProgress,
+  mapProgress,
+} from './mappers';
 import { qk } from './query-keys';
 import type {
   CatalogPage,
@@ -14,6 +22,8 @@ import type {
   CourseProgressView,
   CourseSummary,
   EnrollmentSummary,
+  ProgramCredential,
+  ProgramProgressView,
 } from './types';
 import { useApiClient } from './use-api-client';
 
@@ -65,6 +75,31 @@ export function useEnroll(): UseMutationResult<unknown, Error, string> {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.enrollments() });
     },
+  });
+}
+
+export function useProgramCredentials(): UseQueryResult<ProgramCredential[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.programCredentials(),
+    queryFn: async () => {
+      const res = await client.GET('/me/program-credentials');
+      return mapProgramCredentials(res.data);
+    },
+  });
+}
+
+export function useProgramProgress(programId: string): UseQueryResult<ProgramProgressView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.programProgress(programId),
+    queryFn: async () => {
+      const res = await client.GET('/programs/{id}/progress', {
+        params: { path: { id: programId } },
+      });
+      return mapProgramProgress(res.data);
+    },
+    enabled: programId.length > 0,
   });
 }
 

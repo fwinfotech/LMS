@@ -75,3 +75,18 @@ export interface CatalogPage {
   page: number;
   limit: number;
 }
+
+export interface ProgramCredential {
+  id: string;
+  programId: string;
+  serial: string;
+  issuedAt: string;
+}
+
+export interface ProgramProgressView {
+  percentage: number;
+  completedRequired: number;
+  totalRequired: number;
+  nextCourseId: string | null;
+  earnedCompetencyIds: string[];
+}

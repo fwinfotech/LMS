@@ -9,6 +9,8 @@ import type {
   EnrollmentSummary,
   LessonBlock,
   LessonReason,
+  ProgramCredential,
+  ProgramProgressView,
 } from './types';
 
 /**
@@ -207,6 +209,49 @@ export function filterCatalog(items: readonly CatalogCourse[], query: string): C
   return items.filter(
     (c) => c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q),
   );
+}
+
+export function mapProgramCredentials(body: unknown): ProgramCredential[] {
+  const data = unwrap(body);
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(isRecord)
+    .map((r) => ({
+      id: str(r['id']),
+      programId: str(r['programId']),
+      serial: str(r['serial']),
+      issuedAt: str(r['issuedAt']),
+    }))
+    .filter((c) => c.id.length > 0);
+}
+
+export function mapProgramProgress(body: unknown): ProgramProgressView {
+  const data = unwrap(body);
+  if (!isRecord(data)) {
+    return {
+      percentage: 0,
+      completedRequired: 0,
+      totalRequired: 0,
+      nextCourseId: null,
+      earnedCompetencyIds: [],
+    };
+  }
+  const totalRequired = intOr(data['totalRequired'], 0);
+  const completedRequired = intOr(data['completedRequired'], 0);
+  const rawPct = data['percentage'];
+  const percentage =
+    typeof rawPct === 'number' && Number.isFinite(rawPct)
+      ? Math.min(100, Math.max(0, Math.round(rawPct)))
+      : totalRequired <= 0
+        ? 0
+        : Math.min(100, Math.round((completedRequired / totalRequired) * 100));
+  return {
+    percentage,
+    completedRequired,
+    totalRequired,
+    nextCourseId: typeof data['nextCourseId'] === 'string' ? data['nextCourseId'] : null,
+    earnedCompetencyIds: strListFrom(data['earnedCompetencyIds']),
+  };
 }
 
 /** All lessons in a curriculum, flattened across sections in (section, lesson) order. */
