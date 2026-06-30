@@ -15,6 +15,13 @@ import {
   type TakeView,
 } from './assessments';
 import {
+  type JoinCoordinate,
+  type LiveSessionView,
+  mapJoinCoordinate,
+  mapLiveSession,
+  mapLiveSessions,
+} from './live-sessions';
+import {
   mapCatalogPage,
   mapCourse,
   mapCurriculum,
@@ -434,6 +441,47 @@ export function useCreatePost(): UseMutationResult<unknown, Error, PostInput> {
     },
     onSuccess: (_d, { courseId, threadId }) => {
       void queryClient.invalidateQueries({ queryKey: qk.threadPosts(courseId, threadId) });
+    },
+  });
+}
+
+// ── Live sessions (slice 213) ───────────────────────────────────────────────────────────────────
+
+export function useCourseLiveSessions(courseId: string): UseQueryResult<LiveSessionView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.liveSessions(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/live-sessions', {
+        params: { path: { courseId }, query: { page: '1', pageSize: '50' } },
+      });
+      return mapLiveSessions(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export function useLiveSession(sessionId: string): UseQueryResult<LiveSessionView | null> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.liveSession(sessionId),
+    queryFn: async () => {
+      const res = await client.GET('/live-sessions/{id}', { params: { path: { id: sessionId } } });
+      return mapLiveSession(res.data);
+    },
+    enabled: sessionId.length > 0,
+  });
+}
+
+export function useJoinLiveSession(): UseMutationResult<JoinCoordinate, Error, string> {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const res = await client.POST('/live-sessions/{id}/join', {
+        params: { path: { id: sessionId } },
+      });
+      if (res.error !== undefined) throw new Error('Could not join the session');
+      return mapJoinCoordinate(res.data);
     },
   });
 }

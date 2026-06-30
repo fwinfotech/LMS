@@ -11,6 +11,8 @@ import { CourseScreen } from './screens/course';
 import { CourseDetailScreen } from './screens/course-detail';
 import { CourseDiscussionScreen } from './screens/course-discussion';
 import { HomeScreen } from './screens/home';
+import { LiveSessionDetailScreen } from './screens/live-session-detail';
+import { LiveSessionsScreen } from './screens/live-sessions';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
 import { PreferencesScreen } from './screens/preferences';
@@ -37,6 +39,8 @@ export type RootStackParamList = {
   SubmissionResult: { assessmentId: string; title: string };
   CourseDiscussion: { courseId: string };
   Thread: { courseId: string; threadId: string; title: string };
+  LiveSessions: { courseId: string };
+  LiveSessionDetail: { sessionId: string; title: string };
 };
 
 export type RootTabParamList = {
@@ -105,6 +109,16 @@ const LearnStackNavigator = () => (
       options={{ title: 'Discussion' }}
     />
     <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Thread' }} />
+    <Stack.Screen
+      name="LiveSessions"
+      component={LiveSessionsScreen}
+      options={{ title: 'Live sessions' }}
+    />
+    <Stack.Screen
+      name="LiveSessionDetail"
+      component={LiveSessionDetailScreen}
+      options={{ title: 'Live session' }}
+    />
   </Stack.Navigator>
 );
 

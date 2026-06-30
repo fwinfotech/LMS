@@ -1,14 +1,14 @@
 import { MeetingsFold } from 'conferencing-mobile-foldin';
 import type { ReactNode } from 'react';
 
+import { meetingsFoldProps } from '../lib/data/live-sessions';
 import { getLmsAccessToken } from '../lib/lms-principal';
 
 /**
- * Meetings tab: the folded VideoMeet surface, bridged to the LMS principal when one is available. With
- * an LMS token the conferencing session is seeded (the tab opens on the meeting list); without — the
- * current state, since apps/mobile has no LMS sign-in yet — it shows VideoMeet's Login.
+ * Meetings tab (slice 213): the folded VideoMeet surface, bridged to the LMS principal via the tested
+ * `meetingsFoldProps` (TOKEN-BRIDGE invariant). With an LMS token the conferencing session is seeded
+ * (opens on the meeting list); without it the fold shows its own login.
  */
 export function MeetingsTab(): ReactNode {
-  const token = getLmsAccessToken();
-  return <MeetingsFold {...(token !== null ? { lmsAccessToken: token } : {})} />;
+  return <MeetingsFold {...meetingsFoldProps(getLmsAccessToken())} />;
 }
