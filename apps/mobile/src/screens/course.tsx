@@ -1,43 +1,55 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { nativeStyles, nativeTheme } from '@repo/ui-native';
+import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { DownloadControl } from '../components/DownloadControl';
+import { useCourseLearn, useCourseProgress } from '../lib/data/hooks';
+import { flattenLessons, mergeProgress } from '../lib/data/mappers';
+import type { CourseProgressView } from '../lib/data/types';
 import type { RootStackParamList } from '../navigation';
-import { completionKey } from '../offline/sync';
 import { useOfflineProgress } from '../offline/use-offline-progress';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Course'>;
 
-const LESSONS = [
-  { id: 'l1', title: 'Welcome & orientation' },
-  { id: 'l2', title: 'Core concepts' },
-  { id: 'l3', title: 'Hands-on practice' },
-];
+const EMPTY_PROGRESS: CourseProgressView = {
+  completed: 0,
+  total: 0,
+  percentage: 0,
+  completedLessonIds: [],
+};
 
 /**
- * Mobile course player (036) — handoff §5.4: video poster + lesson list. Lessons mark complete
- * OFFLINE (captured locally, queued for idempotent replay; turns green once queued).
+ * Mobile course player (slice 206) — now LIVE: the lesson list comes from `/courses/:id/learn` and the
+ * progress bar from server progress UNIONed with completions still queued offline (mergeProgress), so a
+ * lesson the learner just finished shows complete immediately. Completions are captured offline (032)
+ * and replay idempotently; per-lesson media downloads (050) via DownloadControl.
  */
-export const CourseScreen = ({ route, navigation }: Props) => {
+export const CourseScreen = ({ route, navigation }: Props): ReactNode => {
   const { courseId, title } = route.params;
   const c = nativeTheme('light');
   const s = nativeStyles('light');
   const { pending, markComplete } = useOfflineProgress();
+  const learnQuery = useCourseLearn(courseId);
+  const progressQuery = useCourseProgress(courseId);
 
   useEffect(() => {
     navigation.setOptions({ title });
   }, [navigation, title]);
 
-  const queuedKeys = new Set(pending.map(completionKey));
-  const doneCount = LESSONS.filter((l) =>
-    queuedKeys.has(completionKey({ courseId, lessonId: l.id })),
-  ).length;
+  const lessons = learnQuery.data ? flattenLessons(learnQuery.data) : [];
+  const queuedLessonIds = pending.filter((p) => p.courseId === courseId).map((p) => p.lessonId);
+  const merged = mergeProgress(
+    progressQuery.data ?? EMPTY_PROGRESS,
+    queuedLessonIds,
+    lessons.length,
+  );
+  const total = lessons.length;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 14 }}>
-      {/* Video poster */}
+      {/* Video poster + progress */}
       <View
         style={{
           aspectRatio: 16 / 10,
@@ -73,7 +85,7 @@ export const CourseScreen = ({ route, navigation }: Props) => {
           }}
         >
           <Text style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>
-            {doneCount}/{LESSONS.length}
+            {merged.percentage}%
           </Text>
           <View
             style={{
@@ -87,7 +99,7 @@ export const CourseScreen = ({ route, navigation }: Props) => {
             <View
               style={{
                 height: '100%',
-                width: `${Math.round((doneCount / LESSONS.length) * 100)}%`,
+                width: `${merged.percentage}%`,
                 backgroundColor: '#fff',
                 borderRadius: 99,
               }}
@@ -97,21 +109,34 @@ export const CourseScreen = ({ route, navigation }: Props) => {
       </View>
 
       <Text style={s.sectionTitle}>Lessons</Text>
-      {LESSONS.map((lesson) => {
-        const queued = queuedKeys.has(completionKey({ courseId, lessonId: lesson.id }));
+      {learnQuery.isLoading ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
+      {learnQuery.isError ? (
+        <Text style={{ color: c.danger, fontSize: 13 }}>Couldn’t load this course.</Text>
+      ) : null}
+      {!learnQuery.isLoading && !learnQuery.isError && total === 0 ? (
+        <Text style={s.rowSub}>No lessons published yet.</Text>
+      ) : null}
+
+      {lessons.map((lesson) => {
+        const done = merged.doneIds.has(lesson.id);
+        const locked = !lesson.available;
         return (
           <View key={lesson.id} style={[s.card, { gap: 10 }]}>
             <Text style={s.rowTitle}>{lesson.title}</Text>
+            {locked ? (
+              <Text style={s.rowSub}>
+                {lesson.reason === 'not_released'
+                  ? 'Not released yet'
+                  : 'Complete the prerequisite to unlock'}
+              </Text>
+            ) : null}
             <Pressable
-              style={[s.buttonPrimary, queued ? { backgroundColor: c.success } : null]}
-              disabled={queued}
+              style={[s.buttonPrimary, done ? { backgroundColor: c.success } : null]}
+              disabled={done || locked}
               onPress={() => markComplete(courseId, lesson.id)}
             >
-              <Text style={s.buttonPrimaryLabel}>
-                {queued ? '✓  Completed (queued)' : 'Mark complete'}
-              </Text>
+              <Text style={s.buttonPrimaryLabel}>{done ? '✓  Completed' : 'Mark complete'}</Text>
             </Pressable>
-            {/* Offline download (050): download the lesson's media for offline playback (INV-1/6). */}
             <DownloadControl courseId={courseId} lessonId={lesson.id} />
           </View>
         );

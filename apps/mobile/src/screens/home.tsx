@@ -1,24 +1,27 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { nativeStyles, nativeTheme } from '@repo/ui-native';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { useCourse, useEnrollments } from '../lib/data/hooks';
+import { selectContinueLearning } from '../lib/data/mappers';
 import type { RootStackParamList } from '../navigation';
 import { useOfflineProgress } from '../offline/use-offline-progress';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-const COURSES = [
-  { id: 'course1', title: 'Foundations of Lumen', accentKey: 'primary' as const },
-  { id: 'course2', title: 'Assessment Design', accentKey: 'accent' as const },
-];
-
-/** Mobile home (036) — pixel-perfect to the handoff (design-spec §5.1): greeting, continue hero,
- *  course list, and the real offline-sync banner. Content is on-device/demo (mobile API wiring = follow-up). */
-export const HomeScreen = ({ navigation }: Props) => {
+/**
+ * Mobile home (slice 206) — now LIVE: real enrollments from `/me/enrollments`, course titles resolved
+ * per card, a continue-learning hero, and the real offline-sync banner. (Enrollments carry no title, so
+ * each card resolves it via `GET /courses/:id` — a backend gap noted in the plan.)
+ */
+export const HomeScreen = ({ navigation }: Props): ReactNode => {
   const c = nativeTheme('light');
   const s = nativeStyles('light');
   const { pending, syncing, sync } = useOfflineProgress();
-  const featured = COURSES[0]!;
+  const enrollmentsQuery = useEnrollments();
+  const enrollments = enrollmentsQuery.data ?? [];
+  const hero = selectContinueLearning(enrollments, {});
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 14 }}>
@@ -33,34 +36,16 @@ export const HomeScreen = ({ navigation }: Props) => {
         </View>
         <View style={s.iconButton}>
           <Text style={{ color: c.muted, fontSize: 16 }}>🔔</Text>
-          <View
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 9,
-              width: 7,
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: c.danger,
-            }}
-          />
         </View>
       </View>
 
-      {/* Continue hero */}
-      <View style={s.heroCard}>
-        <Text style={s.heroEyebrow}>CONTINUE LEARNING</Text>
-        <Text style={s.heroTitle}>{featured.title}</Text>
-        <Text style={s.heroSub}>Pick up where you left off</Text>
-        <Pressable
-          style={s.whiteButton}
-          onPress={() =>
-            navigation.navigate('Course', { courseId: featured.id, title: featured.title })
-          }
-        >
-          <Text style={s.whiteButtonLabel}>▶ Resume lesson</Text>
-        </Pressable>
-      </View>
+      {/* Continue hero (real) */}
+      {hero !== null ? (
+        <ContinueHero
+          courseId={hero.courseId}
+          onOpen={(title) => navigation.navigate('Course', { courseId: hero.courseId, title })}
+        />
+      ) : null}
 
       {/* Offline sync banner (real feature) */}
       {pending.length > 0 ? (
@@ -74,26 +59,36 @@ export const HomeScreen = ({ navigation }: Props) => {
         </View>
       ) : null}
 
-      {/* My courses */}
+      {/* My courses (real) */}
       <Text style={s.sectionTitle}>My courses</Text>
-      {COURSES.map((course) => (
-        <Pressable
-          key={course.id}
-          style={s.rowCard}
-          onPress={() =>
-            navigation.navigate('Course', { courseId: course.id, title: course.title })
-          }
-        >
-          <View style={s.iconTile(c[course.accentKey])}>
-            <Text style={s.iconTileLabel}>{course.title.charAt(0)}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.rowTitle}>{course.title}</Text>
-            <Text style={s.rowSub}>Tap to open the player</Text>
-          </View>
-          <Text style={s.chevron}>›</Text>
-        </Pressable>
+      {enrollmentsQuery.isLoading ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
+      {enrollmentsQuery.isError ? (
+        <Text style={{ color: c.danger, fontSize: 13 }}>
+          Couldn’t load your courses. Pull to retry.
+        </Text>
+      ) : null}
+      {!enrollmentsQuery.isLoading && !enrollmentsQuery.isError && enrollments.length === 0 ? (
+        <Text style={s.rowSub}>You’re not enrolled in any courses yet.</Text>
+      ) : null}
+      {enrollments.map((e) => (
+        <EnrollmentRow
+          key={e.id}
+          courseId={e.courseId}
+          onOpen={(title) => navigation.navigate('Course', { courseId: e.courseId, title })}
+        />
       ))}
+
+      {/* Browse catalog */}
+      <Pressable style={s.rowCard} onPress={() => navigation.navigate('Catalog')}>
+        <View style={s.iconTile(c.accent)}>
+          <Text style={s.iconTileLabel}>🔎</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>Browse catalog</Text>
+          <Text style={s.rowSub}>Find new courses to enroll in</Text>
+        </View>
+        <Text style={s.chevron}>›</Text>
+      </Pressable>
 
       {/* Certificates */}
       <Pressable style={s.rowCard} onPress={() => navigation.navigate('Certificates')}>
@@ -109,3 +104,52 @@ export const HomeScreen = ({ navigation }: Props) => {
     </ScrollView>
   );
 };
+
+/** Continue-learning hero — resolves the course title and opens the player. */
+function ContinueHero({
+  courseId,
+  onOpen,
+}: {
+  courseId: string;
+  onOpen: (title: string) => void;
+}): ReactNode {
+  const s = nativeStyles('light');
+  const { data: course } = useCourse(courseId);
+  const title = course?.title ?? 'Your course';
+  return (
+    <View style={s.heroCard}>
+      <Text style={s.heroEyebrow}>CONTINUE LEARNING</Text>
+      <Text style={s.heroTitle}>{title}</Text>
+      <Text style={s.heroSub}>Pick up where you left off</Text>
+      <Pressable style={s.whiteButton} onPress={() => onOpen(title)}>
+        <Text style={s.whiteButtonLabel}>▶ Resume lesson</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** A single enrolled-course row — resolves its title via the course lookup. */
+function EnrollmentRow({
+  courseId,
+  onOpen,
+}: {
+  courseId: string;
+  onOpen: (title: string) => void;
+}): ReactNode {
+  const c = nativeTheme('light');
+  const s = nativeStyles('light');
+  const { data: course } = useCourse(courseId);
+  const title = course?.title ?? 'Course';
+  return (
+    <Pressable style={s.rowCard} onPress={() => onOpen(title)}>
+      <View style={s.iconTile(c.primary)}>
+        <Text style={s.iconTileLabel}>{title.charAt(0).toUpperCase() || 'C'}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.rowTitle}>{title}</Text>
+        <Text style={s.rowSub}>Tap to open the player</Text>
+      </View>
+      <Text style={s.chevron}>›</Text>
+    </Pressable>
+  );
+}
