@@ -3,6 +3,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
+import { AssessmentListScreen } from './screens/assessment-list';
+import { AssessmentTakeScreen } from './screens/assessment-take';
 import { CatalogScreen } from './screens/catalog';
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
@@ -14,6 +16,7 @@ import { PreferencesScreen } from './screens/preferences';
 import { ProfileScreen } from './screens/profile';
 import { ProgramDetailScreen } from './screens/program-detail';
 import { SecurityScreen } from './screens/security';
+import { SubmissionResultScreen } from './screens/submission-result';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
@@ -27,6 +30,9 @@ export type RootStackParamList = {
   Profile: undefined;
   Preferences: undefined;
   Security: undefined;
+  AssessmentList: { courseId: string };
+  AssessmentTake: { assessmentId: string; title: string };
+  SubmissionResult: { assessmentId: string; title: string };
 };
 
 export type RootTabParamList = {
@@ -74,6 +80,21 @@ const LearnStackNavigator = () => (
       options={{ title: 'Preferences' }}
     />
     <Stack.Screen name="Security" component={SecurityScreen} options={{ title: 'Security' }} />
+    <Stack.Screen
+      name="AssessmentList"
+      component={AssessmentListScreen}
+      options={{ title: 'Assessments' }}
+    />
+    <Stack.Screen
+      name="AssessmentTake"
+      component={AssessmentTakeScreen}
+      options={{ title: 'Quiz' }}
+    />
+    <Stack.Screen
+      name="SubmissionResult"
+      component={SubmissionResultScreen}
+      options={{ title: 'Result' }}
+    />
   </Stack.Navigator>
 );
 

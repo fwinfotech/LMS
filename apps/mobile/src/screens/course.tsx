@@ -108,6 +108,20 @@ export const CourseScreen = ({ route, navigation }: Props): ReactNode => {
         </View>
       </View>
 
+      <Pressable
+        style={s.rowCard}
+        onPress={() => navigation.navigate('AssessmentList', { courseId })}
+      >
+        <View style={s.iconTile(c.accent)}>
+          <Text style={s.iconTileLabel}>?</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>Assessments</Text>
+          <Text style={s.rowSub}>Quizzes &amp; assignments</Text>
+        </View>
+        <Text style={s.chevron}>›</Text>
+      </Pressable>
+
       <Text style={s.sectionTitle}>Lessons</Text>
       {learnQuery.isLoading ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
       {learnQuery.isError ? (

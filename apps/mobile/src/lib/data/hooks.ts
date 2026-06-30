@@ -7,6 +7,14 @@ import {
 } from '@tanstack/react-query';
 
 import {
+  type AssessmentListItem,
+  mapAssessmentList,
+  mapSubmissions,
+  mapTake,
+  type SubmissionView,
+  type TakeView,
+} from './assessments';
+import {
   mapCatalogPage,
   mapCourse,
   mapCurriculum,
@@ -240,6 +248,74 @@ export function useLocales(): UseQueryResult<LocaleOption[]> {
     queryFn: async () => {
       const res = await client.GET('/locales');
       return mapLocales(res.data);
+    },
+  });
+}
+
+// ── Assessments (slice 211) ─────────────────────────────────────────────────────────────────────
+
+export function useAssessments(courseId: string): UseQueryResult<AssessmentListItem[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.assessments(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/assessments', {
+        params: { path: { courseId } },
+      });
+      return mapAssessmentList(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export function useAssessmentTake(assessmentId: string): UseQueryResult<TakeView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.assessmentTake(assessmentId),
+    queryFn: async () => {
+      const res = await client.GET('/assessments/{id}/take', {
+        params: { path: { id: assessmentId } },
+      });
+      return mapTake(res.data);
+    },
+    enabled: assessmentId.length > 0,
+  });
+}
+
+export function useMySubmissions(assessmentId: string): UseQueryResult<SubmissionView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.submissions(assessmentId),
+    queryFn: async () => {
+      const res = await client.GET('/assessments/{assessmentId}/submissions/mine', {
+        params: { path: { assessmentId } },
+      });
+      return mapSubmissions(res.data);
+    },
+    enabled: assessmentId.length > 0,
+  });
+}
+
+export interface SubmitInput {
+  assessmentId: string;
+  answers: { questionId: string; response: (number | string)[] }[];
+}
+
+export function useSubmitAssessment(): UseMutationResult<unknown, Error, SubmitInput> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ assessmentId, answers }: SubmitInput) => {
+      const res = await client.POST('/assessments/{assessmentId}/submissions', {
+        params: { path: { assessmentId } },
+        // Request body is untyped by the OpenAPI contract — cast through unknown (runtime sends it).
+        body: { answers } as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Submission failed');
+      return res.data;
+    },
+    onSuccess: (_data, { assessmentId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.submissions(assessmentId) });
     },
   });
 }
