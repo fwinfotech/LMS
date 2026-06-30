@@ -9,6 +9,7 @@ import { CatalogScreen } from './screens/catalog';
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
 import { CourseDetailScreen } from './screens/course-detail';
+import { CourseDiscussionScreen } from './screens/course-discussion';
 import { HomeScreen } from './screens/home';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
@@ -17,6 +18,7 @@ import { ProfileScreen } from './screens/profile';
 import { ProgramDetailScreen } from './screens/program-detail';
 import { SecurityScreen } from './screens/security';
 import { SubmissionResultScreen } from './screens/submission-result';
+import { ThreadScreen } from './screens/thread';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
@@ -33,6 +35,8 @@ export type RootStackParamList = {
   AssessmentList: { courseId: string };
   AssessmentTake: { assessmentId: string; title: string };
   SubmissionResult: { assessmentId: string; title: string };
+  CourseDiscussion: { courseId: string };
+  Thread: { courseId: string; threadId: string; title: string };
 };
 
 export type RootTabParamList = {
@@ -95,6 +99,12 @@ const LearnStackNavigator = () => (
       component={SubmissionResultScreen}
       options={{ title: 'Result' }}
     />
+    <Stack.Screen
+      name="CourseDiscussion"
+      component={CourseDiscussionScreen}
+      options={{ title: 'Discussion' }}
+    />
+    <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Thread' }} />
   </Stack.Navigator>
 );
 
