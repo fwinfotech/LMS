@@ -1,5 +1,5 @@
+import * as RNFS from '@dr.pogodin/react-native-fs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import RNFS from 'react-native-fs';
 import * as Keychain from 'react-native-keychain';
 
 import { createKeyValueTokenStore, type TokenStore } from '../auth/token-store';
@@ -10,9 +10,10 @@ import type { KeyValueStore } from '../offline/store';
 
 /**
  * Native-backed persistence (slice 209). This is the ONLY module that imports the device packages
- * (`react-native-keychain`, `@react-native-async-storage/async-storage`, `react-native-fs`), so every
- * test stays pure (Vitest never loads this file). The adapter LOGIC is tested via the in-lib DI
- * factories + fakes; this wires the real modules through those same ports.
+ * (`react-native-keychain`, `@react-native-async-storage/async-storage`, `@dr.pogodin/react-native-fs`
+ * — the maintained, New-Architecture-ready RNFS fork), so every test stays pure (Vitest never loads
+ * this file). The adapter LOGIC is tested via the in-lib DI factories + fakes; this wires the real
+ * modules through those same ports.
  *
  * NOT runtime-verified — requires `cd ios && pod install` (autolinking) and a device/simulator run.
  */
