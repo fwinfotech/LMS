@@ -2,6 +2,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { learnerIdFromToken } from './src/auth/principal';
@@ -72,11 +73,13 @@ function AuthGate(): ReactNode {
 }
 
 const App = (): ReactNode => (
-  <QueryClientProvider client={queryClient}>
-    <AuthProvider store={persistence.tokenStore}>
-      <AuthGate />
-    </AuthProvider>
-  </QueryClientProvider>
+  <SafeAreaProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider store={persistence.tokenStore}>
+        <AuthGate />
+      </AuthProvider>
+    </QueryClientProvider>
+  </SafeAreaProvider>
 );
 
 export default App;

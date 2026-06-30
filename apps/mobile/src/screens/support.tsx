@@ -1,22 +1,41 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { nativeStyles, nativeTheme } from '@repo/ui-native';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { useCreateTicket, useSupportTickets } from '../lib/data/hooks';
 import type { RootStackParamList } from '../navigation';
+import {
+  Badge,
+  Card,
+  Field,
+  Icon,
+  PrimaryButton,
+  Screen,
+  ScreenHeader,
+  SectionTitle,
+  TextField,
+  type Tone,
+  useColors,
+} from '../ui';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Support'>;
 
-/** Support tickets (slice 215): your tickets + open a new one. */
+const statusTone = (status: string): Tone => {
+  const s = status.toLowerCase();
+  if (s.includes('open') || s.includes('progress')) return 'warn';
+  if (s.includes('resolved') || s.includes('closed')) return 'success';
+  return 'neutral';
+};
+
+/** Support tickets (design import). Your tickets + open a new one. Wired to `useSupportTickets`/`useCreateTicket`. */
 export const SupportScreen = ({ navigation }: Props): ReactNode => {
-  const c = nativeTheme('light');
-  const s = nativeStyles('light');
+  const c = useColors('light');
   const tickets = useSupportTickets();
   const create = useCreateTicket();
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
+  const items = tickets.data ?? [];
 
   const onCreate = (): void => {
     if (subject.trim().length === 0) return;
@@ -32,63 +51,60 @@ export const SupportScreen = ({ navigation }: Props): ReactNode => {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 14 }}>
-      <View style={[s.card, { gap: 10 }]}>
-        <Text style={s.rowTitle}>New ticket</Text>
-        <TextInput
-          style={{
-            borderWidth: 1,
-            borderColor: c.border,
-            borderRadius: 10,
-            padding: 12,
-            color: c.text,
-          }}
-          placeholder="Subject"
-          placeholderTextColor={c.muted}
-          value={subject}
-          onChangeText={setSubject}
-        />
-        <TextInput
-          style={{
-            borderWidth: 1,
-            borderColor: c.border,
-            borderRadius: 10,
-            padding: 12,
-            color: c.text,
-          }}
-          placeholder="Describe your issue"
-          placeholderTextColor={c.muted}
-          value={description}
-          onChangeText={setDescription}
-          multiline
-        />
-        <Pressable
-          style={[s.buttonPrimary, subject.trim().length === 0 ? { opacity: 0.5 } : null]}
-          disabled={subject.trim().length === 0 || create.isPending}
-          onPress={onCreate}
-        >
-          <Text style={s.buttonPrimaryLabel}>{create.isPending ? 'Opening…' : 'Open ticket'}</Text>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="Support" onBack={() => navigation.goBack()} />
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Card style={{ gap: 12 }}>
+          <Text style={{ fontSize: 15, fontWeight: '800', color: c.text }}>New ticket</Text>
+          <Field label="Subject">
+            <TextField
+              value={subject}
+              onChangeText={setSubject}
+              placeholder="What do you need help with?"
+            />
+          </Field>
+          <Field label="Description">
+            <TextField
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Describe your issue"
+              multiline
+              style={{ minHeight: 70, alignItems: 'flex-start' }}
+            />
+          </Field>
+          <PrimaryButton
+            label={create.isPending ? 'Opening…' : 'Open ticket'}
+            onPress={onCreate}
+            disabled={subject.trim().length === 0 || create.isPending}
+          />
+        </Card>
 
-      <Text style={s.sectionTitle}>My tickets</Text>
-      {tickets.isLoading ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
-      {!tickets.isLoading && (tickets.data ?? []).length === 0 ? (
-        <Text style={s.rowSub}>No tickets yet.</Text>
-      ) : null}
-      {(tickets.data ?? []).map((t) => (
-        <Pressable
-          key={t.id}
-          style={s.rowCard}
-          onPress={() => navigation.navigate('TicketDetail', { ticketId: t.id })}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={s.rowTitle}>{t.subject}</Text>
-            <Text style={s.rowSub}>{t.status}</Text>
-          </View>
-          <Text style={s.chevron}>›</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+        <SectionTitle>My tickets</SectionTitle>
+        {tickets.isLoading ? <ActivityIndicator style={{ marginVertical: 12 }} /> : null}
+        {!tickets.isLoading && items.length === 0 ? (
+          <Text style={{ color: c.faint, fontSize: 13 }}>No tickets yet.</Text>
+        ) : null}
+        {items.map((t) => (
+          <Card
+            key={t.id}
+            onPress={() => navigation.navigate('TicketDetail', { ticketId: t.id })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14.5, fontWeight: '700', color: c.text }} numberOfLines={1}>
+                {t.subject}
+              </Text>
+              <View style={{ marginTop: 6 }}>
+                <Badge label={t.status} tone={statusTone(t.status)} />
+              </View>
+            </View>
+            <Icon name="chevron-right" size={18} color={c.faint} strokeWidth={2} />
+          </Card>
+        ))}
+      </ScrollView>
+    </Screen>
   );
 };
