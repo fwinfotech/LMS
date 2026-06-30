@@ -22,4 +22,6 @@ export const qk = {
   threads: (courseId: string) => ['course', courseId, 'threads'] as const,
   threadPosts: (courseId: string, threadId: string) =>
     ['course', courseId, 'thread', threadId, 'posts'] as const,
+  liveSessions: (courseId: string) => ['course', courseId, 'live-sessions'] as const,
+  liveSession: (sessionId: string) => ['live-session', sessionId] as const,
 };
