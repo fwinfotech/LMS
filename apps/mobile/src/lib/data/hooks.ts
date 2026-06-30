@@ -14,6 +14,7 @@ import {
   type SubmissionView,
   type TakeView,
 } from './assessments';
+import { type ConsentStatus, mapConsents } from './consent';
 import {
   type JoinCoordinate,
   type LiveSessionView,
@@ -51,6 +52,7 @@ import {
   type ThreadPost,
   type ThreadSummary,
 } from './social';
+import { mapTicketDetail, mapTickets, type TicketDetail, type TicketSummary } from './support';
 import type {
   CatalogPage,
   CourseCurriculum,
@@ -482,6 +484,109 @@ export function useJoinLiveSession(): UseMutationResult<JoinCoordinate, Error, s
       });
       if (res.error !== undefined) throw new Error('Could not join the session');
       return mapJoinCoordinate(res.data);
+    },
+  });
+}
+
+// ── Support tickets + consent (slice 215) ───────────────────────────────────────────────────────
+
+export function useSupportTickets(): UseQueryResult<TicketSummary[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.supportTickets(),
+    queryFn: async () => {
+      const res = await client.GET('/support/tickets/mine');
+      return mapTickets(res.data);
+    },
+  });
+}
+
+export function useTicket(ticketId: string): UseQueryResult<TicketDetail | null> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.supportTicket(ticketId),
+    queryFn: async () => {
+      const res = await client.GET('/support/tickets/{id}', { params: { path: { id: ticketId } } });
+      return mapTicketDetail(res.data);
+    },
+    enabled: ticketId.length > 0,
+  });
+}
+
+export interface NewTicket {
+  subject: string;
+  description: string;
+  category: string;
+}
+
+export function useCreateTicket(): UseMutationResult<unknown, Error, NewTicket> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ticket: NewTicket) => {
+      const res = await client.POST('/support/tickets', {
+        body: ticket as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not open ticket');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.supportTickets() });
+    },
+  });
+}
+
+export interface TicketReplyInput {
+  ticketId: string;
+  body: string;
+}
+
+export function useReplyTicket(): UseMutationResult<unknown, Error, TicketReplyInput> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ticketId, body }: TicketReplyInput) => {
+      const res = await client.POST('/support/tickets/{id}/replies', {
+        params: { path: { id: ticketId } },
+        body: { body } as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not reply');
+      return res.data;
+    },
+    onSuccess: (_d, { ticketId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.supportTicket(ticketId) });
+    },
+  });
+}
+
+export function useConsents(): UseQueryResult<ConsentStatus[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.consents(),
+    queryFn: async () => {
+      const res = await client.GET('/consents/me');
+      return mapConsents(res.data);
+    },
+  });
+}
+
+export function useSetConsent(): UseMutationResult<
+  unknown,
+  Error,
+  { purpose: string; granted: boolean }
+> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ purpose, granted }: { purpose: string; granted: boolean }) => {
+      const res = granted
+        ? await client.POST('/consents', { body: { purpose, granted: true } })
+        : await client.POST('/consents/{purpose}/withdraw', { params: { path: { purpose } } });
+      if (res.error !== undefined) throw new Error('Could not update consent');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.consents() });
     },
   });
 }
