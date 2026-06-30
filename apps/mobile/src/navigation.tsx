@@ -10,7 +10,10 @@ import { CourseDetailScreen } from './screens/course-detail';
 import { HomeScreen } from './screens/home';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
+import { PreferencesScreen } from './screens/preferences';
+import { ProfileScreen } from './screens/profile';
 import { ProgramDetailScreen } from './screens/program-detail';
+import { SecurityScreen } from './screens/security';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
@@ -21,6 +24,9 @@ export type RootStackParamList = {
   Certificates: undefined;
   ProgramDetail: { programId: string };
   OfflineDownloads: undefined;
+  Profile: undefined;
+  Preferences: undefined;
+  Security: undefined;
 };
 
 export type RootTabParamList = {
@@ -61,6 +67,13 @@ const LearnStackNavigator = () => (
       component={OfflineDownloadsScreenRoute}
       options={{ title: 'Downloads' }}
     />
+    <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+    <Stack.Screen
+      name="Preferences"
+      component={PreferencesScreen}
+      options={{ title: 'Preferences' }}
+    />
+    <Stack.Screen name="Security" component={SecurityScreen} options={{ title: 'Security' }} />
   </Stack.Navigator>
 );
 

@@ -16,6 +16,16 @@ import {
   mapProgress,
 } from './mappers';
 import { qk } from './query-keys';
+import {
+  type LocaleOption,
+  mapLocales,
+  mapPreferences,
+  mapProfile,
+  mapSessions,
+  type PreferencesView,
+  type ProfileView,
+  type SessionView,
+} from './settings';
 import type {
   CatalogPage,
   CourseCurriculum,
@@ -140,5 +150,96 @@ export function useCourseProgress(courseId: string): UseQueryResult<CourseProgre
       return mapProgress(res.data);
     },
     enabled: courseId.length > 0,
+  });
+}
+
+// ── Profile / preferences / sessions / locales (slice 210) ──────────────────────────────────────
+
+export interface PreferencesPatch {
+  locale?: string;
+  timezone?: string;
+  notifyEmail?: boolean;
+  notifyPush?: boolean;
+  notifyInApp?: boolean;
+}
+
+export function useProfile(): UseQueryResult<ProfileView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.profile(),
+    queryFn: async () => {
+      const res = await client.GET('/me/profile');
+      return mapProfile(res.data);
+    },
+  });
+}
+
+export function usePreferences(): UseQueryResult<PreferencesView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.preferences(),
+    queryFn: async () => {
+      const res = await client.GET('/me/preferences');
+      return mapPreferences(res.data);
+    },
+  });
+}
+
+export function useUpdatePreferences(): UseMutationResult<unknown, Error, PreferencesPatch> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: PreferencesPatch) => {
+      // The OpenAPI contract doesn't type this request body (it emits Record<string, never>), so cast
+      // through unknown — openapi-fetch still serializes the real patch at runtime. Backend gap.
+      const res = await client.PUT('/me/preferences', {
+        body: patch as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not save preferences');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.preferences() });
+      void queryClient.invalidateQueries({ queryKey: qk.profile() });
+    },
+  });
+}
+
+export function useSessions(): UseQueryResult<SessionView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.sessions(),
+    queryFn: async () => {
+      const res = await client.GET('/auth/sessions');
+      return mapSessions(res.data);
+    },
+  });
+}
+
+export function useRevokeSession(): UseMutationResult<unknown, Error, string> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const res = await client.DELETE('/auth/sessions/{id}', {
+        params: { path: { id: sessionId } },
+      });
+      if (res.error !== undefined) throw new Error('Could not revoke session');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.sessions() });
+    },
+  });
+}
+
+export function useLocales(): UseQueryResult<LocaleOption[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.locales(),
+    queryFn: async () => {
+      const res = await client.GET('/locales');
+      return mapLocales(res.data);
+    },
   });
 }
