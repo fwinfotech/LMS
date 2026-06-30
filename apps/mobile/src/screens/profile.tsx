@@ -56,6 +56,28 @@ export const ProfileScreen = ({ navigation }: Props): ReactNode => {
         <Text style={s.chevron}>›</Text>
       </Pressable>
 
+      <Pressable style={s.rowCard} onPress={() => navigation.navigate('Support')}>
+        <View style={s.iconTile(c.primary)}>
+          <Text style={s.iconTileLabel}>🛟</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>Support</Text>
+          <Text style={s.rowSub}>Help &amp; tickets</Text>
+        </View>
+        <Text style={s.chevron}>›</Text>
+      </Pressable>
+
+      <Pressable style={s.rowCard} onPress={() => navigation.navigate('Consent')}>
+        <View style={s.iconTile(c.success)}>
+          <Text style={s.iconTileLabel}>🛡</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>Privacy &amp; consent</Text>
+          <Text style={s.rowSub}>Manage your data consent</Text>
+        </View>
+        <Text style={s.chevron}>›</Text>
+      </Pressable>
+
       <Pressable
         style={[s.buttonPrimary, { backgroundColor: c.danger, marginTop: 8 }]}
         onPress={() => void signOut()}

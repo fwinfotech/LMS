@@ -24,4 +24,7 @@ export const qk = {
     ['course', courseId, 'thread', threadId, 'posts'] as const,
   liveSessions: (courseId: string) => ['course', courseId, 'live-sessions'] as const,
   liveSession: (sessionId: string) => ['live-session', sessionId] as const,
+  supportTickets: () => ['support-tickets'] as const,
+  supportTicket: (ticketId: string) => ['support-ticket', ticketId] as const,
+  consents: () => ['consents'] as const,
 };
