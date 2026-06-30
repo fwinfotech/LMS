@@ -10,6 +10,7 @@ import { CourseDetailScreen } from './screens/course-detail';
 import { HomeScreen } from './screens/home';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
+import { ProgramDetailScreen } from './screens/program-detail';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
@@ -18,6 +19,7 @@ export type RootStackParamList = {
   CourseDetail: { courseId: string };
   Course: { courseId: string; title: string };
   Certificates: undefined;
+  ProgramDetail: { programId: string };
   OfflineDownloads: undefined;
 };
 
@@ -48,6 +50,11 @@ const LearnStackNavigator = () => (
       name="Certificates"
       component={CertificatesScreen}
       options={{ title: 'Certificates' }}
+    />
+    <Stack.Screen
+      name="ProgramDetail"
+      component={ProgramDetailScreen}
+      options={{ title: 'Program' }}
     />
     <Stack.Screen
       name="OfflineDownloads"

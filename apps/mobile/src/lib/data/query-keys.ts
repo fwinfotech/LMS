@@ -8,4 +8,6 @@ export const qk = {
   courseLearn: (courseId: string) => ['course', courseId, 'learn'] as const,
   courseProgress: (courseId: string) => ['course', courseId, 'progress'] as const,
   catalog: (query: string) => ['catalog', query] as const,
+  programCredentials: () => ['program-credentials'] as const,
+  programProgress: (programId: string) => ['program', programId, 'progress'] as const,
 };
