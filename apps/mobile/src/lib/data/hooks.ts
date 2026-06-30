@@ -34,6 +34,16 @@ import {
   type ProfileView,
   type SessionView,
 } from './settings';
+import {
+  mapPosts,
+  mapRating,
+  mapReviews,
+  mapThreads,
+  type RatingSummary,
+  type ReviewView,
+  type ThreadPost,
+  type ThreadSummary,
+} from './social';
 import type {
   CatalogPage,
   CourseCurriculum,
@@ -316,6 +326,114 @@ export function useSubmitAssessment(): UseMutationResult<unknown, Error, SubmitI
     },
     onSuccess: (_data, { assessmentId }) => {
       void queryClient.invalidateQueries({ queryKey: qk.submissions(assessmentId) });
+    },
+  });
+}
+
+// ── Social: ratings, reviews, discussions (slice 212; DMs deferred) ──────────────────────────────
+
+export function useRating(courseId: string): UseQueryResult<RatingSummary> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.rating(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/rating', {
+        params: { path: { courseId } },
+      });
+      return mapRating(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export function useReviews(courseId: string): UseQueryResult<ReviewView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.reviews(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/reviews', {
+        params: { path: { courseId } },
+      });
+      return mapReviews(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export interface ReviewInput {
+  courseId: string;
+  stars: number;
+  comment?: string;
+}
+
+export function useSubmitReview(): UseMutationResult<unknown, Error, ReviewInput> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ courseId, stars, comment }: ReviewInput) => {
+      const res = await client.PUT('/courses/{courseId}/review', {
+        params: { path: { courseId } },
+        // Request body untyped by the OpenAPI contract — cast through unknown (runtime sends it).
+        body: { stars, comment } as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not submit review');
+      return res.data;
+    },
+    onSuccess: (_d, { courseId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.reviews(courseId) });
+      void queryClient.invalidateQueries({ queryKey: qk.rating(courseId) });
+    },
+  });
+}
+
+export function useThreads(courseId: string): UseQueryResult<ThreadSummary[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.threads(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/threads', {
+        params: { path: { courseId } },
+      });
+      return mapThreads(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export function useThreadPosts(courseId: string, threadId: string): UseQueryResult<ThreadPost[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.threadPosts(courseId, threadId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/threads/{threadId}/posts', {
+        params: { path: { courseId, threadId } },
+      });
+      return mapPosts(res.data);
+    },
+    enabled: courseId.length > 0 && threadId.length > 0,
+  });
+}
+
+export interface PostInput {
+  courseId: string;
+  threadId: string;
+  body: string;
+}
+
+export function useCreatePost(): UseMutationResult<unknown, Error, PostInput> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ courseId, threadId, body }: PostInput) => {
+      const res = await client.POST('/courses/{courseId}/threads/{threadId}/posts', {
+        params: { path: { courseId, threadId } },
+        body: { body } as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not post reply');
+      return res.data;
+    },
+    onSuccess: (_d, { courseId, threadId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.threadPosts(courseId, threadId) });
     },
   });
 }
