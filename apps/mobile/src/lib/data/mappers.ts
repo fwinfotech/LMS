@@ -1,4 +1,6 @@
 import type {
+  CatalogCourse,
+  CatalogPage,
   CourseCurriculum,
   CourseProgressView,
   CourseSummary,
@@ -159,6 +161,52 @@ export function mergeProgress(
   const total = totalLessons > 0 ? totalLessons : server.total;
   const percentage = total <= 0 ? 0 : Math.min(100, Math.round((doneIds.size / total) * 100));
   return { doneIds, percentage };
+}
+
+function mapCatalogCourse(v: unknown): CatalogCourse | null {
+  if (!isRecord(v)) return null;
+  const id = str(v['id']);
+  if (id.length === 0) return null;
+  return {
+    id,
+    slug: str(v['slug']),
+    title: str(v['title']),
+    description: str(v['description']),
+    level: typeof v['level'] === 'string' ? v['level'] : null,
+    ratingAvg: numOrNull(v['ratingAvg']),
+    ratingCount: intOr(v['ratingCount'], 0),
+  };
+}
+
+export function mapCatalogPage(body: unknown): CatalogPage {
+  const data = unwrap(body);
+  if (!isRecord(data)) return { items: [], total: 0, page: 1, limit: 0 };
+  const items = Array.isArray(data['items'])
+    ? data['items'].map(mapCatalogCourse).filter((x): x is CatalogCourse => x !== null)
+    : [];
+  return {
+    items,
+    total: intOr(data['total'], items.length),
+    page: intOr(data['page'], 1),
+    limit: intOr(data['limit'], items.length),
+  };
+}
+
+/** Trim + collapse whitespace for a catalog search query (so " " is treated as empty). */
+export function normalizeQuery(q: string): string {
+  return q.trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * Client-side catalog filter (case-insensitive match on title/description). Used until the API exposes
+ * its catalog query params in the OpenAPI contract. An empty query returns the list unchanged.
+ */
+export function filterCatalog(items: readonly CatalogCourse[], query: string): CatalogCourse[] {
+  const q = normalizeQuery(query).toLowerCase();
+  if (q.length === 0) return [...items];
+  return items.filter(
+    (c) => c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q),
+  );
 }
 
 /** All lessons in a curriculum, flattened across sections in (section, lesson) order. */
