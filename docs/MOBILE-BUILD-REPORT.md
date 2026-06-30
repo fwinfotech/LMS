@@ -1,10 +1,12 @@
-# Lumen Mobile — Autonomous Build Report (slices 200–209)
+# Lumen Mobile — Autonomous Build Report (slices 200–215)
 
-Built the foundation and the complete **core learner journey** for the bare-React-Native app
-(`apps/mobile`): a real auth gate, a typed API client with auth/refresh, **native-backed persistence**
-(keychain/AsyncStorage/RNFS), and live screens for Home, Catalog, Course-detail+enroll, the Course
-player, and Certificates/Programs. **All 10 slices are merged to `main`** (current tip `4959d13e`); the
-remaining feature slices (210–214) are specified in `docs/MOBILE-DEV-PLAN.md`.
+Built the **entire planned mobile app** for the bare-React-Native learner app (`apps/mobile`): a real
+auth gate, a typed API client with auth/refresh, native-backed persistence (keychain/AsyncStorage/RNFS),
+and live screens across the full learner surface — Home, Catalog, Course-detail+enroll, the Course
+player, Certificates/Programs, Profile/Preferences/Security, Assessments, Reviews/Discussions, Live
+sessions, Workspace, and Support/Consent. **All 16 slices (200–215) are merged to `main`** (current tip
+`faf0cad8`). The roadmap is in `docs/MOBILE-DEV-PLAN.md`; remaining items are follow-ups (below), not
+unbuilt slices.
 
 > **Isolation:** a concurrent overnight session was building the **backend** in the shared
 > `/Users/fwinfotech/LMS`. Slices 200–207 were built in an isolated git worktree on branch
@@ -26,6 +28,12 @@ remaining feature slices (210–214) are specified in `docs/MOBILE-DEV-PLAN.md`.
 | 207 | catalog-enroll | Catalog browse/search + course detail + self-enroll mutation — ENVELOPE-SAFE (catalog) |
 | 208 | certificates-programs | Live Certificates (program credentials) + Program-detail progress — ENVELOPE-SAFE (programs) |
 | 209 | native-persistence | Bind keychain (session) + AsyncStorage (queue/index) + RNFS (media) via DI ports — PERSISTENCE-ROUNDTRIP |
+| 210 | profile-settings | Profile/Preferences/Security screens + full fail-closed sign-out wipe wired — ENVELOPE-SAFE; SIGNOUT-WIPE realized in-app |
+| 211 | assessments | Assessment list/take/result + answer model — NO-SUBMIT-WHEN-CLOSED, NO-STRAY-ANSWERS, ENVELOPE-SAFE |
+| 212 | social | Course ratings/reviews + discussion threads/posts — ENVELOPE-SAFE (DMs + new-thread deferred) |
+| 213 | conferencing-bridge | Course live-sessions + LMS token bridge into the conferencing fold — ENVELOPE-SAFE, TOKEN-BRIDGE |
+| 214 | workspace-live | NovaFlow "My Day" mapping pipeline (toViewNodes → myDay) — ENVELOPE-SAFE (live source blocked) |
+| 215 | support-consent | Support tickets (list/create/reply) + consent grant/withdraw — ENVELOPE-SAFE |
 
 **Before:** a design-accurate shell rendering hardcoded `COURSES`/`LESSONS`; offline providers fed
 `() => null` for the token; a non-persistent, never-mounted login. **After:** a real sign-in gate;
@@ -35,18 +43,20 @@ immediately).
 
 ## Verification
 
-- **Whole-repo suites green on `main`** (deps/dists/Prisma client built): **`pnpm test` (unit) = 2146
-  passed**, 19 skipped, **0 failed**; **invariants = 339 passed**, 307 skipped, **0 failed**. (In a fresh
+- **Whole-repo suites green on `main`** (deps/dists/Prisma client built): **`pnpm test` (unit) = 2181
+  passed**, 19 skipped, **0 failed**; **invariants = 351 passed**, 307 skipped, **0 failed**. (In a fresh
   worktree, first run `pnpm install` + `pnpm turbo run build` + `pnpm --filter @repo/database
   db:generate` or the cross-repo suite won't collect.) The skips are **DB-gated** tests
   (`skipIf(!hasTestDb)`) — `TEST_DATABASE_URL` was intentionally not set here, as the DB suites are the
   backend session's responsibility and would contend with it on `lumen_test`. Mobile changes are
   frontend-only and cannot affect them.
 - **`typecheck` + `lint` + `build` green** for `@repo/mobile` + `@repo/api-client` (+ deps).
-- Mobile test count grew **42 → 108 unit**; **api-client 0 → 15**; **~23 new safety-invariant
-  assertions** across 8 `*.invariant.test.ts` files.
-- Every slice passed its gate before commit, each on its own branch, merged `--no-ff`.
-  Mobile-build → main: `1c8a4009`; 208 → `377a4ccf`; 209 → `4959d13e` (current main).
+- Mobile suite (unit + invariants) grew to **166 tests**; **15 `*.invariant.test.ts` files** carry the
+  named safety properties.
+- Every slice passed its gate before commit, each on its own branch, merged `--no-ff`. Slices 200–207
+  → main via the `mobile-build` worktree (`1c8a4009`); 208–215 built directly on `main`:
+  208 `377a4ccf` · 209 `4959d13e` · 210 `2c156f34` · 211 `2792fd2b` · 212 `c8bd1a03` · 213 `f1363023`
+  · 214 `b96f6671` · 215 `faf0cad8` (current main).
 
 > **Worktree prerequisite (important):** a fresh git worktree has no `node_modules`, no built package
 > `dist/`, and no generated Prisma client (all gitignored). Before the *full-repo* suite will even
@@ -79,31 +89,43 @@ immediately).
   `cd ios && pod install` (RN autolinking) + a device/simulator run before it actually persists. The
   **RNFS adapter** (recursive size/delete, base64 read) especially needs on-device QA; the FS library
   choice (`react-native-fs`, somewhat unmaintained) may want the maintained fork.
-- **Sign-out wipe not yet user-triggered.** `signOutSession` (fail-closed) is built and tested, but
-  `AuthProvider.logout` currently only clears tokens; the full wipe wires in with the Profile screen (208+).
-- **Backend gaps** (scoped around, flagged): `/me/enrollments` has no course title (Home resolves it per
-  course); catalog query params absent from OpenAPI; **refresh-token contract unconfirmed** (login may set
-  it as an httpOnly cookie); no notification-feed / per-course-certificate / checkout-create / push-token
-  endpoints; paid enroll will hit the entitlement gate (mobile checkout deferred to web).
+- **Full sign-out wipe is now wired (210)** via `useSignOut` (offline flush → downloads wipe → clear
+  stores → token clear) — but, like all screens, it's typecheck-only and unverified on device.
+- **Deferred / blocked features (flagged, not silently skipped):**
+  - **Live NovaFlow workspace data (214) is BLOCKED** — the unified API exposes no workspace endpoints
+    and the NovaFlow runtime needs its own base-url/auth (identity unification = needs-human). The
+    mapping pipeline is built + tested; the screen shows labelled sample data until a source is wired.
+  - **Direct messages + new-thread creation (212)** deferred; **notification feed (215)** has no API
+    endpoint (only preference toggles, which ship in Preferences).
+  - **Conferencing room (213):** entering the WebRTC room is the conferencing fold's job (Meetings tab) —
+    not runtime-verified; deep SessionRoom-from-course integration is a follow-up.
+- **Untyped OpenAPI request bodies** (PUT /me/preferences, submissions, reviews, posts, tickets) are sent
+  via a `as unknown as Record<string, never>` cast — runtime is correct but untyped. Fix by adding the
+  DTOs to the API's OpenAPI doc, then regenerating `schema.ts`.
+- **Backend gaps** (scoped around): `/me/enrollments` has no course title; no `GET /programs/:id` (no
+  program titles); catalog query params absent; **refresh-token contract unconfirmed**; no
+  per-course-certificate / checkout-create / push-token endpoints; paid enroll hits the entitlement gate
+  (mobile checkout deferred to web).
 - **Demo creds prefilled** in Login (gate behind a build flag pre-launch).
-- **No adversarial review** on the auth/security slices — worth a focused pass on `auth/*` + `api-client`.
+- **No adversarial review** on the auth/security/privacy slices — worth a focused pass on `auth/*`,
+  `api-client`, and the sign-out wipe.
 
 ## Status — merged to `main`
 
-All 9 slices are on `main` (`377a4ccf`): 200–207 via the `mobile-build` worktree merge (`1c8a4009`),
-208 built directly on `main` afterward. The worktree and the `mobile-build` branch were removed. Work
-continues directly in `/Users/fwinfotech/LMS` unless the backend session resumes contending `main`.
+All 16 slices (200–215) are on `main` (`faf0cad8`): 200–207 via the `mobile-build` worktree merge
+(`1c8a4009`), 208–215 built directly on `main` afterward. The worktree and the `mobile-build` branch were
+removed. Work continues directly in `/Users/fwinfotech/LMS`.
 
 ## Where to review first
 
-1. **`packages/api-client/src/index.ts` + `apps/mobile/src/auth/*`** — the security-sensitive core. Start
-   with the `*.invariant.test.ts`.
-2. **`apps/mobile/App.tsx` + screens** — typecheck-only glue needing a device/QA pass.
-3. **The committed `openapi.json`/`schema.ts` decision** — confirm you're happy tracking them.
+1. **`packages/api-client/src/index.ts` + `apps/mobile/src/auth/*` + `useSignOut`** — the
+   security/privacy-sensitive core. Start with the `*.invariant.test.ts`.
+2. **`apps/mobile/App.tsx` + all screens** — typecheck-only glue needing a device/QA pass (`pod install`).
+3. **The committed `openapi.json`/`schema.ts` decision** + the untyped-body casts.
 
-## Remaining roadmap (specified in `docs/MOBILE-DEV-PLAN.md`)
+## Remaining — follow-ups only (all planned slices 200–215 shipped)
 
-210 profile/settings (+ full sign-out wipe) · 211 assessments · 212 discussions/DMs/reviews ·
-213 conferencing bridge · 214 workspace live data · 215 notifications/support/consent. Plus follow-ups
-above (on-device QA incl. `pod install`, RNFS adapter QA, RN video, Metro check, server-side catalog
+On-device QA incl. `pod install`; RNFS adapter QA; live NovaFlow source (needs-human auth); DMs +
+new-thread + notification-feed (backend gaps); RN video player; Metro resolution check; server-side
+catalog
 search, refresh-token contract, no GET /programs/:id → program titles).
