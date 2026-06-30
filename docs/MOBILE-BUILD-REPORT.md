@@ -1,15 +1,15 @@
-# Lumen Mobile — Autonomous Build Report (slices 200–207)
+# Lumen Mobile — Autonomous Build Report (slices 200–208)
 
 Built the foundation and the complete **core learner journey** for the bare-React-Native app
 (`apps/mobile`): a real auth gate, a typed API client with auth/refresh, persisted-session plumbing,
-and live screens for Home, Catalog, Course-detail+enroll, and the Course player. Paused at a coherent,
-fully-green milestone; the remaining feature slices (208–214) are specified in
-`docs/MOBILE-DEV-PLAN.md`.
+and live screens for Home, Catalog, Course-detail+enroll, the Course player, and Certificates/Programs.
+**All 9 slices are merged to `main`** (current tip `377a4ccf`); the remaining feature slices (209–214)
+are specified in `docs/MOBILE-DEV-PLAN.md`.
 
-> **Isolation:** a concurrent overnight session was actively building the **backend** in the shared
-> `/Users/fwinfotech/LMS` (it merged slice 112 mid-run). To avoid corrupting it, all mobile work was done
-> in a separate git worktree (`/Users/fwinfotech/LMS-mobile-build`) on branch **`mobile-build`**, with a
-> non-colliding **200-band** numbering. **The merge to `main` is deferred — see "Handoff".**
+> **Isolation:** a concurrent overnight session was building the **backend** in the shared
+> `/Users/fwinfotech/LMS`. Slices 200–207 were built in an isolated git worktree on branch
+> `mobile-build` (non-colliding **200-band** numbering) and merged to `main` (`1c8a4009`); the worktree
+> was then removed and slice 208 built directly on `main` once the backend session went idle.
 
 ## What shipped
 
@@ -24,6 +24,7 @@ fully-green milestone; the remaining feature slices (208–214) are specified in
 | 205 | learn-data | Defensive `{data}` mappers + query hooks (enrollments/curriculum/progress) — ENVELOPE-SAFE |
 | 206 | home-course | Live Home (enrollments + titles + continue hero) & Course player (curriculum + progress) — PROGRESS-REFLECTS-OFFLINE |
 | 207 | catalog-enroll | Catalog browse/search + course detail + self-enroll mutation — ENVELOPE-SAFE (catalog) |
+| 208 | certificates-programs | Live Certificates (program credentials) + Program-detail progress — ENVELOPE-SAFE (programs) |
 
 **Before:** a design-accurate shell rendering hardcoded `COURSES`/`LESSONS`; offline providers fed
 `() => null` for the token; a non-persistent, never-mounted login. **After:** a real sign-in gate;
@@ -33,18 +34,18 @@ immediately).
 
 ## Verification
 
-- **Whole-repo suites green in the worktree** (after `pnpm turbo run build` + `pnpm --filter
-  @repo/database db:generate` — see note): **`pnpm test` (unit) = 2143 passed**, 19 skipped, **0 failed**;
-  **invariants = 337 passed**, 307 skipped, **0 failed**. The skips are **DB-gated** tests
+- **Whole-repo suites green on `main`** (deps/dists/Prisma client built): **`pnpm test` (unit) = 2146
+  passed**, 19 skipped, **0 failed**; **invariants = 339 passed**, 307 skipped, **0 failed**. (In a fresh
+  worktree, first run `pnpm install` + `pnpm turbo run build` + `pnpm --filter @repo/database
+  db:generate` or the cross-repo suite won't collect.) The skips are **DB-gated** tests
   (`skipIf(!hasTestDb)`) — `TEST_DATABASE_URL` was intentionally not set here, as the DB suites are the
   backend session's responsibility and would contend with it on `lumen_test`. Mobile changes are
   frontend-only and cannot affect them.
 - **`typecheck` + `lint` + `build` green** for `@repo/mobile` + `@repo/api-client` (+ deps).
-- Mobile test count grew **42 → 98 unit**; **api-client 0 → 15**; **~19 new safety-invariant assertions**
-  across 7 new `*.invariant.test.ts` files.
-- Every slice passed its gate before commit, each on its own `200-*` branch, merged `--no-ff` into
-  `mobile-build`. Merges: 200 `99208bff` · 201 `edb27021` · 202 `59b33cb5` · 203 `eefd4c10` · 204
-  `e99b591f` · 205 `214cd329` · 206 `7a4f855c` · 207 `9518d5f1`.
+- Mobile test count grew **42 → 101 unit**; **api-client 0 → 15**; **~21 new safety-invariant
+  assertions** across 7 `*.invariant.test.ts` files.
+- Every slice passed its gate before commit, each on its own `200-*`/`208-*` branch, merged `--no-ff`.
+  Mobile-build → main: `1c8a4009`; 208 → main: `377a4ccf`.
 
 > **Worktree prerequisite (important):** a fresh git worktree has no `node_modules`, no built package
 > `dist/`, and no generated Prisma client (all gitignored). Before the *full-repo* suite will even
@@ -85,19 +86,11 @@ immediately).
 - **Demo creds prefilled** in Login (gate behind a build flag pre-launch).
 - **No adversarial review** on the auth/security slices — worth a focused pass on `auth/*` + `api-client`.
 
-## Handoff — merging to `main`
+## Status — merged to `main`
 
-`mobile-build` is green and mergeable; it was **not** auto-merged because a concurrent session owns
-`main`. When that session is idle:
-
-```bash
-cd /Users/fwinfotech/LMS && git checkout main && git pull
-git merge --no-ff mobile-build
-git worktree remove /Users/fwinfotech/LMS-mobile-build
-```
-
-Mobile files are disjoint from the backend slices; the only shared edits are additive (`.gitignore`,
-`pnpm-lock.yaml`, `apps/mobile/package.json`), so the merge should be clean.
+All 9 slices are on `main` (`377a4ccf`): 200–207 via the `mobile-build` worktree merge (`1c8a4009`),
+208 built directly on `main` afterward. The worktree and the `mobile-build` branch were removed. Work
+continues directly in `/Users/fwinfotech/LMS` unless the backend session resumes contending `main`.
 
 ## Where to review first
 
@@ -108,7 +101,7 @@ Mobile files are disjoint from the backend slices; the only shared edits are add
 
 ## Remaining roadmap (specified in `docs/MOBILE-DEV-PLAN.md`)
 
-208 certificates + programs · 209 profile/settings (+ full sign-out wipe) · 210 assessments ·
-211 discussions/DMs/reviews · 212 conferencing bridge · 213 workspace live data ·
-214 notifications/support/consent. Plus follow-ups above (native binding, RN video, Metro check,
-server-side catalog search, refresh-token contract).
+209 profile/settings (+ full sign-out wipe) · 210 assessments · 211 discussions/DMs/reviews ·
+212 conferencing bridge · 213 workspace live data · 214 notifications/support/consent. Plus follow-ups
+above (native binding, RN video, Metro check, server-side catalog search, refresh-token contract,
+no GET /programs/:id → program titles).
