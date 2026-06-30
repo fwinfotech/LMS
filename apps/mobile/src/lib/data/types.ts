@@ -58,3 +58,20 @@ export interface CourseSummary {
   accessRequirement: string;
   lifecycleState: string;
 }
+
+export interface CatalogCourse {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  level: string | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+}
+
+export interface CatalogPage {
+  items: CatalogCourse[];
+  total: number;
+  page: number;
+  limit: number;
+}

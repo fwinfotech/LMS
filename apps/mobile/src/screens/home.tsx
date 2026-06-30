@@ -78,6 +78,18 @@ export const HomeScreen = ({ navigation }: Props): ReactNode => {
         />
       ))}
 
+      {/* Browse catalog */}
+      <Pressable style={s.rowCard} onPress={() => navigation.navigate('Catalog')}>
+        <View style={s.iconTile(c.accent)}>
+          <Text style={s.iconTileLabel}>🔎</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>Browse catalog</Text>
+          <Text style={s.rowSub}>Find new courses to enroll in</Text>
+        </View>
+        <Text style={s.chevron}>›</Text>
+      </Pressable>
+
       {/* Certificates */}
       <Pressable style={s.rowCard} onPress={() => navigation.navigate('Certificates')}>
         <View style={s.iconTile(c.success)}>
