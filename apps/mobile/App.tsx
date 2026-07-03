@@ -7,25 +7,22 @@ import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { learnerIdFromToken } from './src/auth/principal';
 import { wiredCompletionSender, wiredIndexFetcher } from './src/lib/api/offline-fetchers';
 import { queryClient } from './src/lib/query-client';
+import { createNativePersistence } from './src/native/persistence';
 import { RootNavigator } from './src/navigation';
 import { OfflineProvider } from './src/offline/use-offline-progress';
 import { DownloadProvider } from './src/providers/DownloadProvider';
 import { LmsLogin } from './src/screens/lms-login';
 
 /**
- * App shell (slice 204). An AuthGate switches between the sign-in screen and the authenticated tabs.
- * Inside the authenticated subtree the offline + download providers are wired to the LIVE access token
- * (replacing the old `() => null`) and the learner id is derived from the token's `sub` claim.
- *
- * Native at-rest binding (AsyncStorage queue/index + keychain token store + RNFS files) is a documented
- * follow-up — the ports are in place and the in-memory defaults keep the app runnable without the
- * native toolchain. On device:
- *   <AuthProvider store={createKeyValueTokenStore(keychainStore)}>
- *   <OfflineProvider store={createAsyncStorageStore(AsyncStorage)} ...>
- *   <DownloadProvider fs={makeRnfsFileSystem()} store={keychainStore} ...>
+ * App shell (slices 204 + 209). An AuthGate switches between the sign-in screen and the authenticated
+ * tabs. Persistence is now NATIVE-backed (slice 209): the session lives in the keychain, the offline
+ * completion queue + download index in AsyncStorage, and downloaded media on the RNFS filesystem — so a
+ * signed-in user stays signed in and downloads survive an app restart. Requires `cd ios && pod install`
+ * (autolinking) before the first device run.
  */
+const persistence = createNativePersistence();
 
-/** The authenticated app: offline/download providers bound to the session, then the tab navigator. */
+/** The authenticated app: offline/download providers bound to the session + native stores. */
 function AuthenticatedApp({
   getAccessToken,
   accessToken,
@@ -35,8 +32,16 @@ function AuthenticatedApp({
 }): ReactNode {
   const learnerId = learnerIdFromToken(accessToken) ?? 'unknown-learner';
   return (
-    <OfflineProvider sender={wiredCompletionSender(getAccessToken)}>
-      <DownloadProvider learnerId={learnerId} index={wiredIndexFetcher(getAccessToken)}>
+    <OfflineProvider
+      store={persistence.offlineStore}
+      sender={wiredCompletionSender(getAccessToken)}
+    >
+      <DownloadProvider
+        learnerId={learnerId}
+        store={persistence.offlineStore}
+        fs={persistence.fileSystem}
+        index={wiredIndexFetcher(getAccessToken)}
+      >
         <NavigationContainer>
           <RootNavigator />
         </NavigationContainer>
@@ -68,7 +73,7 @@ function AuthGate(): ReactNode {
 
 const App = (): ReactNode => (
   <QueryClientProvider client={queryClient}>
-    <AuthProvider>
+    <AuthProvider store={persistence.tokenStore}>
       <AuthGate />
     </AuthProvider>
   </QueryClientProvider>

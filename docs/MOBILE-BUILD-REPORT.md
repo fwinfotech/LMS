@@ -1,10 +1,10 @@
-# Lumen Mobile — Autonomous Build Report (slices 200–208)
+# Lumen Mobile — Autonomous Build Report (slices 200–209)
 
 Built the foundation and the complete **core learner journey** for the bare-React-Native app
-(`apps/mobile`): a real auth gate, a typed API client with auth/refresh, persisted-session plumbing,
-and live screens for Home, Catalog, Course-detail+enroll, the Course player, and Certificates/Programs.
-**All 9 slices are merged to `main`** (current tip `377a4ccf`); the remaining feature slices (209–214)
-are specified in `docs/MOBILE-DEV-PLAN.md`.
+(`apps/mobile`): a real auth gate, a typed API client with auth/refresh, **native-backed persistence**
+(keychain/AsyncStorage/RNFS), and live screens for Home, Catalog, Course-detail+enroll, the Course
+player, and Certificates/Programs. **All 10 slices are merged to `main`** (current tip `4959d13e`); the
+remaining feature slices (210–214) are specified in `docs/MOBILE-DEV-PLAN.md`.
 
 > **Isolation:** a concurrent overnight session was building the **backend** in the shared
 > `/Users/fwinfotech/LMS`. Slices 200–207 were built in an isolated git worktree on branch
@@ -25,6 +25,7 @@ are specified in `docs/MOBILE-DEV-PLAN.md`.
 | 206 | home-course | Live Home (enrollments + titles + continue hero) & Course player (curriculum + progress) — PROGRESS-REFLECTS-OFFLINE |
 | 207 | catalog-enroll | Catalog browse/search + course detail + self-enroll mutation — ENVELOPE-SAFE (catalog) |
 | 208 | certificates-programs | Live Certificates (program credentials) + Program-detail progress — ENVELOPE-SAFE (programs) |
+| 209 | native-persistence | Bind keychain (session) + AsyncStorage (queue/index) + RNFS (media) via DI ports — PERSISTENCE-ROUNDTRIP |
 
 **Before:** a design-accurate shell rendering hardcoded `COURSES`/`LESSONS`; offline providers fed
 `() => null` for the token; a non-persistent, never-mounted login. **After:** a real sign-in gate;
@@ -42,10 +43,10 @@ immediately).
   backend session's responsibility and would contend with it on `lumen_test`. Mobile changes are
   frontend-only and cannot affect them.
 - **`typecheck` + `lint` + `build` green** for `@repo/mobile` + `@repo/api-client` (+ deps).
-- Mobile test count grew **42 → 101 unit**; **api-client 0 → 15**; **~21 new safety-invariant
-  assertions** across 7 `*.invariant.test.ts` files.
-- Every slice passed its gate before commit, each on its own `200-*`/`208-*` branch, merged `--no-ff`.
-  Mobile-build → main: `1c8a4009`; 208 → main: `377a4ccf`.
+- Mobile test count grew **42 → 108 unit**; **api-client 0 → 15**; **~23 new safety-invariant
+  assertions** across 8 `*.invariant.test.ts` files.
+- Every slice passed its gate before commit, each on its own branch, merged `--no-ff`.
+  Mobile-build → main: `1c8a4009`; 208 → `377a4ccf`; 209 → `4959d13e` (current main).
 
 > **Worktree prerequisite (important):** a fresh git worktree has no `node_modules`, no built package
 > `dist/`, and no generated Prisma client (all gitignored). Before the *full-repo* suite will even
@@ -73,10 +74,11 @@ immediately).
   run, no live-API E2E, no Metro bundle** ran (toolchain/API unavailable unattended). The RN screens
   (`App.tsx`, Home, Catalog, CourseDetail, Course, Login) are **typecheck-only — QA on a device first**,
   and confirm `@repo/api-client` (consumed as TS source) resolves under Metro.
-- **Native at-rest persistence not bound.** AsyncStorage / keychain / RNFS aren't installed, so the token
-  store + offline queue + downloads use in-memory defaults → **a session does not survive an app restart
-  yet.** Ports + the SESSION-PERSIST/SIGNOUT-WIPE invariants are built; binding is a one-liner in
-  `App.tsx` once the native deps are added.
+- **Native persistence is bound (209) but not runtime-verified.** keychain/AsyncStorage/RNFS are wired
+  through DI ports in `src/native/persistence.ts` and the adapter logic is unit-tested, but it needs
+  `cd ios && pod install` (RN autolinking) + a device/simulator run before it actually persists. The
+  **RNFS adapter** (recursive size/delete, base64 read) especially needs on-device QA; the FS library
+  choice (`react-native-fs`, somewhat unmaintained) may want the maintained fork.
 - **Sign-out wipe not yet user-triggered.** `signOutSession` (fail-closed) is built and tested, but
   `AuthProvider.logout` currently only clears tokens; the full wipe wires in with the Profile screen (208+).
 - **Backend gaps** (scoped around, flagged): `/me/enrollments` has no course title (Home resolves it per
@@ -101,7 +103,7 @@ continues directly in `/Users/fwinfotech/LMS` unless the backend session resumes
 
 ## Remaining roadmap (specified in `docs/MOBILE-DEV-PLAN.md`)
 
-209 profile/settings (+ full sign-out wipe) · 210 assessments · 211 discussions/DMs/reviews ·
-212 conferencing bridge · 213 workspace live data · 214 notifications/support/consent. Plus follow-ups
-above (native binding, RN video, Metro check, server-side catalog search, refresh-token contract,
-no GET /programs/:id → program titles).
+210 profile/settings (+ full sign-out wipe) · 211 assessments · 212 discussions/DMs/reviews ·
+213 conferencing bridge · 214 workspace live data · 215 notifications/support/consent. Plus follow-ups
+above (on-device QA incl. `pod install`, RNFS adapter QA, RN video, Metro check, server-side catalog
+search, refresh-token contract, no GET /programs/:id → program titles).

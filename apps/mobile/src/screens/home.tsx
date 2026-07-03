@@ -27,16 +27,21 @@ export const HomeScreen = ({ navigation }: Props): ReactNode => {
     <ScrollView style={s.screen} contentContainerStyle={{ padding: 16, gap: 14 }}>
       {/* Greeting */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={s.avatar(c.primary)}>
+        <Pressable
+          style={s.avatar(c.primary)}
+          onPress={() => navigation.navigate('Profile')}
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
+        >
           <Text style={s.avatarLabel}>LU</Text>
-        </View>
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={{ color: c.muted, fontSize: 12 }}>Welcome back</Text>
           <Text style={{ color: c.text, fontSize: 16, fontWeight: '800' }}>Lumen learner</Text>
         </View>
-        <View style={s.iconButton}>
+        <Pressable style={s.iconButton} onPress={() => navigation.navigate('Profile')}>
           <Text style={{ color: c.muted, fontSize: 16 }}>🔔</Text>
-        </View>
+        </Pressable>
       </View>
 
       {/* Continue hero (real) */}

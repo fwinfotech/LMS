@@ -10,13 +10,17 @@ import {
 
 import { type CompletionSender, makeCompletionSender } from '../lib/api';
 import { createMemoryStore, type KeyValueStore, loadQueue, saveQueue } from './store';
-import { enqueue, type PendingCompletion, replay } from './sync';
+import { enqueue, type PendingCompletion, replay, type ReplayOutcome } from './sync';
 
 interface OfflineValue {
   pending: PendingCompletion[];
   syncing: boolean;
   markComplete: (courseId: string, lessonId: string) => void;
   sync: () => Promise<void>;
+  /** Replay the queue and return the outcome (used by the sign-out wipe, slice 210). */
+  flush: () => Promise<ReplayOutcome>;
+  /** Clear the persisted completion queue (sign-out wipe). */
+  clear: () => Promise<void>;
 }
 
 const OfflineContext = createContext<OfflineValue | null>(null);
@@ -69,9 +73,19 @@ export const OfflineProvider = ({
     }
   }, [pending, persist, sender]);
 
+  const flush = useCallback(async (): Promise<ReplayOutcome> => {
+    const outcome = await replay(pending, sender);
+    persist(outcome.remaining);
+    return outcome;
+  }, [pending, persist, sender]);
+
+  const clear = useCallback(async (): Promise<void> => {
+    persist([]);
+  }, [persist]);
+
   const value = useMemo<OfflineValue>(
-    () => ({ pending, syncing, markComplete, sync }),
-    [pending, syncing, markComplete, sync],
+    () => ({ pending, syncing, markComplete, sync, flush, clear }),
+    [pending, syncing, markComplete, sync, flush, clear],
   );
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 };

@@ -7,6 +7,14 @@ import {
 } from '@tanstack/react-query';
 
 import {
+  type AssessmentListItem,
+  mapAssessmentList,
+  mapSubmissions,
+  mapTake,
+  type SubmissionView,
+  type TakeView,
+} from './assessments';
+import {
   mapCatalogPage,
   mapCourse,
   mapCurriculum,
@@ -16,6 +24,16 @@ import {
   mapProgress,
 } from './mappers';
 import { qk } from './query-keys';
+import {
+  type LocaleOption,
+  mapLocales,
+  mapPreferences,
+  mapProfile,
+  mapSessions,
+  type PreferencesView,
+  type ProfileView,
+  type SessionView,
+} from './settings';
 import type {
   CatalogPage,
   CourseCurriculum,
@@ -140,5 +158,164 @@ export function useCourseProgress(courseId: string): UseQueryResult<CourseProgre
       return mapProgress(res.data);
     },
     enabled: courseId.length > 0,
+  });
+}
+
+// ── Profile / preferences / sessions / locales (slice 210) ──────────────────────────────────────
+
+export interface PreferencesPatch {
+  locale?: string;
+  timezone?: string;
+  notifyEmail?: boolean;
+  notifyPush?: boolean;
+  notifyInApp?: boolean;
+}
+
+export function useProfile(): UseQueryResult<ProfileView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.profile(),
+    queryFn: async () => {
+      const res = await client.GET('/me/profile');
+      return mapProfile(res.data);
+    },
+  });
+}
+
+export function usePreferences(): UseQueryResult<PreferencesView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.preferences(),
+    queryFn: async () => {
+      const res = await client.GET('/me/preferences');
+      return mapPreferences(res.data);
+    },
+  });
+}
+
+export function useUpdatePreferences(): UseMutationResult<unknown, Error, PreferencesPatch> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: PreferencesPatch) => {
+      // The OpenAPI contract doesn't type this request body (it emits Record<string, never>), so cast
+      // through unknown — openapi-fetch still serializes the real patch at runtime. Backend gap.
+      const res = await client.PUT('/me/preferences', {
+        body: patch as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Could not save preferences');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.preferences() });
+      void queryClient.invalidateQueries({ queryKey: qk.profile() });
+    },
+  });
+}
+
+export function useSessions(): UseQueryResult<SessionView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.sessions(),
+    queryFn: async () => {
+      const res = await client.GET('/auth/sessions');
+      return mapSessions(res.data);
+    },
+  });
+}
+
+export function useRevokeSession(): UseMutationResult<unknown, Error, string> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      const res = await client.DELETE('/auth/sessions/{id}', {
+        params: { path: { id: sessionId } },
+      });
+      if (res.error !== undefined) throw new Error('Could not revoke session');
+      return res.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.sessions() });
+    },
+  });
+}
+
+export function useLocales(): UseQueryResult<LocaleOption[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.locales(),
+    queryFn: async () => {
+      const res = await client.GET('/locales');
+      return mapLocales(res.data);
+    },
+  });
+}
+
+// ── Assessments (slice 211) ─────────────────────────────────────────────────────────────────────
+
+export function useAssessments(courseId: string): UseQueryResult<AssessmentListItem[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.assessments(courseId),
+    queryFn: async () => {
+      const res = await client.GET('/courses/{courseId}/assessments', {
+        params: { path: { courseId } },
+      });
+      return mapAssessmentList(res.data);
+    },
+    enabled: courseId.length > 0,
+  });
+}
+
+export function useAssessmentTake(assessmentId: string): UseQueryResult<TakeView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.assessmentTake(assessmentId),
+    queryFn: async () => {
+      const res = await client.GET('/assessments/{id}/take', {
+        params: { path: { id: assessmentId } },
+      });
+      return mapTake(res.data);
+    },
+    enabled: assessmentId.length > 0,
+  });
+}
+
+export function useMySubmissions(assessmentId: string): UseQueryResult<SubmissionView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: qk.submissions(assessmentId),
+    queryFn: async () => {
+      const res = await client.GET('/assessments/{assessmentId}/submissions/mine', {
+        params: { path: { assessmentId } },
+      });
+      return mapSubmissions(res.data);
+    },
+    enabled: assessmentId.length > 0,
+  });
+}
+
+export interface SubmitInput {
+  assessmentId: string;
+  answers: { questionId: string; response: (number | string)[] }[];
+}
+
+export function useSubmitAssessment(): UseMutationResult<unknown, Error, SubmitInput> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ assessmentId, answers }: SubmitInput) => {
+      const res = await client.POST('/assessments/{assessmentId}/submissions', {
+        params: { path: { assessmentId } },
+        // Request body is untyped by the OpenAPI contract — cast through unknown (runtime sends it).
+        body: { answers } as unknown as Record<string, never>,
+      });
+      if (res.error !== undefined) throw new Error('Submission failed');
+      return res.data;
+    },
+    onSuccess: (_data, { assessmentId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.submissions(assessmentId) });
+    },
   });
 }
