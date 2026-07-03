@@ -36,6 +36,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
       method,
       path: req.path,
       tenantId: ctx.tenantId,
+      // The authenticated principal, else an IP fallback so two distinct unauthenticated callers reusing
+      // the same Idempotency-Key don't collide (the principal is set by JwtAuthGuard, which runs first).
+      accountId: ctx.principalId ?? `ip:${req.ip ?? 'unknown'}`,
     });
 
     const cached = await this.cache.get<unknown>(cacheKey).catch(() => null);
