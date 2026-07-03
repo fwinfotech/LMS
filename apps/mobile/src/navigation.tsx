@@ -7,9 +7,13 @@ import { AssessmentListScreen } from './screens/assessment-list';
 import { AssessmentTakeScreen } from './screens/assessment-take';
 import { CatalogScreen } from './screens/catalog';
 import { CertificatesScreen } from './screens/certificates';
+import { ConsentScreen } from './screens/consent';
 import { CourseScreen } from './screens/course';
 import { CourseDetailScreen } from './screens/course-detail';
+import { CourseDiscussionScreen } from './screens/course-discussion';
 import { HomeScreen } from './screens/home';
+import { LiveSessionDetailScreen } from './screens/live-session-detail';
+import { LiveSessionsScreen } from './screens/live-sessions';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
 import { PreferencesScreen } from './screens/preferences';
@@ -17,6 +21,9 @@ import { ProfileScreen } from './screens/profile';
 import { ProgramDetailScreen } from './screens/program-detail';
 import { SecurityScreen } from './screens/security';
 import { SubmissionResultScreen } from './screens/submission-result';
+import { SupportScreen } from './screens/support';
+import { ThreadScreen } from './screens/thread';
+import { TicketDetailScreen } from './screens/ticket-detail';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
@@ -33,6 +40,13 @@ export type RootStackParamList = {
   AssessmentList: { courseId: string };
   AssessmentTake: { assessmentId: string; title: string };
   SubmissionResult: { assessmentId: string; title: string };
+  CourseDiscussion: { courseId: string };
+  Thread: { courseId: string; threadId: string; title: string };
+  LiveSessions: { courseId: string };
+  LiveSessionDetail: { sessionId: string; title: string };
+  Support: undefined;
+  TicketDetail: { ticketId: string };
+  Consent: undefined;
 };
 
 export type RootTabParamList = {
@@ -95,6 +109,29 @@ const LearnStackNavigator = () => (
       component={SubmissionResultScreen}
       options={{ title: 'Result' }}
     />
+    <Stack.Screen
+      name="CourseDiscussion"
+      component={CourseDiscussionScreen}
+      options={{ title: 'Discussion' }}
+    />
+    <Stack.Screen name="Thread" component={ThreadScreen} options={{ title: 'Thread' }} />
+    <Stack.Screen
+      name="LiveSessions"
+      component={LiveSessionsScreen}
+      options={{ title: 'Live sessions' }}
+    />
+    <Stack.Screen
+      name="LiveSessionDetail"
+      component={LiveSessionDetailScreen}
+      options={{ title: 'Live session' }}
+    />
+    <Stack.Screen name="Support" component={SupportScreen} options={{ title: 'Support' }} />
+    <Stack.Screen
+      name="TicketDetail"
+      component={TicketDetailScreen}
+      options={{ title: 'Ticket' }}
+    />
+    <Stack.Screen name="Consent" component={ConsentScreen} options={{ title: 'Privacy' }} />
   </Stack.Navigator>
 );
 

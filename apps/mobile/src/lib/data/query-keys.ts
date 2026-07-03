@@ -17,4 +17,14 @@ export const qk = {
   assessments: (courseId: string) => ['course', courseId, 'assessments'] as const,
   assessmentTake: (assessmentId: string) => ['assessment', assessmentId, 'take'] as const,
   submissions: (assessmentId: string) => ['assessment', assessmentId, 'submissions'] as const,
+  rating: (courseId: string) => ['course', courseId, 'rating'] as const,
+  reviews: (courseId: string) => ['course', courseId, 'reviews'] as const,
+  threads: (courseId: string) => ['course', courseId, 'threads'] as const,
+  threadPosts: (courseId: string, threadId: string) =>
+    ['course', courseId, 'thread', threadId, 'posts'] as const,
+  liveSessions: (courseId: string) => ['course', courseId, 'live-sessions'] as const,
+  liveSession: (sessionId: string) => ['live-session', sessionId] as const,
+  supportTickets: () => ['support-tickets'] as const,
+  supportTicket: (ticketId: string) => ['support-ticket', ticketId] as const,
+  consents: () => ['consents'] as const,
 };

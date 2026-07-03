@@ -1,35 +1,16 @@
-import { myDay, type MyDaySections, readString, type ViewNode } from '@repo/view-blocks';
+import { type MyDaySections, readString } from '@repo/view-blocks';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-/**
- * Workspace "My Day" (mobile fold M4) — a real NovaFlow workspace surface for the unified Lumen mobile
- * app, built on the SHARED @repo/view-blocks `myDay` bucketing (the exact pure logic novaflow-web and
- * novaflow-mobile use). Net-new UI: novaflow-mobile is logic-only (no screens), so there was nothing to
- * fold — this renders that logic. Sample tasks today; live workspace data flows in once the mobile
- * workspace client is wired to the backend (the NovaFlow runtime, like the web WorkspaceBridge).
- */
-const DAY_MS = 86_400_000;
-const now = Date.now();
+import { bucketMyDay, sampleWorkspaceTasks, toViewNodes } from '../lib/data/workspace';
 
-const SAMPLE_TASKS: ViewNode[] = [
-  {
-    id: 't1',
-    type: 'task',
-    properties: { title: 'Submit Q2 grade report', due: new Date(now - DAY_MS).toISOString() },
-  },
-  {
-    id: 't2',
-    type: 'task',
-    properties: { title: 'Review cohort feedback', due: new Date(now).toISOString() },
-  },
-  {
-    id: 't3',
-    type: 'task',
-    properties: { title: 'Plan the next module', due: new Date(now + 3 * DAY_MS).toISOString() },
-  },
-  { id: 't4', type: 'task', properties: { title: 'Refactor the quiz engine (backlog)' } },
-];
+/**
+ * Workspace "My Day" (slice 214) — built on the tested workspace mapping pipeline (toViewNodes →
+ * shared `myDay` bucketing, the exact logic novaflow-web/mobile use). LIVE NovaFlow data is BLOCKED on
+ * the NovaFlow runtime base-url/auth (identity unification — a needs-human item); until that's wired
+ * this renders the clearly-labelled sample source through the real pipeline.
+ */
+const now = Date.now();
 
 const SECTIONS: ReadonlyArray<readonly [keyof MyDaySections, string]> = [
   ['overdue', 'Overdue'],
@@ -39,7 +20,7 @@ const SECTIONS: ReadonlyArray<readonly [keyof MyDaySections, string]> = [
 ];
 
 export function WorkspaceMyDayScreen(): ReactNode {
-  const sections = myDay(SAMPLE_TASKS, now);
+  const sections = bucketMyDay(toViewNodes(sampleWorkspaceTasks(now)), now);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>My Day</Text>
