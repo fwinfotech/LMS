@@ -8,9 +8,6 @@
  * token via the LMS_DEV_TOKEN env (Metro inlines process.env at bundle time). The real source is the LMS
  * mobile auth flow (the next increment), which will replace this dev seam.
  */
-export function getLmsAccessToken(): string | null {
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-    ?.env;
-  const token = env?.['LMS_DEV_TOKEN'];
-  return typeof token === 'string' && token !== '' ? token : null;
-}
+// Now backed by the real in-memory LMS session (lms-auth), set by the sign-in screen. Re-exported here
+// so the Meetings tab's import path stays stable.
+export { getLmsAccessToken } from './lms-auth';

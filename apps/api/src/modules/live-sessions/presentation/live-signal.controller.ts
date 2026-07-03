@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { ValidationFailedError } from '@repo/shared-kernel';
 import { z } from 'zod';
 
+import { Public } from '../../auth/presentation/public.decorator';
 import { LiveSessionsService } from '../application/live-sessions.service';
 
 /**
@@ -25,6 +26,7 @@ const signalSchema = z.object({
  * an accepted no-op. A forged/stale signature is a 401 (raised by the service); a malformed body a 422.
  */
 @ApiTags('live-sessions')
+@Public()
 @Controller({ path: 'live-sessions/providers', version: '1' })
 export class LiveSignalController {
   constructor(private readonly live: LiveSessionsService) {}

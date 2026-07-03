@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
+import { Public } from '../../auth/presentation/public.decorator';
 import { ProviderCallbackAdapter } from '../infrastructure/provider-callback/provider-callback.adapter';
 
 /**
@@ -9,6 +10,7 @@ import { ProviderCallbackAdapter } from '../infrastructure/provider-callback/pro
  * the provider event id. A signed bounce/complaint suppresses the address + advances the matching attempt.
  */
 @ApiTags('notifications')
+@Public()
 @Controller({ path: 'notifications/provider-callbacks', version: '1' })
 export class ProviderCallbackController {
   constructor(private readonly adapter: ProviderCallbackAdapter) {}

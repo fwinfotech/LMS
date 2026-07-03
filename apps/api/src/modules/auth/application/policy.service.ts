@@ -32,6 +32,27 @@ export class PolicyService {
     return actor.tenantId === targetTenantId && atLeast(actor.role, 'org_admin');
   }
 
+  /**
+   * Platform-level tenant administration — create / list-all / suspend / archive organizations (008,
+   * review C1). These are cross-tenant lifecycle actions, so they are gated to `super_admin` only; an
+   * org_owner can run their own org's *settings* (see `canManageOrganization`) but cannot mint, list, or
+   * suspend tenants.
+   */
+  canAdministerPlatform(actor: Principal): boolean {
+    return actor.role === 'super_admin';
+  }
+
+  /** Manage one org's profile / branding / departments / policies: super-admin anywhere, org-admins in-org. */
+  canManageOrganization(actor: Principal, orgId: string): boolean {
+    if (actor.role === 'super_admin') return true;
+    return actor.tenantId === orgId && atLeast(actor.role, 'org_admin');
+  }
+
+  /** View one org's own profile / departments / policies: super-admin anywhere, any member of that org. */
+  canViewOrganization(actor: Principal, orgId: string): boolean {
+    return actor.role === 'super_admin' || actor.tenantId === orgId;
+  }
+
   /** Manage a resource: super-admin anywhere; org-admins within their org; instructors only their own. */
   canManageResource(actor: Principal, resource: ResourceRef): boolean {
     if (actor.role === 'super_admin') return true;
