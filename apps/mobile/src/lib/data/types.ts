@@ -58,3 +58,35 @@ export interface CourseSummary {
   accessRequirement: string;
   lifecycleState: string;
 }
+
+export interface CatalogCourse {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  level: string | null;
+  ratingAvg: number | null;
+  ratingCount: number;
+}
+
+export interface CatalogPage {
+  items: CatalogCourse[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ProgramCredential {
+  id: string;
+  programId: string;
+  serial: string;
+  issuedAt: string;
+}
+
+export interface ProgramProgressView {
+  percentage: number;
+  completedRequired: number;
+  totalRequired: number;
+  nextCourseId: string | null;
+  earnedCompetencyIds: string[];
+}

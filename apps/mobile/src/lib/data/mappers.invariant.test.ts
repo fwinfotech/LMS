@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapCurriculum, mapEnrollments, mapProgress } from './mappers';
+import {
+  mapCatalogPage,
+  mapCurriculum,
+  mapEnrollments,
+  mapProgramCredentials,
+  mapProgramProgress,
+  mapProgress,
+} from './mappers';
 
 /**
  * ENVELOPE-SAFE: the response body is untyped by the OpenAPI contract, so a malformed/empty/garbage
@@ -43,6 +50,29 @@ describe('mappers ENVELOPE-SAFE invariant', () => {
       expect(p.percentage).toBeGreaterThanOrEqual(0);
       expect(p.percentage).toBeLessThanOrEqual(100);
       expect(Array.isArray(p.completedLessonIds)).toBe(true);
+    }
+  });
+
+  it('mapCatalogPage never throws and always returns an items array', () => {
+    for (const g of garbage) {
+      const page = mapCatalogPage(g);
+      expect(Array.isArray(page.items)).toBe(true);
+      expect(typeof page.total).toBe('number');
+    }
+  });
+
+  it('mapProgramCredentials never throws and always returns an array', () => {
+    for (const g of garbage) {
+      expect(Array.isArray(mapProgramCredentials(g))).toBe(true);
+    }
+  });
+
+  it('mapProgramProgress never throws and always returns a clamped percentage', () => {
+    for (const g of garbage) {
+      const p = mapProgramProgress(g);
+      expect(p.percentage).toBeGreaterThanOrEqual(0);
+      expect(p.percentage).toBeLessThanOrEqual(100);
+      expect(Array.isArray(p.earnedCompetencyIds)).toBe(true);
     }
   });
 });

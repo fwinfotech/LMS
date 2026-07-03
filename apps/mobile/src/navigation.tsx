@@ -3,17 +3,23 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
+import { CatalogScreen } from './screens/catalog';
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
+import { CourseDetailScreen } from './screens/course-detail';
 import { HomeScreen } from './screens/home';
 import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
+import { ProgramDetailScreen } from './screens/program-detail';
 import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
   Home: undefined;
+  Catalog: undefined;
+  CourseDetail: { courseId: string };
   Course: { courseId: string; title: string };
   Certificates: undefined;
+  ProgramDetail: { programId: string };
   OfflineDownloads: undefined;
 };
 
@@ -33,11 +39,22 @@ const OfflineDownloadsScreenRoute = () => <OfflineDownloadsScreen theme="light" 
 const LearnStackNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: true }}>
     <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Lumen' }} />
+    <Stack.Screen name="Catalog" component={CatalogScreen} options={{ title: 'Browse courses' }} />
+    <Stack.Screen
+      name="CourseDetail"
+      component={CourseDetailScreen}
+      options={{ title: 'Course' }}
+    />
     <Stack.Screen name="Course" component={CourseScreen} />
     <Stack.Screen
       name="Certificates"
       component={CertificatesScreen}
       options={{ title: 'Certificates' }}
+    />
+    <Stack.Screen
+      name="ProgramDetail"
+      component={ProgramDetailScreen}
+      options={{ title: 'Program' }}
     />
     <Stack.Screen
       name="OfflineDownloads"
