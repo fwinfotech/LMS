@@ -1,0 +1,16 @@
+# .codefactory.yml — onboards the Lumen LMS monorepo into CodeFactory.
+# pnpm + Turborepo workspace; commands run at the repo root across all packages.
+name: lumen-lms
+description: Lumen LMS — Turborepo monorepo (apps + shared packages), TypeScript on pnpm.
+jira:
+  projects: [LMS]
+commands:
+  install: pnpm install --frozen-lockfile
+  lint: pnpm lint
+  typecheck: pnpm typecheck
+  # Unit suite (vitest --project unit); fast + hermetic for the verify gate.
+  test: pnpm test
+  build: pnpm build
+delivery:
+  draft_pr: true
+node_version: "24"
