@@ -6,8 +6,9 @@ import { Text } from 'react-native';
 import { CertificatesScreen } from './screens/certificates';
 import { CourseScreen } from './screens/course';
 import { HomeScreen } from './screens/home';
+import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
-import { MeetingsScreen, WorkspaceScreen } from './screens/pillar-screens';
+import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -64,14 +65,10 @@ export const RootNavigator = () => (
       component={LearnStackNavigator}
       options={{ tabBarIcon: tabIcon('📚') }}
     />
-    <Tab.Screen
-      name="Meetings"
-      component={MeetingsScreen}
-      options={{ headerShown: true, tabBarIcon: tabIcon('🎥') }}
-    />
+    <Tab.Screen name="Meetings" component={MeetingsTab} options={{ tabBarIcon: tabIcon('🎥') }} />
     <Tab.Screen
       name="Workspace"
-      component={WorkspaceScreen}
+      component={WorkspaceMyDayScreen}
       options={{ headerShown: true, tabBarIcon: tabIcon('🗂️') }}
     />
   </Tab.Navigator>
