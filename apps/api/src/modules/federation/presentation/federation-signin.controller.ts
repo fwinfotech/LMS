@@ -7,6 +7,7 @@ import { Audit } from '../../../common/audit/audit.decorator';
 import { RateLimit } from '../../../common/ratelimit/rate-limit.decorator';
 import { CurrentTenantId } from '../../../common/tenant/tenant-context';
 import { AppConfigService } from '../../../config/app-config.service';
+import { Public } from '../../auth/presentation/public.decorator';
 import { FederationService } from '../application/federation.service';
 import { SignInStepUpService } from '../application/sign-in-step-up.service';
 
@@ -52,6 +53,7 @@ const parseOrReject = <T>(schema: z.ZodType<T>, body: unknown): T => {
  * replay-safe, so no `Idempotency-Key` is needed.
  */
 @ApiTags('federation')
+@Public()
 @Controller({ path: 'auth', version: '1' })
 export class FederationSignInController {
   constructor(
