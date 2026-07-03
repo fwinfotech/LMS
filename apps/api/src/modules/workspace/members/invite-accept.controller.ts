@@ -5,6 +5,7 @@ import type { Pool } from '@repo/novaflow-database';
 import { envelope, ValidationFailedError } from '@repo/novaflow-shared-kernel';
 import type { Role } from '@repo/permissions';
 
+import { WorkspaceAccountLinker } from '../identity/workspace-account-linker';
 import type { AuditPort } from '../shared/audit-port';
 import { WorkspaceExceptionFilter } from '../shared/workspace-exception.filter';
 import { AUDIT_PORT, GRAPH_SERVICE, NOVAFLOW_POOL } from '../workspace.tokens';
@@ -28,6 +29,7 @@ export class InviteAcceptController {
     @Inject(NOVAFLOW_POOL) private readonly pool: Pool,
     @Inject(GRAPH_SERVICE) private readonly graph: GraphService,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
+    @Inject(WorkspaceAccountLinker) private readonly linker: WorkspaceAccountLinker,
   ) {}
 
   @Post('v1/invites/:token/accept')
@@ -70,6 +72,8 @@ export class InviteAcceptController {
        ON CONFLICT (workspace_id, account_id) DO NOTHING`,
       [workspaceId, accountId, consumed.role],
     );
+    // 092: ensure a same-tenant canonical LMS account + link for the accepted member (best-effort).
+    await this.linker.link({ email, accountId, workspaceId });
     await this.graph.updateNode(workspaceId, row!.id, { status: 'accepted' });
     await this.audit.append(this.pool, {
       workspaceId,

@@ -79,13 +79,16 @@ describe.skipIf(!hasTestDb)('INVARIANT conferencing-lms-bridge (075)', () => {
     expect(await resolveLmsConferencingActor(token, db, 'cid')).toBeNull();
   });
 
-  it('conferencingNativeFallbackEnabled(): default ON; only "0" disables', () => {
+  it('CUTOVER (095) conferencingNativeFallbackEnabled(): OFF by default in production, ON in dev/test; explicit wins', () => {
     vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '1');
-    expect(conferencingNativeFallbackEnabled()).toBe(true);
-    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', 'anything');
-    expect(conferencingNativeFallbackEnabled()).toBe(true);
+    expect(conferencingNativeFallbackEnabled()).toBe(true); // explicit on (reversible escape hatch)
     vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '0');
-    expect(conferencingNativeFallbackEnabled()).toBe(false);
+    expect(conferencingNativeFallbackEnabled()).toBe(false); // explicit off anywhere
+    vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', ''); // unset → NODE_ENV-driven default
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(conferencingNativeFallbackEnabled()).toBe(false); // CUTOVER: LMS-only by default in production
+    vi.stubEnv('NODE_ENV', 'test');
+    expect(conferencingNativeFallbackEnabled()).toBe(true); // dev/test keep native auth
     vi.stubEnv('AUTH_CONFERENCING_NATIVE_FALLBACK', '1');
   });
 });

@@ -3,6 +3,7 @@ import { PgAttemptCounter } from '@repo/auth';
 import type { Pool } from '@repo/novaflow-database';
 
 import { WorkspaceAuditModule } from '../audit/audit.module';
+import { WorkspaceProvisioningModule } from '../identity/workspace-provisioning.module';
 import { WorkspaceOptionalPrincipalGuard } from '../shared/workspace-principal.guard';
 import { WorkspaceSharedModule } from '../shared/workspace-shared.module';
 import { NOVAFLOW_POOL, WORKSPACE_ATTEMPTS } from '../workspace.tokens';
@@ -14,7 +15,7 @@ import { AuthController } from './auth.controller';
  * routes). Reuses WORKSPACE_SESSIONS (WorkspaceDbModule via shared) + AUDIT_PORT (WorkspaceAuditModule).
  */
 @Module({
-  imports: [WorkspaceSharedModule, WorkspaceAuditModule],
+  imports: [WorkspaceSharedModule, WorkspaceAuditModule, WorkspaceProvisioningModule],
   controllers: [AuthController],
   providers: [
     WorkspaceOptionalPrincipalGuard,
