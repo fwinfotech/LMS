@@ -6,6 +6,7 @@ vi.mock('conferencing-screens', () => ({
   SessionPrejoinPage: () => <div>PREJOIN</div>,
   WaitingPage: () => <div>WAITING</div>,
   LobbyHostConsolePage: () => <div>HOST</div>,
+  SessionRoomPage: () => <div>ROOM</div>,
 }));
 
 const { MeetingsSession } = await import('./meetings-session');
@@ -29,5 +30,11 @@ describe('MeetingsSession fold (D6) — pre-room lobby surfaces', () => {
   it('maps /meetings/meetings/:id/lobby to the host console', () => {
     at('/meetings/meetings/m-1/lobby');
     expect(screen.getByText('HOST')).toBeTruthy();
+  });
+  it('maps /meetings/session/:id to the live room (D7), prejoin still wins for the deeper path', () => {
+    at('/meetings/session/m-1');
+    expect(screen.getByText('ROOM')).toBeTruthy();
+    at('/meetings/session/m-1/prejoin');
+    expect(screen.getByText('PREJOIN')).toBeTruthy();
   });
 });

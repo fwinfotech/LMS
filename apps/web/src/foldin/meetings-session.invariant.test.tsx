@@ -15,6 +15,7 @@ vi.mock('conferencing-screens', () => ({
   SessionPrejoinPage: () => null,
   WaitingPage: () => null,
   LobbyHostConsolePage: () => null,
+  SessionRoomPage: () => null,
 }));
 
 const { router } = await import('../router');

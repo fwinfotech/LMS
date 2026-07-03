@@ -27,3 +27,6 @@ export { MeetingDetailPage } from './pages/meetings/detail';
 export { LobbyHostConsolePage } from './pages/lobby/host-console';
 export { WaitingPage } from './pages/lobby/waiting';
 export { SessionPrejoinPage } from './pages/session/prejoin';
+
+// D7 — the live room (Socket.IO + LiveKit; mocked in tests, live SFU = flagged E2E follow-up).
+export { SessionRoomPage } from './pages/session/room';
