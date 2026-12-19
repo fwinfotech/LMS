@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useJoinLiveSession, useLiveSession } from '../lib/data/hooks';
@@ -34,9 +34,9 @@ const fmt = (iso: string): { date: string; time: string } => {
 };
 
 /**
- * Live-session detail (design import — Live #16). Fetches the join coordinate; the actual WebRTC room is
- * entered via the conferencing fold (Meetings tab), so this confirms check-in and shows the mandated
- * recording notice. Wired to `useLiveSession` + `useJoinLiveSession`.
+ * Live-session detail (design import — Live #16). Fetches the join coordinate, confirms check-in, offers
+ * the provider's join link, and shows the mandated recording notice. Wired to `useLiveSession` +
+ * `useJoinLiveSession`.
  */
 export const LiveSessionDetailScreen = ({ route, navigation }: Props): ReactNode => {
   const c = useColors('light');
@@ -161,10 +161,24 @@ export const LiveSessionDetailScreen = ({ route, navigation }: Props): ReactNode
               <Text style={{ fontSize: 14, fontWeight: '700', color: c.success }}>
                 You’re checked in
               </Text>
-              <Text style={{ color: c.muted, fontSize: 13, marginTop: 6, lineHeight: 19 }}>
-                Open the Meetings tab to enter the room.
-                {coordinate.recordingNotice ? ' Recording is active for this session.' : ''}
-              </Text>
+              {coordinate.recordingNotice ? (
+                <Text style={{ color: c.muted, fontSize: 13, marginTop: 6, lineHeight: 19 }}>
+                  Recording is active for this session.
+                </Text>
+              ) : null}
+              {coordinate.joinUrl !== null ? (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => {
+                    if (coordinate.joinUrl !== null) void Linking.openURL(coordinate.joinUrl);
+                  }}
+                  style={{ marginTop: 8 }}
+                >
+                  <Text style={{ color: c.success, fontSize: 13, fontWeight: '700' }}>
+                    Open the session room
+                  </Text>
+                </Pressable>
+              ) : null}
             </Card>
           ) : null}
           {join.isError ? (

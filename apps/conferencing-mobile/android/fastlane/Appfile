@@ -1,5 +1,0 @@
-# Android Appfile — values are supplied per-environment on the CI host, never
-# committed. The JSON key for the Play service account is provided via the
-# SUPPLY_JSON_KEY env var (path) on CI.
-json_key_file(ENV["SUPPLY_JSON_KEY"] || "")
-package_name("com.videomeet.app")

@@ -9,7 +9,6 @@ import {
   useRef,
 } from 'react';
 
-import { setLmsAccessToken } from '../lib/lms-auth';
 import { authReducer, type AuthState, initialAuthState } from './auth-machine';
 import { type AuthApi, performLogin, performRefresh } from './auth-service';
 import { createLmsAuthApi } from './lms-auth-api';
@@ -53,11 +52,6 @@ export function AuthProvider({
   // was captured once (by the api-client bridge / offline fetchers).
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = state.accessToken;
-
-  // Mirror the token into the lms-auth seam the Meetings (conferencing) bridge reads.
-  useEffect(() => {
-    setLmsAccessToken(state.accessToken);
-  }, [state.accessToken]);
 
   // Restore any persisted session once at startup.
   useEffect(() => {

@@ -6,22 +6,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './icons';
 import { useColors } from './kit';
 
-/** Tab glyphs matching the design's bottom bar (Learn / Meetings / Workspace). */
+/** Tab glyphs matching the design's bottom bar. */
 const TAB_ICON: Record<string, IconName> = {
   Learn: 'cap',
-  Meetings: 'video',
-  Workspace: 'grid',
 };
 
 /**
  * Root routes (per tab stack) that show the bottom bar. The design only shows the tab bar on these
- * top-level surfaces; pushed detail/flow screens (course player, in-call, prejoin…) hide it.
+ * top-level surfaces; pushed detail/flow screens (course player, assessments…) hide it.
  */
-const SHOW_TAB_BAR = new Set(['Home', 'Catalog', 'MeetingsHome', 'Records', 'Workspace']);
+const SHOW_TAB_BAR = new Set(['Home', 'Catalog']);
 
 /**
- * Custom bottom tab bar (design import): a surface bar with a hairline top border and the three product
- * pillars. The active pillar is indigo, inactive are faint — matching every tabbed screen in the handoff.
+ * Custom bottom tab bar (design import): a surface bar with a hairline top border and the app's tabs. The active pillar is indigo, inactive are faint — matching every tabbed screen in the handoff.
  * Hidden on non-root screens so detail/flow surfaces with their own bottom bars don't collide.
  */
 export function LumenTabBar({ state, navigation }: BottomTabBarProps): ReactNode {

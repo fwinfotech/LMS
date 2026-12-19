@@ -2,6 +2,10 @@
 
 # Lumen Mobile — Backend Gaps (from the design import)
 
+> **Historical note.** Written while this repository also contained the VideoMeet (conferencing) and
+> NovaFlow (workspace) products. Both were removed before the open-source release; findings about them
+> no longer apply.
+
 ## Summary
 
 Across 85 verified design-vs-API findings, **58 are backend gaps** (the API genuinely lacks a field or endpoint the design needs) and **27 are mobile-wiring gaps** (the endpoint already exists and is in the contract; the screen renders a placeholder). Of the 58 backend gaps, **24 are unambiguous** (a missing field/endpoint with one obvious shape) and **34 carry a product/data-model decision** (instructor PII exposure, pass marks, attempt timers, reminder/passcode/short-code models, the discussion "question" taxonomy, identity unification for the Workspace realm). The genuinely missing backend surfaces concentrate in: a **learner-facing LMS notification controller** (service logic exists, no HTTP route), **learner-safe read models for course/program/instructor/certificate metadata** (titles, counts, durations, prices, instructor names that today live only on owner-gated or PII-free indexes), **assessment learner-state** (pass marks, per-learner status, attempt timers, answer review), and **cross-session meeting/recording/attendance feeds**. Everything in Meetings (VideoMeet) and Workspace (NovaFlow) that looks "missing" is overwhelmingly contract-exposure + auth-realm wiring, not new backend logic.

@@ -1,12 +1,16 @@
 # Lumen Monorepo — Architecture Review
 
+> **Historical note.** Written while this repository also contained the VideoMeet (conferencing) and
+> NovaFlow (workspace) products. Both were removed before the open-source release; findings about them
+> no longer apply.
+
 ## 1. Executive Summary
 
 Lumen is an ambitious and largely well-executed physical consolidation of three formerly-independent products — Lumen LMS, VideoMeet conferencing, and NovaFlow workspace — into one Turborepo/pnpm tree, one NestJS API process, and one Postgres database. The architectural bones are strong: a clean hexagonal layering in LMS feature modules, a Postgres transactional-outbox spine that correctly delivers effectively-once semantics, a disciplined "unify identity, not storage" model with DB-enforced no-hijack/no-escalation invariants, and an unusually mature "safety-as-tests" culture (142 `*.invariant.test.ts` files gating named security guarantees). The consolidation strategy itself — sibling-mount via Vite/Metro aliases plus ambient `.d.ts` shims — is a genuinely clever way to fold standalone apps into one shell without merging their source.
 
 The biggest risks cluster in two places. First, **two independent security holes that share a single root cause**: an unauthenticated tenant-admin surface and dev-default JWT/sealing secrets that pass production validation — together these permit unauthenticated cross-tenant takeover and trivial super_admin token forgery on a deploy-time misconfiguration. Second, **the consolidation seams themselves are under-enforced**: a dual-relay outbox race silently drops GDPR and financial events, a fold-in client points at the wrong origin, and three connection pools multiply unbounded against one database with no central tuning and no graceful shutdown. A cross-cutting theme runs through the medium findings: the merge kept three of everything (auth regimes, persistence idioms, design systems, env loaders, tenancy column conventions), and the glue holding them in single-version lockstep is hand-maintained and unguarded.
 
-The strongest aspects are the invariant-test discipline, the DB-authoritative immutability (append-only triggers, hash-chained audit), the deliberate fail-fast/fail-closed posture in most subsystems, and the honest, well-documented decision records (`IDENTITY-UNIFICATION-PLAN.md`, `MOBILE-FOLDIN-PLAN.md`). Notably, several issues that would be critical in a less-disciplined codebase are mitigated by the schema (DB-level unique constraints catching idempotency races) or by an already-merged cutover. The codebase is in good health for an in-progress unification — but the four critical items below are not "in progress," they are exploitable or data-losing today.
+The strongest aspects are the invariant-test discipline, the DB-authoritative immutability (append-only triggers, hash-chained audit), the deliberate fail-fast/fail-closed posture in most subsystems, and the honest, well-documented decision records. Notably, several issues that would be critical in a less-disciplined codebase are mitigated by the schema (DB-level unique constraints catching idempotency races) or by an already-merged cutover. The codebase is in good health for an in-progress unification — but the four critical items below are not "in progress," they are exploitable or data-losing today.
 
 ---
 

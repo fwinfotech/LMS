@@ -1,5 +1,9 @@
 # Lumen Mobile — Autonomous Build Report (slices 200–215)
 
+> **Historical note.** Written while this repository also contained the VideoMeet (conferencing) and
+> NovaFlow (workspace) products. Both were removed before the open-source release; findings about them
+> no longer apply.
+
 Built the **entire planned mobile app** for the bare-React-Native learner app (`apps/mobile`): a real
 auth gate, a typed API client with auth/refresh, native-backed persistence (keychain/AsyncStorage/RNFS),
 and live screens across the full learner surface — Home, Catalog, Course-detail+enroll, the Course
