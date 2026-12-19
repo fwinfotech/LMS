@@ -91,7 +91,7 @@ export class CalendarService {
 
   async ics(actor: Principal): Promise<string> {
     const events = await this.upcoming(actor);
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lumen LMS//Calendar//EN'];
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Femto LMS//Calendar//EN'];
     for (const e of events) {
       lines.push(
         'BEGIN:VEVENT',

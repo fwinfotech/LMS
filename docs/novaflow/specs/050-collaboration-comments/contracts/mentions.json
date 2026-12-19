@@ -1,8 +1,0 @@
-{
-  "GET /v1/mentions/inbox": {
-    "auth": "member",
-    "description": "Everything I'm mentioned in — reverse traversal of mentions edges, newest first, workspace-scoped.",
-    "response.200": { "data": "Comment[]" }
-  },
-  "notes": "Mentions are created/reconciled as a side effect of comment create/edit. One mentions edge per resolved member; unresolved handles returned in create/edit meta.unresolvedMentions. Each new resolved mention enqueues exactly one notification_outbox event (deduped); a recipient who cannot read the target is suppressed (audited)."
-}

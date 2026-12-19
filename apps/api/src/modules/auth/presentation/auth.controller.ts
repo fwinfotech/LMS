@@ -11,7 +11,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ValidationFailedError } from '@repo/shared-kernel';
 
 import { RateLimit } from '../../../common/ratelimit/rate-limit.decorator';
 import { CurrentTenantId } from '../../../common/tenant/tenant-context';
@@ -27,15 +26,7 @@ import {
 } from './auth.dto';
 import { CurrentUser } from './current-user.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
-
-const requireTenant = (tenantId: string | undefined): string => {
-  if (tenantId === undefined) {
-    throw new ValidationFailedError('Organization context required', [
-      { field: 'X-Org-Id', message: 'header is required' },
-    ]);
-  }
-  return tenantId;
-};
+import { requireTenant } from './require-tenant';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })

@@ -9,7 +9,7 @@ sessions, Workspace, and Support/Consent. **All 16 slices (200–215) are merged
 unbuilt slices.
 
 > **Isolation:** a concurrent overnight session was building the **backend** in the shared
-> `/Users/fwinfotech/LMS`. Slices 200–207 were built in an isolated git worktree on branch
+> the main checkout. Slices 200–207 were built in an isolated git worktree on branch
 > `mobile-build` (non-colliding **200-band** numbering) and merged to `main` (`1c8a4009`); the worktree
 > was then removed and slice 208 built directly on `main` once the backend session went idle.
 
@@ -115,7 +115,7 @@ immediately).
 
 All 16 slices (200–215) are on `main` (`faf0cad8`): 200–207 via the `mobile-build` worktree merge
 (`1c8a4009`), 208–215 built directly on `main` afterward. The worktree and the `mobile-build` branch were
-removed. Work continues directly in `/Users/fwinfotech/LMS`.
+removed. Work continues directly in the main checkout.
 
 ## Where to review first
 

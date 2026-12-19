@@ -39,7 +39,7 @@ async function bootstrap(): Promise<void> {
 
   const config = app.get(AppConfigService);
   await app.listen(config.port);
-  app.get(Logger).log(`Lumen API listening on :${config.port} (env=${config.nodeEnv})`);
+  app.get(Logger).log(`Femto LMS API listening on :${config.port} (env=${config.nodeEnv})`);
 }
 
 void bootstrap();

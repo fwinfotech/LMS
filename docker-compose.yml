@@ -1,0 +1,34 @@
+# Local infrastructure for Femto LMS: Postgres + Redis, the same versions CI uses.
+# The apps themselves run on the host with Node 24 (`pnpm demo`); see README.md.
+name: femto-lms
+
+services:
+  postgres:
+    image: postgres:16
+    # The test suite TRUNCATEs every table between tests; each TRUNCATE leaves the old data files on disk
+    # until the next checkpoint. With the default 5-minute interval a full `pnpm gate` can exhaust the
+    # volume's inodes, so checkpoint more often in development.
+    command: ['postgres', '-c', 'checkpoint_timeout=30s']
+    environment:
+      POSTGRES_USER: lumen
+      POSTGRES_PASSWORD: lumen
+      POSTGRES_DB: lumen
+    ports: ['5432:5432']
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lumen -d lumen']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata:

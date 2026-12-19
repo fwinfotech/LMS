@@ -5,7 +5,7 @@ new API routes.
 
 ## Prerequisites
 
-- Node.js 24 LTS, pnpm, repo installed: `pnpm install` at `/Users/fwinfotech/LMS`.
+- Node.js 24 LTS, pnpm, repo installed: `pnpm install` at the repository root.
 - The API (001/008) running for live auth/refresh + typed-error demos; otherwise the shells still boot
   and the transport/i18n/theme demos work against mocked responses.
 

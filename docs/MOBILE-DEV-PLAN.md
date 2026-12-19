@@ -6,10 +6,10 @@
 
 ## Run context (READ FIRST)
 
-- **A concurrent overnight-build session is active in `/Users/fwinfotech/LMS`**, advancing the linear
+- **A concurrent overnight-build session is active in the main checkout**, advancing the linear
   backend slice sequence (it merged `112-idempotency-inflight-reservation` into `main` mid-session and
   is continuing 113+). Two git-mutating loops in one working dir would corrupt each other.
-- **Therefore all mobile work runs in an isolated git worktree:** `/Users/fwinfotech/LMS-mobile-build`
+- **Therefore all mobile work runs in an isolated git worktree:** `../LMS-mobile-build`
   on integration branch **`mobile-build`** (branched off `main` @ `6adc4ff6`). The shared primary dir is
   never touched.
 - **Slice numbering uses the 200-band** (`200-mobile-*`) to avoid colliding with the backend's 112+
@@ -24,7 +24,7 @@
 Run from the worktree before every slice commit:
 
 ```bash
-cd /Users/fwinfotech/LMS-mobile-build
+cd ../LMS-mobile-build
 pnpm turbo run typecheck lint build --filter=@repo/mobile --filter=@repo/api-client   # + any touched pkg
 pnpm exec eslint <changed paths> --fix        # pre-commit hook is disabled in worktrees — lint manually
 npx vitest run --project unit apps/mobile packages/api-client      # unit

@@ -54,7 +54,7 @@ export function LmsLogin(): ReactNode {
             <Icon name="award" size={32} color="#fff" />
           </GradientBox>
           <Text style={{ fontSize: 30, fontWeight: '700', letterSpacing: -0.6, color: c.text }}>
-            Lumen
+            Femto LMS
           </Text>
         </View>
 
@@ -144,7 +144,8 @@ export function LmsLogin(): ReactNode {
 
         <View style={{ flex: 1 }} />
         <Text style={{ textAlign: 'center', fontSize: 13.5, color: c.muted, marginTop: 28 }}>
-          New to Lumen? <Text style={{ color: c.primary, fontWeight: '700' }}>Create account</Text>
+          New to Femto LMS?{' '}
+          <Text style={{ color: c.primary, fontWeight: '700' }}>Create account</Text>
         </Text>
       </ScrollView>
     </Screen>

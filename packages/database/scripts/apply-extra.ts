@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { Client } from 'pg';
 
@@ -9,7 +10,8 @@ async function main(): Promise<void> {
   if (url === undefined || url === '') {
     throw new Error('DATABASE_URL is required to apply migrations-extra');
   }
-  const here = dirname(new URL(import.meta.url).pathname);
+  // fileURLToPath, not URL#pathname: the latter keeps %20 and breaks checkouts under paths with spaces.
+  const here = dirname(fileURLToPath(import.meta.url));
   // Applied in order. append_only.sql = Lumen/VideoMeet (public); novaflow.sql = NovaFlow graph store
   // (novaflow schema: append-only triggers, GIN/partial/functional indexes, title_tsv generated column,
   // shares.kind CHECK). Both idempotent — re-runnable after every `db push`.

@@ -4,7 +4,7 @@ How to build the whole product in auto mode, driven by `docs/lumen-feature-roadm
 
 ## 0. Prerequisites (do once)
 ```bash
-cd /Users/fwinfotech/LMS
+cd LMS   # the repository root
 git init                      # (already done)
 specify version               # confirm the /speckit.* command set is current
 specify init                  # scaffolds .specify/ (templates, scripts) for the Claude agent

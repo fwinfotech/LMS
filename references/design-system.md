@@ -1,7 +1,7 @@
 # Lumen Design System (reference)
 
 Source of truth: the Claude Design handoff at
-`/Users/fwinfotech/Downloads/animation-design-system/project/Lumen LMS.dc.html` (+ `support.js`).
+`animation-design-system/project/Lumen LMS.dc.html` (+ `support.js`).
 Bootstrap **004** implements this **pixel-faithfully** as `@repo/design-tokens`, `@repo/ui-web`
 (React), `@repo/ui-native` (RN + NativeWind). Read the source HTML/CSS directly for exact values;
 recreate the visual output, not the prototype's DOM.

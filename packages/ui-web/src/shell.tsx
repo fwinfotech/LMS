@@ -40,7 +40,7 @@ export const Brand = ({ tenant }: { tenant?: string }): ReactNode => (
           letterSpacing: '-.02em',
         }}
       >
-        Lumen
+        Femto LMS
       </div>
       <div
         style={{

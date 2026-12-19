@@ -70,7 +70,7 @@ export const OnboardingChecklist = (): ReactNode => {
         </span>
       </div>
       <p style={{ fontSize: 12.5, color: 'var(--faint)', margin: '4px 0 14px' }}>
-        A few first steps to get the most out of Lumen.
+        A few first steps to get the most out of Femto LMS.
       </p>
 
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>

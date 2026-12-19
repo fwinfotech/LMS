@@ -8,7 +8,7 @@ XIX frontend, XVII strict TS). No `/speckit.specify` — this is the shared UI s
 Implement per .specify/memory/constitution.md; run the Constitution Check before Phase 0 research and
 re-check after Phase 1 design (record any deviation in Complexity Tracking). This is a foundation
 slice: scaffold the Lumen design system as shared packages, pixel-faithful to references/design-system.md
-(source: Lumen LMS.dc.html + support.js at /Users/fwinfotech/Downloads/animation-design-system/project/).
+(source: Lumen LMS.dc.html + support.js at animation-design-system/project/).
 Read the source HTML/CSS for exact values; recreate the visual output, not the prototype's DOM.
 
 Technical Context (fill all nine):

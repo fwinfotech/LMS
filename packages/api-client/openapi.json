@@ -10208,8 +10208,8 @@
     }
   },
   "info": {
-    "title": "Lumen LMS API",
-    "description": "Contract-first API for the Lumen LMS (Art. XI).",
+    "title": "Femto LMS API",
+    "description": "Contract-first API for Femto LMS (Art. XI).",
     "version": "1.0.0",
     "contact": {}
   },

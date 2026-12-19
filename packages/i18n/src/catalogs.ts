@@ -1,15 +1,15 @@
 /** Shared interface-text catalogs. English is the fallback source (FR-005). */
 export const catalogs = {
   en: {
-    appName: 'Lumen',
-    welcome: 'Welcome to Lumen',
+    appName: 'Femto LMS',
+    welcome: 'Welcome to Femto LMS',
     language: 'Language',
     signIn: 'Sign in',
     organizations: 'Organizations',
   },
   hi: {
-    appName: 'लुमेन',
-    welcome: 'लुमेन में आपका स्वागत है',
+    appName: 'फ़ेम्टो LMS',
+    welcome: 'फ़ेम्टो LMS में आपका स्वागत है',
     language: 'भाषा',
     signIn: 'साइन इन करें',
     organizations: 'संगठन',
