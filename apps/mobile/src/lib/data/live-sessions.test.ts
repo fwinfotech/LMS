@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  mapJoinCoordinate,
-  mapLiveSession,
-  mapLiveSessions,
-  meetingsFoldProps,
-} from './live-sessions';
+import { mapJoinCoordinate, mapLiveSession, mapLiveSessions } from './live-sessions';
 
 describe('mapLiveSessions', () => {
   it('maps a list (array or {items}) and drops rows without an id', () => {
@@ -42,13 +37,5 @@ describe('mapJoinCoordinate', () => {
       recordingNotice: true,
     });
     expect(mapJoinCoordinate({ data: {} })).toEqual({ joinUrl: null, recordingNotice: false });
-  });
-});
-
-describe('meetingsFoldProps', () => {
-  it('includes the token when present, omits it when signed out', () => {
-    expect(meetingsFoldProps('tok')).toEqual({ lmsAccessToken: 'tok' });
-    expect(meetingsFoldProps(null)).toEqual({});
-    expect(meetingsFoldProps('')).toEqual({});
   });
 });

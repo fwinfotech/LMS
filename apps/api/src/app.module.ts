@@ -12,7 +12,6 @@ import { BillingModule } from './modules/billing/billing.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
-import { ConferencingModule } from './modules/conferencing/conferencing.module';
 import { ConsentModule } from './modules/consent/consent.module';
 import { ContentStandardsModule } from './modules/content-standards/content-standards.module';
 import { CouponsSeatsModule } from './modules/coupons-seats/coupons-seats.module';
@@ -28,7 +27,6 @@ import { GradingModule } from './modules/grading/grading.module';
 import { GstModule } from './modules/gst/gst.module';
 import { HealthModule } from './modules/health/health.module';
 import { I18nModule } from './modules/i18n/i18n.module';
-import { IdentityModule } from './modules/identity/identity.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { IntegrityModule } from './modules/integrity/integrity.module';
 import { LegalHoldModule } from './modules/legal-hold/legal-hold.module';
@@ -49,7 +47,6 @@ import { SubmissionsModule } from './modules/submissions/submissions.module';
 import { SupportModule } from './modules/support/support.module';
 import { TenancyModule } from './modules/tenants/tenancy.module';
 import { UsersModule } from './modules/users/users.module';
-import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { buildPinoOptions } from './observability/logger.config';
 
 @Module({
@@ -65,7 +62,6 @@ import { buildPinoOptions } from './observability/logger.config';
     I18nModule,
     TenancyModule,
     AuthModule,
-    IdentityModule,
     ConsentModule,
     LegalHoldModule,
     DataRightsCompletenessModule,
@@ -105,14 +101,6 @@ import { buildPinoOptions } from './observability/logger.config';
     ContentStandardsModule,
     OperatorRecoveryModule,
     SupportModule,
-    // M4 consolidation — VideoMeet (conferencing) folded into this single Nest process.
-    // All conferencing controllers are namespaced under `conferencing/`; VideoMeet's authz
-    // guards run only for those routes (see ConferencingModule).
-    ConferencingModule,
-    // Task 6 / M9 consolidation — NovaFlow workspace domain ported to NestJS (proof slice: conflicts).
-    // Controllers keep their literal /v1/* paths (VERSION_NEUTRAL); the workspace principal guard +
-    // exception filter are scoped to these controllers only, on the M8 search_path pool.
-    WorkspaceModule,
   ],
 })
 export class AppModule {}

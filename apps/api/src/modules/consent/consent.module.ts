@@ -19,7 +19,6 @@ import {
 } from './consent.tokens';
 import { AccountPiiAdapter } from './infrastructure/account-pii.adapter';
 import { ConsentDataProvider } from './infrastructure/consent-data.provider';
-import { CrossProductLinkEraser } from './infrastructure/cross-product-link-eraser';
 import { CryptoShredService } from './infrastructure/crypto-shred.service';
 import { ConsentLedgerEraser, ExportArtifactEraser } from './infrastructure/export-artifact.eraser';
 import {
@@ -44,7 +43,6 @@ import { DataRightsController } from './presentation/data-rights.controller';
     ConsentGateGuard,
     SubjectDataRegistry,
     AccountPiiAdapter,
-    CrossProductLinkEraser,
     ConsentDataProvider,
     ExportArtifactEraser,
     ConsentLedgerEraser,
@@ -83,7 +81,6 @@ export class ConsentModule implements OnModuleInit {
     private readonly consentData: ConsentDataProvider,
     private readonly exportArtifacts: ExportArtifactEraser,
     private readonly consentLedgerEraser: ConsentLedgerEraser,
-    private readonly crossProductLinks: CrossProductLinkEraser,
   ) {}
 
   onModuleInit(): void {
@@ -93,8 +90,5 @@ export class ConsentModule implements OnModuleInit {
     this.registry.registerEraser(this.exportArtifacts);
     // consent_ledger: provider above + this preserving (no-op) eraser satisfy the completeness gate (037).
     this.registry.registerEraser(this.consentLedgerEraser);
-    // H3: on erasure, also pseudonymize the subject's LINKED conferencing/workspace accounts (else they
-    // retain recoverable cleartext PII). storeKey user_profile → runs with the identity anchor.
-    this.registry.registerEraser(this.crossProductLinks);
   }
 }

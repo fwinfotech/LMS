@@ -4,8 +4,7 @@ import { z } from 'zod';
  * Built-in DEV defaults for the cryptographic secrets — they let the app boot locally without a secrets
  * manager. Kept as a single source of truth so the `superRefine` below can reject them in production: a
  * prod deploy that forgets to override one would otherwise sign every token / seal every IdP secret with
- * a value committed to this repo, making `super_admin` tokens forgeable everywhere (review C2). Mirrors
- * the conferencing stack, which already requires its secrets with no default.
+ * a value committed to this repo, making `super_admin` tokens forgeable everywhere (review C2).
  */
 const DEV_SECRET_DEFAULTS = {
   JWT_ACCESS_SECRET: 'dev-access-secret-change-me-please',
@@ -32,9 +31,8 @@ export const envSchema = z
     SENTRY_DSN: z.string().url().optional(),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
     MIN_SUPPORTED_CLIENT_VERSION: z.string().default('1.0.0'),
-    // Per-process pg pool ceiling (review H5). The consolidated API opens THREE pools (LMS, conferencing,
-    // NovaFlow) against one Postgres, multiplied by replicas + the worker fleet — bound it from here.
-    // Read by @repo/database resolvePoolMax() + @repo/novaflow-database; validated/documented here.
+    // Per-process pg pool ceiling (review H5). Each API replica and worker opens its own pool against one
+    // Postgres — bound it from here. Read by @repo/database resolvePoolMax(); validated/documented here.
     DB_POOL_MAX: z.coerce.number().int().positive().default(10),
     // Dev defaults so the app boots locally; MUST be overridden in production (Art. V — secrets via env).
     JWT_ACCESS_SECRET: z.string().min(16).default(DEV_SECRET_DEFAULTS.JWT_ACCESS_SECRET),

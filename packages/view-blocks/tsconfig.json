@@ -1,4 +1,0 @@
-{
-  "extends": "../../novaflow.tsconfig.base.json",
-  "include": ["src"]
-}

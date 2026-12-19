@@ -12,8 +12,7 @@ import { describe, expect, it } from 'vitest';
  * controller without a guard and this test fails until you either guard it or mark it `@Public()` on
  * purpose.
  *
- * Scope: the LMS surface only. The folded products (conferencing / workspace / novaflow) register their
- * own global auth chains and are excluded.
+ * Scope: every controller under `src/modules` — no module is excluded.
  *
  * Granularity: this is a FILE-level check — it catches a controller that shipped with no auth
  * consideration at all (the exact C1 failure: `OrganizationsController` had no class guard, no method
@@ -39,9 +38,8 @@ function controllerFiles(dir: string): string[] {
   return out;
 }
 
-const FOLDED = /[/\\](conferencing|workspace|novaflow)[/\\]/;
 const root = modulesRoot();
-const lmsControllers = controllerFiles(root).filter((f) => !FOLDED.test(f));
+const lmsControllers = controllerFiles(root);
 
 describe('INV(096): every LMS controller is authenticated or explicitly @Public', () => {
   it('discovers the LMS controller surface', () => {

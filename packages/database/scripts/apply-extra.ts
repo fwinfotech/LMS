@@ -12,10 +12,8 @@ async function main(): Promise<void> {
   }
   // fileURLToPath, not URL#pathname: the latter keeps %20 and breaks checkouts under paths with spaces.
   const here = dirname(fileURLToPath(import.meta.url));
-  // Applied in order. append_only.sql = Lumen/VideoMeet (public); novaflow.sql = NovaFlow graph store
-  // (novaflow schema: append-only triggers, GIN/partial/functional indexes, title_tsv generated column,
-  // shares.kind CHECK). Both idempotent — re-runnable after every `db push`.
-  const files = ['append_only.sql', 'novaflow.sql'];
+  // Applied in order; idempotent — re-runnable after every `db push`.
+  const files = ['append_only.sql'];
 
   const client = new Client({ connectionString: url });
   await client.connect();

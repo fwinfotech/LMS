@@ -10,27 +10,18 @@ import { ConsentScreen } from './screens/consent';
 import { CourseScreen } from './screens/course';
 import { CourseDetailScreen } from './screens/course-detail';
 import { CourseDiscussionScreen } from './screens/course-discussion';
-import { CreateMeetingScreen } from './screens/create-meeting';
 import { HomeScreen } from './screens/home';
-import { InCallScreen } from './screens/in-call';
 import { LiveSessionDetailScreen } from './screens/live-session-detail';
 import { LiveSessionsScreen } from './screens/live-sessions';
-import { LobbyScreen } from './screens/lobby';
-import { MeetingDetailScreen } from './screens/meeting-detail';
-import { MeetingsHomeScreen } from './screens/meetings-home';
-import { MeetingsTab } from './screens/meetings-tab';
 import { OfflineDownloadsScreen } from './screens/OfflineDownloadsScreen';
 import { PreferencesScreen } from './screens/preferences';
-import { PrejoinScreen } from './screens/prejoin';
 import { ProfileScreen } from './screens/profile';
 import { ProgramDetailScreen } from './screens/program-detail';
-import { RecordsScreen } from './screens/records';
 import { SecurityScreen } from './screens/security';
 import { SubmissionResultScreen } from './screens/submission-result';
 import { SupportScreen } from './screens/support';
 import { ThreadScreen } from './screens/thread';
 import { TicketDetailScreen } from './screens/ticket-detail';
-import { WorkspaceMyDayScreen } from './screens/workspace-myday';
 import { LumenTabBar } from './ui';
 
 export type RootStackParamList = {
@@ -56,25 +47,11 @@ export type RootStackParamList = {
   Consent: undefined;
 };
 
-export type MeetingsStackParamList = {
-  MeetingsHome: undefined;
-  MeetingDetail: { meetingId: string; title: string };
-  CreateMeeting: undefined;
-  Prejoin: { meetingId: string; title: string };
-  Lobby: { meetingId: string; title: string };
-  InCall: { meetingId: string; title: string };
-  Records: undefined;
-  VideoMeet: undefined;
-};
-
 export type RootTabParamList = {
   Learn: undefined;
-  Meetings: undefined;
-  Workspace: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const MeetingsStack = createNativeStackNavigator<MeetingsStackParamList>();
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
 /**
@@ -107,27 +84,8 @@ const LearnStackNavigator = (): ReactNode => (
 );
 
 /**
- * Meetings pillar — the design's VideoMeet surfaces (home → detail → prejoin → lobby → in-call, plus
- * records). "VideoMeet" keeps the REAL folded conferencing surface (`MeetingsFold`) one tap away from the
- * "New meeting" action, so the live integration is preserved alongside the design flow.
- */
-const MeetingsStackNavigator = (): ReactNode => (
-  <MeetingsStack.Navigator screenOptions={{ headerShown: false }}>
-    <MeetingsStack.Screen name="MeetingsHome" component={MeetingsHomeScreen} />
-    <MeetingsStack.Screen name="MeetingDetail" component={MeetingDetailScreen} />
-    <MeetingsStack.Screen name="CreateMeeting" component={CreateMeetingScreen} />
-    <MeetingsStack.Screen name="Prejoin" component={PrejoinScreen} />
-    <MeetingsStack.Screen name="Lobby" component={LobbyScreen} />
-    <MeetingsStack.Screen name="InCall" component={InCallScreen} />
-    <MeetingsStack.Screen name="Records" component={RecordsScreen} />
-    <MeetingsStack.Screen name="VideoMeet" component={MeetingsTab} />
-  </MeetingsStack.Navigator>
-);
-
-/**
- * Unified Lumen mobile shell: the three product pillars as bottom tabs — Learn (the LMS learner app),
- * Meetings (VideoMeet) and Workspace (NovaFlow "My Day") — behind the custom `LumenTabBar` from the
- * design import. The tab bar hides itself on non-root screens (see SHOW_TAB_BAR in TabBar).
+ * Mobile shell: the Learn tab (the LMS learner app) behind the custom `LumenTabBar` from the design
+ * import. The tab bar hides itself on non-root screens (see SHOW_TAB_BAR in TabBar).
  */
 export const RootNavigator = (): ReactNode => (
   <Tab.Navigator
@@ -135,7 +93,5 @@ export const RootNavigator = (): ReactNode => (
     tabBar={(props) => <LumenTabBar {...props} />}
   >
     <Tab.Screen name="Learn" component={LearnStackNavigator} />
-    <Tab.Screen name="Meetings" component={MeetingsStackNavigator} />
-    <Tab.Screen name="Workspace" component={WorkspaceMyDayScreen} />
   </Tab.Navigator>
 );
