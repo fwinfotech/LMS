@@ -157,7 +157,11 @@ export const useMyEnrollments = () => {
   const { apiFetch, session } = useAuth();
   return useQuery({
     queryKey: ['enrollments', session?.accountId],
-    queryFn: () => json<{ items: EnrollmentView[] }>(apiFetch, '/v1/me/enrollments'),
+    // The API returns a bare array (see the OpenAPI contract and the mobile client); the web screens
+    // read `{ items }`, so wrap it here rather than at every call site.
+    queryFn: async () => ({
+      items: await json<EnrollmentView[]>(apiFetch, '/v1/me/enrollments'),
+    }),
     enabled: session !== null,
   });
 };

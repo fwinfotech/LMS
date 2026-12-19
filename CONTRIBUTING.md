@@ -1,4 +1,4 @@
-# Contributing to Lumen LMS
+# Contributing to Femto LMS
 
 Development is **spec-driven** (GitHub Spec Kit) and governed by `.specify/memory/constitution.md`.
 The constitution supersedes all other practices (Art. I).

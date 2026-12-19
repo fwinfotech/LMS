@@ -4,8 +4,8 @@ import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swag
 /** Builds the OpenAPI 3.1 document — the single source of truth for @repo/api-client (Art. XI). */
 export const buildOpenApiDocument = (app: INestApplication): OpenAPIObject => {
   const config = new DocumentBuilder()
-    .setTitle('Lumen LMS API')
-    .setDescription('Contract-first API for the Lumen LMS (Art. XI).')
+    .setTitle('Femto LMS API')
+    .setDescription('Contract-first API for Femto LMS (Art. XI).')
     .setVersion('1.0.0')
     .addBearerAuth()
     .addGlobalParameters({

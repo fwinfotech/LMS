@@ -18,7 +18,11 @@ const field: React.CSSProperties = {
 export const Login = (): ReactNode => {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [orgId, setOrgId] = useState(localStorage.getItem('lumen.org') ?? '');
+  const [orgId, setOrgId] = useState(
+    localStorage.getItem('lumen.org') ??
+      (import.meta.env.VITE_DEFAULT_ORG_ID as string | undefined) ??
+      '',
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);

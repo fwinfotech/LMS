@@ -4,11 +4,10 @@ Goal: bring **all** VideoMeet and NovaFlow source (backend, frontend, packages, 
 INTO this Lumen monorepo as one fully-unified `@repo/*` codebase with a single green `pnpm gate`.
 
 ## Hard constraints
-- **Source repos are read-only.** `/Users/fwinfotech/videomeet` and `/Users/fwinfotech/NovaFlow`
+- **Source repos are read-only.** The VideoMeet and NovaFlow repositories
   are never modified. They keep running independently. This repo only *takes* their work.
 - Full git history of both is preserved (imported via merge + `read-tree --prefix`).
-- All consolidation happens on branch `claude/thirsty-shtern-201716` (a worktree), committed per
-  milestone, no push unless asked.
+- All consolidation happens on a dedicated worktree branch, committed per milestone.
 
 ## Route: coexist → unify (NOT big-bang)
 Reach a building, gate-green intermediate where all three coexist in one workspace, then merge the

@@ -19,6 +19,7 @@
     "test:integration": "vitest run --project integration --no-file-parallelism --passWithNoTests",
     "test:invariants:gate": "vitest run --project invariants --no-file-parallelism --passWithNoTests",
     "gate": "turbo run typecheck lint build && pnpm test && pnpm test:integration && pnpm test:invariants:gate",
+    "demo": "node scripts/demo.mjs",
     "prepare": "simple-git-hooks"
   },
   "devDependencies": {
@@ -47,5 +48,6 @@
     "*.{js,cjs,mjs,json,md,yml,yaml}": [
       "prettier --write"
     ]
-  }
+  },
+  "license": "AGPL-3.0-only"
 }

@@ -1,4 +1,4 @@
-# Lumen LMS Constitution
+# Femto LMS Constitution
 
 This constitution governs all specification, planning, and implementation work for the Lumen LMS.
 It is written for both humans and AI agents. Each Article states a **MUST/SHOULD rule** and its

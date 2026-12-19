@@ -42,7 +42,7 @@ export const HomeScreen = ({ navigation }: Props): ReactNode => {
   const enrollmentsQuery = useEnrollments();
   const enrollments = enrollmentsQuery.data ?? [];
   const hero = selectContinueLearning(enrollments, {});
-  const name = profile.data?.displayName ?? 'Lumen learner';
+  const name = profile.data?.displayName ?? 'Femto LMS learner';
   const initial = name.charAt(0).toUpperCase() || 'L';
 
   return (
