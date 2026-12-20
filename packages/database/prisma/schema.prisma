@@ -1994,7 +1994,9 @@ model SearchDocument {
   ratingCount    Int       @default(0) @map("rating_count")
   publishedAt    DateTime  @map("published_at")
   indexedAt      DateTime  @default(now()) @map("indexed_at")
-  // search_vector (tsvector) + title_trgm/description_trgm gin indexes are added in migrations-extra.
+  // Declared so `prisma db push` keeps the column instead of trying to drop it on every re-run. Its value
+  // comes from the trigger in migrations-extra/append_only.sql, which also adds the gin and trigram indexes.
+  searchVector   Unsupported("tsvector")? @map("search_vector")
 
   @@index([tenantId])
   @@index([tenantId, level])
