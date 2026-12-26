@@ -40,11 +40,6 @@ pnpm-debug.log*
 # Generated Prisma client (regenerated via `db:generate`)
 packages/database/src/generated/
 
-# Conferencing (VideoMeet, consolidation temp-named pkgs): generated artifacts.
-# api-client/src/schema.ts here is COMMITTED (VideoMeet tracked it), so it is NOT ignored.
-apps/conferencing-api/openapi.json
-packages/conferencing-db/src/generated/
-
 # Native (mobile, added by 005/032/033). Patterns are nested-aware (apps/mobile/ios|android).
 **/ios/Pods/
 **/ios/*.xcworkspace/xcuserdata/

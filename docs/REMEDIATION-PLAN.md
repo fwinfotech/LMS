@@ -1,5 +1,9 @@
 # Architecture Remediation Plan (Phase 0 roadmap)
 
+> **Historical note.** Written while this repository also contained the VideoMeet (conferencing) and
+> NovaFlow (workspace) products. Both were removed before the open-source release; findings about them
+> no longer apply.
+
 **Source spec:** [docs/ARCHITECTURE-REVIEW.md](./ARCHITECTURE-REVIEW.md) — 41 verified findings (4 critical, 7 high, 17 medium, 13 low).
 **Authored:** 2026-06-29. **Numbering:** continues the repo's `NNN-slug` scheme from the last real feature (095) → slices **096–108**.
 **Delivery:** each slice runs the standard overnight loop (schema→domain→application→infra→presentation→wire), ships **≥1 `*.invariant.test.ts`**, goes green on the full gate, and merges `--no-ff` to `main`. One line to build-progress memory per slice.

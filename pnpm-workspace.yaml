@@ -4,35 +4,6 @@ packages:
 # Single ioredis across bullmq + adapters (avoids cross-version type clashes).
 overrides:
   ioredis: ^5.11.0
-  # Frontend fold-in (D1): apps/web mounts conferencing screens (which pin `react-router` 7.17.0)
-  # under its own router. Two react-router copies = two RouterContext identities → folded screens'
-  # useNavigate/useParams/Link read a different context and break. Pin ONE react-router so the folded
-  # screens share apps/web's router (apps/web's react-router-dom 7.18.0 carries react-router 7.18.0).
-  react-router: 7.18.0
-  # Consolidation (NF): the repo otherwise resolved BOTH @types/node 24 and 25, which made vite@7 a
-  # dual type identity — react()'s Plugin (vite@7+node24) was not assignable to vitest/config's
-  # PluginOption (vite@7+node25) in novaflow-web/vite.config.ts. Pin one @types/node so vite is one type.
-  '@types/node': ^24.13.2
-# Consolidation (M1): @hookform/resolvers (conferencing-{web,admin,mobile}) imports `zod/v3` and
-# `zod/v4/core` but declares zod as NEITHER a dep NOR a peer. Under this workspace's hoisted linker
-# the repo holds two zod majors (Lumen apps/api -> zod@3; conferencing -> zod@4), so the resolvers
-# package resolved zod@3's back-ported `zod/v4/core` (version.minor=0) while the conferencing forms
-# pass zod@4.4.3 schemas (minor=4) -> TS2769 on every zodResolver(). Declaring zod as a peer of
-# @hookform/resolvers makes pnpm link the CONSUMER's zod (v4) into it, so its `zod/v4/core` matches.
-# VideoMeet standalone had a single zod@4 so this never surfaced. Lumen does not use @hookform/resolvers.
-packageExtensions:
-  '@hookform/resolvers':
-    peerDependencies:
-      zod: '*'
-  # Consolidation (M1): unplugin (via unplugin-swc, used by conferencing-api's vitest.config.ts to
-  # run SWC for NestJS decorator metadata) does `import { Plugin } from "vite"` but declares no vite
-  # dep/peer. The repo now holds two vite majors (Lumen web/admin -> vite@6; conferencing -> vite@7);
-  # with no root-hoisted vite, unplugin's `Plugin` resolved against a mismatched vite, so swc.vite()'s
-  # return type was not assignable to vitest/config's PluginOption (TS2322). Declaring vite as a peer
-  # of unplugin links the CONSUMER's vite@7. VideoMeet standalone had a single vite@7 (never surfaced).
-  'unplugin':
-    peerDependencies:
-      vite: '*'
 # Dependency postinstall builds allowed to run. esbuild powers Vitest; simple-git-hooks installs hooks.
 allowBuilds:
   '@prisma/client': true

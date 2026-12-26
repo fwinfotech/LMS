@@ -1,5 +1,9 @@
 # Lumen Mobile — Development Plan & Roadmap (apps/mobile)
 
+> **Historical note.** Written while this repository also contained the VideoMeet (conferencing) and
+> NovaFlow (workspace) products. Both were removed before the open-source release; findings about them
+> no longer apply.
+
 > Phase-0 output for the autonomous mobile build (`/overnight-product-build`, 2026-06-30).
 > Source of truth for resumption across context compaction. Companion memory:
 > `mobile-build-directive`, `mobile-build-progress`.

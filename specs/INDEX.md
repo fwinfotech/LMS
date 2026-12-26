@@ -110,6 +110,7 @@ There are no spec folders above `054` (besides `999`), and that is expected — 
 - **`070`–`085`** are the **cross-product integration workstreams** (identity linking, unified web shell,
   `nav-access-gate`, `workspace-lms-auth`, `conferencing-lms-auth`) created when VideoMeet/NovaFlow were
   consolidated into Lumen. They committed straight into `apps/`/`packages/` and never created spec folders.
+  That integration code was removed with VideoMeet and NovaFlow before the open-source release.
 
 So the canonical, ordered LMS spec set is exactly `000`–`054` + `999` — the list above.
 

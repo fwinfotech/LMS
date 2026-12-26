@@ -1,7 +1,6 @@
 /**
- * Live-session view models + defensive mappers (slice 213) and the pure conferencing token-bridge
- * helper. The learner SessionView never carries host-only fields; `joinUrl` is present only when the
- * session is open. Entering the WebRTC room is the conferencing fold's job (Meetings tab).
+ * Live-session view models + defensive mappers (slice 213). The learner SessionView never carries
+ * host-only fields; `joinUrl` is present only when the session is open.
  */
 export interface LiveSessionView {
   id: string;
@@ -20,11 +19,6 @@ export interface LiveSessionView {
 export interface JoinCoordinate {
   joinUrl: string | null;
   recordingNotice: boolean;
-}
-
-/** Props passed to the conferencing MeetingsFold — the LMS token bridges the session when present. */
-export interface MeetingsFoldProps {
-  lmsAccessToken?: string;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -80,12 +74,4 @@ export function mapJoinCoordinate(body: unknown): JoinCoordinate {
   const d = unwrap(body);
   const r = isRecord(d) ? d : {};
   return { joinUrl: strOrNull(r['joinUrl']), recordingNotice: r['recordingNotice'] === true };
-}
-
-/**
- * Builds the MeetingsFold props from the current LMS token: the conferencing session is bridged with the
- * unified token when signed in, and omitted (fold shows its own login) when not.
- */
-export function meetingsFoldProps(token: string | null): MeetingsFoldProps {
-  return token !== null && token.length > 0 ? { lmsAccessToken: token } : {};
 }

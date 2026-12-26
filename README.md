@@ -58,7 +58,7 @@ specify → clarify → plan → tasks → analyze → implement. Most of the co
 agents; people wrote the specifications and the rules.
 
 The rules live in a 21-article [constitution](.specify/memory/constitution.md). The ones that protect
-data are also tests: 75 `*.invariant.test.ts` files in the LMS run as their own gate, and a failing one blocks a
+data are also tests: 70 `*.invariant.test.ts` files run as their own gate, and a failing one blocks a
 merge. Examples: every LMS route is authenticated unless explicitly public; a certificate cannot be
 issued before completion; audit and consent records are append-only; the API refuses to boot in
 production with a development secret.
@@ -95,9 +95,6 @@ Integration and invariant tests need the Postgres and Redis from `docker compose
 Femto LMS has not been independently audited. Read
 [SECURITY.md](SECURITY.md) before running it with real learners, and
 [KNOWN-ISSUES.md](KNOWN-ISSUES.md) for what is still wrong.
-
-This repository still contains conferencing and workspace modules from an earlier consolidation of
-three products. They are being removed before the first release.
 
 ## Licence
 

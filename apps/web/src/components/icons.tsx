@@ -31,22 +31,6 @@ export const CompassIcon = (p: { size?: number }): ReactNode => (
   </Icon>
 );
 
-/** Meetings pillar — a video camera (live sessions). */
-export const VideoIcon = (p: { size?: number }): ReactNode => (
-  <Icon {...p}>
-    <rect x="3" y="6" width="13" height="12" rx="2" />
-    <path d="m16 10 5-3v10l-5-3" />
-  </Icon>
-);
-
-/** Workspace pillar — a kanban board (NovaFlow). */
-export const BoardIcon = (p: { size?: number }): ReactNode => (
-  <Icon {...p}>
-    <rect x="3" y="3" width="18" height="18" rx="2" />
-    <path d="M9 3v18M15 3v18" />
-  </Icon>
-);
-
 export const BookIcon = (p: { size?: number }): ReactNode => (
   <Icon {...p}>
     <path d="M4 4.5A2 2 0 0 1 6 3h13v15H6a2 2 0 0 0-2 2z" />

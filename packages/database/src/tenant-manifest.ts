@@ -1,39 +1,14 @@
 /**
  * Tenant-isolation MANIFEST — the fail-closed classification that the `tenant-manifest` invariant enforces
- * against the live Prisma schema (review H1/H2). The original fail-open: a model with an `organizationId`
- * column that is simply FORGOTTEN from {@link TENANT_OWNED_MODELS} passes through `createTenantClient`
- * UNSCOPED — cross-org leakage with nothing to catch it. This manifest makes every tenant-column-bearing
- * model an EXPLICIT, reviewed decision: it is either tenant-scoped or deliberately excluded with a reason.
+ * against the live Prisma schema (review H1). The fail-open it closes: a model that grows a tenant column
+ * but is simply FORGOTTEN by its repository's tenant scoping — cross-tenant leakage with nothing to catch
+ * it. This manifest makes every tenant-column-bearing model an EXPLICIT, reviewed decision.
  *
  * It is data only (no runtime behavior change); the guard test cross-checks it against `Prisma.dmmf`.
  */
 
 /**
- * VideoMeet (`organizationId`) models that are deliberately NOT in {@link TENANT_OWNED_MODELS}, each with
- * the reason it is safe to leave unscoped. The guard requires every `organizationId` model to be either
- * tenant-owned or listed here — so a newly added org model can no longer slip through silently.
- */
-export const ORG_TENANT_EXCLUDED: ReadonlyMap<string, string> = new Map([
-  [
-    'ProcessedWebhookEvent',
-    'Webhook idempotency-dedup; organizationId is NULLABLE (an unmappable inbound event has none). Keyed by the external event id; the handler resolves org from the stored connection, never client-asserted.',
-  ],
-  [
-    'ProcessedInboundEvent',
-    'Inbound-webhook idempotency-dedup; organizationId NULLABLE, resolved via the stored connection ref (schema comment), never client-asserted.',
-  ],
-  [
-    'ProcessedBookingWebhookEvent',
-    'Booking-webhook idempotency-dedup; written by the webhook handler with org resolved from the stored connection — not a request-scoped admin surface.',
-  ],
-  [
-    'ErasureExecution',
-    'Erasure-execution ledger (non-nullable organizationId). Today accessed via the raw conferencing client with manual (organizationId, requestId) scoping, NOT force-scoped through createTenantClient. FLAGGED (review H2 follow-up): promote to TENANT_OWNED_MODELS once every access path is confirmed to route through the tenant client.',
-  ],
-]);
-
-/**
- * The LMS (`tenantId`) models. Unlike VideoMeet, the Lumen side has no runtime force-scoping client yet
+ * The LMS (`tenantId`) models. There is no runtime force-scoping client yet
  * (review H1 — repositories hand-roll `where: { tenantId }`); this declared set is the fail-closed
  * guardrail in the meantime: a model that grows a `tenantId` column but is NOT listed here fails the
  * `tenant-manifest` invariant, forcing a conscious "is this tenant-scoped, and does its repository scope
@@ -118,7 +93,6 @@ export const LMS_TENANT_MODELS: ReadonlySet<string> = new Set<string>([
   'NotificationTemplate',
   'OnboardingState',
   'OrgConferencingSetting',
-  'Organization',
   'OrganizationPolicySetting',
   'OriginalityResult',
   'OutboxEvent',
@@ -126,7 +100,6 @@ export const LMS_TENANT_MODELS: ReadonlySet<string> = new Set<string>([
   'PlatformOperatorGrant',
   'Pool',
   'PoolItem',
-  'ProductAccountLink',
   'ProductTaxRule',
   'Program',
   'ProgramCompetency',

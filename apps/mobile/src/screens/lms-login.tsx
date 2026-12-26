@@ -16,7 +16,7 @@ import {
 
 /**
  * LMS sign-in (design import — Auth #1 "Login"). Drives the AuthProvider; on success the AuthGate swaps
- * to the authenticated tabs and the token flows to the api-client + offline fetchers + Meetings bridge.
+ * to the authenticated tabs and the token flows to the api-client + offline fetchers.
  * Prefilled with the local demo account in dev builds for quick verification.
  */
 export function LmsLogin(): ReactNode {

@@ -82,30 +82,6 @@ export class AuthService {
     this.signInGate = gate;
   }
 
-  /**
-   * 088 (identity unification): an optional post-sign-in hook registered at startup by the identity module
-   * (no dependency cycle — auth must NOT import identity; identity imports auth and registers here, exactly
-   * like `signInGate`). Invoked after a session is granted to auto-link the account to any same-email,
-   * same-tenant product accounts (NovaFlow/VideoMeet). It runs on real sign-ins only (password login + the
-   * `issueSessionForAccount` path used by MFA/SSO/federation), NOT on token refresh.
-   */
-  private postLoginHook: ((principal: Principal) => Promise<unknown>) | null = null;
-
-  setPostLoginHook(hook: (principal: Principal) => Promise<unknown>): void {
-    this.postLoginHook = hook;
-  }
-
-  /** Run the post-login hook if registered. NON-BLOCKING: a hook failure is swallowed so auto-linking can
-   * never block authentication (a sign-in must succeed even if linking the product accounts fails). */
-  private async runPostLogin(principal: Principal): Promise<void> {
-    if (!this.postLoginHook) return;
-    try {
-      await this.postLoginHook(principal);
-    } catch {
-      /* best-effort: auto-link must never block sign-in */
-    }
-  }
-
   async register(tenantId: string, email: string, password: string): Promise<RegisterResult> {
     const emailVo = EmailAddress.create(email);
     assertPasswordStrength(password);
@@ -133,37 +109,6 @@ export class AuthService {
       occurredAt: now,
     });
     return { accountId: account.snapshot().id, verificationToken };
-  }
-
-  /**
-   * 090 (identity unification): find-or-create a passwordless LMS account for an external identity that a
-   * product provisioning flow vouched for (conferencing/workspace SCIM/SSO/invite). Idempotent +
-   * tenant-scoped — exactly one account per (tenant, email). The new account is created email-VERIFIED (the
-   * product flow already proved control of the address) with a random, un-guessable password hash so it can
-   * NEVER be password-logged-in; it authenticates only via the LMS token issued through the linked product
-   * or SSO. Returns the existing-or-new LMS account id.
-   */
-  async provisionAccount(tenantId: string, email: string): Promise<string> {
-    const emailVo = EmailAddress.create(email);
-    const existing = await this.accounts.findByEmail(tenantId, emailVo.value);
-    if (existing) return existing.snapshot().id;
-    const now = this.clock.now();
-    const account = Account.register({
-      id: this.ids.uuid(),
-      tenantId,
-      email: emailVo.value,
-      passwordHash: await this.hasher.hash(randomBytes(32).toString('base64url')),
-      occurredAt: now,
-    });
-    account.verifyEmail(now); // trusted provisioning source — no separate verification round-trip
-    await this.accounts.create(account);
-    await this.audit.record({
-      action: 'auth.account_provisioned',
-      tenantId,
-      actorId: account.snapshot().id,
-      occurredAt: now,
-    });
-    return account.snapshot().id;
   }
 
   async verifyEmail(token: string): Promise<void> {
@@ -246,7 +191,6 @@ export class AuthService {
       actorId: account.snapshot().id,
       occurredAt: now,
     });
-    await this.runPostLogin({ accountId: account.snapshot().id, tenantId, role: account.snapshot().role });
     return this.issueTokens(account, sessionId, familyId, jti);
   }
 
@@ -481,7 +425,6 @@ export class AuthService {
       metadata: { via },
       occurredAt: now,
     });
-    await this.runPostLogin({ accountId, tenantId, role: account.snapshot().role });
     return this.issueTokens(account, sessionId, familyId, jti);
   }
 

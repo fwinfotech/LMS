@@ -14,18 +14,16 @@ export const createTestClient = (): PrismaClient =>
   new PrismaClient({ adapter: new PrismaPg({ connectionString: TEST_DATABASE_URL ?? '' }) });
 
 /**
- * Reset between tests. Every base table in the `public` (Lumen + VideoMeet) and `novaflow` schemas is
- * TRUNCATEd — the list is discovered from `information_schema`, NOT hand-curated, so a newly added table
- * (LMS, vm_, or novaflow) is reset automatically. The hand-curated list previously covered only LMS
- * tables, so the VideoMeet + NovaFlow rows accumulated across test files and the gate flaked on the
- * leaked state (the "reset list drifts" finding). TRUNCATE bypasses the append-only BEFORE
- * UPDATE/DELETE triggers; CASCADE handles FKs (including cross-schema), RESTART IDENTITY resets sequences.
+ * Reset between tests. Every base table in the `public` schema is TRUNCATEd — the list is discovered from
+ * `information_schema`, NOT hand-curated, so a newly added table is reset automatically (a hand-curated
+ * list drifts and leaks rows across test files). TRUNCATE bypasses the append-only BEFORE UPDATE/DELETE
+ * triggers; CASCADE handles FKs, RESTART IDENTITY resets sequences.
  */
 export const resetDatabase = async (client: PrismaClient): Promise<void> => {
   const tables = await client.$queryRawUnsafe<Array<{ schema: string; name: string }>>(
     `SELECT table_schema AS schema, table_name AS name
        FROM information_schema.tables
-      WHERE table_schema IN ('public', 'novaflow')
+      WHERE table_schema = 'public'
         AND table_type = 'BASE TABLE'
         AND table_name <> '_prisma_migrations'`,
   );
